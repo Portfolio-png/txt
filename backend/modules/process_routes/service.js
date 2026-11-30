@@ -230,6 +230,50 @@ module.exports = function createProcessRouteService({ get, all, run, desk }) {
     return out;
   }
 
+  /// The whole factory at once: every part's standing route, with its steps.
+  ///
+  /// One route per part — the active one, or the newest draft where nothing is
+  /// active yet — because a map of the floor shows what a part does now, not
+  /// its history. Two reads however many parts there are; asking part by part
+  /// (routesFor) names each route through three desk calls and is the wrong
+  /// tool for three hundred of them. The part's NAME is left to the caller: it
+  /// is the items module's, and every caller of this already holds the items.
+  async function standingRoutes() {
+    const rows = await all(
+      `SELECT id, part_id, version, status, note
+         FROM process_routes
+        WHERE status <> 'retired'
+        ORDER BY part_id,
+                 CASE status WHEN 'active' THEN 0 ELSE 1 END,
+                 version DESC`,
+    );
+    const routes = [];
+    const byId = new Map();
+    let lastPart = null;
+    for (const row of rows) {
+      if (row.part_id === lastPart) continue; // a draft behind an active route
+      lastPart = row.part_id;
+      const route = { ...row, steps: [] };
+      routes.push(route);
+      byId.set(row.id, route);
+    }
+    if (!routes.length) return routes;
+    const steps = await all(
+      `SELECT s.route_id, s.id, s.seq, s.stage_id, s.notes, s.machine_id, s.die_id,
+              g.code AS stage_code, g.name AS stage_name
+         FROM process_route_steps s
+         JOIN process_routes r ON r.id = s.route_id
+         JOIN process_stages g ON g.id = s.stage_id
+        WHERE r.status <> 'retired'
+        ORDER BY s.route_id, s.seq`,
+    );
+    for (const { route_id: routeId, ...step } of steps) {
+      const route = byId.get(routeId);
+      if (route) route.steps.push(step);
+    }
+    return routes;
+  }
+
   async function activeRoute(partId) {
     const row = await get(
       `SELECT id, part_id, version, status, note FROM process_routes
@@ -473,6 +517,7 @@ module.exports = function createProcessRouteService({ get, all, run, desk }) {
     retireStage,
     routesFor,
     activeRoute,
+    standingRoutes,
     pipelineNameFor,
     stepsFor,
     saveRoute,

@@ -95,6 +95,17 @@ module.exports = function processRouteOperations({ service }) {
         withPart(input, async (id) => ({ ok: true, routes: await service.routesFor(id) })),
     },
 
+    'process_routes.network': {
+      permission: 'items.read',
+      summary: 'The stage master and every part’s standing route, for a map of the floor.',
+      input: { fields: {} },
+      run: async () => ({
+        ok: true,
+        stages: await service.listStages(),
+        routes: await service.standingRoutes(),
+      }),
+    },
+
     'process_routes.routes.save': {
       permission: 'items.update',
       summary: 'Save a part’s route as a draft or as the active one.',

@@ -61,11 +61,14 @@ test('your own account: trail, sessions and password', async () => {
     assert.equal((await call(owner.token, 'GET', `/api/track/actor/${floor.user.id}`)).status, 200);
 
     // Their own sessions, each saying which kind of device, and which is this one.
+    // A browser site is a kind of its own: opening it ends neither the desktop
+    // nor the phone.
     await login('floor@paper.local', 'WorkerPass1234', 'mobile');
+    await login('floor@paper.local', 'WorkerPass1234', 'web');
     const sessions = await call(floor.token, 'GET', '/api/auth/sessions');
     assert.equal(sessions.status, 200);
     const live = sessions.body.sessions.filter((s) => !s.revokedAt);
-    assert.deepEqual(live.map((s) => s.clientPlatform).sort(), ['desktop', 'mobile']);
+    assert.deepEqual(live.map((s) => s.clientPlatform).sort(), ['desktop', 'mobile', 'web']);
     assert.ok(live.some((s) => s.id === sessions.body.currentSessionId), 'this device is marked');
 
     // Their own password: the current one is asked for.

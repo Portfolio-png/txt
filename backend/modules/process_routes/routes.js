@@ -6,6 +6,7 @@
 //   GET  /api/process-stages                   the factory's stage master
 //   POST /api/process-stages                   add a stage — a name is all it takes
 //   DELETE /api/process-stages/:id             retire one no route stands on
+//   GET  /api/process-stages/network           the stages and every part's standing route
 //   GET  /api/items/:id/routes                 every version, active first
 //   POST /api/items/:id/routes                 save a route (draft or active)
 //   POST /api/items/:id/routes/versions        declare a new version
@@ -51,6 +52,20 @@ module.exports = function registerProcessRoutesModule(ctx) {
     } catch (error) {
       console.error('[Routes] stage master failed:', error);
       res.status(500).json({ success: false, error: 'Could not read the stage master.' });
+    }
+  });
+
+  // The floor as a network: stations are the stages, lines are the parts'
+  // routes. Under process-stages because that segment is already gated as
+  // items (see PATHS above); a new first segment would be an ungated one.
+  app.get('/api/process-stages/network', requirePermission('items.read'), async (req, res) => {
+    try {
+      const result = await ask(req, 'process_routes.network', {});
+      if (!result.ok) return refuse(res, result);
+      res.json({ success: true, stages: result.stages, routes: result.routes });
+    } catch (error) {
+      console.error('[Routes] network read failed:', error);
+      res.status(500).json({ success: false, error: 'Could not read the factory network.' });
     }
   });
 

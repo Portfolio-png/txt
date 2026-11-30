@@ -149,6 +149,7 @@
   "GET /api/pipelines/:id/master-data",
   "GET /api/portal/catalog",
   "GET /api/process-stages",
+  "GET /api/process-stages/network",
   "GET /api/production-runs/completed",
   "GET /api/production-scrap",
   "GET /api/production/pipeline-templates",

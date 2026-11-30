@@ -2058,6 +2058,9 @@ function rowToEntityActivityDto(row) {
 /// sends X-Client-Platform: mobile/ios/android), 'desktop' for everything else.
 function clientPlatformOf(req) {
   const raw = String(req?.headers?.['x-client-platform'] || '').trim().toLowerCase();
+  // A browser site (apps/factory-map) is a third kind, so opening it does not
+  // sign the same person out of the desktop app they are working in.
+  if (raw === 'web') return 'web';
   return raw === 'mobile' || raw === 'ios' || raw === 'android' ? 'mobile' : 'desktop';
 }
 
@@ -11962,6 +11965,10 @@ module.exports = {
   listChallanTemplates,
   listCompletedProductionRuns,
   resetAndSeedDemoData,
+  // The same demo data WITHOUT the clear: every step adds only what is
+  // missing. For scripts/seed-demo-additive.js, which puts demo orders into
+  // a database that already holds somebody's work.
+  reseedDemoData,
   resolveOrderVariationSelection,
   rowToClientDto,
   rowToItemDto,

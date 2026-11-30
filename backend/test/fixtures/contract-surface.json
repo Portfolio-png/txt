@@ -10401,6 +10401,18 @@
       "usedBy": []
     },
     {
+      "name": "process_routes.network",
+      "module": "process_routes",
+      "permission": "items.read",
+      "internal": false,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "The stage master and every part’s standing route, for a map of the floor.",
+      "input": {},
+      "output": null,
+      "usedBy": []
+    },
+    {
       "name": "process_routes.routes.list",
       "module": "process_routes",
       "permission": "items.read",

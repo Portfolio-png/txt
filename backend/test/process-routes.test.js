@@ -214,6 +214,48 @@ test('a route saves, reads back in order, and refuses an in-place edit', async (
   }
 });
 
+test('the network read gives the stages and one standing route per part', async () => {
+  const ctx = await boot('paper-route-network-', 'route-network@paper.local');
+  try {
+    const { call, partId } = ctx;
+    const stages = (await call('GET', '/api/process-stages')).body.stages;
+    const id = (code) => stages.find((s) => s.code === code).id;
+
+    const empty = await call('GET', '/api/process-stages/network');
+    assert.equal(empty.status, 200, JSON.stringify(empty.body));
+    assert.deepEqual(empty.body.routes, []);
+    assert.deepEqual(empty.body.stages.map((s) => s.code), stages.map((s) => s.code));
+
+    // One part with an active route that is then versioned (the retired
+    // version must not come back), another with only a draft.
+    await call('POST', `/api/items/${partId}/routes`, { steps: [id('die'), id('shearing')] });
+    const versioned = await call('POST', `/api/items/${partId}/routes/versions`, {
+      steps: [id('die'), id('cutting'), id('delivery')],
+    });
+    assert.equal(versioned.status, 200, JSON.stringify(versioned.body));
+    const other = await ctx.backend.get('SELECT id FROM items WHERE id <> ? ORDER BY id LIMIT 1', [partId]);
+    assert.ok(other, 'the demo data has a second part');
+    const draft = await call('POST', `/api/items/${other.id}/routes`, {
+      steps: [id('shearing'), id('packing')],
+      status: 'draft',
+    });
+    assert.equal(draft.status, 200, JSON.stringify(draft.body));
+
+    const read = await call('GET', '/api/process-stages/network');
+    assert.equal(read.status, 200);
+    const byPart = new Map(read.body.routes.map((r) => [r.part_id, r]));
+    assert.equal(read.body.routes.length, 2, 'one route per part, never its history');
+    assert.equal(byPart.get(partId).version, 2);
+    assert.equal(byPart.get(partId).status, 'active');
+    assert.deepEqual(byPart.get(partId).steps.map((s) => s.stage_code), ['die', 'cutting', 'delivery']);
+    assert.deepEqual(byPart.get(partId).steps.map((s) => s.seq), [1, 2, 3]);
+    assert.equal(byPart.get(other.id).status, 'draft');
+    assert.deepEqual(byPart.get(other.id).steps.map((s) => s.stage_code), ['shearing', 'packing']);
+  } finally {
+    await closeServer(ctx.server);
+  }
+});
+
 test('a change mints a new version and retires the old one, never editing it', async () => {
   const ctx = await boot('paper-route-version-', 'route-version@paper.local');
   try {
