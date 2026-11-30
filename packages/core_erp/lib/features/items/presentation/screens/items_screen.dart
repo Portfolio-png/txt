@@ -512,8 +512,9 @@ class _ItemsToolbar extends StatelessWidget {
         } catch (_) {}
       },
       options: const [
-        SoftSegmentOption<String>(value: 'items', label: 'Items'),
+        // Groups first, then items, then sets (owner, 2026-11-30).
         SoftSegmentOption<String>(value: 'groups', label: 'Item Groups'),
+        SoftSegmentOption<String>(value: 'items', label: 'Items'),
         SoftSegmentOption<String>(value: 'sets', label: 'Item Sets'),
       ],
     );
@@ -971,10 +972,9 @@ class _ItemsTableState extends State<_ItemsTable> {
       controller: _scrollController,
       minWidth: 1120,
       columns: const [
-        SoftTableColumn('Item', flex: 2),
-        SoftTableColumn('Unit', flex: 2),
-        SoftTableColumn('Group', flex: 2),
-        SoftTableColumn('Tree Summary', flex: 3),
+        // Part No, Alloy, Part Name, Group in one name (owner, 2026-11-30);
+        // no Unit, Group or Tree columns.
+        SoftTableColumn('Item', flex: 6),
         SoftTableColumn('Status', flex: 1),
         SoftTableColumn('Actions', flex: 2),
       ],
@@ -1661,25 +1661,14 @@ class _ItemRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final groupsProvider = context.watch<GroupsProvider>();
-    final unitsProvider = context.watch<UnitsProvider>();
     final itemsProvider = context.watch<ItemsProvider>();
     final groupName = groupsProvider.findById(item.groupId)?.name ?? 'Unknown';
     final isScrap =
         groupName.toLowerCase().trim() == 'scrap' ||
         item.name.toLowerCase().contains('scrap') ||
         item.displayName.toLowerCase().contains('scrap');
-    final unitLabel =
-        unitsProvider.units
-            .where((unit) => unit.id == item.unitId)
-            .firstOrNull
-            ?.displayLabel ??
-        'Unknown';
-    final propertySummary = item.topLevelProperties.isEmpty
-        ? 'No properties'
-        : item.topLevelProperties.map((node) => node.name).join(', ');
-    final leafSummary = item.leafVariationNodes.isEmpty
-        ? 'No orderable leaves'
-        : '${item.leafVariationNodes.length} orderable leaf${item.leafVariationNodes.length == 1 ? '' : 's'}';
+    // "1 MS patti dolly": Part No, Alloy, Part Name, Group.
+    final listName = partListName(item, groupName: groupName);
 
     return SoftMasterRow(
       isHighlighted: isHighlighted,
@@ -1695,7 +1684,7 @@ class _ItemRow extends StatelessWidget {
       onDoubleTap: onDoubleTap,
       children: [
         Expanded(
-          flex: 2,
+          flex: 6,
           child: Padding(
             padding: EdgeInsets.only(left: isVariant ? 24.0 : 0.0),
             child: Column(
@@ -1716,7 +1705,7 @@ class _ItemRow extends StatelessWidget {
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
-                          item.displayName,
+                          listName,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             color: SoftErpTheme.entityVariant,
@@ -1765,7 +1754,7 @@ class _ItemRow extends StatelessWidget {
                       const SizedBox(width: 8),
                       Flexible(
                         child: Text(
-                          item.displayName,
+                          listName,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             color: SoftErpTheme.entityItem,
@@ -1819,58 +1808,6 @@ class _ItemRow extends StatelessWidget {
                 ],
               ],
             ),
-          ),
-        ),
-        Expanded(flex: 2, child: SoftInlineText(unitLabel)),
-        Expanded(
-          flex: 2,
-          child: isScrap
-              ? Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 2.5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFEF3C7),
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: const Color(0xFFFDE68A)),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            Icons.recycling_rounded,
-                            size: 12,
-                            color: Color(0xFFD97706),
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            groupName.isEmpty ? 'Scrap' : groupName,
-                            style: const TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
-                              color: Color(0xFFB45309),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                )
-              : SoftInlineText(groupName),
-        ),
-        Expanded(
-          flex: 3,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SoftInlineText(propertySummary),
-              const SizedBox(height: 4),
-              SoftInlineText(leafSummary, color: SoftErpTheme.textSecondary),
-            ],
           ),
         ),
         Expanded(

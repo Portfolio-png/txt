@@ -1,3 +1,5 @@
+import 'package:core_erp/core/widgets/force_capacity_field.dart'
+    show formatCapacityFromKgf;
 import 'package:barcode_widget/barcode_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:core_erp/core/widgets/app_toast.dart';
@@ -26,11 +28,21 @@ class MachinesScreen extends StatefulWidget {
 
   /// Returns the machine that was saved, so a caller that opened this to fill
   /// a gap can carry on with it rather than guessing.
+  /// On the Add Machine button: where the machine folder opens from.
+  static final GlobalKey addMachineButtonKey = GlobalKey(
+    debugLabel: 'add-machine-button',
+  );
+
   static Future<Machine?> openMachineEditor(
     BuildContext context, {
     Machine? machine,
   }) {
-    return showMachineFormDialog(context, machine: machine);
+    // The folder comes out of the Add Machine button, and goes back to it.
+    final box = addMachineButtonKey.currentContext?.findRenderObject();
+    final origin = box is RenderBox && box.hasSize
+        ? box.localToGlobal(Offset.zero) & box.size
+        : null;
+    return showMachineFormDialog(context, machine: machine, origin: origin);
   }
 
   @override
@@ -91,6 +103,7 @@ class _MachinesScreenState extends State<MachinesScreen> {
           title: 'Machines',
           subtitle: 'Manage machine masters, properties, and groupings.',
           action: AppButton(
+            key: MachinesScreen.addMachineButtonKey,
             label: 'Add Machine',
             icon: Icons.add,
             onPressed: () => MachinesScreen.openMachineEditor(context),
@@ -243,7 +256,7 @@ class _MachinesGrid extends StatelessWidget {
           ),
           itemCount: machines.length,
           itemBuilder: (context, index) =>
-              _MachineCard(machine: machines[index]),
+              _MachineCard(machine: machines[index], scale: scale),
         );
       },
     );
@@ -251,8 +264,12 @@ class _MachinesGrid extends StatelessWidget {
 }
 
 class _MachineCard extends StatefulWidget {
-  const _MachineCard({required this.machine});
+  const _MachineCard({required this.machine, this.scale = 1.0});
   final Machine machine;
+
+  /// The card's size on the slider (0.5–2): the bigger, the more of the
+  /// machine's values it shows (owner, 2026-11-30).
+  final double scale;
 
   @override
   State<_MachineCard> createState() => _MachineCardState();
@@ -375,6 +392,15 @@ class _MachineCardState extends State<_MachineCard> {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
+                              // Its values, as many as the card's size holds.
+                              if (_MachineFacts.tierFor(widget.scale) > 0) ...[
+                                const SizedBox(height: 8),
+                                _MachineFacts(
+                                  machine: machine,
+                                  groupName: groupName,
+                                  tier: _MachineFacts.tierFor(widget.scale),
+                                ),
+                              ],
                               const SizedBox(height: 8),
                               if (machine.capabilities.isNotEmpty) ...[
                                 Row(
@@ -403,11 +429,20 @@ class _MachineCardState extends State<_MachineCard> {
                               ],
                               Row(
                                 children: [
-                                  SoftStatusPill(
-                                    label: machine.status.name.toUpperCase(),
-                                    background: statusColor.$1,
-                                    textColor: statusColor.$2,
-                                    borderColor: statusColor.$3,
+                                  // Shrinks on the smallest cards rather than
+                                  // spilling past the edge (it did at 0.5×).
+                                  Flexible(
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      alignment: Alignment.centerLeft,
+                                      child: SoftStatusPill(
+                                        label: machine.status.name
+                                            .toUpperCase(),
+                                        background: statusColor.$1,
+                                        textColor: statusColor.$2,
+                                        borderColor: statusColor.$3,
+                                      ),
+                                    ),
                                   ),
                                   const Spacer(),
                                   _MachineQueueBattery(
@@ -576,14 +611,19 @@ class _MachineBarcodeChip extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            SizedBox(
-              height: 24,
-              width: 88,
-              child: BarcodeWidget(
-                barcode: Barcode.code128(),
-                data: _code,
-                drawText: false,
-                color: SoftErpTheme.textPrimary,
+            // Narrower than 88 on the smallest cards, rather than past
+            // their edge.
+            Flexible(
+              flex: 3,
+              child: SizedBox(
+                height: 24,
+                width: 88,
+                child: BarcodeWidget(
+                  barcode: Barcode.code128(),
+                  data: _code,
+                  drawText: false,
+                  color: SoftErpTheme.textPrimary,
+                ),
               ),
             ),
             const SizedBox(width: 6),
@@ -1198,7 +1238,6 @@ class _MachineRow extends StatelessWidget {
   }
 }
 
-
 /// A copy to open in the editor as a new machine: every field carried, with
 /// the identity cleared. Built by hand before, it dropped the machine sheet
 /// (make, year, feeder, hours, strokes, capacity, die feed) and capabilities.
@@ -1217,13 +1256,15 @@ Machine duplicateOfMachine(Machine machine) {
 
 /// Deletes [machine] after asking, and says so if it did not go. It was one
 /// click, permanent, and off every part — with any refusal shown nowhere.
-Future<void> confirmAndDeleteMachine(BuildContext context, Machine machine) async {
+Future<void> confirmAndDeleteMachine(
+  BuildContext context,
+  Machine machine,
+) async {
   final label = machine.assetId.trim().isEmpty ? machine.name : machine.assetId;
   final ok = await showConfirmDialog(
     context,
     title: 'Delete $label?',
-    message:
-        'It comes off every part that uses it. This cannot be undone.',
+    message: 'It comes off every part that uses it. This cannot be undone.',
   );
   if (!ok || !context.mounted) return;
   final provider = context.read<MachinesProvider>();
@@ -1235,4 +1276,172 @@ Future<void> confirmAndDeleteMachine(BuildContext context, Machine machine) asyn
     error ?? 'Deleted $label.',
     kind: error == null ? AppToastKind.success : AppToastKind.error,
   );
+}
+
+/// A machine's values on its card, label over value, in the dialog's three
+/// groups. How many depends on the card's size: the biggest shows them all
+/// (owner, 2026-11-30) — Machine: made by, manufacturing date (group and
+/// name are the card's own lines); Properties: capacity, code, RPM, stroke /
+/// min, running hrs; Motor: horse power, made by, pulley size. A value not
+/// given shows "—", so what is missing is seen.
+class _MachineFacts extends StatelessWidget {
+  const _MachineFacts({
+    required this.machine,
+    required this.groupName,
+    required this.tier,
+  });
+
+  final Machine machine;
+  final String groupName;
+
+  /// 1: made by and capacity; 2: Machine and Properties; 3: all three.
+  final int tier;
+
+  /// The tier for a card [scale] on the 0.5–2 slider: none below 1×.
+  static int tierFor(double scale) {
+    if (scale >= 1.6) return 3;
+    if (scale >= 1.2) return 2;
+    if (scale >= 1.0) return 1;
+    return 0;
+  }
+
+  String _date() {
+    final day = DateTime.tryParse(machine.manufacturedOn ?? '');
+    if (day != null) {
+      return '${day.day.toString().padLeft(2, '0')}/'
+          '${day.month.toString().padLeft(2, '0')}/${day.year}';
+    }
+    return machine.manufacturedYear?.toString() ?? '';
+  }
+
+  String _capacity() {
+    if (machine.capacityKind == 'free_hand') return 'Free hand';
+    final kgf = machine.capacityKgf;
+    if (kgf == null || kgf <= 0) return '';
+    return '${formatCapacityFromKgf(kgf, 'Ton')} Ton';
+  }
+
+  Widget _pair(String label, String value) {
+    final shown = value.trim();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: SoftErpTheme.textSecondary,
+          ),
+        ),
+        Text(
+          shown.isEmpty ? '—' : shown,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+            color: shown.isEmpty
+                ? SoftErpTheme.textMuted
+                : SoftErpTheme.textPrimary,
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Pairs [perRow] to a row.
+  Widget _rows(List<Widget> pairs, int perRow) {
+    final rows = <Widget>[];
+    for (var i = 0; i < pairs.length; i += perRow) {
+      rows.add(
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (var j = 0; j < perRow; j += 1) ...[
+              if (j > 0) const SizedBox(width: 10),
+              Expanded(
+                child: i + j < pairs.length
+                    ? pairs[i + j]
+                    : const SizedBox.shrink(),
+              ),
+            ],
+          ],
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final (i, row) in rows.indexed) ...[
+          if (i > 0) const SizedBox(height: 4),
+          row,
+        ],
+      ],
+    );
+  }
+
+  Widget _section(String title, List<Widget> pairs, int perRow) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Text(
+        title.toUpperCase(),
+        style: const TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 0.4,
+          color: SoftErpTheme.accent,
+        ),
+      ),
+      const SizedBox(height: 2),
+      _rows(pairs, perRow),
+    ],
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final madeBy = _pair('Made by', machine.machineMake);
+    final capacity = _pair('Capacity', _capacity());
+    if (tier == 1) {
+      return KeyedSubtree(
+        key: const ValueKey<String>('machine-card-facts-1'),
+        child: _rows([madeBy, capacity], 2),
+      );
+    }
+    // Three to a row: two to a row Properties alone ran three rows, past
+    // the foot of a 1.2× card.
+    const perRow = 3;
+    final machinePairs = [madeBy, _pair('Manufactured', _date())];
+    final propertyPairs = [
+      capacity,
+      _pair('Code', machine.assetId),
+      _pair('RPM', machine.machineRpm),
+      _pair('Stroke / Min', '${machine.strokesPerMinute ?? ''}'),
+      _pair('Running Hrs', '${machine.runningHours ?? ''}'),
+    ];
+    final motorPairs = [
+      _pair('Horse Power', machine.motorHp),
+      _pair('Made by', machine.motorMake),
+      _pair('Pulley Size', machine.pulleySize),
+    ];
+    return Column(
+      key: ValueKey<String>('machine-card-facts-$tier'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _section('Machine', machinePairs, perRow),
+        const SizedBox(height: 6),
+        _section('Properties', propertyPairs, perRow),
+        if (tier >= 3) ...[
+          const SizedBox(height: 6),
+          _section('Motor', motorPairs, perRow),
+        ],
+      ],
+    );
+  }
 }

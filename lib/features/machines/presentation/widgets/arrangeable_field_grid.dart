@@ -36,7 +36,16 @@ class ArrangeableFieldGrid extends StatefulWidget {
     super.key,
     required this.storeKey,
     required this.fields,
+    this.perRow = 2,
+    this.showHandles = true,
   });
+
+  /// Off: the fields alone, no handles (owner, 2026-11-30 — shown only when
+  /// the host's "rearrange" is on). The order kept is drawn either way.
+  final bool showHandles;
+
+  /// Fields to a row; a [ArrangeableField.wide] one takes a row of its own.
+  final int perRow;
 
   /// Names this card's order in storage — 'machine_dialog.identity'.
   final String storeKey;
@@ -146,6 +155,12 @@ class _ArrangeableFieldGridState extends State<ArrangeableFieldGrid> {
   }
 
   Widget _cell(ArrangeableField field) {
+    if (!widget.showHandles) {
+      return KeyedSubtree(
+        key: ValueKey<String>('arrange_${widget.storeKey}_${field.id}'),
+        child: field.child,
+      );
+    }
     return DragTarget<_Moving>(
       key: ValueKey<String>('arrange_${widget.storeKey}_${field.id}'),
       onWillAcceptWithDetails: (d) =>
@@ -226,40 +241,38 @@ class _ArrangeableFieldGridState extends State<ArrangeableFieldGrid> {
       for (final id in _currentOrder)
         if (byId[id] != null) byId[id]!,
     ];
-    // Two to a row, as the card was; a wide field takes its own.
+    // [perRow] to a row; a wide field takes its own. A short last row keeps
+    // its cells the width of the others.
     final rows = <Widget>[];
-    for (var i = 0; i < ordered.length; i += 1) {
-      final field = ordered[i];
+    var run = <ArrangeableField>[];
+    void flush() {
+      if (run.isEmpty) return;
+      rows.add(
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (var i = 0; i < widget.perRow; i += 1) ...[
+              if (i > 0) const SizedBox(width: 12),
+              Expanded(
+                child: i < run.length ? _cell(run[i]) : const SizedBox.shrink(),
+              ),
+            ],
+          ],
+        ),
+      );
+      run = [];
+    }
+
+    for (final field in ordered) {
       if (field.wide) {
+        flush();
         rows.add(_cell(field));
         continue;
       }
-      final next = i + 1 < ordered.length ? ordered[i + 1] : null;
-      if (next != null && !next.wide) {
-        rows.add(
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(child: _cell(field)),
-              const SizedBox(width: 12),
-              Expanded(child: _cell(next)),
-            ],
-          ),
-        );
-        i += 1;
-      } else {
-        rows.add(
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(child: _cell(field)),
-              const SizedBox(width: 12),
-              const Expanded(child: SizedBox.shrink()),
-            ],
-          ),
-        );
-      }
+      run.add(field);
+      if (run.length == widget.perRow) flush();
     }
+    flush();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

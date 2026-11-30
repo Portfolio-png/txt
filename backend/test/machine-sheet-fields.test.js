@@ -388,3 +388,45 @@ test('capabilities are stored, and a save that leaves them out keeps them', asyn
     await closeServer(ctx.server);
   }
 });
+
+test('a machine keeps its weight and motor as typed; absent keeps, empty clears', async () => {
+  // The Create Machine dialog's Motor card (owner, 2026-11-30).
+  const ctx = await boot('paper-machine-motor-', 'machine-motor@paper.local');
+  try {
+    const save = (body) =>
+      fetch(`${ctx.baseUrl}/api/machines`, {
+        method: 'POST',
+        headers: ctx.headers,
+        body: JSON.stringify(body),
+      }).then(async (r) => ({ status: r.status, body: await r.json() }));
+    const made = await save({
+      name: 'Press 1',
+      assetId: 'MOTOR-1',
+      status: 'active',
+      machineWeight: ' 1500 ',
+      motorHp: '7.5',
+      motorMake: 'Crompton',
+      motorPhase: '3 phase',
+      motorRpm: '1440',
+      pulleySize: '12 in',
+    });
+    assert.equal(made.status, 200, JSON.stringify(made.body));
+    const m = made.body.machine;
+    assert.equal(m.machineWeight, '1500');
+    assert.equal(m.motorHp, '7.5');
+    assert.equal(m.motorMake, 'Crompton');
+    assert.equal(m.motorPhase, '3 phase');
+    assert.equal(m.motorRpm, '1440');
+    assert.equal(m.pulleySize, '12 in');
+
+    // Absent: kept. Empty: cleared.
+    const again = await save({ id: m.id, name: 'Press 1', assetId: 'MOTOR-1', status: 'active', motorRpm: '' });
+    assert.equal(again.body.machine.motorHp, '7.5', 'absent keeps');
+    assert.equal(again.body.machine.motorRpm, '', 'empty clears');
+
+    const tooLong = await save({ id: m.id, name: 'Press 1', assetId: 'MOTOR-1', status: 'active', motorMake: 'x'.repeat(61) });
+    assert.equal(tooLong.status, 400);
+  } finally {
+    await closeServer(ctx.server);
+  }
+});

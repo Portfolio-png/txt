@@ -285,9 +285,10 @@ class _GroupsToolbar extends StatelessWidget {
           // The same three tabs the items screen shows. Sets used to vanish on
           // the way here, which made the strip look like it had lost a tab.
           ? const [
-              SoftSegmentOption<String>(value: 'items', label: 'Items'),
+              // Groups first, then items, then sets (owner, 2026-11-30).
               SoftSegmentOption<String>(value: 'groups', label: 'Item Groups'),
-              SoftSegmentOption<String>(value: 'sets', label: 'Sets'),
+              SoftSegmentOption<String>(value: 'items', label: 'Items'),
+              SoftSegmentOption<String>(value: 'sets', label: 'Item Sets'),
             ]
           : const [
               SoftSegmentOption<String>(

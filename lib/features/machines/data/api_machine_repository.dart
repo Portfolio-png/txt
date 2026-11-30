@@ -418,6 +418,13 @@ class ApiMachineRepository implements MachineRepository {
       capacityKind: json['capacityKind'] as String? ?? '',
       capacityKgf: json['capacityKgf'] as int?,
       dieFeedType: json['dieFeedType'] as String? ?? '',
+      machineWeight: json['machineWeight'] as String? ?? '',
+      machineRpm: json['machineRpm'] as String? ?? '',
+      motorHp: json['motorHp'] as String? ?? '',
+      motorMake: json['motorMake'] as String? ?? '',
+      motorPhase: json['motorPhase'] as String? ?? '',
+      motorRpm: json['motorRpm'] as String? ?? '',
+      pulleySize: json['pulleySize'] as String? ?? '',
       reportNotes: json['reportNotes'] as String? ?? '',
       customProperties: ConfigService.instance.disableMachineCustomFields
           ? const []
@@ -464,6 +471,13 @@ class ApiMachineRepository implements MachineRepository {
       'capacityKind': m.capacityKind,
       'capacityKgf': m.capacityKgf,
       'dieFeedType': m.dieFeedType,
+      'machineWeight': m.machineWeight,
+      'machineRpm': m.machineRpm,
+      'motorHp': m.motorHp,
+      'motorMake': m.motorMake,
+      'motorPhase': m.motorPhase,
+      'motorRpm': m.motorRpm,
+      'pulleySize': m.pulleySize,
       'reportNotes': m.reportNotes,
       'customProperties': ConfigService.instance.disableMachineCustomFields
           ? const []

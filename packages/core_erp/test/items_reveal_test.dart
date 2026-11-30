@@ -280,8 +280,9 @@ void main() {
     expect(items.pendingRevealItemId, isNull);
 
     // Group and base item unfolded, so the variant's row is on screen...
-    expect(find.text('Socket Earthing'), findsWidgets);
-    expect(find.text('Socket Earthing 6 Amp'), findsWidgets);
+    // A row's name carries its group after it now ("… patti dolly").
+    expect(find.textContaining('Socket Earthing'), findsWidgets);
+    expect(find.textContaining('Socket Earthing 6 Amp'), findsWidgets);
     // ...and it is the one row lit up.
     final lit = highlightedRows(tester).toList();
     expect(lit.length, 1, reason: 'exactly the revealed row is highlighted');
@@ -305,7 +306,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(items.searchQuery, '', reason: 'the search was hiding the item');
-    expect(find.text('Plug Top'), findsWidgets);
+    expect(find.textContaining('Plug Top'), findsWidgets);
     expect(highlightedRows(tester).length, 1);
     expect(find.byType(ItemDetailPanel), findsOneWidget);
   });

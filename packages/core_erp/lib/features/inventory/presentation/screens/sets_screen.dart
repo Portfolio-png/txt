@@ -339,8 +339,9 @@ class _SetsToolbar extends StatelessWidget {
         } catch (_) {}
       },
       options: const [
-        SoftSegmentOption<String>(value: 'items', label: 'Items'),
+        // Groups first, then items, then sets (owner, 2026-11-30).
         SoftSegmentOption<String>(value: 'groups', label: 'Item Groups'),
+        SoftSegmentOption<String>(value: 'items', label: 'Items'),
         SoftSegmentOption<String>(value: 'sets', label: 'Item Sets'),
       ],
     );

@@ -49,6 +49,27 @@ async function createSchema({ run, all, get }) {
   await ensureColumnExists('machines', 'labor_count', 'REAL');
   await ensureColumnExists('machines', 'power_kw', 'REAL');
   await ensureColumnExists('machines', 'report_notes', "TEXT NOT NULL DEFAULT ''");
+
+  // The Create Machine dialog's weight and motor (owner, 2026-11-30): each a
+  // dropdown of what was typed before, kept as typed — "1500", "7.5", "3
+  // phase" — the way a gauge is, not parsed into a quantity.
+  for (const column of MACHINE_TEXT_FIELDS.map(([, col]) => col)) {
+    await ensureColumnExists('machines', column, "TEXT NOT NULL DEFAULT ''");
+  }
 }
 
-module.exports = { createSchema };
+/// [wire name, column]: the machine's free-text sheet fields added with the
+/// dialog's Motor card.
+const MACHINE_TEXT_FIELDS = [
+  ['machineWeight', 'machine_weight'],
+  // The machine's own RPM, under Properties — not the motor's (owner,
+  // 2026-11-30).
+  ['machineRpm', 'machine_rpm'],
+  ['motorHp', 'motor_hp'],
+  ['motorMake', 'motor_make'],
+  ['motorPhase', 'motor_phase'],
+  ['motorRpm', 'motor_rpm'],
+  ['pulleySize', 'pulley_size'],
+];
+
+module.exports = { createSchema, MACHINE_TEXT_FIELDS };

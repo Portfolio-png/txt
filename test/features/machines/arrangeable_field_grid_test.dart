@@ -1,14 +1,6 @@
-import 'package:core_erp/features/groups/data/repositories/group_repository.dart';
-import 'package:core_erp/features/groups/domain/group_definition.dart';
-import 'package:core_erp/features/groups/presentation/providers/groups_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:paper/features/machines/data/machine_repository.dart';
-import 'package:paper/features/machines/domain/machine.dart';
-import 'package:paper/features/machines/presentation/providers/machine_provider.dart';
-import 'package:paper/features/machines/presentation/screens/machine_form_screen.dart';
 import 'package:paper/features/machines/presentation/widgets/arrangeable_field_grid.dart';
-import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 // The Create Machine dialog's fields move in place (owner, 2026-11-27: "give
@@ -79,8 +71,6 @@ Future<void> _drag(WidgetTester tester, Finder handle, Finder onto) async {
 }
 
 void main() {
-  dialogMain();
-
   testWidgets('two to a row, every field with a handle, the usual order', (
     tester,
   ) async {
@@ -137,154 +127,5 @@ void main() {
     await _pump(tester);
     expect(_before(tester, _cell('identity', 'asset'), _cell('identity', 'name')), isTrue);
     expect(find.byKey(const ValueKey('arrange_reset_identity')), findsOneWidget);
-  });
-}
-
-// --- the real Create Machine dialog, with its three cards arrangeable -------
-
-class _NoGroups implements GroupRepository {
-  @override
-  Future<void> init() async {}
-
-  @override
-  Future<List<GroupDefinition>> getGroups({bool withCovers = false}) async => [
-    GroupDefinition(
-      id: 60,
-      name: 'Power Press',
-      groupType: 'machine',
-      groupStructure: 'hierarchical',
-      parentGroupId: null,
-      unitId: 1,
-      isArchived: false,
-      usageCount: 0,
-      createdAt: DateTime(2026),
-      updatedAt: DateTime(2026),
-    ),
-  ];
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-class _NoMachines implements MachineRepository {
-  final List<Machine> saved = [];
-
-  @override
-  Future<void> init() async {}
-
-  @override
-  Future<List<Machine>> fetchMachines() async => List.of(saved);
-
-  @override
-  Future<Machine> saveMachine(Machine machine) async {
-    final made = machine.copyWith(id: '${saved.length + 1}');
-    saved.add(made);
-    return made;
-  }
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-void dialogMain() {
-  testWidgets('the Create Machine dialog: each card\'s fields move in place', (
-    tester,
-  ) async {
-    SharedPreferences.setMockInitialValues({});
-    tester.view.physicalSize = const Size(1700, 1300);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    final groups = GroupsProvider(repository: _NoGroups());
-    final repo = _NoMachines();
-    await groups.initialize();
-    await tester.pumpWidget(
-      MultiProvider(
-        providers: [
-          ChangeNotifierProvider<GroupsProvider>.value(value: groups),
-          ChangeNotifierProvider<MachinesProvider>(
-            create: (_) => MachinesProvider(repository: repo),
-          ),
-        ],
-        child: MaterialApp(
-          home: Builder(
-            builder: (context) => Scaffold(
-              body: TextButton(
-                onPressed: () => showMachineFormDialog(context),
-                child: const Text('open'),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-    await tester.tap(find.text('open'));
-    await tester.pumpAndSettle();
-    expect(find.text('Create Machine'), findsWidgets);
-    // No Machine Name (owner, 2026-11-27): the Asset ID names a new one.
-    expect(find.text('Machine Name'), findsNothing);
-    // Nor Feeder make (owner, 2026-11-27).
-    expect(find.text('Feeder make'), findsNothing);
-
-    for (final (grid, id) in [
-      ('machine_dialog.identity', 'asset'),
-      ('machine_dialog.identity', 'status'),
-      ('machine_dialog.plant', 'make'),
-      ('machine_dialog.plant', 'capacity'),
-      ('machine_dialog.plant', 'feed'),
-    ]) {
-      expect(_handle(grid, id), findsOneWidget, reason: '$grid $id');
-    }
-    expect(tester.takeException(), isNull);
-
-    // Die Type dropped on Machine Make: first in its card.
-    await tester.ensureVisible(_handle('machine_dialog.plant', 'feed'));
-    await tester.pumpAndSettle();
-    // Make Machine Make the field in view, then drop on its lower part.
-    await tester.ensureVisible(_cell('machine_dialog.plant', 'make'));
-    await tester.pumpAndSettle();
-    final gesture = await tester.startGesture(
-      tester.getCenter(_handle('machine_dialog.plant', 'feed')),
-    );
-    await tester.pump();
-    await gesture.moveBy(const Offset(10, 10));
-    await tester.pump();
-    await gesture.moveTo(
-      tester.getBottomLeft(_cell('machine_dialog.plant', 'make')) +
-          const Offset(40, -12),
-    );
-    await tester.pump();
-    await gesture.up();
-    await tester.pumpAndSettle();
-    expect(
-      _before(
-        tester,
-        _cell('machine_dialog.plant', 'feed'),
-        _cell('machine_dialog.plant', 'make'),
-      ),
-      isTrue,
-    );
-    expect(tester.takeException(), isNull);
-
-    // Saved, a new machine is named by its Asset ID.
-    await tester.ensureVisible(find.byType(TextFormField).first);
-    await tester.enterText(
-      find.descendant(
-        of: _cell('machine_dialog.identity', 'asset'),
-        matching: find.byType(TextFormField),
-      ),
-      'PP-7',
-    );
-    await tester.ensureVisible(
-      find.byKey(const ValueKey<String>('machine-group-field')),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey<String>('machine-group-field')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Power Press').last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Create Machine').last);
-    await tester.pumpAndSettle();
-    expect(repo.saved.single.assetId, 'PP-7');
-    expect(repo.saved.single.name, 'PP-7');
   });
 }

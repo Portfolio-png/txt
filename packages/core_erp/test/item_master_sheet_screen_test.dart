@@ -1306,6 +1306,47 @@ void main() {
       },
     );
 
+    testWidgets(
+      'beside the sheet too: the form picked puts the cursor in Width, and '
+      'Enter twice goes on to Length',
+      (tester) async {
+        final patti = _item(id: 500, name: 'Patti', groupId: 11);
+        final repo = _FakeItemRepository([patti]);
+        await _pumpScreen(
+          tester,
+          initialItems: [patti],
+          repository: repo,
+          size: const Size(1700, 3200),
+        );
+        await tester.tap(find.byKey(const ValueKey('master-data-edit')));
+        await tester.pump();
+        await tester.tap(find.byKey(const ValueKey('raw-form-sheet')));
+        await tester.pump();
+        await tester.pump();
+        bool inField(String key) {
+          final context = FocusManager.instance.primaryFocus?.context;
+          if (context == null) return false;
+          var hit = false;
+          context.visitAncestorElements((e) {
+            if (e.widget.key == ValueKey<String>(key)) hit = true;
+            return !hit;
+          });
+          return hit;
+        }
+
+        expect(inField('sheet-width'), isTrue);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pump();
+        expect(inField('sheet-width'), isTrue, reason: 'the first Enter keeps');
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pump();
+        await tester.pump();
+        expect(inField('sheet-length'), isTrue, reason: 'the second goes on');
+        expect(tester.takeException(), isNull);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+    );
+
     testWidgets('an edited raw sheet says it is unsaved, until its own Save', (
       tester,
     ) async {

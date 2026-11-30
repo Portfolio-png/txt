@@ -1243,6 +1243,168 @@ void main() {
   // Owner, 2026-11-25: with the die's Liner Size filling Width, the Sheet the
   // panel opened on "takes the saving and review shows sheet as the form even
   // if user wants other forms". No form is the form until one is picked.
+  // Owner, 2026-11-30: from picking the form to Save Raw Sheet on the
+  // keyboard — in each field Enter keeps it, a second Enter goes on.
+  group('Enter through the raw sheet', () {
+    /// The key of the field holding the cursor, among [keys].
+    String? focused(List<String> keys) {
+      final context = FocusManager.instance.primaryFocus?.context;
+      if (context == null) return null;
+      String? hit;
+      void check(Element e) {
+        final k = e.widget.key;
+        if (hit == null && k is ValueKey<String> && keys.contains(k.value)) {
+          hit = k.value;
+        }
+      }
+      check(context as Element);
+      context.visitAncestorElements((e) {
+        check(e);
+        return hit == null;
+      });
+      return hit;
+    }
+
+    Future<void> enter(WidgetTester tester) async {
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      await tester.pump();
+    }
+
+    const planning = ['sheet-width', 'sheet-length', 'raw-thickness', 'sheet-trim'];
+    const material = [
+      'material-input-kg',
+      'material-input-sheets',
+      'material-output-kg',
+      'material-output-pieces',
+      'material-scrap-kg',
+      'material-rejection-pct',
+      'material-weight-loss-kg',
+    ];
+
+    testWidgets('form picked → Width; Enter keeps, Enter again goes on, to '
+        'Material data, to Review, and Enter there saves', (tester) async {
+      PenPaperBaseline? saved;
+      await mount(tester, onSave: (b) => saved = b);
+      await tester.tap(find.byKey(const ValueKey<String>('raw-form-sheet')));
+      await tester.pump();
+      await tester.pump();
+      expect(focused(planning), 'sheet-width', reason: 'the cursor goes down to Width');
+
+      await tester.enterText(
+        find.descendant(
+          of: find.byKey(const ValueKey('sheet-width')),
+          matching: find.byType(TextField),
+        ),
+        '40',
+      );
+      await enter(tester);
+      expect(focused(planning), 'sheet-width', reason: 'the first Enter keeps it');
+      await enter(tester);
+      expect(focused(planning), 'sheet-length', reason: 'the second goes on');
+      await enter(tester);
+      await enter(tester);
+      expect(focused(planning), 'raw-thickness');
+      await enter(tester);
+      await enter(tester);
+      expect(focused(planning), 'sheet-trim');
+      await enter(tester);
+      await enter(tester);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Material data'), findsWidgets);
+      expect(focused(material), 'material-input-kg', reason: 'on to Material data');
+
+      // Input weight, qty, output weight, output qty, scrap — rejection and
+      // weight loss are not ticked, so not stopped at.
+      for (final next in [
+        'material-input-sheets',
+        'material-output-kg',
+        'material-output-pieces',
+        'material-scrap-kg',
+      ]) {
+        await enter(tester);
+        await enter(tester);
+        expect(focused(material), next);
+      }
+      await enter(tester);
+      await enter(tester);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('AS IT WILL BE RECORDED'), findsOneWidget, reason: 'Review');
+      expect(saved, isNull);
+      await enter(tester);
+      expect(saved, isNotNull, reason: 'Enter on Review is Save Raw Sheet');
+      expect(saved!.sheetWidthInches * 25.4, closeTo(40 * 25.4, 1e-6));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('typing between the two Enters starts the pair again', (
+      tester,
+    ) async {
+      await mount(tester);
+      await tester.tap(find.byKey(const ValueKey<String>('raw-form-sheet')));
+      await tester.pump();
+      await tester.pump();
+      await enter(tester);
+      await tester.sendKeyEvent(LogicalKeyboardKey.digit5);
+      await tester.pump();
+      await enter(tester);
+      expect(focused(planning), 'sheet-width', reason: 'kept, not moved on');
+      await enter(tester);
+      expect(focused(planning), 'sheet-length');
+    });
+
+    testWidgets('a coil: Width, Thickness (Length undefined), Feeder make — '
+        'Enter opens its list, a pick and Enter go on — then Pitch', (tester) async {
+      AppFlowHooks.machineSheetSuggestions = (context) async =>
+          const MachineSheetSuggestions(feederMakes: ['Kaiser']);
+      addTearDown(() => AppFlowHooks.machineSheetSuggestions = null);
+      PenPaperBaseline? saved;
+      await mount(tester, onSave: (b) => saved = b);
+      await tester.tap(find.byKey(const ValueKey<String>('raw-form-coil')));
+      await tester.pumpAndSettle();
+      const coil = ['coil-width', 'coil-length-value', 'raw-thickness', 'coil-feeder', 'coil-pitch'];
+      expect(focused(coil), 'coil-width');
+      await enter(tester);
+      await enter(tester);
+      expect(focused(coil), 'raw-thickness', reason: 'an undefined length is passed over');
+      await enter(tester);
+      await enter(tester);
+      expect(focused(coil), 'coil-feeder');
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter); // opens its list
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter); // picks Kaiser
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter); // and goes on
+      await tester.pumpAndSettle();
+      expect(focused(coil), 'coil-pitch');
+
+      await tester.enterText(
+        find.descendant(
+          of: find.byKey(const ValueKey('coil-pitch')),
+          matching: find.byType(TextField),
+        ),
+        '3',
+      );
+      await enter(tester);
+      await enter(tester);
+      await tester.pumpAndSettle();
+      expect(find.text('Material data'), findsWidgets);
+      await tester.tap(find.text('Save Raw Sheet'));
+      await tester.pump();
+      expect(saved!.formOf(RawForm.coil).feederMake, 'Kaiser');
+      expect(saved!.formOf(RawForm.coil).pitchNm, 3 * 1000000);
+      // The list's search takes the cursor on a desktop, as in the app.
+    }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+    test('scrap is recorded by default; rejection and weight loss are not', () {
+      const row = PenPaperStageReconciliation(stageId: 's', stageName: 'S');
+      expect(row.recordScrap, isTrue);
+      expect(row.recordRejection, isFalse);
+      expect(row.recordWeightLoss, isFalse);
+    });
+  });
+
   group('no form is the form until one is picked', () {
     Future<List<PenPaperBaseline>> fresh(WidgetTester tester, {PenPaperBaseline baseline = const PenPaperBaseline()}) async {
       tester.view.physicalSize = const Size(1400, 900);

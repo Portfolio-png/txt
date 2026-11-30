@@ -138,7 +138,12 @@ class ErpFormScaffold extends StatelessWidget {
     this.bodyPadding = const EdgeInsets.fromLTRB(24, 22, 24, 22),
     this.bodyScrollable = true,
     this.borderRadius = 18,
+    this.showHeader = true,
   });
+
+  /// Off when the host draws the title and close itself (the machine
+  /// folder's tab).
+  final bool showHeader;
 
   final String title;
   final String? subtitle;
@@ -166,71 +171,75 @@ class ErpFormScaffold extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.fromLTRB(24, 20, 18, 16),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFBFBFB),
-                border: const Border(
-                  bottom: BorderSide(color: SoftErpTheme.border),
+            if (showHeader)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.fromLTRB(24, 20, 18, 16),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFBFBFB),
+                  border: const Border(
+                    bottom: BorderSide(color: SoftErpTheme.border),
+                  ),
+                  borderRadius: BorderRadius.vertical(
+                    top: Radius.circular(borderRadius),
+                  ),
                 ),
-                borderRadius: BorderRadius.vertical(
-                  top: Radius.circular(borderRadius),
-                ),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (leading != null) ...[leading!, const SizedBox(width: 14)],
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (eyebrow != null) ...[
-                          eyebrow!,
-                          const SizedBox(height: 10),
-                        ],
-                        Text(
-                          title,
-                          style: Theme.of(context).textTheme.headlineSmall
-                              ?.copyWith(
-                                fontWeight: FontWeight.w800,
-                                color: SoftErpTheme.textPrimary,
-                              ),
-                        ),
-                        if (subtitle != null) ...[
-                          const SizedBox(height: 6),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (leading != null) ...[
+                      leading!,
+                      const SizedBox(width: 14),
+                    ],
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (eyebrow != null) ...[
+                            eyebrow!,
+                            const SizedBox(height: 10),
+                          ],
                           Text(
-                            subtitle!,
-                            style: Theme.of(context).textTheme.bodyMedium
+                            title,
+                            style: Theme.of(context).textTheme.headlineSmall
                                 ?.copyWith(
-                                  color: SoftErpTheme.textSecondary,
-                                  height: 1.45,
+                                  fontWeight: FontWeight.w800,
+                                  color: SoftErpTheme.textPrimary,
                                 ),
                           ),
+                          if (subtitle != null) ...[
+                            const SizedBox(height: 6),
+                            Text(
+                              subtitle!,
+                              style: Theme.of(context).textTheme.bodyMedium
+                                  ?.copyWith(
+                                    color: SoftErpTheme.textSecondary,
+                                    height: 1.45,
+                                  ),
+                            ),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
-                  ),
-                  if (headerActions != null) ...[
-                    const SizedBox(width: 12),
-                    headerActions!,
+                    if (headerActions != null) ...[
+                      const SizedBox(width: 12),
+                      headerActions!,
+                    ],
+                    const SizedBox(width: 8),
+                    IconButton(
+                      tooltip: 'Close',
+                      onPressed:
+                          onClose ?? () => Navigator.of(context).maybePop(),
+                      style: IconButton.styleFrom(
+                        backgroundColor: const Color(0xFFF8FAFC),
+                        foregroundColor: const Color(0xFF334155),
+                        side: const BorderSide(color: Color(0xFFD9E2F2)),
+                      ),
+                      icon: const Icon(Icons.close_rounded),
+                    ),
                   ],
-                  const SizedBox(width: 8),
-                  IconButton(
-                    tooltip: 'Close',
-                    onPressed:
-                        onClose ?? () => Navigator.of(context).maybePop(),
-                    style: IconButton.styleFrom(
-                      backgroundColor: const Color(0xFFF8FAFC),
-                      foregroundColor: const Color(0xFF334155),
-                      side: const BorderSide(color: Color(0xFFD9E2F2)),
-                    ),
-                    icon: const Icon(Icons.close_rounded),
-                  ),
-                ],
+                ),
               ),
-            ),
             if (errorBanner != null)
               Padding(
                 padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),

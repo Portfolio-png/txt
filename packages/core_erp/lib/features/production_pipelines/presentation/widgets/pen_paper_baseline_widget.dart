@@ -859,6 +859,7 @@ class _PenPaperBaselineWidgetState extends State<PenPaperBaselineWidget> {
           unit: '%',
           enabled: _wholeRecordRejection,
           controller: _wholeRejectionPctCtrl,
+          fieldKey: const ValueKey<String>('material-rejection-pct'),
           readOnly: widget.readOnly,
           // Quoted as a share of input weight, so the kg it resolves to is
           // shown beside it rather than left to be worked out.
@@ -877,6 +878,7 @@ class _PenPaperBaselineWidgetState extends State<PenPaperBaselineWidget> {
           unit: 'kg',
           enabled: _wholeRecordWeightLoss,
           controller: _wholeLossCtrl,
+          fieldKey: const ValueKey<String>('material-weight-loss-kg'),
           readOnly: widget.readOnly,
           onToggle: () {
             setState(() => _wholeRecordWeightLoss = !_wholeRecordWeightLoss);

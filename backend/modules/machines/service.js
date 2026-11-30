@@ -1,5 +1,6 @@
 'use strict';
 
+const { MACHINE_TEXT_FIELDS } = require('./schema');
 const {
   buildMachineNo,
   nextMachineNo,
@@ -41,6 +42,8 @@ function createMachineService({ get, all, run, parseJson, desk }) {
       capacityKind: r.capacity_kind || '',
       capacityKgf: r.capacity_kgf == null ? null : Number(r.capacity_kgf),
       dieFeedType: r.die_feed_type || '',
+      // Weight and motor, as typed (schema.js MACHINE_TEXT_FIELDS).
+      ...Object.fromEntries(MACHINE_TEXT_FIELDS.map(([wire, col]) => [wire, r[col] || ''])),
       makeModel: r.make_model,
       serialNumber: r.serial_number,
       location: r.location,
@@ -292,6 +295,22 @@ function createMachineService({ get, all, run, parseJson, desk }) {
           : 'UPDATE machines SET manufactured_on = NULL WHERE id = ?',
         day ? [day, Number(day.slice(0, 4)), Number(resultId)] : [Number(resultId)],
       );
+    }
+
+    // Weight and motor: absent keeps, null or '' clears, text sets.
+    for (const [wire, column] of MACHINE_TEXT_FIELDS) {
+      const value = (body || {})[wire];
+      if (value === undefined) continue;
+      const text = value == null ? '' : String(value).trim().replace(/\s+/g, ' ');
+      if (text.length > 60) {
+        return {
+          refusal: {
+            status: 400,
+            body: { success: false, machine: null, error: 'Keep each machine field under 60 characters.' },
+          },
+        };
+      }
+      await run(`UPDATE machines SET ${column} = ? WHERE id = ?`, [text, Number(resultId)]);
     }
 
     const row = await get('SELECT * FROM machines WHERE id = ?', [resultId]);

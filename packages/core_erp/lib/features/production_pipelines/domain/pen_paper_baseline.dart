@@ -164,9 +164,13 @@ class PenPaperStageReconciliation {
   const PenPaperStageReconciliation({
     required this.stageId,
     required this.stageName,
+    // Scrap is recorded by default; rejection and weight loss are ticked on
+    // when there are any (owner, 2026-11-30: "keep scrap ticked by default,
+    // remove rejection and weight loss as ticked" — fewer boxes to Enter
+    // through).
     this.recordScrap = true,
-    this.recordRejection = true,
-    this.recordWeightLoss = true,
+    this.recordRejection = false,
+    this.recordWeightLoss = false,
     this.inputKg = 100.0,
     this.outputKg = 90.0,
     this.scrapKg = 5.0,

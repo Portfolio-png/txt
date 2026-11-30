@@ -1,10 +1,16 @@
+import '../widgets/machine_folder_route.dart';
+import 'package:flutter/services.dart';
+import 'dart:async';
+import 'package:core_erp/core/widgets/pick_or_type_field.dart';
+import 'package:core_erp/core/widgets/enter_chain_scope.dart';
+import 'package:core_erp/core/widgets/mini_photo.dart';
+import 'package:core_erp/core/services/entity_photos.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
+import 'package:core_erp/core/utils/dropdown_intents.dart';
+import 'package:core_erp/features/items/presentation/widgets/part_photo_gallery.dart';
+import 'package:core_erp/features/machines/domain/machine_no.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:core_erp/core/services/config_service.dart';
-import 'package:crypto/crypto.dart';
-import 'package:file_selector/file_selector.dart';
-import 'package:http/http.dart' as http;
-import 'package:mime/mime.dart';
 
 import 'package:core_erp/core/widgets/app_button.dart';
 import 'package:core_erp/core/widgets/app_toast.dart';
@@ -12,7 +18,6 @@ import 'package:core_erp/core/widgets/force_capacity_field.dart';
 import 'package:core_erp/core/widgets/erp_form_dialog.dart';
 import 'package:core_erp/core/widgets/searchable_select.dart';
 import 'package:core_erp/sheet/sheet_engine.dart';
-import 'package:core_erp/core/navigation/app_navigation.dart';
 import 'package:core_erp/features/groups/presentation/screens/groups_screen.dart';
 import '../../domain/machine.dart';
 import '../../domain/machine_capability.dart';
@@ -20,7 +25,6 @@ import '../providers/machine_provider.dart';
 import '../widgets/arrangeable_field_grid.dart';
 import 'package:core_erp/features/groups/presentation/providers/groups_provider.dart';
 import 'package:core_erp/features/units/presentation/providers/units_provider.dart';
-import 'package:core_erp/features/inventory/presentation/providers/inventory_provider.dart';
 
 class _MutableCapability {
   _MutableCapability({
@@ -69,14 +73,25 @@ class _MutableProperty {
   List<String> options;
 }
 
+/// Opens the machine form as paper in a folder that grows out of [origin]
+/// (the Add Machine button) and shrinks back onto it. On a narrow screen it
+/// is the usual bottom sheet.
 Future<Machine?> showMachineFormDialog(
   BuildContext context, {
   Machine? machine,
+  Rect? origin,
 }) {
-  return showErpFormDialog<Machine?>(
+  if (MediaQuery.sizeOf(context).width < 900) {
+    return showErpFormDialog<Machine?>(
+      context,
+      maxWidth: 1380,
+      maxHeight: 900,
+      child: MachineEditorSheet(machine: machine),
+    );
+  }
+  return showMachineFolder<Machine?>(
     context,
-    maxWidth: 1380,
-    maxHeight: 900,
+    origin: origin,
     child: MachineEditorSheet(machine: machine),
   );
 }
@@ -122,13 +137,118 @@ class _MachineEditorSheetState extends State<MachineEditorSheet> {
   late final TextEditingController _strokesPerMinuteController;
   late final TextEditingController _capacityController;
   late final TextEditingController _dieFeedTypeController;
+
+  // Weight and motor (owner, 2026-11-30), kept as typed.
+  late final TextEditingController _weightController;
+  late final TextEditingController _machineRpmController;
+  late final TextEditingController _motorHpController;
+  late final TextEditingController _motorMakeController;
+  late final TextEditingController _motorPhaseController;
+  late final TextEditingController _motorRpmController;
+  late final TextEditingController _pulleyController;
+
+  /// Manufacturing date, picked on a calendar: 'YYYY-MM-DD'.
+  String? _builtOn;
+
+  /// The machine code was picked or typed, so a group change leaves it.
+  bool _codePinned = false;
+
+  /// Saved here already (Save & add photos): later saves update it.
+  Machine? _saved;
+
+  /// The Enter route has passed the last field: Enter now creates.
+  bool _enterSaves = false;
+
+  /// The fields' handles are out, for rearranging (the button before ×).
+  bool _arranging = false;
+
+  /// The folder's tab, when the form is in a folder.
+  MachineFolderTab? _folderTab;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_folderTab != null) return;
+    _folderTab = MachineFolderTab.maybeOf(context);
+    final tab = _folderTab;
+    if (tab == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) tab.show(_tabContent);
+    });
+  }
+
+  void _toggleArranging() {
+    setState(() => _arranging = !_arranging);
+    _folderTab?.refresh();
+  }
+
+  /// The handles' button: the drag icon, a yellow ✓ while they are out.
+  Widget _arrangeButton({bool onFolder = false}) {
+    return IconButton(
+      key: const ValueKey<String>('machine-arrange-toggle'),
+      tooltip: _arranging ? 'Done rearranging' : 'Rearrange fields',
+      onPressed: _toggleArranging,
+      visualDensity: onFolder ? VisualDensity.compact : null,
+      style: IconButton.styleFrom(
+        backgroundColor: _arranging
+            ? (onFolder ? _ink : _yellow)
+            : (onFolder ? Colors.transparent : const Color(0xFFF8FAFC)),
+        foregroundColor: _arranging && onFolder
+            ? _yellow
+            : (onFolder || _arranging ? _ink : const Color(0xFF334155)),
+        side: onFolder
+            ? BorderSide.none
+            : BorderSide(color: _arranging ? _yellow : const Color(0xFFD9E2F2)),
+      ),
+      icon: Icon(
+        _arranging ? Icons.check_rounded : Icons.drag_indicator_rounded,
+        size: onFolder ? 20 : null,
+      ),
+    );
+  }
+
+  /// The folder's tab: the title, then the handles' button and ×.
+  Widget _tabContent(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 18, right: 22),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              _isNew ? 'Machine' : 'Edit Machine',
+              key: const ValueKey<String>('machine-folder-title'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.3,
+                color: _ink,
+              ),
+            ),
+          ),
+          _arrangeButton(onFolder: true),
+          IconButton(
+            tooltip: 'Close',
+            visualDensity: VisualDensity.compact,
+            onPressed:
+                widget.onCancel ?? () => Navigator.of(this.context).maybePop(),
+            icon: const Icon(Icons.close_rounded, size: 20, color: _ink),
+          ),
+        ],
+      ),
+    );
+  }
+
+  final GlobalKey<EnterChainScopeState> _chainKey =
+      GlobalKey<EnterChainScopeState>();
+
   String _capacityUnit = 'Ton';
   CapacityKind _capacityKind = CapacityKind.unknown;
   String? _capacityError;
 
   int? _groupId;
   MachineStatus _status = MachineStatus.active;
-  bool _isUploading = false;
 
   // Custom properties as a list of mutable objects for editing
   final List<_MutableProperty> _customProperties = [];
@@ -183,6 +303,20 @@ class _MachineEditorSheetState extends State<MachineEditorSheet> {
     _reportNotesController = TextEditingController(
       text: widget.machine?.reportNotes ?? '',
     );
+    final m = widget.machine;
+    _weightController = TextEditingController(text: m?.machineWeight ?? '');
+    _machineRpmController = TextEditingController(text: m?.machineRpm ?? '');
+    _motorHpController = TextEditingController(text: m?.motorHp ?? '');
+    _motorMakeController = TextEditingController(text: m?.motorMake ?? '');
+    _motorPhaseController = TextEditingController(text: m?.motorPhase ?? '');
+    _motorRpmController = TextEditingController(text: m?.motorRpm ?? '');
+    _pulleyController = TextEditingController(text: m?.pulleySize ?? '');
+    _builtOn = m?.manufacturedOn;
+    _codePinned = (m?.assetId ?? '').trim().isNotEmpty;
+    // Opened: the cursor in the first field, Group, for the Enter route.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _chainKey.currentState?.focusFirst();
+    });
 
     _groupId = widget.machine?.groupId;
 
@@ -279,6 +413,13 @@ class _MachineEditorSheetState extends State<MachineEditorSheet> {
     _strokesPerMinuteController.dispose();
     _capacityController.dispose();
     _dieFeedTypeController.dispose();
+    _weightController.dispose();
+    _machineRpmController.dispose();
+    _motorHpController.dispose();
+    _motorMakeController.dispose();
+    _motorPhaseController.dispose();
+    _motorRpmController.dispose();
+    _pulleyController.dispose();
     super.dispose();
   }
 
@@ -333,181 +474,84 @@ class _MachineEditorSheetState extends State<MachineEditorSheet> {
   /// True while a save is in flight, so a second click does not post twice.
   bool _isSaving = false;
 
-  /// A photo needs the machine's real id; a new or duplicated one has none.
-  bool get _canUploadPhotos => (widget.machine?.id ?? '').trim().isNotEmpty;
+  /// The machine being edited: the one opened, or the one this dialog has
+  /// just made (Save & add photos).
+  Machine? get _current => _saved ?? widget.machine;
 
-  void _addCustomProperty() {
-    setState(() {
-      _customProperties.add(_MutableProperty());
-    });
+  bool get _isNew => (_current?.id ?? '').trim().isEmpty;
+
+  /// What machines already carry in [read], newest first, each once — every
+  /// field is a dropdown of the answers given before (owner, 2026-11-30).
+  List<String> _used(String Function(Machine m) read) {
+    final machines = [...context.read<MachinesProvider>().machines]
+      ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+    final seen = <String>{};
+    return [
+      for (final m in machines)
+        if (read(m).trim() case final v
+            when v.isNotEmpty && seen.add(v.toLowerCase()))
+          v,
+    ];
   }
 
-  void _removeCustomProperty(int index) {
-    setState(() {
-      _customProperties.removeAt(index);
-    });
-  }
-
-  void _updateCustomPropertyKey(int index, String key) {
-    _customProperties[index].key = key;
-  }
-
-  void _updateCustomPropertyValue(int index, String value) {
-    setState(() {
-      _customProperties[index].value = value;
-    });
-  }
-
-  void _updateCustomPropertyType(int index, CustomPropertyType type) {
-    setState(() {
-      _customProperties[index].type = type;
-      if (type != CustomPropertyType.numeric) {
-        _customProperties[index].unitId = null;
-      }
-      if (type != CustomPropertyType.dropdown) {
-        _customProperties[index].options = [];
-      }
-    });
-  }
-
-  void _updateCustomPropertyUnit(int index, int? unitId) {
-    setState(() {
-      _customProperties[index].unitId = unitId;
-    });
-  }
-
-  void _updateCustomPropertyOptions(int index, String optionsStr) {
-    setState(() {
-      _customProperties[index].options = optionsStr
-          .split(',')
-          .map((e) => e.trim())
-          .where((e) => e.isNotEmpty)
-          .toList();
-      if (_customProperties[index].value.isNotEmpty &&
-          !_customProperties[index].options.contains(
-            _customProperties[index].value,
-          )) {
-        _customProperties[index].value = '';
-      }
-    });
-  }
-
-  void _addCapability() {
-    setState(() {
-      _capabilities.add(_MutableCapability());
-    });
-  }
-
-  void _removeCapability(int index) {
-    setState(() {
-      _capabilities.removeAt(index);
-    });
-  }
-
-  String _contentTypeFromExtension(String fileName) {
-    final ext = fileName.split('.').last.toLowerCase();
-    switch (ext) {
-      case 'png':
-        return 'image/png';
-      case 'jpg':
-      case 'jpeg':
-        return 'image/jpeg';
-      case 'webp':
-        return 'image/webp';
-      default:
-        return 'application/octet-stream';
-    }
-  }
-
-  Future<void> _pickAndUploadImage() async {
-    // If we're creating a new machine, we don't have an ID yet.
-    // So we can only upload photos for existing machines right now,
-    // or we'd have to pre-generate an ID.
-    // Let's use the ID if we have it, else generate one that will be used for creation.
-    final machineId =
-        widget.machine?.id ?? DateTime.now().millisecondsSinceEpoch.toString();
-
-    final file = await openFile(
-      acceptedTypeGroups: const [
-        XTypeGroup(
-          label: 'Images',
-          mimeTypes: ['image/png', 'image/jpeg', 'image/webp'],
-          extensions: ['png', 'jpg', 'jpeg', 'webp'],
-        ),
-      ],
+  /// The next free machine code for the group picked: "PP-3".
+  String _suggestedCode() {
+    final groups = context.read<GroupsProvider>();
+    final group = _groupId == null ? null : groups.findById(_groupId);
+    if (group == null) return '';
+    final machines = context.read<MachinesProvider>().machines;
+    final base = buildMachineNo(
+      typeName: group.name,
+      nextNumber: machines.where((m) => m.groupId == _groupId).length + 1,
     );
-    if (file == null || !mounted) {
-      return;
-    }
-
-    setState(() => _isUploading = true);
-    final provider = context.read<MachinesProvider>();
-    try {
-      final bytes = await file.readAsBytes();
-      final digest = sha256.convert(bytes).toString();
-      final contentType =
-          file.mimeType ??
-          lookupMimeType(file.name, headerBytes: bytes.take(24).toList()) ??
-          _contentTypeFromExtension(file.name);
-
-      final intent = await provider.createAssetUploadIntent(
-        MachineAssetUploadIntentInput(
-          machineId: machineId,
-          fileName: file.name,
-          contentType: contentType,
-          sizeBytes: bytes.length,
-          sha256: digest,
-          isPrimary: true,
-        ),
-      );
-      if (intent == null) {
-        throw Exception(provider.errorMessage ?? 'Failed to prepare upload.');
-      }
-      if (intent.alreadyUploaded && intent.photoUrl != null) {
-        _photoUrlController.text = intent.photoUrl!;
-        showAppSnack(const SnackBar(content: Text('Image already uploaded.')));
-        return;
-      }
-      final upload = intent.upload;
-      if (upload == null) {
-        throw Exception('Upload target was not returned.');
-      }
-      if (upload.uploadUrl.host != 'mock.local') {
-        final response = await http.put(
-          upload.uploadUrl,
-          headers: upload.headers,
-          body: bytes,
-        );
-        if (response.statusCode < 200 || response.statusCode >= 300) {
-          throw Exception(
-            'Image upload failed with status ${response.statusCode}.',
-          );
-        }
-      }
-      final finalUrl = await provider.completeAssetUpload(
-        CompleteMachineAssetUploadInput(
-          uploadSessionId: upload.uploadSessionId,
-          objectKey: upload.objectKey,
-          machineId: machineId,
-        ),
-      );
-      if (finalUrl == null) {
-        throw Exception(provider.errorMessage ?? 'Failed to finish upload.');
-      }
-      _photoUrlController.text = finalUrl;
-      showAppSnack(const SnackBar(content: Text('Machine photo uploaded.')));
-    } catch (error) {
-      showAppSnack(SnackBar(content: Text('Image upload failed: $error')));
-    } finally {
-      if (mounted) {
-        setState(() => _isUploading = false);
-      }
-    }
+    if (base.isEmpty) return '';
+    return nextFreeMachineNo(base, [
+      for (final m in machines)
+        if (m.id != _current?.id) m.assetId,
+    ]);
   }
+
+  /// One dropdown field: what was used before, or a new value typed.
+  Widget _pick(
+    String id,
+    String label,
+    TextEditingController controller,
+    List<String> options, {
+    VoidCallback? onChanged,
+  }) {
+    return PickOrTypeField(
+      fieldKey: ValueKey<String>('machine-$id-field'),
+      controller: controller,
+      label: label,
+      options: options,
+      decoration: const InputDecoration(isDense: true),
+      onChanged: () {
+        onChanged?.call();
+        setState(() {});
+      },
+    );
+  }
+
+  /// Every field in Enter order: the three cards' cells, as drawn.
+  static const List<String> _cards = [
+    'machine_dialog.identity',
+    'machine_dialog.properties',
+    'machine_dialog.motor',
+  ];
+
+  List<String> _chainKeys() => [
+    for (final (card, ids) in [
+      (_cards[0], ['group', 'name', 'make', 'dom', 'weight']),
+      (_cards[1], ['capacity', 'code', 'status', 'rpm', 'strokes', 'hours']),
+      (_cards[2], ['hp', 'motorMake', 'phase', 'rpm', 'pulley']),
+    ])
+      for (final id in ids) 'arrange_${card}_$id',
+  ];
 
   @override
   Widget build(BuildContext context) {
-    final title = widget.machine == null ? 'Create Machine' : 'Edit Machine';
+    // Just "Machine" (owner, 2026-11-30); a saved one says it is an edit.
+    final title = _isNew ? 'Machine' : 'Edit Machine';
     final isLoading = context.watch<MachinesProvider>().isLoading;
     final groups = context
         .watch<GroupsProvider>()
@@ -515,592 +559,337 @@ class _MachineEditorSheetState extends State<MachineEditorSheet> {
         .where((g) => !g.isArchived)
         .toList(growable: false);
 
+    final identity = _MachineSection(
+      title: 'Machine',
+      caption: 'Who it is, who built it, when',
+      icon: Icons.precision_manufacturing_rounded,
+      child: ArrangeableFieldGrid(
+        storeKey: _cards[0],
+        perRow: 3,
+        showHandles: _arranging,
+        fields: [
+          ArrangeableField(
+            id: 'group',
+            label: 'Group',
+            child: SearchableSelectField<int>(
+              tapTargetKey: const ValueKey<String>('machine-group-field'),
+              value: _groupId,
+              decoration: const InputDecoration(
+                labelText: 'Group',
+                isDense: true,
+              ),
+              dialogTitle: 'Machine Group',
+              searchHintText: 'Search machine groups',
+              options: [
+                for (final g in groups)
+                  SearchableSelectOption<int>(value: g.id, label: g.name),
+              ],
+              onChanged: (val) => setState(() {
+                _groupId = val;
+                // The code follows the group until it is picked or typed.
+                if (!_codePinned) _assetIdController.text = _suggestedCode();
+              }),
+              validator: (val) => val == null ? 'Required' : null,
+              onCreateOption: (query) async {
+                final created = await GroupsScreen.openEditor(
+                  context,
+                  groupType: 'machine',
+                  initialName: query,
+                );
+                if (!context.mounted || created == null) return null;
+                await context.read<GroupsProvider>().refresh();
+                return SearchableSelectOption<int>(
+                  value: created.id,
+                  label: created.name,
+                );
+              },
+              createOptionLabelBuilder: (query) => 'Create group "$query"',
+            ),
+          ),
+          ArrangeableField(
+            id: 'name',
+            label: 'Name',
+            child: _pick('name', 'Name', _nameController, _used((m) => m.name)),
+          ),
+          ArrangeableField(
+            id: 'make',
+            label: 'Machine Made By',
+            child: _pick(
+              'make',
+              'Machine Made By',
+              _machineMakeController,
+              _used((m) => m.machineMake),
+            ),
+          ),
+          ArrangeableField(
+            id: 'dom',
+            label: 'Manufacturing Date',
+            child: _DateField(
+              fieldKey: const ValueKey<String>('machine-dom-field'),
+              label: 'Manufacturing Date',
+              value: _builtOn,
+              fallbackYear: widget.machine?.manufacturedYear,
+              onPicked: (day) => setState(() {
+                _builtOn = day;
+                _manufacturedYearController.text = day == null
+                    ? ''
+                    : day.substring(0, 4);
+              }),
+            ),
+          ),
+          ArrangeableField(
+            id: 'weight',
+            label: 'Machine Weight',
+            child: _pick(
+              'weight',
+              'Machine Weight (kg)',
+              _weightController,
+              _used((m) => m.machineWeight),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    final properties = _MachineSection(
+      title: 'Properties',
+      caption: 'What it can press, and how fast',
+      icon: Icons.tune_rounded,
+      child: ArrangeableFieldGrid(
+        storeKey: _cards[1],
+        perRow: 3,
+        showHandles: _arranging,
+        fields: [
+          ArrangeableField(
+            id: 'capacity',
+            label: 'Capacity',
+            child: ForceCapacityField(
+              fieldKey: const ValueKey<String>('machine-capacity-field'),
+              controller: _capacityController,
+              unitSymbol: _capacityUnit,
+              kind: _capacityKind,
+              errorText: _capacityError,
+              compactFreeHand: true,
+              suggestions: [
+                for (final m in context.read<MachinesProvider>().machines)
+                  if ((m.capacityKgf ?? 0) > 0)
+                    formatCapacityFromKgf(m.capacityKgf, _capacityUnit),
+              ].toSet().toList(),
+              onUnitChanged: (symbol) => setState(() {
+                _capacityUnit = symbol;
+                _capacityError = null;
+              }),
+              onKindChanged: (kind) => setState(() {
+                _capacityKind = kind;
+                _capacityError = null;
+              }),
+              onChanged: () {
+                final parsed = parseCapacityToKgf(
+                  _capacityController.text,
+                  _capacityUnit,
+                );
+                if (parsed.error != _capacityError) {
+                  setState(() => _capacityError = parsed.error);
+                }
+              },
+            ),
+          ),
+          ArrangeableField(
+            id: 'code',
+            label: 'Machine Code',
+            child: _pick(
+              'code',
+              'Machine Code',
+              _assetIdController,
+              [if (_suggestedCode() case final next when next.isNotEmpty) next],
+              onChanged: () => _codePinned = true,
+            ),
+          ),
+          ArrangeableField(
+            id: 'status',
+            label: 'Status',
+            child: SearchableSelectField<MachineStatus>(
+              tapTargetKey: const ValueKey<String>('machine-status-field'),
+              value: _status,
+              decoration: const InputDecoration(
+                labelText: 'Status',
+                isDense: true,
+              ),
+              dialogTitle: 'Status',
+              options: [
+                for (final s in MachineStatus.values)
+                  SearchableSelectOption(value: s, label: s.name.toUpperCase()),
+              ],
+              onChanged: (val) {
+                if (val != null) setState(() => _status = val);
+              },
+            ),
+          ),
+          // The machine's own RPM (owner, 2026-11-30) — the motor's is in
+          // the Motor card.
+          ArrangeableField(
+            id: 'rpm',
+            label: 'RPM',
+            child: _pick(
+              'machine-rpm',
+              'RPM',
+              _machineRpmController,
+              _used((m) => m.machineRpm),
+            ),
+          ),
+          ArrangeableField(
+            id: 'strokes',
+            label: 'Stroke / Min',
+            child: _pick(
+              'strokes',
+              'Stroke / Min',
+              _strokesPerMinuteController,
+              _used((m) => '${m.strokesPerMinute ?? ''}'),
+            ),
+          ),
+          ArrangeableField(
+            id: 'hours',
+            label: 'Running Hrs',
+            child: _pick(
+              'hours',
+              'Running Hrs',
+              _runningHoursController,
+              _used((m) => '${m.runningHours ?? ''}'),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    final motor = _MachineSection(
+      title: 'Motor',
+      caption: 'What drives it',
+      icon: Icons.electric_bolt_rounded,
+      child: ArrangeableFieldGrid(
+        storeKey: _cards[2],
+        perRow: 3,
+        showHandles: _arranging,
+        fields: [
+          ArrangeableField(
+            id: 'hp',
+            label: 'Horse Power',
+            child: _pick(
+              'hp',
+              'Horse Power (HP)',
+              _motorHpController,
+              _used((m) => m.motorHp),
+            ),
+          ),
+          ArrangeableField(
+            id: 'motorMake',
+            label: 'Motor Made By',
+            child: _pick(
+              'motor-make',
+              'Motor Made By',
+              _motorMakeController,
+              _used((m) => m.motorMake),
+            ),
+          ),
+          ArrangeableField(
+            id: 'phase',
+            label: 'Phase',
+            child: _pick('phase', 'Phase', _motorPhaseController, [
+              ..._used((m) => m.motorPhase),
+              for (final p in const ['Single phase', '3 phase'])
+                if (!_used(
+                  (m) => m.motorPhase,
+                ).any((u) => u.toLowerCase() == p.toLowerCase()))
+                  p,
+            ]),
+          ),
+          ArrangeableField(
+            id: 'rpm',
+            label: 'RPM',
+            child: _pick(
+              'rpm',
+              'RPM',
+              _motorRpmController,
+              _used((m) => m.motorRpm),
+            ),
+          ),
+          ArrangeableField(
+            id: 'pulley',
+            label: 'Pulley Size',
+            child: _pick(
+              'pulley',
+              'Pulley Size',
+              _pulleyController,
+              _used((m) => m.pulleySize),
+            ),
+          ),
+        ],
+      ),
+    );
+
     return Form(
       key: _formKey,
       child: ErpFormScaffold(
         onClose: widget.onCancel,
+        // In a folder the title, the handles' button and × are in its tab.
+        showHeader: _folderTab == null,
+        headerActions: _arrangeButton(),
         title: title,
-        // Embedded in the creation wizard, the title is enough.
-        subtitle: widget.onSaved != null
-            ? null
-            : 'Define machine identity, properties, and current operational status.',
-        body: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              flex: 5,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  ErpDialogSectionCard(
-                    title: 'Identity & Details',
-                    subtitle:
-                        'Core information for identifying the machine on the floor.',
-                    child: ArrangeableFieldGrid(
-                      storeKey: 'machine_dialog.identity',
-                      fields: [
-                        // No Machine Name (owner, 2026-11-27: "remove machine
-                        // name field"): a machine is known by its Asset ID,
-                        // which names a new one — as on the item sheet.
-                        ArrangeableField(
-                          id: 'asset',
-                          label: 'Asset ID / Eq. Code',
-                          child: _MachineTextField(
-                            controller: _assetIdController,
-                            label: 'Asset ID / Eq. Code',
-                            helper: 'Unique factory identifier',
-                          ),
-                        ),
-                        ArrangeableField(
-                          id: 'group',
-                          label: 'Machine Group',
-                          child: SearchableSelectField<int>(
-                            tapTargetKey: const ValueKey<String>(
-                              'machine-group-field',
-                            ),
-                            value: _groupId,
-                            decoration: InputDecoration(
-                              labelText: 'Machine Group',
-                              helperText: 'Categorization from Group Master',
-                              suffixIcon: TextButton(
-                                onPressed: () {
-                                  Navigator.of(context).pop();
-                                  try {
-                                    context.read<AppNavigation>().select(
-                                      'configurator_machine_groups',
-                                    );
-                                  } catch (_) {}
-                                },
-                                child: const Text('Manage'),
-                              ),
-                            ),
-                            dialogTitle: 'Machine Group',
-                            searchHintText: 'Search machine groups',
-                            options: groups
-                                .map(
-                                  (g) => SearchableSelectOption<int>(
-                                    value: g.id,
-                                    label: g.name,
-                                    highlightColor: const Color(0xFFE4C17C),
-                                  ),
-                                )
-                                .toList(),
-                            onChanged: (val) => setState(() => _groupId = val),
-                            validator: (val) => val == null ? 'Required' : null,
-                            onCreateOption: (query) async {
-                              final created = await GroupsScreen.openEditor(
-                                context,
-                                groupType: 'machine',
-                                initialName: query,
-                              );
-                              if (!context.mounted || created == null) {
-                                return null;
-                              }
-                              await context.read<GroupsProvider>().refresh();
-                              return SearchableSelectOption<int>(
-                                value: created.id,
-                                label: created.name,
-                              );
-                            },
-                            createOptionLabelBuilder: (query) =>
-                                'Create group "$query"',
-                          ),
-                        ),
-                        ArrangeableField(
-                          id: 'status',
-                          label: 'Status',
-                          child: SearchableSelectField<MachineStatus>(
-                            tapTargetKey: const ValueKey<String>(
-                              'machine-status-field',
-                            ),
-                            value: _status,
-                            decoration: const InputDecoration(
-                              labelText: 'Status',
-                              helperText: 'Current operational state',
-                            ),
-                            dialogTitle: 'Status',
-                            options: MachineStatus.values.map((s) {
-                              return SearchableSelectOption(
-                                value: s,
-                                label: s.name.toUpperCase(),
-                              );
-                            }).toList(),
-                            onChanged: (val) {
-                              if (val != null) {
-                                setState(() => _status = val);
-                              }
-                            },
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  ErpDialogSectionCard(
-                    title: 'Machine in Plant',
-                    subtitle:
-                        'The sheet the floor keeps: who built it, what feeds '
-                        'it, and what it can press.',
-                    child: _machineSheetFields(),
-                  ),
-                  const SizedBox(height: 16),
-                  ErpDialogSectionCard(
-                    title: 'Report Defaults',
-                    subtitle:
-                        'Non-financial assumptions used to print order reports.',
-                    child: ArrangeableFieldGrid(
-                      storeKey: 'machine_dialog.report',
-                      fields: [
-                        ArrangeableField(
-                          id: 'output',
-                          label: 'Output / Hour',
-                          child: _MachineTextField(
-                            controller: _reportOutputPerHourController,
-                            label: 'Output / Hour',
-                            helper: 'Typical production speed',
-                            required: false,
-                            keyboardType: TextInputType.number,
-                          ),
-                        ),
-                        ArrangeableField(
-                          id: 'setup',
-                          label: 'Setup Minutes',
-                          child: _MachineTextField(
-                            controller: _setupMinutesController,
-                            label: 'Setup Minutes',
-                            helper: 'Default setup time',
-                            required: false,
-                            keyboardType: TextInputType.number,
-                          ),
-                        ),
-                        ArrangeableField(
-                          id: 'labor',
-                          label: 'Labor Count',
-                          child: _MachineTextField(
-                            controller: _laborCountController,
-                            label: 'Labor Count',
-                            helper: 'Operators normally required',
-                            required: false,
-                            keyboardType: TextInputType.number,
-                          ),
-                        ),
-                        ArrangeableField(
-                          id: 'power',
-                          label: 'Power kW',
-                          child: _MachineTextField(
-                            controller: _powerKwController,
-                            label: 'Power kW',
-                            helper: 'Connected load or estimate',
-                            required: false,
-                            keyboardType: TextInputType.number,
-                          ),
-                        ),
-                        ArrangeableField(
-                          id: 'notes',
-                          label: 'Report Notes',
-                          wide: true,
-                          child: _MachineTextField(
-                            controller: _reportNotesController,
-                            label: 'Report Notes',
-                            helper: 'Setup notes printed with formulas',
-                            required: false,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (!ConfigService.instance.disableMachineCustomFields) ...[
-                    const SizedBox(height: 16),
-                    ErpDialogSectionCard(
-                      title: 'Custom Fields',
-                      subtitle:
-                          'Define any text field name and its corresponding value.',
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (_customProperties.isEmpty)
-                            Padding(
-                              padding: const EdgeInsets.symmetric(
-                                vertical: 8.0,
-                              ),
-                              child: Text(
-                                'No custom fields added yet.',
-                                style: TextStyle(
-                                  color: Colors.grey[600],
-                                  fontSize: 13,
-                                ),
-                              ),
-                            )
-                          else
-                            ..._customProperties.asMap().entries.map((entry) {
-                              final index = entry.key;
-                              final prop = entry.value;
-                              return Padding(
-                                padding: const EdgeInsets.only(bottom: 12.0),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        Expanded(
-                                          flex: 4,
-                                          child: TextFormField(
-                                            initialValue: prop.key,
-                                            decoration: InputDecoration(
-                                              labelText: 'Field Name',
-                                              hintText:
-                                                  'e.g. Tonnage, Location, etc.',
-                                              filled: true,
-                                              fillColor: const Color(
-                                                0xFFF9FAFB,
-                                              ),
-                                              border: OutlineInputBorder(
-                                                borderRadius:
-                                                    BorderRadius.circular(8),
-                                                borderSide: const BorderSide(
-                                                  color: Color(0xFFD7DBE7),
-                                                ),
-                                              ),
-                                              enabledBorder: OutlineInputBorder(
-                                                borderRadius:
-                                                    BorderRadius.circular(8),
-                                                borderSide: const BorderSide(
-                                                  color: Color(0xFFD7DBE7),
-                                                ),
-                                              ),
-                                            ),
-                                            onChanged: (val) =>
-                                                _updateCustomPropertyKey(
-                                                  index,
-                                                  val,
-                                                ),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 12),
-                                        Expanded(
-                                          flex: 3,
-                                          child:
-                                              SearchableSelectField<
-                                                CustomPropertyType
-                                              >(
-                                                tapTargetKey: ValueKey<String>(
-                                                  'machine-custom-property-type-$index',
-                                                ),
-                                                value: prop.type,
-                                                decoration:
-                                                    const InputDecoration(
-                                                      labelText: 'Field Type',
-                                                      filled: true,
-                                                      fillColor: Color(
-                                                        0xFFF9FAFB,
-                                                      ),
-                                                    ),
-                                                dialogTitle: 'Field Type',
-                                                options: const [
-                                                  SearchableSelectOption(
-                                                    value:
-                                                        CustomPropertyType.text,
-                                                    label: 'Text',
-                                                  ),
-                                                  SearchableSelectOption(
-                                                    value: CustomPropertyType
-                                                        .numeric,
-                                                    label: 'Numeric',
-                                                  ),
-                                                  SearchableSelectOption(
-                                                    value: CustomPropertyType
-                                                        .dropdown,
-                                                    label: 'Dropdown',
-                                                  ),
-                                                ],
-                                                onChanged: (val) {
-                                                  if (val != null) {
-                                                    _updateCustomPropertyType(
-                                                      index,
-                                                      val,
-                                                    );
-                                                  }
-                                                },
-                                              ),
-                                        ),
-                                        IconButton(
-                                          icon: const Icon(
-                                            Icons.delete_outline,
-                                            color: Colors.redAccent,
-                                          ),
-                                          onPressed: () =>
-                                              _removeCustomProperty(index),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 8),
-                                    if (prop.type == CustomPropertyType.text)
-                                      Row(
-                                        children: [
-                                          Expanded(
-                                            child: TextFormField(
-                                              initialValue: prop.value,
-                                              decoration: InputDecoration(
-                                                labelText: 'Value',
-                                                hintText: 'Enter text value...',
-                                                filled: true,
-                                                fillColor: const Color(
-                                                  0xFFF9FAFB,
-                                                ),
-                                                border: OutlineInputBorder(
-                                                  borderRadius:
-                                                      BorderRadius.circular(8),
-                                                  borderSide: const BorderSide(
-                                                    color: Color(0xFFD7DBE7),
-                                                  ),
-                                                ),
-                                                enabledBorder:
-                                                    OutlineInputBorder(
-                                                      borderRadius:
-                                                          BorderRadius.circular(
-                                                            8,
-                                                          ),
-                                                      borderSide:
-                                                          const BorderSide(
-                                                            color: Color(
-                                                              0xFFD7DBE7,
-                                                            ),
-                                                          ),
-                                                    ),
-                                              ),
-                                              onChanged: (val) =>
-                                                  _updateCustomPropertyValue(
-                                                    index,
-                                                    val,
-                                                  ),
-                                            ),
-                                          ),
-                                          const SizedBox(width: 48),
-                                        ],
-                                      )
-                                    else if (prop.type ==
-                                        CustomPropertyType.numeric)
-                                      Row(
-                                        children: [
-                                          Expanded(
-                                            flex: 2,
-                                            child: SearchableSelectField<int?>(
-                                              tapTargetKey: ValueKey<String>(
-                                                'machine-custom-property-unit-$index',
-                                              ),
-                                              value: prop.unitId,
-                                              decoration: const InputDecoration(
-                                                labelText: 'Unit (Optional)',
-                                                filled: true,
-                                                fillColor: Color(0xFFF9FAFB),
-                                              ),
-                                              dialogTitle: 'Select Unit',
-                                              options: [
-                                                const SearchableSelectOption<
-                                                  int?
-                                                >(value: null, label: 'None'),
-                                                ...context
-                                                    .watch<UnitsProvider>()
-                                                    .activeUnits
-                                                    .map((u) {
-                                                      return SearchableSelectOption<
-                                                        int?
-                                                      >(
-                                                        value: u.id,
-                                                        label: u.symbol,
-                                                      );
-                                                    }),
-                                              ],
-                                              onChanged: (val) =>
-                                                  _updateCustomPropertyUnit(
-                                                    index,
-                                                    val,
-                                                  ),
-                                            ),
-                                          ),
-                                          const SizedBox(width: 12),
-                                          Expanded(
-                                            flex: 3,
-                                            child: TextFormField(
-                                              initialValue: prop.value,
-                                              keyboardType:
-                                                  TextInputType.number,
-                                              decoration: InputDecoration(
-                                                labelText: 'Value',
-                                                hintText:
-                                                    'Enter numeric value...',
-                                                filled: true,
-                                                fillColor: const Color(
-                                                  0xFFF9FAFB,
-                                                ),
-                                                border: OutlineInputBorder(
-                                                  borderRadius:
-                                                      BorderRadius.circular(8),
-                                                  borderSide: const BorderSide(
-                                                    color: Color(0xFFD7DBE7),
-                                                  ),
-                                                ),
-                                                enabledBorder:
-                                                    OutlineInputBorder(
-                                                      borderRadius:
-                                                          BorderRadius.circular(
-                                                            8,
-                                                          ),
-                                                      borderSide:
-                                                          const BorderSide(
-                                                            color: Color(
-                                                              0xFFD7DBE7,
-                                                            ),
-                                                          ),
-                                                    ),
-                                              ),
-                                              onChanged: (val) =>
-                                                  _updateCustomPropertyValue(
-                                                    index,
-                                                    val,
-                                                  ),
-                                            ),
-                                          ),
-                                          const SizedBox(width: 48),
-                                        ],
-                                      )
-                                    else if (prop.type ==
-                                        CustomPropertyType.dropdown)
-                                      Row(
-                                        children: [
-                                          Expanded(
-                                            flex: 2,
-                                            child: TextFormField(
-                                              initialValue: prop.options.join(
-                                                ', ',
-                                              ),
-                                              decoration: InputDecoration(
-                                                labelText: 'Dropdown Options',
-                                                hintText:
-                                                    'A, B, C (comma separated)',
-                                                filled: true,
-                                                fillColor: const Color(
-                                                  0xFFF9FAFB,
-                                                ),
-                                                border: OutlineInputBorder(
-                                                  borderRadius:
-                                                      BorderRadius.circular(8),
-                                                  borderSide: const BorderSide(
-                                                    color: Color(0xFFD7DBE7),
-                                                  ),
-                                                ),
-                                                enabledBorder:
-                                                    OutlineInputBorder(
-                                                      borderRadius:
-                                                          BorderRadius.circular(
-                                                            8,
-                                                          ),
-                                                      borderSide:
-                                                          const BorderSide(
-                                                            color: Color(
-                                                              0xFFD7DBE7,
-                                                            ),
-                                                          ),
-                                                    ),
-                                              ),
-                                              onChanged: (val) =>
-                                                  _updateCustomPropertyOptions(
-                                                    index,
-                                                    val,
-                                                  ),
-                                            ),
-                                          ),
-                                          const SizedBox(width: 12),
-                                          Expanded(
-                                            flex: 3,
-                                            child: SearchableSelectField<String>(
-                                              tapTargetKey: ValueKey<String>(
-                                                'machine-custom-property-value-$index',
-                                              ),
-                                              value:
-                                                  prop.options.contains(
-                                                    prop.value,
-                                                  )
-                                                  ? prop.value
-                                                  : null,
-                                              decoration: const InputDecoration(
-                                                labelText: 'Select Value',
-                                                filled: true,
-                                                fillColor: Color(0xFFF9FAFB),
-                                              ),
-                                              dialogTitle: 'Select Value',
-                                              options: prop.options.map((opt) {
-                                                return SearchableSelectOption<
-                                                  String
-                                                >(value: opt, label: opt);
-                                              }).toList(),
-                                              onChanged: (val) {
-                                                if (val != null) {
-                                                  _updateCustomPropertyValue(
-                                                    index,
-                                                    val,
-                                                  );
-                                                }
-                                              },
-                                            ),
-                                          ),
-                                          const SizedBox(width: 48),
-                                        ],
-                                      ),
-                                    const Divider(height: 24),
-                                  ],
-                                ),
-                              );
-                            }),
-                          const SizedBox(height: 12),
-                          AppButton(
-                            label: 'Add Field',
-                            icon: Icons.add,
-                            variant: AppButtonVariant.secondary,
-                            onPressed: _addCustomProperty,
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
+        // One screen, no scroll: three cards of five, three to a row, and
+        // the photos beside them.
+        body: EnterChainScope(
+          key: _chainKey,
+          fieldKeys: _chainKeys,
+          inReadingOrder: true,
+          onEnd: () {
+            if (_enterSaves) {
+              _submit();
+              return;
+            }
+            setState(() => _enterSaves = true);
+            _chainKey.currentState?.hold();
+          },
+          onHoldChanged: (holding) {
+            if (!holding && _enterSaves) setState(() => _enterSaves = false);
+          },
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                flex: 7,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    identity,
+                    const SizedBox(height: 12),
+                    properties,
+                    const SizedBox(height: 12),
+                    motor,
                   ],
-                  _buildCapabilitiesSection(context),
-                ],
+                ),
               ),
-            ),
-            const SizedBox(width: 24),
-            Expanded(
-              flex: 4,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  ErpDialogSectionCard(
-                    title: 'Primary Photo',
-                    subtitle: 'A visual identifier for the machine.',
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _buildPhotoPreview(),
-                        const SizedBox(height: 12),
-                        _MachineTextField(
-                          controller: _photoUrlController,
-                          label: 'Photo URL',
-                          helper: 'Direct image link',
-                          required: false,
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
+              const SizedBox(width: 16),
+              Expanded(flex: 3, child: _photosCard()),
+            ],
+          ),
         ),
         footer: Wrap(
           alignment: WrapAlignment.end,
+          crossAxisAlignment: WrapCrossAlignment.center,
           spacing: 12,
           runSpacing: 12,
           children: [
+            if (_enterSaves)
+              Text(
+                _isNew
+                    ? 'Press Enter to create the machine'
+                    : 'Press Enter to save the machine',
+                key: const ValueKey<String>('machine-enter-saves'),
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: SoftErpTheme.accent,
+                ),
+              ),
             AppButton(
               label: 'Cancel',
               variant: AppButtonVariant.secondary,
@@ -1108,7 +897,8 @@ class _MachineEditorSheetState extends State<MachineEditorSheet> {
                   widget.onCancel ?? () => Navigator.of(context).maybePop(),
             ),
             AppButton(
-              label: widget.machine == null ? 'Create Machine' : 'Save Changes',
+              key: const ValueKey<String>('machine-dialog-save'),
+              label: _isNew ? 'Create Machine' : 'Save Changes',
               isLoading: isLoading || _isSaving,
               onPressed: _submit,
             ),
@@ -1118,505 +908,80 @@ class _MachineEditorSheetState extends State<MachineEditorSheet> {
     );
   }
 
-  Widget _buildCapabilitiesSection(BuildContext context) {
-    return ErpDialogSectionCard(
-      title: 'Capabilities — What This Machine Does',
-      subtitle: 'Define the material transformations this machine can perform.',
+  /// Photos, from this computer or the phone — the gallery a machine has on
+  /// the item sheet (up to five; an empty slot takes a file here or a shot on
+  /// the phone). A new machine is saved first, so they have somewhere to go.
+  Widget _photosCard() {
+    final current = _current;
+    final id = _isNew ? null : current!.id;
+    final name = (current?.assetId ?? '').trim().isNotEmpty
+        ? current!.assetId.trim()
+        : (_assetIdController.text.trim().isEmpty
+              ? 'this machine'
+              : _assetIdController.text.trim());
+    return _MachineSection(
+      title: 'Photos',
+      caption: 'From this computer or your phone',
+      icon: Icons.photo_camera_rounded,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (_capabilities.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8.0),
-              child: Text(
-                'No capabilities defined yet.',
-                style: TextStyle(color: Colors.grey[600], fontSize: 13),
+          if (MiniPhoto.isAvailable(context))
+            Center(
+              child: MiniPhoto(
+                key: ValueKey<String>('machine_dialog_photos_${id ?? 'new'}'),
+                owner: PhotoOwner.machine,
+                id: id,
+                size: 132,
+                label: 'Machine photos',
+                what: 'machine photo',
+                fallbackUrl: current?.primaryPhotoUrl,
+                disabledReason:
+                    'Save the machine first — then add photos from this '
+                    'computer or the phone',
+                onOpen: id == null
+                    ? null
+                    : () => showMachinePhotoGallery(
+                        context,
+                        machineId: id,
+                        machineName: name,
+                      ),
               ),
-            )
-          else
-            ..._capabilities.asMap().entries.map((entry) {
-              final index = entry.key;
-              final cap = entry.value;
-              return Container(
-                margin: const EdgeInsets.only(bottom: 16),
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          'Capability #${index + 1}',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF475569),
-                          ),
-                        ),
-                        IconButton(
-                          icon: const Icon(
-                            Icons.delete_outline,
-                            color: Colors.redAccent,
-                            size: 20,
-                          ),
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(),
-                          onPressed: () => _removeCapability(index),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          flex: 1,
-                          child: TextFormField(
-                            initialValue: cap.processType,
-                            decoration: InputDecoration(
-                              labelText: 'Process Type',
-                              hintText: 'e.g. Slitting, Punching',
-                              filled: true,
-                              fillColor: const Color(0xFFF9FAFB),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
-                                borderSide: const BorderSide(
-                                  color: Color(0xFFD7DBE7),
-                                ),
-                              ),
-                              enabledBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
-                                borderSide: const BorderSide(
-                                  color: Color(0xFFD7DBE7),
-                                ),
-                              ),
-                            ),
-                            onChanged: (val) =>
-                                setState(() => cap.processType = val),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          flex: 1,
-                          child: TextFormField(
-                            initialValue: cap.dieName,
-                            decoration: InputDecoration(
-                              labelText: 'Die/Tooling (Optional)',
-                              hintText: 'e.g. Die-A',
-                              filled: true,
-                              fillColor: const Color(0xFFF9FAFB),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
-                                borderSide: const BorderSide(
-                                  color: Color(0xFFD7DBE7),
-                                ),
-                              ),
-                              enabledBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
-                                borderSide: const BorderSide(
-                                  color: Color(0xFFD7DBE7),
-                                ),
-                              ),
-                            ),
-                            onChanged: (val) =>
-                                setState(() => cap.dieName = val),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 12.0),
-                      child: Divider(height: 1),
-                    ),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text(
-                                'INPUT',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 12,
-                                  color: Color(0xFF64748B),
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              SearchableSelectField<String>(
-                                tapTargetKey: ValueKey<String>(
-                                  'machine-cap-input-mat-$index',
-                                ),
-                                value: cap.inputMaterialBarcode.isEmpty
-                                    ? null
-                                    : cap.inputMaterialBarcode,
-                                decoration: const InputDecoration(
-                                  labelText: 'Material',
-                                  filled: true,
-                                  fillColor: Color(0xFFF9FAFB),
-                                ),
-                                dialogTitle: 'Select Input Material',
-                                options: context
-                                    .watch<InventoryProvider>()
-                                    .materials
-                                    .map((m) {
-                                      return SearchableSelectOption<String>(
-                                        value: m.barcode,
-                                        label: '${m.name} (${m.barcode})',
-                                      );
-                                    })
-                                    .toList(),
-                                onChanged: (val) {
-                                  if (val != null) {
-                                    setState(() {
-                                      cap.inputMaterialBarcode = val;
-                                      cap.inputMaterialName = context
-                                          .read<InventoryProvider>()
-                                          .materials
-                                          .firstWhere((m) => m.barcode == val)
-                                          .name;
-                                    });
-                                  }
-                                },
-                              ),
-                              const SizedBox(height: 8),
-                              SearchableSelectField<int>(
-                                tapTargetKey: ValueKey<String>(
-                                  'machine-cap-input-unit-$index',
-                                ),
-                                value: cap.inputUnitId,
-                                decoration: const InputDecoration(
-                                  labelText: 'Unit',
-                                  filled: true,
-                                  fillColor: Color(0xFFF9FAFB),
-                                ),
-                                dialogTitle: 'Select Input Unit',
-                                options: context
-                                    .watch<UnitsProvider>()
-                                    .activeUnits
-                                    .map((u) {
-                                      return SearchableSelectOption<int>(
-                                        value: u.id,
-                                        label: u.symbol,
-                                      );
-                                    })
-                                    .toList(),
-                                onChanged: (val) {
-                                  if (val != null) {
-                                    setState(() => cap.inputUnitId = val);
-                                  }
-                                },
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 16),
-                        const Icon(
-                          Icons.arrow_forward,
-                          color: Color(0xFF94A3B8),
-                        ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text(
-                                'OUTPUT',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 12,
-                                  color: Color(0xFF64748B),
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              SearchableSelectField<String>(
-                                tapTargetKey: ValueKey<String>(
-                                  'machine-cap-output-mat-$index',
-                                ),
-                                value: cap.outputMaterialBarcode.isEmpty
-                                    ? null
-                                    : cap.outputMaterialBarcode,
-                                decoration: const InputDecoration(
-                                  labelText: 'Material',
-                                  filled: true,
-                                  fillColor: Color(0xFFF9FAFB),
-                                ),
-                                dialogTitle: 'Select Output Material',
-                                options: context
-                                    .watch<InventoryProvider>()
-                                    .materials
-                                    .map((m) {
-                                      return SearchableSelectOption<String>(
-                                        value: m.barcode,
-                                        label: '${m.name} (${m.barcode})',
-                                      );
-                                    })
-                                    .toList(),
-                                onChanged: (val) {
-                                  if (val != null) {
-                                    setState(() {
-                                      cap.outputMaterialBarcode = val;
-                                      cap.outputMaterialName = context
-                                          .read<InventoryProvider>()
-                                          .materials
-                                          .firstWhere((m) => m.barcode == val)
-                                          .name;
-                                    });
-                                  }
-                                },
-                              ),
-                              const SizedBox(height: 8),
-                              SearchableSelectField<int>(
-                                tapTargetKey: ValueKey<String>(
-                                  'machine-cap-output-unit-$index',
-                                ),
-                                value: cap.outputUnitId,
-                                decoration: const InputDecoration(
-                                  labelText: 'Unit',
-                                  filled: true,
-                                  fillColor: Color(0xFFF9FAFB),
-                                ),
-                                dialogTitle: 'Select Output Unit',
-                                options: context
-                                    .watch<UnitsProvider>()
-                                    .activeUnits
-                                    .map((u) {
-                                      return SearchableSelectOption<int>(
-                                        value: u.id,
-                                        label: u.symbol,
-                                      );
-                                    })
-                                    .toList(),
-                                onChanged: (val) {
-                                  if (val != null) {
-                                    setState(() => cap.outputUnitId = val);
-                                  }
-                                },
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 12.0),
-                      child: Divider(height: 1),
-                    ),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextFormField(
-                            initialValue: cap.expectedYieldRatio?.toString(),
-                            keyboardType: TextInputType.number,
-                            decoration: InputDecoration(
-                              labelText: 'Yield % (Optional)',
-                              hintText: 'e.g. 0.95',
-                              filled: true,
-                              fillColor: const Color(0xFFF9FAFB),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
-                                borderSide: const BorderSide(
-                                  color: Color(0xFFD7DBE7),
-                                ),
-                              ),
-                              enabledBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
-                                borderSide: const BorderSide(
-                                  color: Color(0xFFD7DBE7),
-                                ),
-                              ),
-                            ),
-                            onChanged: (val) => setState(
-                              () =>
-                                  cap.expectedYieldRatio = double.tryParse(val),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: TextFormField(
-                            initialValue: cap.conversionFactor?.toString(),
-                            keyboardType: TextInputType.number,
-                            decoration: InputDecoration(
-                              labelText: 'Conversion Factor',
-                              hintText: 'e.g. 150',
-                              filled: true,
-                              fillColor: const Color(0xFFF9FAFB),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
-                                borderSide: const BorderSide(
-                                  color: Color(0xFFD7DBE7),
-                                ),
-                              ),
-                              enabledBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
-                                borderSide: const BorderSide(
-                                  color: Color(0xFFD7DBE7),
-                                ),
-                              ),
-                            ),
-                            onChanged: (val) => setState(
-                              () => cap.conversionFactor = double.tryParse(val),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: TextFormField(
-                            initialValue: cap.durationPerUnit?.toString(),
-                            keyboardType: TextInputType.number,
-                            decoration: InputDecoration(
-                              labelText: 'Hrs/Unit',
-                              hintText: 'e.g. 0.05',
-                              filled: true,
-                              fillColor: const Color(0xFFF9FAFB),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
-                                borderSide: const BorderSide(
-                                  color: Color(0xFFD7DBE7),
-                                ),
-                              ),
-                              enabledBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
-                                borderSide: const BorderSide(
-                                  color: Color(0xFFD7DBE7),
-                                ),
-                              ),
-                            ),
-                            onChanged: (val) => setState(
-                              () => cap.durationPerUnit = double.tryParse(val),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              );
-            }),
-          const SizedBox(height: 12),
-          AppButton(
-            label: 'Add Capability',
-            icon: Icons.add,
-            variant: AppButtonVariant.secondary,
-            onPressed: _addCapability,
-          ),
+            ),
+          if (id == null) ...[
+            const SizedBox(height: 12),
+            AppButton(
+              key: const ValueKey<String>('machine-save-add-photos'),
+              label: 'Save & add photos',
+              icon: Icons.add_a_photo_outlined,
+              variant: AppButtonVariant.secondary,
+              dense: true,
+              isLoading: _isSaving,
+              onPressed: () => _submit(stayOpen: true),
+            ),
+          ],
         ],
       ),
     );
   }
 
-  /// The "Machine in Plant" sheet the floor keeps: who built it, when, what
-  /// feeds it, how fast and how hard it presses, and what tooling it takes.
-  /// Added with migration 049 — a machine entered from the Quick entry wizard
-  /// fills these in, and this is where they get corrected.
-  Widget _machineSheetFields() {
-    return ArrangeableFieldGrid(
-      storeKey: 'machine_dialog.plant',
-      fields: [
-        ArrangeableField(
-          id: 'make',
-          label: 'Machine Make',
-          child: _MachineTextField(
-            controller: _machineMakeController,
-            label: 'Machine Make',
-            helper: 'Who built it',
-            required: false,
-          ),
-        ),
-        ArrangeableField(
-          id: 'dom',
-          label: 'D.O.M.',
-          child: _MachineTextField(
-            controller: _manufacturedYearController,
-            label: 'D.O.M.',
-            // A year, because that is all anyone knows about a machine
-            // this old — and not the same fact as when it was installed.
-            helper: 'Year it was built',
-            required: false,
-            keyboardType: TextInputType.number,
-          ),
-        ),
-        ArrangeableField(
-          id: 'hours',
-          label: 'Running Hrs',
-          child: _MachineTextField(
-            controller: _runningHoursController,
-            label: 'Running Hrs',
-            helper: 'The meter now',
-            required: false,
-            keyboardType: TextInputType.number,
-          ),
-        ),
-        ArrangeableField(
-          id: 'strokes',
-          label: 'Stroke / Min',
-          child: _MachineTextField(
-            controller: _strokesPerMinuteController,
-            label: 'Stroke / Min',
-            helper: 'Rated strokes per minute',
-            required: false,
-            keyboardType: TextInputType.number,
-          ),
-        ),
-        ArrangeableField(
-          id: 'capacity',
-          label: 'Capacity',
-          wide: true,
-          child: ForceCapacityField(
-            controller: _capacityController,
-            unitSymbol: _capacityUnit,
-            kind: _capacityKind,
-            errorText: _capacityError,
-            onUnitChanged: (symbol) => setState(() {
-              _capacityUnit = symbol;
-              _capacityError = null;
-            }),
-            onKindChanged: (kind) => setState(() {
-              _capacityKind = kind;
-              _capacityError = null;
-            }),
-            onChanged: () {
-              final parsed = parseCapacityToKgf(
-                _capacityController.text,
-                _capacityUnit,
-              );
-              if (parsed.error != _capacityError) {
-                setState(() => _capacityError = parsed.error);
-              }
-            },
-          ),
-        ),
-        // No Feeder make here (owner, 2026-11-27: "remove feeder make from
-        // form"). A machine that has one keeps it: the value is still loaded
-        // and sent back unchanged.
-        ArrangeableField(
-          id: 'feed',
-          label: 'Die Type',
-          child: _MachineTextField(
-            controller: _dieFeedTypeController,
-            label: 'Die Type',
-            helper: 'Manual, Semi Prog, Progressive — what tooling it takes',
-            required: false,
-          ),
-        ),
-      ],
-    );
-  }
-
+  /// The name typed, or — left empty — the machine code.
   String _savedName() {
-    final kept = _nameController.text.trim();
-    final existing = (widget.machine?.id ?? '').trim().isNotEmpty;
-    return existing && kept.isNotEmpty ? kept : _assetIdController.text.trim();
+    final typed = _nameController.text.trim();
+    return typed.isNotEmpty ? typed : _assetIdController.text.trim();
   }
 
-  void _submit() async {
+  void _submit({bool stayOpen = false}) async {
     if (_isSaving) return;
     if (!_formKey.currentState!.validate()) return;
+    if (_assetIdController.text.trim().isEmpty) {
+      showAppToast(
+        context,
+        'A machine needs its Machine Code.',
+        kind: AppToastKind.error,
+      );
+      return;
+    }
     final problem = _numberProblem();
     if (problem != null) {
       showAppToast(context, problem, kind: AppToastKind.error);
@@ -1624,13 +989,13 @@ class _MachineEditorSheetState extends State<MachineEditorSheet> {
     }
     setState(() => _isSaving = true);
     try {
-      await _save();
+      await _save(stayOpen: stayOpen);
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }
   }
 
-  Future<void> _save() async {
+  Future<void> _save({bool stayOpen = false}) async {
     // Construct Custom Properties list
     final customPropsList = <CustomProperty>[];
     for (var prop in _customProperties) {
@@ -1689,7 +1054,7 @@ class _MachineEditorSheetState extends State<MachineEditorSheet> {
     // If we're creating a new machine, use the ID we might have generated during image upload
     // If _photoUrlController has text and we generated an ID, let's just use a timestamp if we didn't store it.
     // Wait, the id generation should be consistent.
-    final id = widget.machine?.id ?? '';
+    final id = _current?.id ?? '';
 
     final newMachine = Machine(
       id: id,
@@ -1724,6 +1089,14 @@ class _MachineEditorSheetState extends State<MachineEditorSheet> {
           ? null
           : parseCapacityToKgf(_capacityController.text, _capacityUnit).kgf,
       dieFeedType: _dieFeedTypeController.text.trim(),
+      manufacturedOn: _builtOn,
+      machineWeight: _weightController.text.trim(),
+      machineRpm: _machineRpmController.text.trim(),
+      motorHp: _motorHpController.text.trim(),
+      motorMake: _motorMakeController.text.trim(),
+      motorPhase: _motorPhaseController.text.trim(),
+      motorRpm: _motorRpmController.text.trim(),
+      pulleySize: _pulleyController.text.trim(),
       customProperties: customPropsList,
       capabilities: capabilitiesList,
       createdAt: widget.machine?.createdAt ?? DateTime.now(),
@@ -1731,7 +1104,7 @@ class _MachineEditorSheetState extends State<MachineEditorSheet> {
     );
 
     Machine? savedMachine;
-    if (widget.machine == null) {
+    if (id.trim().isEmpty) {
       savedMachine = await context.read<MachinesProvider>().createMachine(
         newMachine,
       );
@@ -1749,10 +1122,27 @@ class _MachineEditorSheetState extends State<MachineEditorSheet> {
       return;
     }
 
+    if (mounted && stayOpen) {
+      // Saved so its photos have somewhere to go: the dialog stays, now on
+      // that machine, and its gallery opens.
+      setState(() => _saved = savedMachine);
+      showAppToast(
+        context,
+        'Machine created — add its photos',
+        kind: AppToastKind.success,
+      );
+      await showMachinePhotoGallery(
+        context,
+        machineId: savedMachine!.id,
+        machineName: savedMachine.assetId,
+      );
+      return;
+    }
+
     if (mounted) {
       showAppToast(
         context,
-        widget.machine == null ? 'Machine created' : 'Machine saved',
+        id.trim().isEmpty ? 'Machine created' : 'Machine saved',
         kind: AppToastKind.success,
       );
       final onSaved = widget.onSaved;
@@ -1763,113 +1153,231 @@ class _MachineEditorSheetState extends State<MachineEditorSheet> {
       }
     }
   }
+}
 
-  Widget _buildPhotoPreview() {
-    final url = _photoUrlController.text.trim();
-    if (url.isNotEmpty) {
-      return Container(
-        width: double.infinity,
-        height: 200,
-        margin: const EdgeInsets.only(bottom: 12),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: const Color(0xFFE2E8F0)),
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(8),
-          child: Image.network(
-            url,
-            fit: BoxFit.cover,
-            errorBuilder: (_, _, _) => _buildPlaceholderUploadBox(),
-          ),
-        ),
-      );
-    }
-    return _buildPlaceholderUploadBox();
+/// Manufacturing Date: a calendar, opened by a click or by Enter. On the
+/// Enter route an Enter straight after the pick goes on to the next field,
+/// as a dropdown's does.
+class _DateField extends StatefulWidget {
+  const _DateField({
+    required this.fieldKey,
+    required this.label,
+    required this.value,
+    required this.onPicked,
+    this.fallbackYear,
+  });
+
+  final Key fieldKey;
+  final String label;
+
+  /// 'YYYY-MM-DD', or null.
+  final String? value;
+
+  /// A year kept from before dates were (shown when there is no date).
+  final int? fallbackYear;
+  final ValueChanged<String?> onPicked;
+
+  @override
+  State<_DateField> createState() => _DateFieldState();
+}
+
+class _DateFieldState extends State<_DateField> {
+  final FocusNode _focus = FocusNode(debugLabel: 'machine-date');
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
   }
 
-  Widget _buildPlaceholderUploadBox() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(24),
-      margin: const EdgeInsets.only(bottom: 12),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
-        border: Border.all(
-          color: const Color(0xFFE2E8F0),
-          style: BorderStyle.solid,
-        ),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Column(
-        children: [
-          const Icon(
-            Icons.cloud_upload_outlined,
-            size: 48,
-            color: Color(0xFF94A3B8),
-          ),
-          const SizedBox(height: 12),
-          const Text('Upload Photo'),
-          const SizedBox(height: 8),
-          // Filed against the machine's id, which a new or duplicated machine
-          // does not have yet — the upload was refused every time.
-          Tooltip(
-            message: _canUploadPhotos
-                ? ''
-                : 'Save the machine first, then add a photo.',
-            child: AppButton(
-              label: 'Select Image',
-              variant: AppButtonVariant.secondary,
-              isLoading: _isUploading,
-              onPressed: _canUploadPhotos ? _pickAndUploadImage : null,
+  Future<void> _open() async {
+    final now = DateTime.now();
+    final current = DateTime.tryParse(widget.value ?? '');
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: current ?? now,
+      firstDate: DateTime(1950),
+      lastDate: DateTime(now.year + 1, 12, 31),
+      helpText: widget.label,
+    );
+    if (!mounted) return;
+    _focus.requestFocus();
+    if (picked == null) return;
+    widget.onPicked(
+      '${picked.year.toString().padLeft(4, '0')}-'
+      '${picked.month.toString().padLeft(2, '0')}-'
+      '${picked.day.toString().padLeft(2, '0')}',
+    );
+  }
+
+  String get _shown {
+    final day = DateTime.tryParse(widget.value ?? '');
+    if (day != null) {
+      return '${day.day.toString().padLeft(2, '0')}/'
+          '${day.month.toString().padLeft(2, '0')}/${day.year}';
+    }
+    return widget.fallbackYear?.toString() ?? '';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final shown = _shown;
+    return Focus(
+      key: widget.fieldKey,
+      focusNode: _focus,
+      onKeyEvent: (node, event) {
+        if (event is! KeyDownEvent || !EnterTwice.isEnter(event)) {
+          return KeyEventResult.ignored;
+        }
+        // Enter straight after the one that picked: on, as Tab.
+        if (EnterTwice.isSecond(event) &&
+            Actions.maybeFind<TabOutIntent>(node.context!) != null) {
+          tabOutFrom(_focus, back: false);
+          return KeyEventResult.handled;
+        }
+        unawaited(_open());
+        return KeyEventResult.handled;
+      },
+      child: Builder(
+        builder: (context) => InkWell(
+          onTap: () {
+            _focus.requestFocus();
+            unawaited(_open());
+          },
+          child: InputDecorator(
+            isFocused: Focus.of(context).hasFocus,
+            decoration: InputDecoration(
+              labelText: widget.label,
+              isDense: true,
+              suffixIcon: const Icon(Icons.calendar_month_outlined, size: 20),
+            ),
+            child: Text(
+              shown.isEmpty ? 'Pick a date' : shown,
+              style: TextStyle(
+                fontSize: 15,
+                color: shown.isEmpty
+                    ? SoftErpTheme.textSecondary
+                    : SoftErpTheme.textPrimary,
+              ),
             ),
           ),
-        ],
+        ),
       ),
     );
   }
 }
 
-class _MachineTextField extends StatelessWidget {
-  const _MachineTextField({
-    required this.controller,
-    required this.label,
-    required this.helper,
-    this.required = true,
-    this.keyboardType,
+/// The dialog's cards in an industrial-yellow-on-Apple look (owner,
+/// 2026-11-30: "colors of CAT company like that yellow and something from
+/// Apple's design"): plain white with large soft corners and a barely-there
+/// shadow, no borders; a near-black title with a quiet grey caption; the one
+/// note of colour a small black-on-yellow badge for the icon. Colour only —
+/// no mark or name of anyone's.
+const Color _yellow = Color(0xFFFFCD11);
+const Color _ink = Color(0xFF1D1D1F);
+const Color _quiet = Color(0xFF86868B);
+
+class _MachineSection extends StatefulWidget {
+  const _MachineSection({
+    required this.title,
+    required this.caption,
+    required this.icon,
+    required this.child,
   });
 
-  final TextEditingController controller;
-  final String label;
-  final String helper;
-  final bool required;
-  final TextInputType? keyboardType;
+  final String title;
+  final String caption;
+  final IconData icon;
+  final Widget child;
+
+  @override
+  State<_MachineSection> createState() => _MachineSectionState();
+}
+
+class _MachineSectionState extends State<_MachineSection> {
+  /// The caption is there only under the pointer (owner, 2026-11-30: "keep
+  /// the subtext on mouse hover only") — calm until asked.
+  bool _hovered = false;
 
   @override
   Widget build(BuildContext context) {
-    return TextFormField(
-      controller: controller,
-      keyboardType: keyboardType,
-      decoration: InputDecoration(
-        labelText: label,
-        helperText: helper,
-        filled: true,
-        fillColor: const Color(0xFFF9FAFB),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(color: Color(0xFFD7DBE7)),
+    final title = widget.title;
+    final caption = widget.caption;
+    final icon = widget.icon;
+    final child = widget.child;
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: Container(
+        key: ValueKey<String>('machine-section-$title'),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(18),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x0A000000),
+              blurRadius: 2,
+              offset: Offset(0, 1),
+            ),
+            BoxShadow(
+              color: Color(0x0F000000),
+              blurRadius: 24,
+              offset: Offset(0, 8),
+            ),
+          ],
         ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(color: Color(0xFFD7DBE7)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 28,
+                  height: 28,
+                  decoration: BoxDecoration(
+                    color: _yellow,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Icon(icon, size: 17, color: _ink),
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.3,
+                    color: _ink,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Flexible(
+                  // Kept in its place, only faded: nothing moves on hover.
+                  child: AnimatedOpacity(
+                    key: ValueKey<String>('machine-section-caption-$title'),
+                    opacity: _hovered ? 1 : 0,
+                    duration: const Duration(milliseconds: 180),
+                    child: Text(
+                      caption,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                        letterSpacing: -0.1,
+                        color: _quiet,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            child,
+          ],
         ),
       ),
-      validator: (value) {
-        if (required && (value == null || value.trim().isEmpty)) {
-          return 'Required';
-        }
-        return null;
-      },
     );
   }
 }

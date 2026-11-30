@@ -64,6 +64,13 @@ class Machine {
     this.capacityKind = '',
     this.capacityKgf,
     this.dieFeedType = '',
+    this.machineWeight = '',
+    this.machineRpm = '',
+    this.motorHp = '',
+    this.motorMake = '',
+    this.motorPhase = '',
+    this.motorRpm = '',
+    this.pulleySize = '',
     this.reportNotes = '',
     this.customProperties = const [],
     this.capabilities = const [],
@@ -121,6 +128,29 @@ class Machine {
   /// type, which is Cutting or Bending.
   final String dieFeedType;
 
+  // Weight and motor (owner, 2026-11-30): each a dropdown of what was typed
+  // before, kept as typed.
+  /// Machine weight, as typed — "1500".
+  final String machineWeight;
+
+  /// The machine's own revolutions per minute, as typed — not the motor's.
+  final String machineRpm;
+
+  /// Motor horse power, as typed.
+  final String motorHp;
+
+  /// Who made the motor.
+  final String motorMake;
+
+  /// Motor phase — "3 phase".
+  final String motorPhase;
+
+  /// Motor revolutions per minute, as typed.
+  final String motorRpm;
+
+  /// Pulley size, as typed.
+  final String pulleySize;
+
   final String reportNotes;
   final List<CustomProperty> customProperties;
   final List<MachineCapability> capabilities;
@@ -152,6 +182,13 @@ class Machine {
     String? capacityKind,
     Object? capacityKgf = _absent,
     String? dieFeedType,
+    String? machineWeight,
+    String? machineRpm,
+    String? motorHp,
+    String? motorMake,
+    String? motorPhase,
+    String? motorRpm,
+    String? pulleySize,
     String? reportNotes,
     List<CustomProperty>? customProperties,
     List<MachineCapability>? capabilities,
@@ -199,6 +236,13 @@ class Machine {
           ? this.capacityKgf
           : capacityKgf as int?,
       dieFeedType: dieFeedType ?? this.dieFeedType,
+      machineWeight: machineWeight ?? this.machineWeight,
+      machineRpm: machineRpm ?? this.machineRpm,
+      motorHp: motorHp ?? this.motorHp,
+      motorMake: motorMake ?? this.motorMake,
+      motorPhase: motorPhase ?? this.motorPhase,
+      motorRpm: motorRpm ?? this.motorRpm,
+      pulleySize: pulleySize ?? this.pulleySize,
       reportNotes: reportNotes ?? this.reportNotes,
       customProperties: customProperties ?? this.customProperties,
       capabilities: capabilities ?? this.capabilities,

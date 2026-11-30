@@ -1,3 +1,4 @@
+import '../../../../core/widgets/enter_chain_scope.dart';
 import '../../../../core/widgets/pick_or_type_field.dart';
 import '../../../../core/app_flow_hooks.dart';
 import 'dart:async' show unawaited;
@@ -323,6 +324,85 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
     setState(() => _step = next);
     return true;
   };
+
+  // --- Enter through the panel (owner, 2026-11-30) ------------------------
+  //
+  // Once a form is picked the cursor is in Width. In each field Enter keeps
+  // what was typed and a second Enter goes on — the sheet's "Enter twice is
+  // Tab" (2026-11-24): Width, Length, Thickness, Edge trim (a strip, coil or
+  // roll: Width, a known Length, Thickness, Feeder make, Pitch), then Next to
+  // Material data: input weight, qty, output weight, output qty, scrap (and
+  // rejection and weight loss when ticked), then Next to Review, where Enter
+  // is Save Raw Sheet. The fields keep their own keys; the panel finds them
+  // by those, so no field needed to change.
+
+  /// The step's Enter route ([EnterChainScope]).
+  final GlobalKey<EnterChainScopeState> _chainKey =
+      GlobalKey<EnterChainScopeState>();
+
+  /// The step's fields in Enter order, by the keys they already carry. One
+  /// not drawn (a loss left unticked, an undefined length) is passed over.
+  List<String> get _enterChain {
+    switch (_step) {
+      case _MasterStep.sheet:
+        if (!_form.isBand) {
+          return const [
+            'sheet-width',
+            'sheet-length',
+            'raw-thickness',
+            'sheet-trim',
+          ];
+        }
+        final f = _form.name;
+        return [
+          '$f-width',
+          '$f-length-value',
+          'raw-thickness',
+          if (_form.isFed) '$f-feeder',
+          '$f-pitch',
+        ];
+      case _MasterStep.material:
+        return const [
+          'material-input-kg',
+          'material-input-sheets',
+          'material-output-kg',
+          'material-output-pieces',
+          'material-scrap-kg',
+          'material-rejection-pct',
+          'material-weight-loss-kg',
+        ];
+      case _MasterStep.review:
+        return const [];
+    }
+  }
+
+  /// Past the step's last field: on to the next step, its first field — or,
+  /// on Review, Save.
+  void _chainEnd() {
+    if (_step == _MasterStep.review) {
+      if (!widget.readOnly && !widget.saving && _baseline.formChosen) {
+        widget.onSave(_recorded);
+      }
+      return;
+    }
+    if (!_turnPage()) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final chain = _chainKey.currentState;
+      if (_step == _MasterStep.review || chain == null || !chain.focusFirst()) {
+        // Nothing to type on Review: the panel takes Enter, as Save.
+        chain?.hold();
+      }
+    });
+  }
+
+  /// After a form is picked: the cursor in its first field (Width).
+  void _focusFirstField() {
+    if (widget.readOnly) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _chainKey.currentState?.focusFirst();
+    });
+  }
 
   @override
   void initState() {
@@ -923,19 +1003,25 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
         _baseline.formChosen ? _clickOnly(_formBar(width)) : _formBar(width),
         _clickOnly(_stepBar(width)),
         Expanded(
-          child: Padding(
-            padding: narrow && widget.embedded
-                ? const EdgeInsets.fromLTRB(16, 14, 16, 8)
-                : const EdgeInsets.fromLTRB(20, 14, 20, 8),
-            child: !_baseline.formChosen
-                ? _pickFormFirst()
-                : switch (_step) {
-                    _MasterStep.sheet => _sheetStep(width),
-                    _MasterStep.material when _form.isBand =>
-                      _bandMaterialStep(),
-                    _MasterStep.material => _materialStep(),
-                    _MasterStep.review => _reviewStep(),
-                  },
+          child: EnterChainScope(
+            key: _chainKey,
+            fieldKeys: () => _enterChain,
+            onEnd: _chainEnd,
+            enabled: !widget.readOnly,
+            child: Padding(
+              padding: narrow && widget.embedded
+                  ? const EdgeInsets.fromLTRB(16, 14, 16, 8)
+                  : const EdgeInsets.fromLTRB(20, 14, 20, 8),
+              child: !_baseline.formChosen
+                  ? _pickFormFirst()
+                  : switch (_step) {
+                      _MasterStep.sheet => _sheetStep(width),
+                      _MasterStep.material when _form.isBand =>
+                        _bandMaterialStep(),
+                      _MasterStep.material => _materialStep(),
+                      _MasterStep.review => _reviewStep(),
+                    },
+            ),
           ),
         ),
         _clickOnly(_footer(width)),
@@ -1137,7 +1223,11 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
 
   void _switchForm(RawForm form) {
     // The form open but never picked is picked by a click on it too.
-    if (form == _form && _baseline.formChosen) return;
+    if (form == _form && _baseline.formChosen) {
+      // Picked again: still the cursor to its first field.
+      _focusFirstField();
+      return;
+    }
     setState(() {
       _form = form;
       _bandErrors.clear();
@@ -1145,6 +1235,8 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
       _baseline = _baseline.copyWith(lastForm: form, formChosen: true);
       _writeBandFields();
     });
+    // Picked: the cursor goes down to Width (owner, 2026-11-30).
+    _focusFirstField();
   }
 
   void _writeBandFields() {

@@ -829,6 +829,15 @@ void _registerAppFlowHooks() {
         laborCount: existing?.laborCount,
         powerKw: existing?.powerKw,
         reportNotes: existing?.reportNotes ?? '',
+        // The dialog's weight and motor (2026-11-30): the sheet has none of
+        // them, so they are carried too, or a correction would clear them.
+        machineWeight: existing?.machineWeight ?? '',
+        machineRpm: existing?.machineRpm ?? '',
+        motorHp: existing?.motorHp ?? '',
+        motorMake: existing?.motorMake ?? '',
+        motorPhase: existing?.motorPhase ?? '',
+        motorRpm: existing?.motorRpm ?? '',
+        pulleySize: existing?.pulleySize ?? '',
         customProperties: existing?.customProperties ?? const <CustomProperty>[],
         capabilities: existing?.capabilities ?? const <MachineCapability>[],
         status: existing?.status ?? MachineStatus.active,
