@@ -129,6 +129,15 @@ void main() {
     expect(tester.takeException(), isNull, reason: 'nothing overflows');
   });
 
+  test('a bare pulley number reads in inches; typed words stay', () {
+    // Owner, 2026-12-01: "for pulley size, give inch unit".
+    expect(pulleyInInches('12'), '12 in');
+    expect(pulleyInInches(' 7.5 '), '7.5 in');
+    expect(pulleyInInches('12 in'), '12 in');
+    expect(pulleyInInches('300 mm'), '300 mm');
+    expect(pulleyInInches(''), '');
+  });
+
   testWidgets('smaller cards show less, and nothing overflows at any size', (
     tester,
   ) async {

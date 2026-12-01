@@ -215,6 +215,14 @@ void main() {
     );
     expect(photos.top, moreOrLessEquals(top.top, epsilon: 0.5));
     expect(photos.bottom, moreOrLessEquals(bottom.bottom, epsilon: 0.5));
+    // The photo slot fills the tall card, not a square in its middle (owner,
+    // 2026-12-01: "adjust full photo inside that vertical box").
+    final slot = tester.getRect(
+      find.byKey(const ValueKey('photo-machine-none')),
+    );
+    expect(slot.height, greaterThan(slot.width), reason: 'as tall as the box');
+    expect(slot.width, greaterThan(photos.width * 0.8));
+    expect(slot.height, greaterThan(photos.height * 0.6));
     // Its caption only under the pointer.
     double captionOpacity() => tester
         .widget<AnimatedOpacity>(

@@ -14,6 +14,7 @@ import '../../domain/die.dart';
 import '../providers/die_provider.dart';
 import 'die_form_screen.dart';
 import 'package:core_erp/features/groups/presentation/providers/groups_provider.dart';
+import 'package:core_erp/features/items/domain/item_definition.dart';
 import 'package:core_erp/features/items/domain/part_name.dart';
 import 'package:core_erp/features/items/presentation/providers/items_provider.dart';
 
@@ -758,18 +759,40 @@ class _StrokeBar extends StatelessWidget {
 /// show that same item name in die master screen"). A die no part uses yet
 /// keeps its own name.
 String dieItemName(BuildContext context, Die die) {
-  List<String> names = const [];
+  List<ItemDefinition> items = const [];
   try {
-    final items = context.watch<ItemsProvider>().items;
-    names = [
-      for (final item in items)
-        if (item.dies.any((link) => link.id == die.id)) partListName(item),
-    ].where((name) => name.isNotEmpty).toSet().toList()..sort();
+    items = context.watch<ItemsProvider>().items;
   } catch (_) {
     // No items here: the die's own name.
   }
-  if (names.isNotEmpty) return names.join(', ');
+  final names = _dieNamesFor(items)[die.id];
+  if (names != null && names.isNotEmpty) return names;
   return die.name.trim().isEmpty ? die.toolCode : die.name;
+}
+
+/// Every die's part names, worked out once per items list rather than once
+/// per die per build — the screen used to walk all the items (and each
+/// item's tree for its alloy) for every die on screen, on every change.
+List<ItemDefinition>? _dieNamesItems;
+Map<String, String> _dieNames = const {};
+
+Map<String, String> _dieNamesFor(List<ItemDefinition> items) {
+  if (identical(items, _dieNamesItems)) return _dieNames;
+  final byDie = <String, Set<String>>{};
+  for (final item in items) {
+    if (item.dies.isEmpty) continue;
+    final name = partListName(item);
+    if (name.isEmpty) continue;
+    for (final link in item.dies) {
+      (byDie[link.id] ??= <String>{}).add(name);
+    }
+  }
+  _dieNamesItems = items;
+  _dieNames = {
+    for (final entry in byDie.entries)
+      entry.key: (entry.value.toList()..sort()).join(', '),
+  };
+  return _dieNames;
 }
 
 /// A copy to open in the editor as a new die: every field carried, the code

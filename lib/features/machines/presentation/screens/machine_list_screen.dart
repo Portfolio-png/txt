@@ -56,7 +56,14 @@ class MachinesScreen extends StatefulWidget {
       machine: machine,
       origin: origin,
     ).whenComplete(() {
-      if (machines != null) unawaited(machines.refresh());
+      // After the folder has finished closing: a refresh rebuilds the whole
+      // grid, and doing it during the close animation made it stutter.
+      if (machines != null) {
+        Future<void>.delayed(
+          const Duration(milliseconds: 650),
+          () => unawaited(machines!.refresh()),
+        );
+      }
     });
   }
 
@@ -1442,7 +1449,7 @@ class _MachineFacts extends StatelessWidget {
     final motorPairs = [
       _pair('Horse Power', machine.motorHp),
       _pair('Made by', machine.motorMake),
-      _pair('Pulley Size', machine.pulleySize),
+      _pair('Pulley Size', pulleyInInches(machine.pulleySize)),
     ];
     return Column(
       key: ValueKey<String>('machine-card-facts-$tier'),
@@ -1459,4 +1466,13 @@ class _MachineFacts extends StatelessWidget {
       ],
     );
   }
+}
+
+/// A pulley size with its unit: typed as a bare number in the dialog's
+/// "Pulley Size (inch)", it reads "12 in" on the card; anything typed with
+/// its own words is shown as typed.
+String pulleyInInches(String typed) {
+  final text = typed.trim();
+  if (text.isEmpty) return text;
+  return RegExp(r'^\d+(\.\d+)?$').hasMatch(text) ? '$text in' : text;
 }

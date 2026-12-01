@@ -415,14 +415,20 @@ class _PartLine extends StatelessWidget {
           children: [
             for (final column in grid[i])
               if (column != null)
-                _PartField(
-                  key: ValueKey<String>(
-                    'cell_${sheet.sheetDef.key}_${row}_${column.id}',
+                _passedIf(
+                  // The Part Code is built from the fields before it: Enter
+                  // goes from the last property straight to Save (owner,
+                  // 2026-12-01). A click still edits it.
+                  column.bindsTo == SheetBindsTo.partCode,
+                  _PartField(
+                    key: ValueKey<String>(
+                      'cell_${sheet.sheetDef.key}_${row}_${column.id}',
+                    ),
+                    sheet: sheet,
+                    row: row,
+                    column: column,
+                    showShortcuts: showShortcuts,
                   ),
-                  sheet: sheet,
-                  row: row,
-                  column: column,
-                  showShortcuts: showShortcuts,
                 ),
           ],
         ),
@@ -481,6 +487,9 @@ class _PartLine extends StatelessWidget {
 }
 
 /// A part line's fields, by the line's own identity (not its index).
+Widget _passedIf(bool passed, Widget child) =>
+    passed ? SheetStep.passedOnTab(child) : child;
+
 class _LineFieldsKey extends GlobalObjectKey {
   const _LineFieldsKey(super.value);
 }
@@ -873,7 +882,9 @@ class _PartFieldState extends State<_PartField> {
             ),
           ),
           const SizedBox(width: 6),
-          SizedBox(
+          // The unit is picked once and kept: Enter goes from the number on
+          // to Grade, not into the unit (owner, 2026-12-01).
+          SheetStep.passedOnTab(SizedBox(
             width: 118,
             child: SearchableSelectField<String>(
               key: ValueKey<String>('thickness_unit_${widget.row}'),
@@ -899,7 +910,7 @@ class _PartFieldState extends State<_PartField> {
                   _writeThickness(_text.text, symbol);
               },
             ),
-          ),
+          )),
         ],
       ),
     );

@@ -183,6 +183,19 @@ Future<SearchableSelectOption<T>?> showSearchableSelectDialog<T>({
   );
 }
 
+/// Closes the list a pick was made in — only while that list is still the
+/// top route. A second click while it was already closing used to pop the
+/// route BENEATH it with the option as its result: the machine dialog's
+/// folder (typed Machine?) threw a TypeError half-way through the pop and
+/// left the navigator broken, so the next save could not close at all
+/// (Sentry PAPER-DESKTOP-3 and -4, 2026-12-01).
+void _closeMenu(BuildContext context, [Object? result]) {
+  if (!context.mounted) return;
+  final route = ModalRoute.of(context);
+  if (route == null || !route.isCurrent) return;
+  Navigator.of(context).pop(result);
+}
+
 class SearchableSelectField<T> extends FormField<T> {
   SearchableSelectField({
     super.key,
@@ -682,7 +695,7 @@ class _SearchableSelectMenu<T> extends StatelessWidget {
       context,
       SearchableSelectInlinePanel<T>(
         query: query,
-        select: (option) => Navigator.of(context).pop(option),
+        select: (option) => _closeMenu(context, option),
         setQuery: (text) {
           searchController.value = TextEditingValue(
             text: text,
@@ -719,16 +732,15 @@ class _SearchableSelectMenu<T> extends StatelessWidget {
         : (highlight ?? bestRow).clamp(0, rowCount - 1);
 
     Future<void> take(int row) async {
-      final navigator = Navigator.of(context);
       if (row < createOptionsCount) {
         final create = showCreateOption && row == 0
             ? onCreateOption!
             : onSecondaryCreateOption!;
         final created = await create(query);
-        if (created != null && navigator.mounted) navigator.pop(created);
+        if (created != null && context.mounted) _closeMenu(context, created);
         return;
       }
-      navigator.pop(options[row - createOptionsCount]);
+      _closeMenu(context, options[row - createOptionsCount]);
     }
 
     KeyEventResult onSearchKey(KeyEvent event) {
@@ -741,7 +753,7 @@ class _SearchableSelectMenu<T> extends StatelessWidget {
         // Keep what the field has and go on, as Tab on the closed field does.
         if (event is KeyDownEvent) {
           tabOut(HardwareKeyboard.instance.isShiftPressed);
-          Navigator.of(context).pop();
+          _closeMenu(context);
         }
         return KeyEventResult.handled;
       }
@@ -1030,7 +1042,7 @@ class _SearchableSelectOptionTileState<T>
               : Colors.white);
 
     void selectOption() {
-      Navigator.of(context).pop(widget.option);
+      _closeMenu(context, widget.option);
     }
 
     return FocusableActionDetector(
@@ -1226,7 +1238,7 @@ class _SearchableSelectCreateTileState<T>
       if (!mounted || created == null) {
         return;
       }
-      Navigator.of(context).pop(created);
+      _closeMenu(context, created);
     } finally {
       if (mounted) {
         setState(() {

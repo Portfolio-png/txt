@@ -4066,15 +4066,13 @@ void main() {
       'the sheet opens on Group, and Tab visits the line\'s fields only',
       (tester) async {
         final sheet = await openNew(tester);
-        // Thickness is a number and its unit: two stops.
-        final thickness = sheet.sheetDef.columns.firstWhere(
-          (c) => c.kind == ColumnKind.gauge,
-        );
+        // Thickness is one stop — its unit is passed — and the Part Code,
+        // built from the rest, is passed too (owner, 2026-12-01: Thickness,
+        // Grade, Hardness, then Save).
+        final code = sheet.sheetDef.columnBoundTo(SheetBindsTo.partCode)!;
         final keys = [
-          for (final key in lineKeys(sheet)) ...[
-            key,
-            if (key == 'cell_item_0_${thickness.id}') 'thickness_unit_0',
-          ],
+          for (final key in lineKeys(sheet))
+            if (key != 'cell_item_0_${code.id}') key,
         ];
         expect(
           focusedField(),
@@ -4384,6 +4382,63 @@ void main() {
       },
       variant: desktop,
     );
+
+    testWidgets('from Thickness: Grade, Hardness, then Save — past the unit and '
+        'the Part Code', (tester) async {
+      // Owner, 2026-12-01: "from thickness let the Enter go to grade then
+      // hardness then save in onboarding sheet item master".
+      final sheet = await openNew(tester);
+      sheet.addPropertyColumn('Grade');
+      sheet.addPropertyColumn('Hardness');
+      await tester.pump();
+      fillLine(sheet);
+      int idOf(String label) =>
+          sheet.sheetDef.columns.firstWhere((c) => c.label == label).id;
+      final thickness = idOf('Thickness');
+      sheet.focusCell(thickness, row: 0);
+      await tester.pump();
+      expect(focusedField(), 'cell_item_0_$thickness');
+
+      // Arriving on a list opens it; Esc closes it back onto its field.
+      Future<void> settle() async {
+        await tester.pump(const Duration(milliseconds: 300));
+        if (listOpen()) {
+          await press(tester, LogicalKeyboardKey.escape);
+          await tester.pump(const Duration(milliseconds: 300));
+        }
+      }
+
+      await press(tester, LogicalKeyboardKey.tab);
+      await settle();
+      expect(
+        focusedField(),
+        'cell_item_0_${idOf('Grade')}',
+        reason: 'not the thickness unit',
+      );
+      await press(tester, LogicalKeyboardKey.tab);
+      await settle();
+      expect(focusedField(), 'cell_item_0_${idOf('Hardness')}');
+      await press(tester, LogicalKeyboardKey.tab);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(
+        find.text('Save part 1?'),
+        findsOneWidget,
+        reason: 'past the Part Code, straight to Save',
+      );
+    }, variant: desktop);
+
+    testWidgets('Tab goes on from the Part Code when a click put the cursor '
+        'there', (tester) async {
+      final sheet = await openNew(tester);
+      fillLine(sheet);
+      final code = PartRowsForm.lineColumns(sheet.sheetDef).last;
+      expect(code.bindsTo, SheetBindsTo.partCode);
+      sheet.focusCell(code.id, row: 0);
+      await tester.pump();
+      await press(tester, LogicalKeyboardKey.tab);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Save part 1?'), findsOneWidget);
+    }, variant: desktop);
 
     testWidgets('Discard empties a new line; Esc stays on it', (tester) async {
       final sheet = await openNew(tester);

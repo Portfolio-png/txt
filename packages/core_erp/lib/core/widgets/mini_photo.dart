@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -21,6 +22,8 @@ class MiniPhoto extends StatelessWidget {
     required this.owner,
     required this.id,
     this.size = 36,
+    this.height,
+    this.fit = BoxFit.cover,
     this.what = 'photo',
     this.fallbackUrl,
     this.disabledReason,
@@ -34,7 +37,19 @@ class MiniPhoto extends StatelessWidget {
 
   /// The record, or null when it is not saved yet.
   final String? id;
+
+  /// The slot's width — and its height, unless [height] is given.
   final double size;
+
+  /// A slot taller (or shorter) than it is wide: a side column's whole
+  /// height (the machine dialog's Photos card, 2026-12-01).
+  final double? height;
+
+  /// How the photo fills the slot: cropped to it (cover), or whole inside it
+  /// (contain — "adjust full photo inside that vertical box").
+  final BoxFit fit;
+
+  double get _height => height ?? size;
 
   /// What the photo is, for the tooltips: "logo", "die photo".
   final String what;
@@ -133,7 +148,9 @@ class MiniPhoto extends StatelessWidget {
     final photo = photos.photoOf(owner, id);
     // A slot loads the small copy; the full photo is for the big view — and
     // for a slot drawn big, where the small copy would show its pixels.
-    final url = (size > 120 ? photo?.url : photo?.smallUrl) ?? _fallback;
+    final url =
+        (math.max(size, _height) > 120 ? photo?.url : photo?.smallUrl) ??
+        _fallback;
     final busy = photos.isBusy(owner, id);
     final requests = _requestsOf(context);
     final onPhone = requests?.pendingFor(owner, id) != null;
@@ -164,7 +181,7 @@ class MiniPhoto extends StatelessWidget {
                     ? _waiting()
                     : url == null
                     ? _empty(SoftErpTheme.accent)
-                    : _image(url, size),
+                    : _image(url, size, height: _height, fit: fit),
               ),
               // How many views there are, when there is more than the one shown.
               if (count > 1)
@@ -246,7 +263,7 @@ class MiniPhoto extends StatelessWidget {
               ? _waiting()
               : url == null
               ? _empty(SoftErpTheme.accent)
-              : _image(url, size),
+              : _image(url, size, height: _height, fit: fit),
         ),
       ),
     );
@@ -351,7 +368,7 @@ class MiniPhoto extends StatelessWidget {
   Widget _frame({Key? key, required Widget child}) => Container(
     key: key,
     width: size,
-    height: size,
+    height: _height,
     alignment: Alignment.center,
     clipBehavior: Clip.antiAlias,
     decoration: BoxDecoration(
@@ -362,12 +379,22 @@ class MiniPhoto extends StatelessWidget {
     child: child,
   );
 
-  static Widget _image(String url, double size, {BoxFit fit = BoxFit.cover}) {
+  static Widget _image(
+    String url,
+    double size, {
+    double? height,
+    BoxFit fit = BoxFit.cover,
+  }) {
+    final box = math.max(size, height ?? size);
     return Image.network(
       url,
       width: size,
-      height: size,
+      height: height ?? size,
       fit: fit,
+      // Decoded at about the size it is drawn (twice, for a sharp screen),
+      // not at the camera's full resolution: a phone photo is tens of MB
+      // decoded, for a 36px slot. The other side keeps its proportion.
+      cacheWidth: box.isFinite && box > 0 ? (box * 2).round() : null,
       // A link that no longer works is an empty slot, not a red box.
       errorBuilder: (context, error, stack) => Icon(
         Icons.broken_image_outlined,

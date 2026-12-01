@@ -866,9 +866,10 @@ class _MachineEditorSheetState extends State<MachineEditorSheet> {
           ArrangeableField(
             id: 'pulley',
             label: 'Pulley Size',
+            // In inches (owner, 2026-12-01), as the weight is in kg.
             child: _pick(
               'pulley',
-              'Pulley Size',
+              'Pulley Size (inch)',
               _pulleyController,
               _used((m) => m.pulleySize),
             ),
@@ -1000,6 +1001,8 @@ class _MachineEditorSheetState extends State<MachineEditorSheet> {
             Expanded(
               child: LayoutBuilder(
                 // As big as the card's room allows: it is square.
+                // The whole box, the whole photo inside it (owner, 2026-12-01:
+                // "adjust full photo inside that vertical box").
                 builder: (context, box) => Center(
                   child: MiniPhoto(
                     key: ValueKey<String>(
@@ -1007,7 +1010,9 @@ class _MachineEditorSheetState extends State<MachineEditorSheet> {
                     ),
                     owner: PhotoOwner.machine,
                     id: id,
-                    size: math.max(48.0, math.min(box.maxWidth, box.maxHeight)),
+                    size: math.max(48.0, box.maxWidth),
+                    height: math.max(48.0, box.maxHeight),
+                    fit: BoxFit.contain,
                     label: 'Machine photos',
                     what: 'machine photo',
                     fallbackUrl: current?.primaryPhotoUrl,

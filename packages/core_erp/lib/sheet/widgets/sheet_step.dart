@@ -182,8 +182,23 @@ class SheetStep extends StatefulWidget {
     child: child,
   );
 
+  /// Leaves [child] in the step but passed over on the way through: Tab and
+  /// Enter step over it, a click still lands in it, and from there Tab goes
+  /// on (owner, 2026-12-01: "from thickness let the Enter go to grade then
+  /// hardness then save" — the thickness unit and the built Part Code are
+  /// passed).
+  static Widget passedOnTab(Widget child) => _PassedOnTab(child: child);
+
   @override
   State<SheetStep> createState() => SheetStepState();
+}
+
+class _PassedOnTab extends StatelessWidget {
+  const _PassedOnTab({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => child;
 }
 
 class SheetStepState extends State<SheetStep> {
@@ -218,12 +233,22 @@ class SheetStepState extends State<SheetStep> {
     super.dispose();
   }
 
-  /// The fields Tab visits here, in order.
-  List<FocusNode> get _fields {
+  /// Every field here, in order — the passed-over ones too, so Tab can go
+  /// on from one a click put the cursor in.
+  List<FocusNode> get _allFields {
     final nodes = _node.traversalDescendants.toList();
     if (nodes.isEmpty) return nodes;
     return _policy.sortDescendants(nodes, nodes.first).toList();
   }
+
+  static bool _passed(FocusNode node) =>
+      node.context?.findAncestorWidgetOfExactType<_PassedOnTab>() != null;
+
+  /// The fields Tab visits here, in order.
+  List<FocusNode> get _fields => [
+    for (final node in _allFields)
+      if (!_passed(node)) node,
+  ];
 
   /// Focus the first field (or the last), and bring it into view.
   void focusEdge({bool last = false, bool open = false}) {
@@ -257,21 +282,31 @@ class SheetStepState extends State<SheetStep> {
   /// Tab (or Shift+Tab) at [node]: the next field, or past the last one the
   /// save prompt and the next step. False when [node] is not one of ours.
   bool _tabFrom(FocusNode? node, {required bool back}) {
-    final fields = _fields;
-    final at = node == null ? -1 : fields.indexOf(node);
+    final all = _allFields;
+    final at = node == null ? -1 : all.indexOf(node);
     if (at < 0) return false;
+    // The next (or previous) field not passed over.
+    FocusNode? find(int from, int step) {
+      for (var i = from; i >= 0 && i < all.length; i += step) {
+        if (!_passed(all[i])) return all[i];
+      }
+      return null;
+    }
+
     if (back) {
-      if (at == 0) {
+      final previous = find(at - 1, -1);
+      if (previous == null) {
         widget.flow?.moveBack(widget.id);
       } else {
-        _focus(fields[at - 1]);
+        _focus(previous);
       }
       return true;
     }
-    if (at == fields.length - 1) {
+    final next = find(at + 1, 1);
+    if (next == null) {
       unawaited(_leave());
     } else {
-      _focus(fields[at + 1], open: true);
+      _focus(next, open: true);
     }
     return true;
   }
@@ -285,9 +320,12 @@ class SheetStepState extends State<SheetStep> {
     return text != null && text.maxLines == 1;
   }
 
+  /// [node] is the last field, or only passed-over ones come after it.
   bool _isLast(FocusNode? node) {
-    final fields = _fields;
-    return node != null && fields.isNotEmpty && identical(fields.last, node);
+    final all = _allFields;
+    final at = node == null ? -1 : all.indexOf(node);
+    if (at < 0) return false;
+    return all.skip(at + 1).every(_passed);
   }
 
   KeyEventResult _onKey(FocusNode _, KeyEvent event) {

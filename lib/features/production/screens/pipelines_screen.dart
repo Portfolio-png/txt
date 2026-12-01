@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:core_erp/core/widgets/app_button.dart';
 import 'package:core_erp/core/widgets/app_toast.dart';
@@ -405,7 +406,9 @@ class _PipelinesScreenState extends State<PipelinesScreen> {
           .toList(growable: false);
       if (!mounted) return;
       setState(() => _templates = floorTemplates);
-      await _loadItemRoutes();
+      // The item routes come in after: the floor's own pipelines are not held
+      // behind the spinner while every part's route is read.
+      unawaited(_loadItemRoutes());
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -429,16 +432,8 @@ class _PipelinesScreenState extends State<PipelinesScreen> {
   /// An item route's name by the item's own name, as the Items list says it
   /// ("1 No. MS patti"); the server's pipeline name if the item is not
   /// loaded here.
-  String _itemRouteName(PartRoute route) {
-    ItemDefinition? item;
-    try {
-      for (final candidate in context.read<ItemsProvider>().items) {
-        if (candidate.id == route.partId) {
-          item = candidate;
-          break;
-        }
-      }
-    } catch (_) {}
+  String _itemRouteName(PartRoute route, Map<int, ItemDefinition> byId) {
+    final item = byId[route.partId];
     if (item != null) {
       final name = partListName(item);
       if (name.isNotEmpty) return name;
@@ -554,6 +549,15 @@ class _PipelinesScreenState extends State<PipelinesScreen> {
         : _templates
               .where((t) => t.status != PipelineTemplateStatus.archived)
               .toList();
+    // One lookup for every route's item, not a scan of the items per route.
+    Map<int, ItemDefinition> itemsById = const {};
+    if (_itemRoutes.isNotEmpty) {
+      try {
+        itemsById = {
+          for (final item in context.read<ItemsProvider>().items) item.id: item,
+        };
+      } catch (_) {}
+    }
     // Item routes under Active and Drafts as their own status says; retired
     // ones are not sent. Named by the item, sorted by that name.
     final routeStatus = switch (_filterStatus) {
@@ -564,7 +568,7 @@ class _PipelinesScreenState extends State<PipelinesScreen> {
     final visibleRoutes = [
       for (final route in _itemRoutes)
         if (isManageMode && route.status == routeStatus)
-          (route: route, name: _itemRouteName(route)),
+          (route: route, name: _itemRouteName(route, itemsById)),
     ]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
 
     return _PipelineLibraryShell(
