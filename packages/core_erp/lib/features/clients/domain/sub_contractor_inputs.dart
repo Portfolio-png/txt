@@ -1,3 +1,5 @@
+import '../../../core/domain/address_parts.dart';
+
 class CreateSubContractorInput {
   final String name;
   final String designation;
@@ -8,6 +10,9 @@ class CreateSubContractorInput {
   final String address;
   final String photoUrl;
 
+  /// The address in its parts; null sends none.
+  final AddressParts? addressParts;
+
   const CreateSubContractorInput({
     required this.name,
     this.designation = '',
@@ -17,6 +22,7 @@ class CreateSubContractorInput {
     this.gstNumber = '',
     this.address = '',
     this.photoUrl = '',
+    this.addressParts,
   });
 
   Map<String, dynamic> toJson() {
@@ -29,6 +35,7 @@ class CreateSubContractorInput {
       'gstNumber': gstNumber,
       'address': address,
       'photoUrl': photoUrl,
+      if (addressParts != null) 'addressParts': addressParts!.toJson(),
     };
   }
 }
@@ -43,6 +50,9 @@ class UpdateSubContractorInput {
   final String? address;
   final String? photoUrl;
 
+  /// The address in its parts; null sends none (the server keeps them).
+  final AddressParts? addressParts;
+
   const UpdateSubContractorInput({
     this.name,
     this.designation,
@@ -52,6 +62,7 @@ class UpdateSubContractorInput {
     this.gstNumber,
     this.address,
     this.photoUrl,
+    this.addressParts,
   });
 
   Map<String, dynamic> toJson() {
@@ -64,6 +75,7 @@ class UpdateSubContractorInput {
     if (gstNumber != null) map['gstNumber'] = gstNumber;
     if (address != null) map['address'] = address;
     if (photoUrl != null) map['photoUrl'] = photoUrl;
+    if (addressParts != null) map['addressParts'] = addressParts!.toJson();
     return map;
   }
 }

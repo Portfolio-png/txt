@@ -1,5 +1,7 @@
 'use strict';
 
+const { readAddressParts, addressPartsOf, ensureAddressColumns, writeAddressParts } = require('../../kernel/address-parts');
+
 const { normalizePartyValue, normalizeGstNumber } = require('../parties/party-kit');
 
 // ---------------------------------------------------------------------------
@@ -21,6 +23,7 @@ function rowToVendorDto(row) {
     alias: row.alias || '',
     gstNumber: row.gst_number || '',
     address: row.address || '',
+    addressParts: addressPartsOf(row),
     contactName: row.contact_name || '',
     phone: row.phone || '',
     email: row.email || '',
@@ -84,8 +87,16 @@ function createVendorService({ get, all, run, logChange, challans }) {
     // stored; on a create it is false.
     suppliesRawMaterial,
     doesOutsourcing,
+    // The address in its parts; absent keeps them (2026-12-01).
+    addressParts,
     id = null,
   }) {
+    const readParts = readAddressParts(addressParts);
+    if (readParts.refusal) {
+      const error = new Error(readParts.refusal);
+      error.statusCode = 400;
+      throw error;
+    }
     const trimmedName = String(name || '').trim();
     const trimmedAlias = String(alias || '').trim();
     const trimmedAddress = String(address || '').trim();
@@ -136,6 +147,7 @@ function createVendorService({ get, all, run, logChange, challans }) {
           now,
         ],
       );
+      if (readParts.parts) await writeAddressParts({ run, all }, 'vendors', result.lastID, readParts.parts);
       await logChange('vendors', result.lastID, 'INSERT');
       return getVendorRowById(result.lastID);
     }
@@ -170,6 +182,7 @@ function createVendorService({ get, all, run, logChange, challans }) {
         id,
       ],
     );
+    if (readParts.parts) await writeAddressParts({ run, all }, 'vendors', id, readParts.parts);
     await logChange('vendors', id, 'UPDATE');
     return getVendorRowById(id);
   }

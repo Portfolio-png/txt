@@ -6,6 +6,9 @@ import 'package:core_erp/core/theme/soft_erp_theme.dart';
 import 'package:core_erp/core/widgets/searchable_select.dart';
 import 'package:core_erp/features/items/domain/item_definition.dart';
 import 'package:core_erp/features/items/domain/item_inputs.dart';
+import 'package:core_erp/features/items/domain/part_name.dart';
+import 'package:core_erp/features/process_routes/data/process_route_service.dart';
+import 'package:core_erp/features/process_routes/domain/part_route.dart';
 import 'package:core_erp/features/items/presentation/providers/items_provider.dart';
 import 'package:core_erp/features/units/domain/unit_definition.dart';
 import 'package:core_erp/features/units/domain/unit_inputs.dart';
@@ -353,6 +356,11 @@ class PipelinesScreen extends StatefulWidget {
 class _PipelinesScreenState extends State<PipelinesScreen> {
   bool _isLoading = true;
   List<PipelineTemplate> _templates = [];
+
+  /// Routes saved for parts on the item sheet: each is that part's pipeline
+  /// (owner, 2026-12-01: "routes saved for items in wizard is pipeline, so
+  /// show them in pipelines, by item names").
+  List<PartRoute> _itemRoutes = [];
   PipelineTemplate? _editingTemplate;
   PipelineTemplateStatus _filterStatus = PipelineTemplateStatus.active;
 
@@ -397,9 +405,45 @@ class _PipelinesScreenState extends State<PipelinesScreen> {
           .toList(growable: false);
       if (!mounted) return;
       setState(() => _templates = floorTemplates);
+      await _loadItemRoutes();
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
+  }
+
+  Future<void> _loadItemRoutes() async {
+    ProcessRouteService? service;
+    try {
+      service = context.read<ProcessRouteService>();
+    } catch (_) {
+      return; // Nothing serves routes here (a test, a demo shell).
+    }
+    try {
+      final routes = await service.standingRoutes();
+      if (mounted) setState(() => _itemRoutes = routes);
+    } catch (_) {
+      // The floor pipelines still show; the item routes come next load.
+    }
+  }
+
+  /// An item route's name by the item's own name, as the Items list says it
+  /// ("1 No. MS patti"); the server's pipeline name if the item is not
+  /// loaded here.
+  String _itemRouteName(PartRoute route) {
+    ItemDefinition? item;
+    try {
+      for (final candidate in context.read<ItemsProvider>().items) {
+        if (candidate.id == route.partId) {
+          item = candidate;
+          break;
+        }
+      }
+    } catch (_) {}
+    if (item != null) {
+      final name = partListName(item);
+      if (name.isNotEmpty) return name;
+    }
+    return route.name.trim().isEmpty ? 'Item #${route.partId}' : route.title;
   }
 
   Future<void> _createNew() async {
@@ -510,6 +554,18 @@ class _PipelinesScreenState extends State<PipelinesScreen> {
         : _templates
               .where((t) => t.status != PipelineTemplateStatus.archived)
               .toList();
+    // Item routes under Active and Drafts as their own status says; retired
+    // ones are not sent. Named by the item, sorted by that name.
+    final routeStatus = switch (_filterStatus) {
+      PipelineTemplateStatus.active => RouteStatus.active,
+      PipelineTemplateStatus.draft => RouteStatus.draft,
+      _ => null,
+    };
+    final visibleRoutes = [
+      for (final route in _itemRoutes)
+        if (isManageMode && route.status == routeStatus)
+          (route: route, name: _itemRouteName(route)),
+    ]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
 
     return _PipelineLibraryShell(
       title: isManageMode ? 'Floor Pipelines' : 'Production',
@@ -549,7 +605,7 @@ class _PipelinesScreenState extends State<PipelinesScreen> {
               duration: const Duration(milliseconds: 180),
               child: _isLoading
                   ? const _PipelineLoading(label: 'Loading pipelines')
-                  : visibleTemplates.isEmpty
+                  : visibleTemplates.isEmpty && visibleRoutes.isEmpty
                   ? _PipelineEmptyState(
                       title: isManageMode
                           ? 'No pipelines found'
@@ -561,6 +617,7 @@ class _PipelinesScreenState extends State<PipelinesScreen> {
                       onAction: isManageMode ? _createNew : null,
                     )
                   : _PipelineTemplateList(
+                      itemRoutes: visibleRoutes,
                       templates: visibleTemplates,
                       showManagementActions: isManageMode,
                       onEdit: isManageMode ? _edit : null,
@@ -841,6 +898,7 @@ PipelineItemEndpoint _endpointForItem(
 
 class _PipelineTemplateList extends StatelessWidget {
   const _PipelineTemplateList({
+    this.itemRoutes = const [],
     required this.templates,
     required this.showManagementActions,
     required this.onEdit,
@@ -849,6 +907,7 @@ class _PipelineTemplateList extends StatelessWidget {
     required this.onDelete,
   });
 
+  final List<({PartRoute route, String name})> itemRoutes;
   final List<PipelineTemplate> templates;
   final bool showManagementActions;
   final ValueChanged<PipelineTemplate>? onEdit;
@@ -865,10 +924,15 @@ class _PipelineTemplateList extends StatelessWidget {
         Expanded(
           child: ListView.separated(
             padding: EdgeInsets.zero,
-            itemCount: templates.length,
+            itemCount: itemRoutes.length + templates.length,
             separatorBuilder: (context, index) => const SizedBox(height: 12),
             itemBuilder: (context, index) {
-              final template = templates[index];
+              // The items' own pipelines first, then the floor's.
+              if (index < itemRoutes.length) {
+                final entry = itemRoutes[index];
+                return _ItemRouteCard(route: entry.route, name: entry.name);
+              }
+              final template = templates[index - itemRoutes.length];
               return _PipelineTemplateCard(
                 template: template,
                 showManagementActions: showManagementActions,
@@ -1141,6 +1205,138 @@ class _PipelineTemplateCard extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// An item's route as a pipeline row: the item's name, its stages in order,
+/// how many, and its status. Authored on the item sheet's Routing, so it is
+/// read here, not edited or run.
+class _ItemRouteCard extends StatelessWidget {
+  const _ItemRouteCard({required this.route, required this.name});
+
+  final PartRoute route;
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final steps = [...route.steps]..sort((a, b) => a.seq.compareTo(b.seq));
+    final chain = [
+      for (final step in steps)
+        step.stageName.trim().isEmpty
+            ? 'Stage ${step.stageId}'
+            : step.stageName,
+    ].join(' ➔ ');
+    return Container(
+      key: ValueKey<String>('item-route-${route.partId}'),
+      constraints: const BoxConstraints(minHeight: 86),
+      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.92),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: const Color(0xFFE5EAF4)),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0C000000),
+            blurRadius: 18,
+            offset: Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            flex: 4,
+            child: Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEFF6FF),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: const Icon(
+                    Icons.route_rounded,
+                    color: Color(0xFF1D4ED8),
+                    size: 22,
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Color(0xFF1E293B),
+                          fontSize: 16,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                      const SizedBox(height: 5),
+                      Text(
+                        'Item route · version ${route.version}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Color(0xFF64748B),
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          _PipelineCardCell(
+            flex: 3,
+            child: Text(
+              chain.isEmpty ? 'No stages yet' : chain,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: Color(0xFF475569),
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          _PipelineMetricCell(value: '${steps.length}'),
+          const _PipelineMetricCell(value: '—'),
+          const _PipelineMetricCell(value: '—'),
+          _PipelineCardCell(
+            flex: 1,
+            child: _PipelineStatusBadge(
+              label: route.status.name.toUpperCase(),
+              active: route.isActive,
+            ),
+          ),
+          const Expanded(
+            flex: 2,
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: Tooltip(
+                message: 'Edit it in the item sheet, under Routing',
+                child: Text(
+                  'From the item sheet',
+                  style: TextStyle(
+                    color: Color(0xFF64748B),
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

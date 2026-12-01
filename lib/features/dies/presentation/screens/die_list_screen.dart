@@ -14,6 +14,8 @@ import '../../domain/die.dart';
 import '../providers/die_provider.dart';
 import 'die_form_screen.dart';
 import 'package:core_erp/features/groups/presentation/providers/groups_provider.dart';
+import 'package:core_erp/features/items/domain/part_name.dart';
+import 'package:core_erp/features/items/presentation/providers/items_provider.dart';
 
 class DiesScreen extends StatefulWidget {
   const DiesScreen({super.key});
@@ -36,6 +38,15 @@ class _DiesScreenState extends State<DiesScreen> {
   void initState() {
     super.initState();
     _loadSettings();
+    // The parts each die makes are read off the items, for its name.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      try {
+        context.read<ItemsProvider>().initialize();
+      } catch (_) {
+        // No items here (a test): the die's own name stands.
+      }
+    });
   }
 
   Future<void> _loadSettings() async {
@@ -301,7 +312,8 @@ class _DieCardState extends State<_DieCard> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Text(
-                                die.name,
+                                dieItemName(context, die),
+                                key: ValueKey<String>('die-card-name-${die.id}'),
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w700,
                                   fontSize: 13.5,
@@ -529,7 +541,7 @@ class _DiesTable extends StatelessWidget {
       minWidth: 1080,
       columns: const [
         SoftTableColumn('Photo', flex: 1),
-        SoftTableColumn('Die Name', flex: 2),
+        SoftTableColumn('Item', flex: 2),
         SoftTableColumn('Tool Code', flex: 2),
         SoftTableColumn('Lifecycle', flex: 2),
         SoftTableColumn('Status', flex: 1),
@@ -580,7 +592,11 @@ class _DieRow extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              SoftInlineText(die.name, weight: FontWeight.w700),
+              SoftInlineText(
+                dieItemName(context, die),
+                key: ValueKey<String>('die-row-name-${die.id}'),
+                weight: FontWeight.w700,
+              ),
               if (die.ownership == DieOwnership.customerOwned) ...[
                 const SizedBox(height: 4),
                 const SoftInlineText(
@@ -736,6 +752,25 @@ class _StrokeBar extends StatelessWidget {
   }
 }
 
+
+/// What a die is called on this screen: the parts it makes, each named the
+/// way the Items list names it — "1 No. MS patti" (owner, 2026-12-01: "also
+/// show that same item name in die master screen"). A die no part uses yet
+/// keeps its own name.
+String dieItemName(BuildContext context, Die die) {
+  List<String> names = const [];
+  try {
+    final items = context.watch<ItemsProvider>().items;
+    names = [
+      for (final item in items)
+        if (item.dies.any((link) => link.id == die.id)) partListName(item),
+    ].where((name) => name.isNotEmpty).toSet().toList()..sort();
+  } catch (_) {
+    // No items here: the die's own name.
+  }
+  if (names.isNotEmpty) return names.join(', ');
+  return die.name.trim().isEmpty ? die.toolCode : die.name;
+}
 
 /// A copy to open in the editor as a new die: every field carried, the code
 /// marked as a copy, and the stroke count back at zero.

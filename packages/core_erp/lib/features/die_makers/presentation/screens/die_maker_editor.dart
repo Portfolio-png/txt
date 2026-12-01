@@ -1,3 +1,5 @@
+import '../../../../core/widgets/address_parts_fields.dart';
+import '../../../../core/domain/address_parts.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -73,6 +75,9 @@ class _DieMakerEditorState extends State<DieMakerEditor> {
   late final TextEditingController _email;
   late final TextEditingController _address;
 
+  /// The address in its parts (owner, 2026-12-01: across the app).
+  final AddressPartsControllers _addressParts = AddressPartsControllers();
+
   bool _saving = false;
   String? _error;
 
@@ -90,6 +95,10 @@ class _DieMakerEditorState extends State<DieMakerEditor> {
     _phone = TextEditingController(text: existing?.phone ?? '');
     _email = TextEditingController(text: existing?.email ?? '');
     _address = TextEditingController(text: existing?.address ?? '');
+    _addressParts.load(
+      existing?.addressParts ?? AddressParts.empty,
+      legacy: existing?.address ?? '',
+    );
   }
 
   @override
@@ -106,6 +115,7 @@ class _DieMakerEditorState extends State<DieMakerEditor> {
     ]) {
       controller.dispose();
     }
+    _addressParts.dispose();
     super.dispose();
   }
 
@@ -127,7 +137,8 @@ class _DieMakerEditorState extends State<DieMakerEditor> {
       designation: _designation.text.trim(),
       phone: _phone.text.trim(),
       email: _email.text.trim(),
-      address: _address.text.trim(),
+      address: _addressParts.value.oneLine,
+      addressParts: _addressParts.value,
     );
 
     final saved = widget.dieMaker == null
@@ -243,11 +254,12 @@ class _DieMakerEditorState extends State<DieMakerEditor> {
             const SizedBox(height: 12),
             ErpDialogSectionCard(
               title: 'Address',
-              child: _field(
-                controller: _address,
-                label: 'Address',
-                helper: 'Where the toolroom is',
-                maxLines: 3,
+              // As forms ask for it: house and building, street and area,
+              // city, district, state, PIN code.
+              child: AddressPartsFields(
+                controllers: _addressParts,
+                keyPrefix: 'die-maker',
+                perRow: 2,
               ),
             ),
           ],

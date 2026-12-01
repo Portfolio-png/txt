@@ -1,3 +1,4 @@
+import '../../../core/domain/address_parts.dart';
 class VendorDefinition {
   const VendorDefinition({
     required this.id,
@@ -5,6 +6,7 @@ class VendorDefinition {
     required this.alias,
     required this.gstNumber,
     required this.address,
+    this.addressParts = AddressParts.empty,
     required this.contactName,
     required this.phone,
     required this.email,
@@ -27,6 +29,9 @@ class VendorDefinition {
   final String alias;
   final String gstNumber;
   final String address;
+
+  /// [address] in its parts; empty for one saved before them.
+  final AddressParts addressParts;
   final String contactName;
   final String phone;
   final String email;
@@ -45,6 +50,7 @@ class VendorDefinition {
       gstNumber:
           json['gstNumber'] as String? ?? json['gst_number'] as String? ?? '',
       address: json['address'] as String? ?? '',
+      addressParts: AddressParts.ofRecord(json),
       contactName:
           json['contactName'] as String? ??
           json['contact_name'] as String? ??

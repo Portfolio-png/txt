@@ -1,3 +1,4 @@
+import '../../../core/domain/address_parts.dart';
 import 'package:flutter/foundation.dart';
 
 /// Who made a die.
@@ -21,6 +22,7 @@ class DieMaker {
     this.alias = '',
     this.gstNumber = '',
     this.address = '',
+    this.addressParts = AddressParts.empty,
     this.contactName = '',
     this.designation = '',
     this.phone = '',
@@ -38,6 +40,9 @@ class DieMaker {
   final String alias;
   final String gstNumber;
   final String address;
+
+  /// [address] in its parts; empty for one saved before them.
+  final AddressParts addressParts;
   final String contactName;
   final String designation;
   final String phone;
@@ -82,6 +87,7 @@ class DieMaker {
         alias: json['alias'] as String? ?? '',
         gstNumber: json['gstNumber'] as String? ?? '',
         address: json['address'] as String? ?? '',
+        addressParts: AddressParts.ofRecord(json),
         contactName: json['contactName'] as String? ?? '',
         designation: json['designation'] as String? ?? '',
         phone: json['phone'] as String? ?? '',
@@ -115,6 +121,7 @@ class DieMakerInput {
     this.alias,
     this.gstNumber,
     this.address,
+    this.addressParts,
     this.contactName,
     this.designation,
     this.phone,
@@ -129,6 +136,9 @@ class DieMakerInput {
   final String? alias;
   final String? gstNumber;
   final String? address;
+
+  /// The address in its parts; null leaves them as they are.
+  final AddressParts? addressParts;
   final String? contactName;
   final String? designation;
   final String? phone;
@@ -145,6 +155,7 @@ class DieMakerInput {
         if (alias != null) 'alias': alias,
         if (gstNumber != null) 'gstNumber': gstNumber,
         if (address != null) 'address': address,
+        if (addressParts != null) 'addressParts': addressParts!.toJson(),
         if (contactName != null) 'contactName': contactName,
         if (designation != null) 'designation': designation,
         if (phone != null) 'phone': phone,

@@ -1,5 +1,7 @@
 'use strict';
 
+const { readAddressParts, addressPartsOf, writeAddressParts: writeParts } = require('../../kernel/address-parts');
+
 // ---------------------------------------------------------------------------
 // The people master: departments, employees, and an employee's link to a login.
 //
@@ -53,6 +55,8 @@ function createPeopleService({ get, all, run, auth, desk }) {
       panNumber: row.pan_number || '',
       panPhotoUrl: row.pan_photo_url || '',
       address: row.address || '',
+      // The same address in its parts, as the form asks for it.
+      addressParts: addressPartsOf(row),
       employeePhotoUrl: row.employee_photo_url || '',
       employmentType: row.employment_type || 'in-house',
       status: row.status || 'active',
@@ -139,6 +143,9 @@ function createPeopleService({ get, all, run, auth, desk }) {
 
   // --- employees ------------------------------------------------------------
 
+  /// The parts, and the one-line `address` written from them.
+  const writeAddressParts = (id, parts) => writeParts({ run, all }, 'employees', id, parts);
+
   async function listEmployees() {
     // Unified People read: each employee joined to its login account (if any).
     const employees = await all('SELECT e.* FROM employees e WHERE e.is_archived = 0 ORDER BY e.name ASC');
@@ -152,11 +159,16 @@ function createPeopleService({ get, all, run, auth, desk }) {
     if (!name || !departmentId) {
       return { refusal: { status: 400, body: { success: false, error: 'Name and departmentId are required' } } };
     }
+    const read = readAddressParts(body.addressParts);
+    if (read.refusal) {
+      return { refusal: { status: 400, body: { success: false, error: read.refusal } } };
+    }
     const now = new Date().toISOString();
     const result = await run(
       'INSERT INTO employees (department_id, name, role, phone, aadhar_number, aadhar_photo_url, pan_number, pan_photo_url, address, employee_photo_url, employment_type, status, barcode_id, email, date_of_birth, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       [departmentId, name.trim(), role.trim(), phone.trim(), aadharNumber.trim(), aadharPhotoUrl, panNumber.trim(), panPhotoUrl, address.trim(), employeePhotoUrl, employmentType, status, barcodeId.trim(), String(email || '').trim(), String(dateOfBirth || '').trim(), now, now],
     );
+    if (read.parts) await writeAddressParts(result.lastID, read.parts);
     const row = await getEmployeeWithLogin(result.lastID);
     return { id: result.lastID, row, dto: rowToEmployeeDto(row) };
   }
@@ -166,6 +178,10 @@ function createPeopleService({ get, all, run, auth, desk }) {
     const existing = await get('SELECT * FROM employees WHERE id = ?', [id]);
     if (!existing) {
       return { refusal: { status: 404, body: { success: false, error: 'Employee not found' } } };
+    }
+    const read = readAddressParts(body.addressParts);
+    if (read.refusal) {
+      return { refusal: { status: 400, body: { success: false, error: read.refusal } } };
     }
     const newEmail = email !== undefined ? String(email || '').trim() : (existing.email || '');
     const newDob = dateOfBirth !== undefined ? String(dateOfBirth || '').trim() : (existing.date_of_birth || '');
@@ -196,6 +212,7 @@ function createPeopleService({ get, all, run, auth, desk }) {
         await desk.ask('accounts.users.setMobilePin', { id: existing.user_id, pin, updatedAt: new Date().toISOString() });
       }
     }
+    if (read.parts) await writeAddressParts(id, read.parts);
     const afterRow = await get('SELECT * FROM employees WHERE id = ?', [id]);
     const row = await getEmployeeWithLogin(id);
     return { existing, afterRow, row, dto: rowToEmployeeDto(row) };

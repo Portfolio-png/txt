@@ -50,6 +50,7 @@ const { createProductionPorts, orderItemRunStatusSql } = require('./modules/prod
 const { createProductionService } = require('./modules/production/service');
 const { registerProductionRoutes } = require('./modules/production/routes');
 const { createMachineService } = require('./modules/machines/service');
+const addressParts = require('./kernel/address-parts');
 const registerMachineRoutes = require('./modules/machines/routes');
 // The die master. Its code rules are in modules/dies/die-identity.js; the
 // sibling master "made by" is registered further down.
@@ -450,7 +451,8 @@ desk.register('orders', {
 // …and neither is deleted while a live run holds it.
 desk.register('dies', { uses: ['clients.exists', 'production.dies.assignedToActiveRun', 'items.dies.forget'] });
 desk.register('machines', {
-  uses: ['items.groups.name', 'production.machines.assignedToActiveRun', 'items.machines.forget'],
+  // assets.primaryFor: whether an uploaded photo owns the main photo link.
+  uses: ['items.groups.name', 'production.machines.assignedToActiveRun', 'items.machines.forget', 'assets.primaryFor'],
 });
 // A template runs were started from is kept.
 desk.register('pipelines', { uses: ['production.templates.runCount'] });
@@ -2791,6 +2793,9 @@ const ASSET_ENTITY_PERMISSIONS = {
   party_contact: { write: 'clients.update', read: 'clients.read' },
   // A contractor is filed under its client, so its documents are the client's.
   sub_contractor: { write: 'clients.update', read: 'clients.read' },
+  // An employee's photo, Aadhar card and PAN card (2026-12-01: from the
+  // phone or this PC), under the people permissions.
+  employee: { write: 'people.update', read: 'people.read' },
 };
 
 function requireAssetEntityPermission(op, resolveEntityType) {
@@ -3740,6 +3745,20 @@ async function initDb() {
   // read back empty and no screen could offer dozens or gross. Idempotent.
   await seedUnitsIfEmpty();
   await backfillExpiringPhotoUrls();
+  // Machines whose main photo link was wiped by a save from a form opened
+  // before the photo came (fixed 2026-12-01): put the link back. Idempotent.
+  try {
+    const blank = await all(`
+      SELECT DISTINCT m.id FROM machines m
+      JOIN uploaded_assets a
+        ON a.entity_type = 'machine' AND a.entity_id = m.id
+       AND a.status = 'uploaded' AND a.is_primary = 1
+      WHERE COALESCE(m.primary_photo_url, '') = ''
+    `);
+    for (const row of blank) await syncRecordPhotoField('machine', row.id);
+  } catch (error) {
+    console.warn('Could not restore machine photo links:', error.message);
+  }
   await bootstrapUnitsFromMaterials();
   await backfillMaterialUnitIds();
   if (SEED_DEMO_DATA_ON_BOOT) {
@@ -5756,6 +5775,8 @@ function rowToCompanyProfileDto(row) {
     mobile: row.mobile || '',
     business_description: row.business_description || '',
     address: row.address || '',
+    // The address in its parts, as the form asks (2026-12-01).
+    address_parts: addressParts.addressPartsOf(row),
     state_code: row.state_code || '',
     gstin: row.gstin || '',
     logo_url: row.logo_url || '',
@@ -5790,6 +5811,12 @@ async function saveCompanyProfile(input = {}) {
     input.businessDescription ?? input.business_description ?? '',
   ).trim();
   const address = String(input.address ?? '').trim();
+  const readParts = addressParts.readAddressParts(input.addressParts ?? input.address_parts);
+  if (readParts.refusal) {
+    const error = new Error(readParts.refusal);
+    error.statusCode = 400;
+    throw error;
+  }
   const stateCode = String(input.stateCode ?? input.state_code ?? '').trim();
   const gstin = String(input.gstin ?? '').trim();
   const logoUrl = String(input.logoUrl ?? input.logo_url ?? input.logoPath ?? input.logo_path ?? '').trim();
@@ -5826,6 +5853,9 @@ async function saveCompanyProfile(input = {}) {
         existing.id,
       ],
     );
+    if (readParts.parts) {
+      await addressParts.writeAddressParts({ run, all }, 'company_profiles', existing.id, readParts.parts);
+    }
     return get('SELECT * FROM company_profiles WHERE id = ?', [existing.id]);
   }
 
@@ -5850,6 +5880,9 @@ async function saveCompanyProfile(input = {}) {
       now,
     ],
   );
+  if (readParts.parts) {
+    await addressParts.writeAddressParts({ run, all }, 'company_profiles', result.lastID, readParts.parts);
+  }
   return get('SELECT * FROM company_profiles WHERE id = ?', [result.lastID]);
 }
 
@@ -6091,6 +6124,8 @@ function assertValidAssetUploadInput({
     'client',
     'party_contact',
     'delivery_challan',
+    // An employee's photo and ID cards (2026-12-01).
+    'employee',
   ]);
 
   if (!validUploadTypes.has(normalizedUploadType)) {
@@ -6223,7 +6258,11 @@ async function assertRoomForPhoto(entityType, entityId) {
   }
 }
 
-const DOCUMENT_ENTITY_TYPES = new Set(['client', 'sub_contractor']);
+const DOCUMENT_ENTITY_TYPES = new Set(['client', 'sub_contractor', 'employee']);
+
+/// An employee's ID cards are kept as named documents, each written to its
+/// own field on the employee as it lands.
+const EMPLOYEE_CARD_FIELDS = { 'Aadhar Card': 'aadhar_photo_url', 'PAN Card': 'pan_photo_url' };
 const MAX_DOCUMENT_BYTES = 25 * 1024 * 1024;
 const MAX_DOCUMENT_TITLE = 120;
 
@@ -6406,6 +6445,7 @@ async function syncRecordPhotoField(entityType, entityId, removedKey = null) {
       item: ['items', 'photo_url'],
       client: ['clients', 'logo_url'],
       machine: ['machines', 'primary_photo_url'],
+      employee: ['employees', 'employee_photo_url'],
     }[entityType];
     if (single) {
       const [table, column] = single;
@@ -6733,6 +6773,12 @@ async function assertAssetEntityExists(entityType, entityId) {
       return;
     }
   }
+  if (entityType === 'employee') {
+    const employee = await get('SELECT id FROM employees WHERE id = ?', [entityId]);
+    if (employee) {
+      return;
+    }
+  }
   const error = new Error('Asset owner not found.');
   error.statusCode = 404;
   throw error;
@@ -6987,6 +7033,13 @@ async function completeAssetUpload({ uploadSessionId, objectKey }) {
   );
   if (documentTitle == null) {
     await syncRecordPhotoField(session.entity_type, Number(session.entity_id));
+  } else if (session.entity_type === 'employee' && EMPLOYEE_CARD_FIELDS[documentTitle]) {
+    // An Aadhar or PAN card, from the phone or this PC: onto its field.
+    await run(`UPDATE employees SET ${EMPLOYEE_CARD_FIELDS[documentTitle]} = ?, updated_at = ? WHERE id = ?`, [
+      assetViewUrl(session.object_key),
+      now,
+      Number(session.entity_id),
+    ]);
   }
   announceAssetChanged(session.entity_type, session.entity_id);
   return rowToAssetDto(asset, await assetReadUrlPayload(asset.object_key));
@@ -7334,7 +7387,7 @@ async function renameDocument(assetId, title) {
 // takes it. The photo itself goes up through the ordinary asset routes; these
 // only queue, describe and close the jobs.
 
-const PHOTO_REQUEST_TYPES = ['item', 'client', 'party_contact', 'die', 'machine', 'sub_contractor'];
+const PHOTO_REQUEST_TYPES = ['item', 'client', 'party_contact', 'die', 'machine', 'sub_contractor', 'employee'];
 
 function photoRequestError(message, statusCode) {
   const error = new Error(message);
@@ -7419,6 +7472,18 @@ async function photoRequestDetails(entityType, entityId, documentTitle = null) {
     add('Made by', row.made_by);
     add('Kept', [row.store_area, row.rack_no ? `Rack ${row.rack_no}` : ''].filter(Boolean).join(' · '));
     return { kind: 'Die', title: row.tool_code || `Die ${row.id}`, lines };
+  }
+  if (entityType === 'employee') {
+    const row = await get('SELECT * FROM employees WHERE id = ?', [entityId]);
+    if (!row) return null;
+    const department = await get('SELECT name FROM departments WHERE id = ?', [row.department_id]);
+    add('Role', row.role);
+    add('Department', department?.name);
+    add('Phone', row.phone);
+    if (documentTitle != null) {
+      return { kind: documentTitle, title: row.name, lines };
+    }
+    return { kind: 'Employee photo', title: row.name, lines };
   }
   if (entityType === 'machine') {
     const row = await get('SELECT * FROM machines WHERE id = ?', [entityId]);

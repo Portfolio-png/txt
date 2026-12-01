@@ -1,3 +1,7 @@
+import 'package:core_erp/core/widgets/form_card.dart';
+import 'package:core_erp/core/widgets/address_parts_fields.dart';
+import 'package:core_erp/core/domain/address_parts.dart';
+import 'package:core_erp/core/widgets/enter_chain_scope.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -34,8 +38,9 @@ class VendorsScreen extends StatefulWidget {
   }) {
     return showErpFormDialog<VendorDefinition?>(
       context,
-      maxWidth: 820,
-      maxHeight: 760,
+      // Wide and short, as the Machine dialog is (owner, 2026-12-01).
+      maxWidth: 1180,
+      maxHeight: 820,
       child: _VendorEditorSheet(vendor: vendor),
     );
   }
@@ -411,16 +416,43 @@ class _VendorEditorSheetState extends State<_VendorEditorSheet> {
   late bool _rawMaterial;
   late bool _outsourcing;
 
+  /// Enter through the fields (Enter keeps, Enter again goes on); past the
+  /// last, one more Enter saves.
+  final GlobalKey<EnterChainScopeState> _chainKey = GlobalKey();
+  bool _enterSaves = false;
+
+  /// The address in its parts (owner, 2026-12-01: "do that address
+  /// dissection across app").
+  final AddressPartsControllers _addressParts = AddressPartsControllers();
+
+  static final List<String> _chainFields = [
+    'vendor-name-field',
+    'vendor-alias-field',
+    'vendor-gst-field',
+    ...AddressPartsControllers.chainKeys('vendor'),
+    'vendor-contact-field',
+    'vendor-phone-field',
+    'vendor-email-field',
+  ];
+
   @override
   void initState() {
     super.initState();
     final vendor = widget.vendor;
+    // The cursor starts in the first field, as the Machine dialog's does.
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _chainKey.currentState?.focusFirst(),
+    );
     _rawMaterial = vendor?.suppliesRawMaterial ?? false;
     _outsourcing = vendor?.doesOutsourcing ?? false;
     _nameController = TextEditingController(text: vendor?.name ?? '');
     _aliasController = TextEditingController(text: vendor?.alias ?? '');
     _gstController = TextEditingController(text: vendor?.gstNumber ?? '');
     _addressController = TextEditingController(text: vendor?.address ?? '');
+    _addressParts.load(
+      vendor?.addressParts ?? AddressParts.empty,
+      legacy: vendor?.address ?? '',
+    );
     _contactController = TextEditingController(text: vendor?.contactName ?? '');
     _phoneController = TextEditingController(text: vendor?.phone ?? '');
     _emailController = TextEditingController(text: vendor?.email ?? '');
@@ -464,6 +496,7 @@ class _VendorEditorSheetState extends State<_VendorEditorSheet> {
     _aliasController.dispose();
     _gstController.dispose();
     _addressController.dispose();
+    _addressParts.dispose();
     _contactController.dispose();
     _phoneController.dispose();
     _emailController.dispose();
@@ -483,176 +516,191 @@ class _VendorEditorSheetState extends State<_VendorEditorSheet> {
     final banner =
         _localError ??
         (provider.isSaving == false ? provider.errorMessage : null);
+    // Horizontal and compact, as the Machine dialog is (owner, 2026-12-01:
+    // "keep it horizontal with minimal space the way machine is efficient").
+    final profile = FormCard(
+      keyPrefix: 'vendor-section',
+      title: 'Vendor Profile',
+      caption: 'Who they are, and what they supply',
+      icon: Icons.storefront_rounded,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          FormFieldGrid(
+            fields: [
+              FormBox(
+                fieldKey: const ValueKey<String>('vendor-name-field'),
+                controller: _nameController,
+                label: 'Vendor name',
+                required: true,
+                textCapitalization: TextCapitalization.words,
+              ),
+              FormBox(
+                fieldKey: const ValueKey<String>('vendor-alias-field'),
+                controller: _aliasController,
+                label: 'Alias',
+              ),
+              FormBox(
+                fieldKey: const ValueKey<String>('vendor-gst-field'),
+                controller: _gstController,
+                label: 'GST number',
+                textCapitalization: TextCapitalization.characters,
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          // What the vendor is for (2026-11-24): one or both.
+          Wrap(
+            spacing: 24,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              const Text(
+                'Supplies',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: FormCardColors.quiet,
+                ),
+              ),
+              _kindTick(
+                key: const ValueKey<String>('vendor_supplies_raw_material'),
+                label: 'Raw material vendor',
+                value: _rawMaterial,
+                onChanged: (v) => setState(() => _rawMaterial = v),
+              ),
+              _kindTick(
+                key: const ValueKey<String>('vendor_does_outsourcing'),
+                label: 'Outsourcing vendor',
+                value: _outsourcing,
+                onChanged: (v) => setState(() => _outsourcing = v),
+              ),
+            ],
+          ),
+          _VendorWarningText(warning: duplicate.warning),
+        ],
+      ),
+    );
+    final address = FormCard(
+      keyPrefix: 'vendor-section',
+      title: 'Address',
+      caption: 'Billing or dispatch',
+      icon: Icons.place_rounded,
+      child: AddressPartsFields(controllers: _addressParts, keyPrefix: 'vendor'),
+    );
+    final contact = FormCard(
+      keyPrefix: 'vendor-section',
+      title: 'Contact',
+      caption: 'Who to call, for reception and purchasing',
+      icon: Icons.person_rounded,
+      child: FormFieldGrid(
+        fields: [
+          FormBox(
+            fieldKey: const ValueKey<String>('vendor-contact-field'),
+            controller: _contactController,
+            label: 'Contact name',
+            textCapitalization: TextCapitalization.words,
+          ),
+          FormBox(
+            fieldKey: const ValueKey<String>('vendor-phone-field'),
+            controller: _phoneController,
+            label: 'Phone',
+            keyboardType: TextInputType.phone,
+          ),
+          FormBox(
+            fieldKey: const ValueKey<String>('vendor-email-field'),
+            controller: _emailController,
+            label: 'Email',
+            keyboardType: TextInputType.emailAddress,
+          ),
+        ],
+      ),
+    );
+    final photos = FormCard(
+      keyPrefix: 'vendor-section',
+      title: 'Photos',
+      caption: 'Logo and contact photo',
+      icon: Icons.photo_camera_rounded,
+      fill: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: _VendorImagePickerField(
+              controller: _logoUrlController,
+              label: 'Logo',
+              hintText: 'Paste logo image URL…',
+              placeholderIcon: Icons.storefront_outlined,
+              compact: true,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Expanded(
+            child: _VendorImagePickerField(
+              controller: _photoUrlController,
+              label: 'Vendor Photo',
+              hintText: 'Paste contact photo URL…',
+              placeholderIcon: Icons.person_outline,
+              compact: true,
+            ),
+          ),
+        ],
+      ),
+    );
     return Form(
       key: _formKey,
       child: ErpFormScaffold(
-        title: widget.vendor == null ? 'Create Vendor' : 'Edit Vendor',
+        title: widget.vendor == null ? 'Vendor' : 'Edit Vendor',
         onClose: widget.onCancel,
-        subtitle:
-            'Capture inbound supplier details once so reception challans and purchasing references stay consistent.',
         errorBanner: banner == null
             ? null
             : ErpFormMessageBanner(message: banner, isError: true),
-        body: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            ErpDialogSectionCard(
-              title: 'Vendor Identity',
-              subtitle:
-                  'Store the legal identity, shorthand alias, and tax details your team should reuse.',
-              child: Column(
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _field(
-                          'Vendor name',
-                          _nameController,
-                          helper: 'Required. Primary supplier or source name',
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: _field(
-                          'Alias',
-                          _aliasController,
-                          helper: 'Optional short label used in quick lists',
-                          required: false,
-                        ),
-                      ),
-                    ],
+        body: EnterChainScope(
+          key: _chainKey,
+          fieldKeys: () => _chainFields,
+          inReadingOrder: true,
+          onEnd: () {
+            if (_enterSaves) {
+              _save();
+              return;
+            }
+            setState(() => _enterSaves = true);
+            _chainKey.currentState?.hold();
+          },
+          onHoldChanged: (holding) {
+            if (!holding && _enterSaves) setState(() => _enterSaves = false);
+          },
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              FormColumns(main: [profile, address, contact], side: photos),
+              if (widget.vendor != null) ...[
+                const SizedBox(height: 12),
+                FormCard(
+                  keyPrefix: 'vendor-section',
+                  title: 'Track',
+                  icon: Icons.history_rounded,
+                  child: TrackPanel.entity(
+                    entityType: 'vendors',
+                    entityId: '${widget.vendor!.id}',
+                    showHeader: false,
                   ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _field(
-                          'GST number',
-                          _gstController,
-                          helper: 'Optional. Must stay unique when provided',
-                          required: false,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: _field(
-                          'Email',
-                          _emailController,
-                          helper: 'Optional dispatch or accounts contact email',
-                          required: false,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  _VendorWarningText(warning: duplicate.warning),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            ErpDialogSectionCard(
-              title: 'Vendor For',
-              subtitle: 'Tick what this vendor supplies — one or both.',
-              child: Wrap(
-                spacing: 24,
-                runSpacing: 8,
-                children: [
-                  _kindTick(
-                    key: const ValueKey<String>('vendor_supplies_raw_material'),
-                    label: 'Raw material vendor',
-                    value: _rawMaterial,
-                    onChanged: (v) => setState(() => _rawMaterial = v),
-                  ),
-                  _kindTick(
-                    key: const ValueKey<String>('vendor_does_outsourcing'),
-                    label: 'Outsourcing vendor',
-                    value: _outsourcing,
-                    onChanged: (v) => setState(() => _outsourcing = v),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            const SizedBox(height: 16),
-            ErpDialogSectionCard(
-              title: 'Photos',
-              subtitle:
-                  'Optional logo and contact photo for quick visual identification.',
-              child: Column(
-                children: [
-                  _VendorImagePickerField(
-                    controller: _logoUrlController,
-                    label: 'Logo',
-                    hintText: 'Paste logo image URL…',
-                    placeholderIcon: Icons.storefront_outlined,
-                  ),
-                  const SizedBox(height: 12),
-                  _VendorImagePickerField(
-                    controller: _photoUrlController,
-                    label: 'Vendor Photo',
-                    hintText: 'Paste contact photo URL…',
-                    placeholderIcon: Icons.person_outline,
-                  ),
-                ],
-              ),
-            ),
-            ErpDialogSectionCard(
-              title: 'Contacts & Address',
-              subtitle:
-                  'Keep the people and address details operators need while creating reception documents.',
-              child: Column(
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _field(
-                          'Contact name',
-                          _contactController,
-                          helper: 'Optional primary person or desk name',
-                          required: false,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: _field(
-                          'Phone',
-                          _phoneController,
-                          helper: 'Optional mobile or office number',
-                          required: false,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  _field(
-                    'Address',
-                    _addressController,
-                    helper: 'Optional billing or dispatch address',
-                    required: false,
-                    maxLines: 3,
-                  ),
-                ],
-              ),
-            ),
-            if (widget.vendor != null) ...[
-              const SizedBox(height: 16),
-              ErpDialogSectionCard(
-                title: 'Track',
-                child: TrackPanel.entity(
-                  entityType: 'vendors',
-                  entityId: '${widget.vendor!.id}',
-                  showHeader: false,
                 ),
-              ),
+              ],
             ],
-          ],
+          ),
         ),
         footer: Wrap(
           alignment: WrapAlignment.end,
           spacing: 12,
           runSpacing: 12,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
+            if (_enterSaves)
+              const Text(
+                'Enter again saves',
+                key: ValueKey<String>('vendor-enter-saves'),
+                style: TextStyle(fontSize: 14, color: FormCardColors.quiet),
+              ),
             AppButton(
               label: 'Cancel',
               variant: AppButtonVariant.secondary,
@@ -727,37 +775,6 @@ class _VendorEditorSheetState extends State<_VendorEditorSheet> {
     );
   }
 
-  Widget _field(
-    String label,
-    TextEditingController controller, {
-    int maxLines = 1,
-    String? helper,
-    bool required = true,
-  }) {
-    return TextFormField(
-      controller: controller,
-      maxLines: maxLines,
-      validator: (value) {
-        final trimmed = (value ?? '').trim();
-        if (required && trimmed.isEmpty) {
-          return 'Required';
-        }
-        return null;
-      },
-      decoration: InputDecoration(
-        labelText: label,
-        helperText: helper,
-        filled: true,
-        fillColor: const Color(0xFFF8FAFC),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFFD7DBE7)),
-        ),
-      ),
-    );
-  }
-
   Future<void> _save() async {
     if (_isSaving) return;
     if (!(_formKey.currentState?.validate() ?? false)) {
@@ -788,7 +805,8 @@ class _VendorEditorSheetState extends State<_VendorEditorSheet> {
                 name: _nameController.text,
                 alias: _aliasController.text,
                 gstNumber: _gstController.text,
-                address: _addressController.text,
+                address: _addressParts.value.oneLine,
+                addressParts: _addressParts.value,
                 contactName: _contactController.text,
                 phone: _phoneController.text,
                 email: _emailController.text,
@@ -804,7 +822,8 @@ class _VendorEditorSheetState extends State<_VendorEditorSheet> {
                 name: _nameController.text,
                 alias: _aliasController.text,
                 gstNumber: _gstController.text,
-                address: _addressController.text,
+                address: _addressParts.value.oneLine,
+                addressParts: _addressParts.value,
                 contactName: _contactController.text,
                 phone: _phoneController.text,
                 email: _emailController.text,
@@ -882,12 +901,17 @@ class _VendorImagePickerField extends StatefulWidget {
     required this.label,
     required this.hintText,
     required this.placeholderIcon,
+    this.compact = false,
   });
 
   final TextEditingController controller;
   final String label;
   final String hintText;
   final IconData placeholderIcon;
+
+  /// The side-column tile: the picture big, click to upload (the horizontal
+  /// dialog, 2026-12-01). Off: preview, URL box and Upload in a row.
+  final bool compact;
 
   @override
   State<_VendorImagePickerField> createState() =>
@@ -994,6 +1018,16 @@ class _VendorImagePickerFieldState extends State<_VendorImagePickerField> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.compact) {
+      return FormPhotoTile(
+        label: widget.label,
+        url: widget.controller.text.trim(),
+        placeholderIcon: widget.placeholderIcon,
+        isUploading: _isUploading,
+        onUpload: _pickAndUploadImage,
+        onClear: widget.controller.clear,
+      );
+    }
     final url = widget.controller.text.trim();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

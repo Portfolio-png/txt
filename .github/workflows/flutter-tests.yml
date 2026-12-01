@@ -98,6 +98,9 @@ jobs:
             test/features/items/item_expression_view_test.dart \
             test/features/items/searchable_select_inline_panel_test.dart \
             test/features/items/set_overview_dialog_test.dart \
+            test/features/production/pipelines_item_routes_test.dart \
+            test/features/dies/die_item_name_test.dart \
+            test/features/maintenance/maintenance_block_test.dart \
             test/features/machines/arrangeable_field_grid_test.dart \
             test/features/machines/machine_dialog_test.dart \
             test/features/machines/machine_card_facts_test.dart \

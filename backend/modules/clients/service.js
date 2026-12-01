@@ -1,5 +1,7 @@
 'use strict';
 
+const { readAddressParts, addressPartsOf, ensureAddressColumns, writeAddressParts } = require('../../kernel/address-parts');
+
 const partyContacts = require('../parties/contacts');
 const { normalizePartyValue, normalizeGstNumber } = require('../parties/party-kit');
 
@@ -30,6 +32,8 @@ function createClientService({ get, all, run, logChange, desk }) {
       alias: row.alias || '',
       gstNumber: row.gst_number || '',
       address: row.address || '',
+      // The same address in its parts, as the form asks (2026-12-01).
+      addressParts: addressPartsOf(row),
       // The person you ring FIRST about this company. Since 056 these four are a
       // mirror of the primary row in party_contacts, kept by
       // modules/parties/contacts.js — `contacts` below is everyone.
@@ -107,8 +111,17 @@ function createClientService({ get, all, run, logChange, desk }) {
     email,
     logoUrl,
     photoUrl,
+    // The address in its parts; absent keeps them. The one-line `address` is
+    // written from them when they come.
+    addressParts,
     id = null,
   }) {
+    const readParts = readAddressParts(addressParts);
+    if (readParts.refusal) {
+      const error = new Error(readParts.refusal);
+      error.statusCode = 400;
+      throw error;
+    }
     // Read before anything else, so "what is already stored" is the fallback for
     // every field the caller left out — including the two checks below, which
     // would otherwise compare against a blank.
@@ -213,6 +226,7 @@ function createClientService({ get, all, run, logChange, desk }) {
         phone,
         email,
       });
+      if (readParts.parts) await writeAddressParts({ run, all }, 'clients', result.lastID, readParts.parts);
       return result.lastID;
       });
       await logChange('clients', newId, 'INSERT');
@@ -261,6 +275,7 @@ function createClientService({ get, all, run, logChange, desk }) {
       phone,
       email,
     });
+    if (readParts.parts) await writeAddressParts({ run, all }, 'clients', id, readParts.parts);
     });
     await logChange('clients', id, 'UPDATE');
     return getClientRowById(id);
@@ -335,6 +350,7 @@ function createClientService({ get, all, run, logChange, desk }) {
       notes: row.notes,
       gstNumber: row.gst_number,
       address: row.address,
+      addressParts: addressPartsOf(row),
       photoUrl: row.photo_url,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
@@ -374,6 +390,10 @@ function createClientService({ get, all, run, logChange, desk }) {
     if (!name || !String(name).trim()) {
       return { refusal: { status: 400, body: { success: false, error: 'Name is required' } } };
     }
+    const readParts = readAddressParts((body || {}).addressParts);
+    if (readParts.refusal) {
+      return { refusal: { status: 400, body: { success: false, error: readParts.refusal } } };
+    }
 
     const now = new Date().toISOString();
     const result = await run(
@@ -382,6 +402,7 @@ function createClientService({ get, all, run, logChange, desk }) {
       [clientId, String(name).trim(), designation || '', phone || '', email || '', notes || '', gstNumber || '', address || '', photoUrl || '', now, now]
     );
 
+    if (readParts.parts) await writeAddressParts({ run, all }, 'sub_contractors', result.lastID, readParts.parts);
     const row = await get('SELECT * FROM sub_contractors WHERE id = ?', [result.lastID]);
     return { id: result.lastID, row, dto: rowToSubContractorDto(row) };
   }
@@ -400,6 +421,10 @@ function createClientService({ get, all, run, logChange, desk }) {
     const existing = await get('SELECT * FROM sub_contractors WHERE id = ?', [id]);
     if (!existing) {
       return { refusal: { status: 404, body: { success: false, error: 'Not found' } } };
+    }
+    const readParts = readAddressParts((body || {}).addressParts);
+    if (readParts.refusal) {
+      return { refusal: { status: 400, body: { success: false, error: readParts.refusal } } };
     }
     const kept = (value, column) =>
       value !== undefined ? String(value || '').trim() : String(existing[column] || '');
@@ -423,6 +448,7 @@ function createClientService({ get, all, run, logChange, desk }) {
       ]
     );
 
+    if (readParts.parts) await writeAddressParts({ run, all }, 'sub_contractors', id, readParts.parts);
     const row = await get('SELECT * FROM sub_contractors WHERE id = ?', [id]);
     if (!row) {
       return { refusal: { status: 404, body: { success: false, error: 'Not found' } } };

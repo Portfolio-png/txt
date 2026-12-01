@@ -52,6 +52,8 @@ const clientFields = {
   email: text,
   logoUrl: text,
   photoUrl: text,
+  // The address in its parts (2026-12-01); absent keeps them.
+  addressParts: { type: 'object', nullable: true },
 };
 const subContractorFields = {
   name: text,
@@ -62,6 +64,7 @@ const subContractorFields = {
   gstNumber: text,
   address: text,
   photoUrl: text,
+  addressParts: { type: 'object', nullable: true },
 };
 const clientResult = { fields: { client: { ...object, required: true } } };
 const subContractorResult = { fields: { subContractor: { ...object, required: true } } };

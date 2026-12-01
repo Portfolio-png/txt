@@ -135,6 +135,7 @@ const _fields = <(String, String)>[
   ('identity', 'make'),
   ('identity', 'dom'),
   ('identity', 'weight'),
+  ('identity', 'contact'),
   ('properties', 'capacity'),
   ('properties', 'code'),
   ('properties', 'status'),
@@ -143,6 +144,7 @@ const _fields = <(String, String)>[
   ('properties', 'hours'),
   ('motor', 'hp'),
   ('motor', 'motorMake'),
+  ('motor', 'motorDom'),
   ('motor', 'phase'),
   ('motor', 'rpm'),
   ('motor', 'pulley'),
@@ -185,16 +187,34 @@ void main() {
     tester,
   ) async {
     await _open(tester);
-    expect(find.text('Machine'), findsWidgets);
-    expect(find.text('Properties'), findsOneWidget);
+    // Named "Machine Profile" and "Machine Properties" (owner, 2026-12-01).
+    expect(find.text('Machine Profile'), findsOneWidget);
+    expect(find.text('Machine Properties'), findsOneWidget);
     expect(find.text('Motor'), findsOneWidget);
     // Headed just "Machine", with no line of text under it.
     expect(find.text('Create Machine'), findsOneWidget, reason: 'the button only');
     expect(find.textContaining('Every field a dropdown'), findsNothing);
     // Each its own styled card (owner, 2026-11-30: "add a lil style").
-    for (final section in ['Machine', 'Properties', 'Motor', 'Photos']) {
+    for (final section in [
+      'Machine Profile',
+      'Machine Properties',
+      'Motor',
+      'Photos',
+    ]) {
       expect(find.byKey(ValueKey('machine-section-$section')), findsOneWidget);
     }
+    // The photos card is as tall as the three cards beside it.
+    final top = tester.getRect(
+      find.byKey(const ValueKey('machine-section-Machine Profile')),
+    );
+    final bottom = tester.getRect(
+      find.byKey(const ValueKey('machine-section-Motor')),
+    );
+    final photos = tester.getRect(
+      find.byKey(const ValueKey('machine-section-Photos')),
+    );
+    expect(photos.top, moreOrLessEquals(top.top, epsilon: 0.5));
+    expect(photos.bottom, moreOrLessEquals(bottom.bottom, epsilon: 0.5));
     // Its caption only under the pointer.
     double captionOpacity() => tester
         .widget<AnimatedOpacity>(
@@ -261,6 +281,12 @@ void main() {
     final title = find.byKey(const ValueKey('machine-folder-title'));
     final paperTop = tester.getRect(paper).top;
     expect(tester.getRect(title).bottom, lessThanOrEqualTo(paperTop));
+    // No debug yellow underline: the tab sits on a Material (owner,
+    // 2026-12-01: "remove the yellow underline from machine").
+    expect(
+      DefaultTextStyle.of(tester.element(title)).style.decoration,
+      isNot(TextDecoration.underline),
+    );
     expect(
       tester.getRect(find.byKey(const ValueKey('machine-arrange-toggle'))).bottom,
       lessThanOrEqualTo(paperTop + 4),
@@ -308,7 +334,37 @@ void main() {
     await _pickOrType(tester, 'machine-rpm-field', '1440');
     await _pickOrType(tester, 'machine-pulley-field', '12 in');
     await _pickOrType(tester, 'machine-weight-field', '1500');
+    // Machine Contact is a button: it drops down name, number, email and the
+    // address in its parts (owner, 2026-12-01).
+    await tester.tap(find.byKey(const ValueKey('machine-contact-field')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('machine-contact-dropdown')), findsOneWidget);
+    for (final (id, value) in [
+      ('name', 'Ramesh'),
+      ('phone', '+91 98220 11223'),
+      ('email', 'ramesh@mayank.in'),
+      ('address-line1', 'Plot 14'),
+      ('address-line2', 'MIDC Bhosari'),
+      ('address-city', 'Pune'),
+      ('address-pincode', '411026'),
+    ]) {
+      await tester.enterText(find.byKey(ValueKey('machine-contact-$id')), value);
+      await tester.pump();
+    }
+    await tester.tap(find.byKey(const ValueKey('machine-contact-done')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('machine-contact-dropdown')), findsNothing);
+    expect(find.text('Ramesh · +91 98220 11223'), findsOneWidget);
     await _pickOrType(tester, 'machine-machine-rpm-field', '60');
+    // The motor's own date: the calendar opens on today; OK takes it.
+    await tester.tap(find.byKey(const ValueKey('machine-motor-dom-field')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    final now = DateTime.now();
+    final today =
+        '${now.year}-${now.month.toString().padLeft(2, '0')}-'
+        '${now.day.toString().padLeft(2, '0')}';
 
     await tester.tap(find.byKey(const ValueKey('machine-dialog-save')));
     await tester.pumpAndSettle();
@@ -322,6 +378,14 @@ void main() {
     expect(made.pulleySize, '12 in');
     expect(made.machineWeight, '1500');
     expect(made.machineRpm, '60', reason: 'the machine\'s own, beside the motor\'s');
+    expect(made.machineContact, 'Ramesh');
+    expect(made.machineContactPhone, '+91 98220 11223');
+    expect(made.machineContactEmail, 'ramesh@mayank.in');
+    expect(made.machineContactAddress, 'Plot 14, MIDC Bhosari, Pune - 411026');
+    expect(made.machineContactAddressParts.city, 'Pune');
+    expect(made.machineContactAddressParts.pincode, '411026');
+    expect(made.motorMadeOn, today, reason: 'the motor\'s own date');
+    expect(made.manufacturedOn, isNull, reason: 'not the machine\'s');
     expect(opened.result.single?.assetId, 'PP-2', reason: 'handed back, closed');
   });
 

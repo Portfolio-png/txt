@@ -458,7 +458,7 @@ void main() {
       }
       await pumpUntil(
         tester,
-        find.byKey(const ValueKey<String>('sidebar_item_sheet')),
+        find.byKey(const ValueKey<String>('sidebar_tile_item_sheet')),
         reason: 'leaving the sheet should land back in the shell',
       );
       // A blank sheet, and the saved part picked by name: that loads the

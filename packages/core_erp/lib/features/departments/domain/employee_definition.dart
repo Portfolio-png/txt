@@ -1,3 +1,7 @@
+import '../../../core/domain/address_parts.dart';
+
+export '../../../core/domain/address_parts.dart';
+
 /// The login/profile account connected to an in-house employee (unified People).
 class EmployeeLogin {
   final int userId;
@@ -33,6 +37,9 @@ class EmployeeLogin {
   }
 }
 
+/// An employee's address in its parts — the app-wide [AddressParts].
+typedef EmployeeAddress = AddressParts;
+
 class EmployeeDefinition {
   final int id;
   final int departmentId;
@@ -44,6 +51,9 @@ class EmployeeDefinition {
   final String panNumber;
   final String panPhotoUrl;
   final String address;
+
+  /// [address] in its parts; empty for one saved before there were parts.
+  final EmployeeAddress addressParts;
   final String employeePhotoUrl;
   final String employmentType;
   final String status;
@@ -73,6 +83,7 @@ class EmployeeDefinition {
     this.panNumber = '',
     this.panPhotoUrl = '',
     this.address = '',
+    this.addressParts = EmployeeAddress.empty,
     this.employeePhotoUrl = '',
     this.employmentType = 'in-house',
     this.status = 'active',
@@ -98,6 +109,11 @@ class EmployeeDefinition {
       panNumber: json['panNumber'] as String? ?? '',
       panPhotoUrl: json['panPhotoUrl'] as String? ?? '',
       address: json['address'] as String? ?? '',
+      addressParts: json['addressParts'] is Map<String, dynamic>
+          ? EmployeeAddress.fromJson(
+              json['addressParts'] as Map<String, dynamic>,
+            )
+          : EmployeeAddress.empty,
       employeePhotoUrl: json['employeePhotoUrl'] as String? ?? '',
       employmentType: json['employmentType'] as String? ?? 'in-house',
       status: json['status'] as String? ?? 'active',
@@ -126,6 +142,7 @@ class EmployeeDefinition {
       'panNumber': panNumber,
       'panPhotoUrl': panPhotoUrl,
       'address': address,
+      'addressParts': addressParts.toJson(),
       'employeePhotoUrl': employeePhotoUrl,
       'employmentType': employmentType,
       'status': status,
@@ -149,6 +166,7 @@ class EmployeeDefinition {
     String? panNumber,
     String? panPhotoUrl,
     String? address,
+    EmployeeAddress? addressParts,
     String? employeePhotoUrl,
     String? employmentType,
     String? status,
@@ -172,6 +190,7 @@ class EmployeeDefinition {
       panNumber: panNumber ?? this.panNumber,
       panPhotoUrl: panPhotoUrl ?? this.panPhotoUrl,
       address: address ?? this.address,
+      addressParts: addressParts ?? this.addressParts,
       employeePhotoUrl: employeePhotoUrl ?? this.employeePhotoUrl,
       employmentType: employmentType ?? this.employmentType,
       status: status ?? this.status,

@@ -1,3 +1,4 @@
+import 'package:core_erp/core/domain/address_parts.dart';
 import 'machine_capability.dart';
 
 enum MachineStatus { active, maintenance, decommissioned }
@@ -65,9 +66,15 @@ class Machine {
     this.capacityKgf,
     this.dieFeedType = '',
     this.machineWeight = '',
+    this.machineContact = '',
+    this.machineContactPhone = '',
+    this.machineContactEmail = '',
+    this.machineContactAddress = '',
+    this.machineContactAddressParts = AddressParts.empty,
     this.machineRpm = '',
     this.motorHp = '',
     this.motorMake = '',
+    this.motorMadeOn,
     this.motorPhase = '',
     this.motorRpm = '',
     this.pulleySize = '',
@@ -133,6 +140,19 @@ class Machine {
   /// Machine weight, as typed — "1500".
   final String machineWeight;
 
+  /// Who to call about the machine — a name or a number, as typed (owner,
+  /// 2026-12-01: in Machine Profile).
+  final String machineContact;
+
+  /// The contact's number, email and address — filled in the drop-down under
+  /// Machine Contact (owner, 2026-12-01).
+  final String machineContactPhone;
+  final String machineContactEmail;
+  final String machineContactAddress;
+
+  /// [machineContactAddress] in its parts (2026-12-01).
+  final AddressParts machineContactAddressParts;
+
   /// The machine's own revolutions per minute, as typed — not the motor's.
   final String machineRpm;
 
@@ -141,6 +161,10 @@ class Machine {
 
   /// Who made the motor.
   final String motorMake;
+
+  /// When the motor was made ('YYYY-MM-DD'), or null — its own date, not
+  /// the machine's.
+  final String? motorMadeOn;
 
   /// Motor phase — "3 phase".
   final String motorPhase;
@@ -183,9 +207,15 @@ class Machine {
     Object? capacityKgf = _absent,
     String? dieFeedType,
     String? machineWeight,
+    String? machineContact,
+    String? machineContactPhone,
+    String? machineContactEmail,
+    String? machineContactAddress,
+    AddressParts? machineContactAddressParts,
     String? machineRpm,
     String? motorHp,
     String? motorMake,
+    Object? motorMadeOn = _absent,
     String? motorPhase,
     String? motorRpm,
     String? pulleySize,
@@ -237,9 +267,19 @@ class Machine {
           : capacityKgf as int?,
       dieFeedType: dieFeedType ?? this.dieFeedType,
       machineWeight: machineWeight ?? this.machineWeight,
+      machineContact: machineContact ?? this.machineContact,
+      machineContactPhone: machineContactPhone ?? this.machineContactPhone,
+      machineContactEmail: machineContactEmail ?? this.machineContactEmail,
+      machineContactAddress:
+          machineContactAddress ?? this.machineContactAddress,
+      machineContactAddressParts:
+          machineContactAddressParts ?? this.machineContactAddressParts,
       machineRpm: machineRpm ?? this.machineRpm,
       motorHp: motorHp ?? this.motorHp,
       motorMake: motorMake ?? this.motorMake,
+      motorMadeOn: motorMadeOn == _absent
+          ? this.motorMadeOn
+          : motorMadeOn as String?,
       motorPhase: motorPhase ?? this.motorPhase,
       motorRpm: motorRpm ?? this.motorRpm,
       pulleySize: pulleySize ?? this.pulleySize,

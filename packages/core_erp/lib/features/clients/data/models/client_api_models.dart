@@ -1,3 +1,4 @@
+import '../../../../core/domain/address_parts.dart';
 import '../../domain/party_contact.dart';
 import '../../domain/client_definition.dart';
 import '../../domain/client_inputs.dart';
@@ -9,6 +10,7 @@ class ClientDto {
     required this.alias,
     required this.gstNumber,
     required this.address,
+    this.addressParts = AddressParts.empty,
     required this.isArchived,
     required this.usageCount,
     required this.createdAt,
@@ -27,6 +29,7 @@ class ClientDto {
   final String alias;
   final String gstNumber;
   final String address;
+  final AddressParts addressParts;
   final bool isArchived;
   final int usageCount;
   final DateTime createdAt;
@@ -46,6 +49,7 @@ class ClientDto {
       alias: json['alias'] as String? ?? '',
       gstNumber: json['gstNumber'] as String? ?? '',
       address: json['address'] as String? ?? '',
+      addressParts: AddressParts.ofRecord(json),
       isArchived: json['isArchived'] as bool? ?? false,
       usageCount: json['usageCount'] as int? ?? 0,
       createdAt:
@@ -74,6 +78,7 @@ class ClientDto {
       alias: alias,
       gstNumber: gstNumber,
       address: address,
+      addressParts: addressParts,
       isArchived: isArchived,
       usageCount: usageCount,
       createdAt: createdAt,
@@ -129,6 +134,7 @@ class CreateClientRequest {
     required this.alias,
     required this.gstNumber,
     required this.address,
+    this.addressParts,
     this.logoUrl = '',
     this.photoUrl = '',
     this.contactName = '',
@@ -141,6 +147,7 @@ class CreateClientRequest {
   final String alias;
   final String gstNumber;
   final String address;
+  final AddressParts? addressParts;
   final String logoUrl;
   final String photoUrl;
   final String contactName;
@@ -154,6 +161,7 @@ class CreateClientRequest {
       alias: input.alias,
       gstNumber: input.gstNumber,
       address: input.address,
+      addressParts: input.addressParts,
       logoUrl: input.logoUrl,
       photoUrl: input.photoUrl,
       contactName: input.contactName,
@@ -169,6 +177,7 @@ class CreateClientRequest {
       'alias': alias,
       'gstNumber': gstNumber,
       'address': address,
+      if (addressParts != null) 'addressParts': addressParts!.toJson(),
       'logoUrl': logoUrl,
       'photoUrl': photoUrl,
       'contactName': contactName,
@@ -185,6 +194,7 @@ class UpdateClientRequest {
     required this.alias,
     required this.gstNumber,
     required this.address,
+    this.addressParts,
     this.logoUrl = '',
     this.photoUrl = '',
     this.contactName = '',
@@ -197,6 +207,7 @@ class UpdateClientRequest {
   final String alias;
   final String gstNumber;
   final String address;
+  final AddressParts? addressParts;
   final String logoUrl;
   final String photoUrl;
   final String contactName;
@@ -210,6 +221,7 @@ class UpdateClientRequest {
       alias: input.alias,
       gstNumber: input.gstNumber,
       address: input.address,
+      addressParts: input.addressParts,
       logoUrl: input.logoUrl,
       photoUrl: input.photoUrl,
       contactName: input.contactName,
@@ -225,6 +237,7 @@ class UpdateClientRequest {
       'alias': alias,
       'gstNumber': gstNumber,
       'address': address,
+      if (addressParts != null) 'addressParts': addressParts!.toJson(),
       'logoUrl': logoUrl,
       'photoUrl': photoUrl,
       'contactName': contactName,

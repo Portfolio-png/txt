@@ -1,3 +1,4 @@
+import '../../../core/domain/address_parts.dart';
 import 'package:core_erp/core/domain/uploaded_asset.dart';
 
 enum DeliveryChallanStatus { draft, issued, cancelled }
@@ -40,6 +41,7 @@ class CompanyProfile {
     required this.gstin,
     required this.logoUrl,
     required this.signatureLabel,
+    this.addressParts,
   });
 
   final int id;
@@ -51,6 +53,11 @@ class CompanyProfile {
   final String gstin;
   final String logoUrl;
   final String signatureLabel;
+
+  /// [address] in its parts (2026-12-01). Read from the server always; sent
+  /// only when an editor set it, so a save that knows only the one line
+  /// never writes stale parts over it.
+  final AddressParts? addressParts;
 
   factory CompanyProfile.empty() {
     return const CompanyProfile(
@@ -79,6 +86,7 @@ class CompanyProfile {
           json['business_description'] as String? ??
           '',
       address: json['address'] as String? ?? '',
+      addressParts: AddressParts.ofRecord(json, key: 'address_parts'),
       stateCode:
           json['stateCode'] as String? ?? json['state_code'] as String? ?? '',
       gstin: json['gstin'] as String? ?? '',
@@ -107,6 +115,7 @@ class CompanyProfile {
       'gstin': gstin,
       'logoUrl': logoUrl,
       'signatureLabel': signatureLabel,
+      if (addressParts != null) 'addressParts': addressParts!.toJson(),
     };
   }
 }

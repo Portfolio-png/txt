@@ -1,3 +1,4 @@
+import '../../../core/domain/address_parts.dart';
 class SubContractorDefinition {
   final int id;
   final int clientId;
@@ -12,6 +13,9 @@ class SubContractorDefinition {
   final String notes;
   final String gstNumber;
   final String address;
+
+  /// [address] in its parts; empty for one saved before them.
+  final AddressParts addressParts;
   final String photoUrl;
   final String? clientName;
   final DateTime createdAt;
@@ -27,6 +31,7 @@ class SubContractorDefinition {
     this.notes = '',
     this.gstNumber = '',
     this.address = '',
+    this.addressParts = AddressParts.empty,
     this.photoUrl = '',
     this.clientName,
     required this.createdAt,
@@ -44,6 +49,7 @@ class SubContractorDefinition {
       notes: json['notes'] as String? ?? '',
       gstNumber: json['gstNumber'] as String? ?? '',
       address: json['address'] as String? ?? '',
+      addressParts: AddressParts.ofRecord(json),
       photoUrl: json['photoUrl'] as String? ?? '',
       clientName: json['clientName'] as String?,
       createdAt: json['createdAt'] != null
@@ -66,6 +72,7 @@ class SubContractorDefinition {
       'notes': notes,
       'gstNumber': gstNumber,
       'address': address,
+      'addressParts': addressParts.toJson(),
       'photoUrl': photoUrl,
       'clientName': clientName,
       'createdAt': createdAt.toIso8601String(),
@@ -83,6 +90,7 @@ class SubContractorDefinition {
     String? notes,
     String? gstNumber,
     String? address,
+    AddressParts? addressParts,
     String? photoUrl,
     String? clientName,
     DateTime? createdAt,
@@ -98,6 +106,7 @@ class SubContractorDefinition {
       notes: notes ?? this.notes,
       gstNumber: gstNumber ?? this.gstNumber,
       address: address ?? this.address,
+      addressParts: addressParts ?? this.addressParts,
       photoUrl: photoUrl ?? this.photoUrl,
       clientName: clientName ?? this.clientName,
       createdAt: createdAt ?? this.createdAt,

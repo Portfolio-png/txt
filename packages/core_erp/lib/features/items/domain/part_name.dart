@@ -17,19 +17,19 @@ String partNameWithNo(String name, int? partNo) {
   return trimmed.isEmpty ? 'No. $partNo' : '$trimmed No. $partNo';
 }
 
-/// A part's name in the Items list, by the shop's convention (owner,
-/// 2026-11-30): Part No, Alloy, Part Name, Group — "1 MS patti dolly". A piece
-/// the part does not have is left out.
-String partListName(ItemDefinition item, {String groupName = ''}) {
+/// A part's name in the Items list, by the shop's convention: Part No with
+/// "No." after it, Alloy, Part Name — "1 No. MS patti" (owner, 2026-11-30;
+/// 2026-12-01: the group left out of the name, "No." after the number). A
+/// piece the part does not have is left out.
+String partListName(ItemDefinition item) {
   final name = item.displayName.trim().isEmpty
       ? item.name.trim()
       : item.displayName.trim();
   final partNo = item.partNo;
   return [
-    if (partNo != null && partNo > 0) '$partNo',
+    if (partNo != null && partNo > 0) '$partNo No.',
     partAlloyOf(item),
     name,
-    groupName.trim(),
   ].where((piece) => piece.isNotEmpty).join(' ');
 }
 

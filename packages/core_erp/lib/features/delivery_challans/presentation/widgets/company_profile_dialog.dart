@@ -1,3 +1,5 @@
+import '../../../../core/domain/address_parts.dart';
+import '../../../../core/widgets/address_parts_fields.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -32,6 +34,9 @@ class _CompanyProfileDialogState extends State<CompanyProfileDialog> {
   late final TextEditingController _companyName;
   late final TextEditingController _businessDescription;
   late final TextEditingController _address;
+
+  /// The address in its parts (owner, 2026-12-01: across the app).
+  final AddressPartsControllers _addressParts = AddressPartsControllers();
   late final TextEditingController _mobile;
   late final TextEditingController _gstin;
   late final TextEditingController _stateCode;
@@ -53,6 +58,11 @@ class _CompanyProfileDialogState extends State<CompanyProfileDialog> {
     )..addListener(_refresh);
     _address = TextEditingController(text: profile.address)
       ..addListener(_refresh);
+    _addressParts.load(
+      profile.addressParts ?? AddressParts.empty,
+      legacy: profile.address,
+    );
+    _addressParts.addListener(_refresh);
     _mobile = TextEditingController(text: profile.mobile)
       ..addListener(_refresh);
     _gstin = TextEditingController(text: profile.gstin);
@@ -77,6 +87,7 @@ class _CompanyProfileDialogState extends State<CompanyProfileDialog> {
     ]) {
       controller.dispose();
     }
+    _addressParts.dispose();
     super.dispose();
   }
 
@@ -91,7 +102,8 @@ class _CompanyProfileDialogState extends State<CompanyProfileDialog> {
         companyName: _companyName.text.trim(),
         mobile: _mobile.text.trim(),
         businessDescription: _businessDescription.text.trim(),
-        address: _address.text.trim(),
+        address: _addressParts.value.oneLine,
+        addressParts: _addressParts.value,
         stateCode: _stateCode.text.trim(),
         gstin: _gstin.text.trim(),
         // Not editable here; carried through so saving the text fields cannot
@@ -166,7 +178,7 @@ class _CompanyProfileDialogState extends State<CompanyProfileDialog> {
                         _LetterheadPreview(
                           companyName: _companyName.text,
                           businessDescription: _businessDescription.text,
-                          address: _address.text,
+                          address: _addressParts.value.oneLine,
                           mobile: _mobile.text,
                         ),
                         const SizedBox(height: 18),
@@ -182,11 +194,14 @@ class _CompanyProfileDialogState extends State<CompanyProfileDialog> {
                           hint: 'Manufacturers of: FOUNTAIN PEN, BALL PEN…',
                           maxLines: 2,
                         ),
-                        _field(
-                          controller: _address,
-                          label: 'Address',
-                          hint: 'Gala No. 1, Ground Floor…',
-                          maxLines: 3,
+                        // As forms ask for it (2026-12-01).
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 14),
+                          child: AddressPartsFields(
+                            controllers: _addressParts,
+                            keyPrefix: 'company',
+                            perRow: 2,
+                          ),
                         ),
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,

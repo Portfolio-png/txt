@@ -10,6 +10,7 @@
 // ---------------------------------------------------------------------------
 
 const { ensureColumnExists: ensureColumn } = require('../../kernel/schema-kit');
+const { ensureAddressColumns } = require('../../kernel/address-parts');
 
 async function createSchema({ run, all, get }) {
   const ensureColumnExists = (table, column, definition) => ensureColumn({ run, all }, table, column, definition);
@@ -45,6 +46,10 @@ async function createSchema({ run, all, get }) {
       updated_at TEXT NOT NULL
     )
   `);
+
+  // Client and contractor addresses in their parts (2026-12-01).
+  await ensureAddressColumns({ run, all }, 'clients');
+  await ensureAddressColumns({ run, all }, 'sub_contractors');
 }
 
 module.exports = { createSchema };

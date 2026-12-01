@@ -204,12 +204,12 @@ Future<void> bootApp(WidgetTester tester) async {
 
   await tester.pumpWidget(const MyApp());
 
-  // The shell is up when the sidebar's Sheet pill exists. Generous, because
+  // The shell is up when the sidebar's Onboarding button exists. Generous, because
   // this covers activation, a real login round trip and the first provider
   // fan-out.
   await pumpUntil(
     tester,
-    find.byKey(const ValueKey<String>('sidebar_item_sheet')),
+    find.byKey(const ValueKey<String>('sidebar_tile_item_sheet')),
     timeout: const Duration(seconds: 90),
     reason: 'the app should reach AppShell with the sidebar drawn',
   );
@@ -220,16 +220,23 @@ Future<void> bootApp(WidgetTester tester) async {
 /// This was `openExpress`, which tapped `sidebar_express_wizard` and waited for
 /// the text "Express entry". Express and the Factory Sheet wizard were two
 /// doors onto one in-memory prototype and both are gone; the Masters header now
-/// carries a single Sheet pill onto the real screen.
+/// carries a single Sheet pill onto the real screen (since 2026-12-01 the
+/// Onboarding button under Pipelines).
 ///
 /// Waits on the save button's key rather than any text: the breadcrumb and the
 /// section headings are wording, and wording is the first thing to change.
 Future<void> openItemSheet(WidgetTester tester) async {
-  await tester.tap(find.byKey(const ValueKey<String>('sidebar_item_sheet')));
+  final onboarding = find.byKey(
+    const ValueKey<String>('sidebar_tile_item_sheet'),
+  );
+  // Last in Masters, so on a short window it can be scrolled out of view.
+  await tester.ensureVisible(onboarding);
+  await tester.pump();
+  await tester.tap(onboarding);
   await pumpUntil(
     tester,
     find.byKey(const ValueKey<String>('save_item_sheet_btn')),
-    reason: 'tapping the Sheet pill should open the item master sheet',
+    reason: 'tapping Onboarding should open the item master sheet',
   );
 }
 

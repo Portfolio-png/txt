@@ -3,8 +3,8 @@ import 'package:core_erp/features/items/domain/item_definition.dart';
 import 'package:core_erp/features/items/domain/part_name.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-// The Items list names a part Part No, Alloy, Part Name, Group — "1 MS patti
-// dolly" (owner, 2026-11-30).
+// The Items list names a part Part No with "No.", Alloy, Part Name — "1 No.
+// MS patti" (owner, 2026-11-30; group dropped and "No." added 2026-12-01).
 
 ItemVariationNodeDefinition _node(
   int id,
@@ -57,11 +57,11 @@ void main() {
         ]),
       ],
     );
-    expect(partListName(part, groupName: 'dolly'), '1 MS patti dolly');
+    expect(partListName(part), '1 No. MS patti');
   });
 
   test('a piece the part does not have is left out', () {
-    expect(partListName(_part(), groupName: 'dolly'), 'patti dolly');
-    expect(partListName(_part(partNo: 2)), '2 patti');
+    expect(partListName(_part()), 'patti');
+    expect(partListName(_part(partNo: 2)), '2 No. patti');
   });
 }

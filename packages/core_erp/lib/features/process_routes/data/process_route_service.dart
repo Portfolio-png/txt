@@ -143,6 +143,20 @@ class ProcessRouteService {
     return _readRoutes(payload);
   }
 
+  /// Every part's standing route — its active one, or its newest draft where
+  /// nothing is active yet — with steps, in one read. The server leaves the
+  /// name to the caller, which holds the items.
+  Future<List<PartRoute>> standingRoutes() async {
+    if (useMockResponses) {
+      return [
+        for (final routes in _mock.values)
+          ...routes.where((r) => r.status != RouteStatus.retired).take(1),
+      ];
+    }
+    final payload = await _get('/api/process-stages/network');
+    return _readRoutes(payload);
+  }
+
   /// The one route a shop floor cares about, or null if the part has none.
   Future<PartRoute?> activeRoute(int partId) async {
     final routes = await routesFor(partId);

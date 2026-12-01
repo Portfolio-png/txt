@@ -106,6 +106,19 @@ for (const kind of [
     assert.equal(arranged.status, 200, JSON.stringify(arranged.body));
     assert.deepEqual(arranged.body.photos.map((p) => p.id), reversed);
     assert.equal(arranged.body.photos.find((p) => p.isPrimary).id, reversed[0]);
+
+    if (kind.type === 'machine') {
+      // The card reads the main photo's link off the machine. A save from a
+      // form opened before the photo came carries an empty link; it must not
+      // wipe the photo (2026-12-01: "a photo was added but it didn't show up
+      // on the card").
+      const shown = (await call('GET', '/api/machines')).body.machines
+        .find((m) => Number(m.id) === dieId).primaryPhotoUrl;
+      assert.match(shown || '', /\/api\/assets\/view\//, 'the main photo is on the machine');
+      const resaved = await call('POST', '/api/machines', { ...kind.body, id: dieId, primaryPhotoUrl: '' });
+      assert.equal(resaved.status, 200, JSON.stringify(resaved.body));
+      assert.equal(resaved.body.machine.primaryPhotoUrl, shown, 'a stale empty link is ignored');
+    }
   } finally {
     await new Promise((resolve) => server.close(resolve));
     await backend.closeDb();

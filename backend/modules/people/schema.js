@@ -11,6 +11,7 @@
 // ---------------------------------------------------------------------------
 
 const { ensureColumnExists: ensureColumn } = require('../../kernel/schema-kit');
+const { ensureAddressColumns } = require('../../kernel/address-parts');
 
 async function createSchema({ run, all }) {
   const ensureColumnExists = (table, column, definition) => ensureColumn({ run, all }, table, column, definition);
@@ -60,6 +61,10 @@ async function createSchema({ run, all }) {
   } catch (e) {
     // Columns might already exist
   }
+
+  // The address in the parts a form asks for (owner, 2026-12-01); `address`
+  // stays, written from them as one line (kernel/address-parts.js).
+  await ensureAddressColumns({ run, all }, 'employees');
 }
 
 module.exports = { createSchema };

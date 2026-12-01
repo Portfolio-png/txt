@@ -1,3 +1,7 @@
+import 'package:core_erp/core/widgets/form_card.dart';
+import 'package:core_erp/core/widgets/address_parts_fields.dart';
+import 'package:core_erp/core/domain/address_parts.dart';
+import 'package:core_erp/core/widgets/enter_chain_scope.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -47,8 +51,9 @@ class ClientsScreen extends StatefulWidget {
   }) {
     return showErpFormDialog<ClientDefinition?>(
       context,
-      maxWidth: 760,
-      maxHeight: 760,
+      // Wide and short, as the Machine dialog is (owner, 2026-12-01).
+      maxWidth: 1180,
+      maxHeight: 820,
       child: _ClientEditorSheet(client: client, initialName: initialName),
     );
   }
@@ -623,6 +628,26 @@ class _ClientEditorSheetState extends State<_ClientEditorSheet> {
   /// Picked while creating; uploaded once the client exists.
   List<HeldCompanyDocument> _heldDocuments = const [];
 
+  /// Enter through the fields (Enter keeps, Enter again goes on); past the
+  /// last, one more Enter saves.
+  final GlobalKey<EnterChainScopeState> _chainKey = GlobalKey();
+  bool _enterSaves = false;
+
+  /// The address in its parts (owner, 2026-12-01: "do that address
+  /// dissection across app").
+  final AddressPartsControllers _addressParts = AddressPartsControllers();
+
+  static final List<String> _chainFields = [
+    'client-name-field',
+    'client-alias-field',
+    'client-gst-field',
+    ...AddressPartsControllers.chainKeys('client'),
+    'client-contact-name-field',
+    'client-designation-field',
+    'client-phone-field',
+    'client-email-field',
+  ];
+
   @override
   void initState() {
     super.initState();
@@ -635,6 +660,10 @@ class _ClientEditorSheetState extends State<_ClientEditorSheet> {
     );
     _addressController = TextEditingController(
       text: widget.client?.address ?? '',
+    );
+    _addressParts.load(
+      widget.client?.addressParts ?? AddressParts.empty,
+      legacy: widget.client?.address ?? '',
     );
     _logoUrlController = TextEditingController(
       text: widget.client?.logoUrl ?? '',
@@ -650,6 +679,10 @@ class _ClientEditorSheetState extends State<_ClientEditorSheet> {
     );
     _phoneController = TextEditingController(text: widget.client?.phone ?? '');
     _emailController = TextEditingController(text: widget.client?.email ?? '');
+    // The cursor starts in the first field, as the Machine dialog's does.
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _chainKey.currentState?.focusFirst(),
+    );
     _nameController.addListener(_handleChange);
     _aliasController.addListener(_handleChange);
     _gstController.addListener(_handleChange);
@@ -674,6 +707,7 @@ class _ClientEditorSheetState extends State<_ClientEditorSheet> {
     _aliasController.dispose();
     _gstController.dispose();
     _addressController.dispose();
+    _addressParts.dispose();
     _logoUrlController.dispose();
     _photoUrlController.dispose();
     _contactNameController.dispose();
@@ -686,185 +720,201 @@ class _ClientEditorSheetState extends State<_ClientEditorSheet> {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<ClientsProvider>();
-    final title = widget.client == null ? 'Create Client' : 'Edit Client';
+    final title = widget.client == null ? 'Client' : 'Edit Client';
     final banner =
         _localError ??
         (provider.isSaving == false ? provider.errorMessage : null);
+    final name = _nameController.text.trim();
+    // Horizontal and compact, as the Machine dialog is (owner, 2026-12-01:
+    // "keep it horizontal with minimal space the way machine is efficient"):
+    // cards of fields three to a row, photos in a column on the right as
+    // tall as the cards, no helper lines, Enter through every field.
+    final profile = FormCard(
+      keyPrefix: 'client-section',
+      title: 'Client Profile',
+      caption: 'Who they are, for orders and billing',
+      icon: Icons.business_rounded,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          FormFieldGrid(
+            fields: [
+              FormBox(
+                fieldKey: const ValueKey<String>('client-name-field'),
+                controller: _nameController,
+                label: 'Name',
+                required: true,
+                textCapitalization: TextCapitalization.words,
+              ),
+              FormBox(
+                fieldKey: const ValueKey<String>('client-alias-field'),
+                controller: _aliasController,
+                label: 'Alias',
+              ),
+              FormBox(
+                fieldKey: const ValueKey<String>('client-gst-field'),
+                controller: _gstController,
+                label: 'GST No.',
+                textCapitalization: TextCapitalization.characters,
+              ),
+            ],
+          ),
+          _ClientWarningText(
+            warning: provider
+                .checkDuplicate(
+                  name: _nameController.text,
+                  gstNumber: _gstController.text,
+                  excludeId: widget.client?.id,
+                )
+                .warning,
+          ),
+        ],
+      ),
+    );
+    final address = FormCard(
+      keyPrefix: 'client-section',
+      title: 'Address',
+      caption: 'Billing or main office',
+      icon: Icons.place_rounded,
+      child: AddressPartsFields(controllers: _addressParts, keyPrefix: 'client'),
+    );
+    final contact = FormCard(
+      keyPrefix: 'client-section',
+      title: 'Contact',
+      caption: 'The one person you deal with there',
+      icon: Icons.person_rounded,
+      child: FormFieldGrid(
+        fields: [
+          FormBox(
+            fieldKey: const ValueKey<String>('client-contact-name-field'),
+            controller: _contactNameController,
+            label: 'Contact Name',
+            textCapitalization: TextCapitalization.words,
+          ),
+          DesignationField(
+            key: const ValueKey<String>('client-designation-field'),
+            controller: _designationController,
+            compact: true,
+          ),
+          FormBox(
+            fieldKey: const ValueKey<String>('client-phone-field'),
+            controller: _phoneController,
+            label: 'Contact No.',
+            keyboardType: TextInputType.phone,
+          ),
+          FormBox(
+            fieldKey: const ValueKey<String>('client-email-field'),
+            controller: _emailController,
+            label: 'Email ID',
+            keyboardType: TextInputType.emailAddress,
+          ),
+        ],
+      ),
+    );
+    final documents = FormCard(
+      keyPrefix: 'client-section',
+      title: 'Documents',
+      caption: 'GST certificate, agreements, drawings — any file or phone photo',
+      icon: Icons.description_rounded,
+      child: CompanyDocumentsBox(
+        owner: PhotoOwner.client,
+        id: widget.client?.id.toString(),
+        held: _heldDocuments,
+        onHeldChanged: widget.client == null
+            ? (next) => setState(() => _heldDocuments = next)
+            : null,
+        note: name.isEmpty ? null : 'for $name',
+      ),
+    );
+    final photos = FormCard(
+      keyPrefix: 'client-section',
+      title: 'Photos',
+      caption: 'Logo and contact photo',
+      icon: Icons.photo_camera_rounded,
+      fill: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: _ClientImagePickerField(
+              controller: _logoUrlController,
+              label: 'Logo',
+              hintText: 'Paste logo image URL…',
+              placeholderIcon: Icons.business_rounded,
+              compact: true,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Expanded(
+            child: _ClientImagePickerField(
+              controller: _photoUrlController,
+              label: 'Client Photo',
+              hintText: 'Paste contact photo URL…',
+              placeholderIcon: Icons.person_rounded,
+              compact: true,
+            ),
+          ),
+        ],
+      ),
+    );
     return Form(
       key: _formKey,
       child: ErpFormScaffold(
         title: title,
         onClose: widget.onCancel,
-        subtitle:
-            'Capture the billing identity your team will reuse across orders and transaction documents.',
         errorBanner: banner == null
             ? null
             : ErpFormMessageBanner(message: banner, isError: true),
-        body: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            ErpDialogSectionCard(
-              title: 'Identity',
-              subtitle:
-                  'Store the core legal and shorthand naming your operators and billing flows reuse.',
-              child: Column(
-                children: [
-                  _ClientTextField(
-                    controller: _nameController,
-                    label: 'Name',
-                    helper: 'Required. Primary client or company name',
-                  ),
-                  const SizedBox(height: 12),
-                  _ClientTextField(
-                    controller: _aliasController,
-                    label: 'Alias',
-                    helper: 'Optional short name for quick recognition',
-                    required: false,
-                  ),
-                  const SizedBox(height: 12),
-                  _ClientTextField(
-                    controller: _gstController,
-                    label: 'GST No.',
-                    helper: 'Optional. Must stay unique when provided',
-                    required: false,
-                    textCapitalization: TextCapitalization.characters,
-                  ),
-                ],
+        body: EnterChainScope(
+          key: _chainKey,
+          fieldKeys: () => _chainFields,
+          inReadingOrder: true,
+          onEnd: () {
+            if (_enterSaves) {
+              _submit(context);
+              return;
+            }
+            setState(() => _enterSaves = true);
+            _chainKey.currentState?.hold();
+          },
+          onHoldChanged: (holding) {
+            if (!holding && _enterSaves) setState(() => _enterSaves = false);
+          },
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              FormColumns(
+                main: [profile, address, contact, documents],
+                side: photos,
               ),
-            ),
-            const SizedBox(height: 16),
-            ErpDialogSectionCard(
-              title: 'Contact',
-              subtitle:
-                  'The one person you deal with at this company. Shown on every '
-                  'part developed for them — this is not the same as their '
-                  'sub-contractors, who are parties you give work to.',
-              child: Column(
-                children: [
-                  _ClientTextField(
-                    controller: _contactNameController,
-                    label: 'Contact Name',
-                    helper: 'Optional. Who you speak to here',
-                    required: false,
+              if (widget.client != null) ...[
+                const SizedBox(height: 12),
+                FormCard(
+                  keyPrefix: 'client-section',
+                  title: 'Track',
+                  icon: Icons.history_rounded,
+                  child: TrackPanel.entity(
+                    entityType: 'clients',
+                    entityId: '${widget.client!.id}',
+                    showHeader: false,
                   ),
-                  const SizedBox(height: 12),
-                  DesignationField(controller: _designationController),
-                  const SizedBox(height: 12),
-                  _ClientTextField(
-                    controller: _phoneController,
-                    label: 'Contact No.',
-                    helper: 'Optional phone number',
-                    required: false,
-                    textCapitalization: TextCapitalization.none,
-                  ),
-                  const SizedBox(height: 12),
-                  _ClientTextField(
-                    controller: _emailController,
-                    label: 'Email ID',
-                    helper: 'Optional email address',
-                    required: false,
-                    textCapitalization: TextCapitalization.none,
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            ErpDialogSectionCard(
-              title: 'Photos',
-              subtitle:
-                  'Optional logo and contact photo for quick visual identification.',
-              child: Column(
-                children: [
-                  _ClientImagePickerField(
-                    controller: _logoUrlController,
-                    label: 'Logo',
-                    hintText: 'Paste logo image URL…',
-                    placeholderIcon: Icons.business_rounded,
-                  ),
-                  const SizedBox(height: 16),
-                  _ClientImagePickerField(
-                    controller: _photoUrlController,
-                    label: 'Client Photo',
-                    hintText: 'Paste contact photo URL…',
-                    placeholderIcon: Icons.person_rounded,
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            ErpDialogSectionCard(
-              title: 'Documents',
-              subtitle:
-                  'GST certificate, agreements, drawings, visiting cards — any '
-                  'file from this PC, or a photo taken on your phone. Each '
-                  'under a name you give it.',
-              child: CompanyDocumentsBox(
-                owner: PhotoOwner.client,
-                id: widget.client?.id.toString(),
-                held: _heldDocuments,
-                onHeldChanged: widget.client == null
-                    ? (next) => setState(() => _heldDocuments = next)
-                    : null,
-                note: _nameController.text.trim().isEmpty
-                    ? null
-                    : 'for ${_nameController.text.trim()}',
-              ),
-            ),
-            const SizedBox(height: 16),
-            ErpDialogSectionCard(
-              title: 'Address & Preview',
-              subtitle:
-                  'Keep the billing address close to the final record preview so mistakes are visible before save.',
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _ClientTextField(
-                    controller: _addressController,
-                    label: 'Address',
-                    helper: 'Optional billing or primary office address',
-                    required: false,
-                    maxLines: 3,
-                  ),
-                  const SizedBox(height: 16),
-                  _ClientPreviewCard(
-                    name: _nameController.text.trim(),
-                    alias: _aliasController.text.trim(),
-                    gstNumber: ClientsProvider.normalizeGstNumber(
-                      _gstController.text,
-                    ),
-                    address: _addressController.text.trim(),
-                  ),
-                  const SizedBox(height: 12),
-                  _ClientWarningText(
-                    warning: provider
-                        .checkDuplicate(
-                          name: _nameController.text,
-                          gstNumber: _gstController.text,
-                          excludeId: widget.client?.id,
-                        )
-                        .warning,
-                  ),
-                ],
-              ),
-            ),
-            if (widget.client != null) ...[
-              const SizedBox(height: 16),
-              ErpDialogSectionCard(
-                title: 'Track',
-                child: TrackPanel.entity(
-                  entityType: 'clients',
-                  entityId: '${widget.client!.id}',
-                  showHeader: false,
                 ),
-              ),
+              ],
             ],
-          ],
+          ),
         ),
         footer: Wrap(
           alignment: WrapAlignment.end,
           spacing: 12,
           runSpacing: 12,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
+            if (_enterSaves)
+              const Text(
+                'Enter again saves',
+                key: ValueKey<String>('client-enter-saves'),
+                style: TextStyle(fontSize: 14, color: FormCardColors.quiet),
+              ),
             AppButton(
               label: 'Cancel',
               variant: AppButtonVariant.secondary,
@@ -925,7 +975,8 @@ class _ClientEditorSheetState extends State<_ClientEditorSheet> {
                 name: _nameController.text.trim(),
                 alias: _aliasController.text.trim(),
                 gstNumber: normalizedGst,
-                address: _addressController.text.trim(),
+                address: _addressParts.value.oneLine,
+                addressParts: _addressParts.value,
                 logoUrl: _logoUrlController.text.trim(),
                 photoUrl: _photoUrlController.text.trim(),
                 contactName: _contactNameController.text.trim(),
@@ -940,7 +991,8 @@ class _ClientEditorSheetState extends State<_ClientEditorSheet> {
                 name: _nameController.text.trim(),
                 alias: _aliasController.text.trim(),
                 gstNumber: normalizedGst,
-                address: _addressController.text.trim(),
+                address: _addressParts.value.oneLine,
+                addressParts: _addressParts.value,
                 logoUrl: _logoUrlController.text.trim(),
                 photoUrl: _photoUrlController.text.trim(),
                 contactName: _contactNameController.text.trim(),
@@ -1017,6 +1069,9 @@ class _SubContractorEditorSheetState extends State<_SubContractorEditorSheet> {
   late final TextEditingController _notesController;
   late final TextEditingController _gstController;
   late final TextEditingController _addressController;
+
+  /// The address in its parts (2026-12-01).
+  final AddressPartsControllers _addressParts = AddressPartsControllers();
   late final TextEditingController _photoUrlController;
 
   int? _selectedClientId;
@@ -1059,6 +1114,11 @@ class _SubContractorEditorSheetState extends State<_SubContractorEditorSheet> {
     _nameController.addListener(_handleChange);
     _gstController.addListener(_handleChange);
     _addressController.addListener(_handleChange);
+    _addressParts.load(
+      widget.subContractor?.addressParts ?? AddressParts.empty,
+      legacy: widget.subContractor?.address ?? '',
+    );
+    _addressParts.addListener(_handleChange);
     _photoUrlController.addListener(_handleChange);
   }
 
@@ -1079,6 +1139,7 @@ class _SubContractorEditorSheetState extends State<_SubContractorEditorSheet> {
     _notesController.dispose();
     _gstController.dispose();
     _addressController.dispose();
+    _addressParts.dispose();
     _photoUrlController.dispose();
     super.dispose();
   }
@@ -1223,12 +1284,11 @@ class _SubContractorEditorSheetState extends State<_SubContractorEditorSheet> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _ClientTextField(
-                    controller: _addressController,
-                    label: 'Address',
-                    helper: 'Optional primary address',
-                    required: false,
-                    maxLines: 3,
+                  // As forms ask for it (owner, 2026-12-01).
+                  AddressPartsFields(
+                    controllers: _addressParts,
+                    keyPrefix: 'sub-contractor',
+                    perRow: 2,
                   ),
                   const SizedBox(height: 16),
                   _ClientPreviewCard(
@@ -1237,7 +1297,7 @@ class _SubContractorEditorSheetState extends State<_SubContractorEditorSheet> {
                     gstNumber: ClientsProvider.normalizeGstNumber(
                       _gstController.text,
                     ),
-                    address: _addressController.text.trim(),
+                    address: _addressParts.value.oneLine,
                   ),
                 ],
               ),
@@ -1289,7 +1349,8 @@ class _SubContractorEditorSheetState extends State<_SubContractorEditorSheet> {
             email: _emailController.text.trim(),
             notes: _notesController.text.trim(),
             gstNumber: ClientsProvider.normalizeGstNumber(_gstController.text),
-            address: _addressController.text.trim(),
+            address: _addressParts.value.oneLine,
+            addressParts: _addressParts.value,
             photoUrl: _photoUrlController.text.trim(),
           ),
         );
@@ -1307,7 +1368,8 @@ class _SubContractorEditorSheetState extends State<_SubContractorEditorSheet> {
             email: _emailController.text.trim(),
             notes: _notesController.text.trim(),
             gstNumber: ClientsProvider.normalizeGstNumber(_gstController.text),
-            address: _addressController.text.trim(),
+            address: _addressParts.value.oneLine,
+            addressParts: _addressParts.value,
             photoUrl: _photoUrlController.text.trim(),
           ),
         );
@@ -1637,12 +1699,17 @@ class _ClientImagePickerField extends StatefulWidget {
     required this.label,
     required this.hintText,
     required this.placeholderIcon,
+    this.compact = false,
   });
 
   final TextEditingController controller;
   final String label;
   final String hintText;
   final IconData placeholderIcon;
+
+  /// The side-column tile: the picture big, click to upload (the horizontal
+  /// dialog, 2026-12-01). Off: preview, URL box and Upload in a row.
+  final bool compact;
 
   @override
   State<_ClientImagePickerField> createState() =>
@@ -1749,6 +1816,16 @@ class _ClientImagePickerFieldState extends State<_ClientImagePickerField> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.compact) {
+      return FormPhotoTile(
+        label: widget.label,
+        url: widget.controller.text.trim(),
+        placeholderIcon: widget.placeholderIcon,
+        isUploading: _isUploading,
+        onUpload: _pickAndUploadImage,
+        onClear: widget.controller.clear,
+      );
+    }
     final url = widget.controller.text.trim();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

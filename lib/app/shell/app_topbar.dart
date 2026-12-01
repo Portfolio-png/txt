@@ -138,7 +138,7 @@ ShellTopStripConfig resolveTopStrip(String selectedKey, BuildContext context) {
       final materialsProvider = context.watch<MaterialsProvider>();
       return ShellTopStripConfig(
         search: ShellTopStripSearchConfig(
-          placeholder: 'Search materials by name, category or note',
+          placeholder: 'Search alloys by name, category or note',
           initialValue: materialsProvider.searchQuery,
           onChanged: materialsProvider.setSearchQuery,
         ),

@@ -874,13 +874,13 @@
       "type": "table",
       "name": "clients",
       "table": "clients",
-      "sql": "CREATE TABLE clients ( id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, alias TEXT DEFAULT '', gst_number TEXT DEFAULT '', address TEXT DEFAULT '', is_archived INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL , logo_url TEXT DEFAULT '', photo_url TEXT DEFAULT '', contact_name TEXT DEFAULT '', designation TEXT DEFAULT '', phone TEXT DEFAULT '', email TEXT DEFAULT '')"
+      "sql": "CREATE TABLE clients ( id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, alias TEXT DEFAULT '', gst_number TEXT DEFAULT '', address TEXT DEFAULT '', is_archived INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL , logo_url TEXT DEFAULT '', photo_url TEXT DEFAULT '', contact_name TEXT DEFAULT '', designation TEXT DEFAULT '', phone TEXT DEFAULT '', email TEXT DEFAULT '', address_line1 TEXT NOT NULL DEFAULT '', address_line2 TEXT NOT NULL DEFAULT '', address_city TEXT NOT NULL DEFAULT '', address_district TEXT NOT NULL DEFAULT '', address_state TEXT NOT NULL DEFAULT '', address_pincode TEXT NOT NULL DEFAULT '')"
     },
     {
       "type": "table",
       "name": "company_profiles",
       "table": "company_profiles",
-      "sql": "CREATE TABLE company_profiles ( id INTEGER PRIMARY KEY AUTOINCREMENT, company_name TEXT NOT NULL, mobile TEXT DEFAULT '', business_description TEXT DEFAULT '', address TEXT DEFAULT '', state_code TEXT DEFAULT '', gstin TEXT DEFAULT '', logo_url TEXT DEFAULT '', signature_label TEXT DEFAULT '', is_active INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL, updated_at TEXT NOT NULL )"
+      "sql": "CREATE TABLE company_profiles ( id INTEGER PRIMARY KEY AUTOINCREMENT, company_name TEXT NOT NULL, mobile TEXT DEFAULT '', business_description TEXT DEFAULT '', address TEXT DEFAULT '', state_code TEXT DEFAULT '', gstin TEXT DEFAULT '', logo_url TEXT DEFAULT '', signature_label TEXT DEFAULT '', is_active INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL, updated_at TEXT NOT NULL , address_line1 TEXT NOT NULL DEFAULT '', address_line2 TEXT NOT NULL DEFAULT '', address_city TEXT NOT NULL DEFAULT '', address_district TEXT NOT NULL DEFAULT '', address_state TEXT NOT NULL DEFAULT '', address_pincode TEXT NOT NULL DEFAULT '')"
     },
     {
       "type": "table",
@@ -964,7 +964,7 @@
       "type": "table",
       "name": "employees",
       "table": "employees",
-      "sql": "CREATE TABLE employees ( id INTEGER PRIMARY KEY AUTOINCREMENT, department_id INTEGER NOT NULL, name TEXT NOT NULL, role TEXT DEFAULT '', phone TEXT DEFAULT '', aadhar_number TEXT DEFAULT '', aadhar_photo_url TEXT DEFAULT '', pan_number TEXT DEFAULT '', pan_photo_url TEXT DEFAULT '', address TEXT DEFAULT '', employee_photo_url TEXT DEFAULT '', employment_type TEXT DEFAULT 'in-house', status TEXT DEFAULT 'active', barcode_id TEXT DEFAULT '', is_archived INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, bank_account_number TEXT DEFAULT '', ifsc_code TEXT DEFAULT '', uan_number TEXT DEFAULT '', esi_number TEXT DEFAULT '', tax_regime TEXT DEFAULT 'new', user_id INTEGER, email TEXT DEFAULT '', date_of_birth TEXT DEFAULT '', FOREIGN KEY (department_id) REFERENCES departments (id) ON DELETE CASCADE )"
+      "sql": "CREATE TABLE employees ( id INTEGER PRIMARY KEY AUTOINCREMENT, department_id INTEGER NOT NULL, name TEXT NOT NULL, role TEXT DEFAULT '', phone TEXT DEFAULT '', aadhar_number TEXT DEFAULT '', aadhar_photo_url TEXT DEFAULT '', pan_number TEXT DEFAULT '', pan_photo_url TEXT DEFAULT '', address TEXT DEFAULT '', employee_photo_url TEXT DEFAULT '', employment_type TEXT DEFAULT 'in-house', status TEXT DEFAULT 'active', barcode_id TEXT DEFAULT '', is_archived INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, address_line1 TEXT NOT NULL DEFAULT '', address_line2 TEXT NOT NULL DEFAULT '', address_city TEXT NOT NULL DEFAULT '', address_district TEXT NOT NULL DEFAULT '', address_state TEXT NOT NULL DEFAULT '', address_pincode TEXT NOT NULL DEFAULT '', bank_account_number TEXT DEFAULT '', ifsc_code TEXT DEFAULT '', uan_number TEXT DEFAULT '', esi_number TEXT DEFAULT '', tax_regime TEXT DEFAULT 'new', user_id INTEGER, email TEXT DEFAULT '', date_of_birth TEXT DEFAULT '', FOREIGN KEY (department_id) REFERENCES departments (id) ON DELETE CASCADE )"
     },
     {
       "type": "table",
@@ -1210,7 +1210,7 @@
       "type": "table",
       "name": "machines",
       "table": "machines",
-      "sql": "CREATE TABLE machines ( id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, asset_id TEXT NOT NULL UNIQUE, primary_photo_url TEXT, group_id INTEGER REFERENCES groups(id), make_model TEXT, serial_number TEXT, location TEXT, installation_date TEXT, status TEXT NOT NULL, custom_properties TEXT NOT NULL DEFAULT '[]', created_at TEXT NOT NULL, updated_at TEXT NOT NULL , report_output_per_hour REAL, setup_minutes REAL, labor_count REAL, power_kw REAL, report_notes TEXT NOT NULL DEFAULT '', machine_make TEXT NOT NULL DEFAULT '', manufactured_year INTEGER, feeder_make TEXT NOT NULL DEFAULT '', running_hours INTEGER, strokes_per_minute INTEGER, capacity_kind TEXT NOT NULL DEFAULT '', capacity_kgf INTEGER, die_feed_type TEXT NOT NULL DEFAULT '', capabilities_json TEXT NOT NULL DEFAULT '[]', barcode TEXT NOT NULL DEFAULT '', manufactured_on TEXT, machine_weight TEXT NOT NULL DEFAULT '', machine_rpm TEXT NOT NULL DEFAULT '', motor_hp TEXT NOT NULL DEFAULT '', motor_make TEXT NOT NULL DEFAULT '', motor_phase TEXT NOT NULL DEFAULT '', motor_rpm TEXT NOT NULL DEFAULT '', pulley_size TEXT NOT NULL DEFAULT '')"
+      "sql": "CREATE TABLE machines ( id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, asset_id TEXT NOT NULL UNIQUE, primary_photo_url TEXT, group_id INTEGER REFERENCES groups(id), make_model TEXT, serial_number TEXT, location TEXT, installation_date TEXT, status TEXT NOT NULL, custom_properties TEXT NOT NULL DEFAULT '[]', created_at TEXT NOT NULL, updated_at TEXT NOT NULL , report_output_per_hour REAL, setup_minutes REAL, labor_count REAL, power_kw REAL, report_notes TEXT NOT NULL DEFAULT '', machine_make TEXT NOT NULL DEFAULT '', manufactured_year INTEGER, feeder_make TEXT NOT NULL DEFAULT '', running_hours INTEGER, strokes_per_minute INTEGER, capacity_kind TEXT NOT NULL DEFAULT '', capacity_kgf INTEGER, die_feed_type TEXT NOT NULL DEFAULT '', capabilities_json TEXT NOT NULL DEFAULT '[]', barcode TEXT NOT NULL DEFAULT '', manufactured_on TEXT, motor_made_on TEXT, machine_weight TEXT NOT NULL DEFAULT '', machine_contact TEXT NOT NULL DEFAULT '', machine_contact_phone TEXT NOT NULL DEFAULT '', machine_contact_email TEXT NOT NULL DEFAULT '', machine_contact_address TEXT NOT NULL DEFAULT '', machine_rpm TEXT NOT NULL DEFAULT '', motor_hp TEXT NOT NULL DEFAULT '', motor_make TEXT NOT NULL DEFAULT '', motor_phase TEXT NOT NULL DEFAULT '', motor_rpm TEXT NOT NULL DEFAULT '', pulley_size TEXT NOT NULL DEFAULT '', machine_contact_address_line1 TEXT NOT NULL DEFAULT '', machine_contact_address_line2 TEXT NOT NULL DEFAULT '', machine_contact_address_city TEXT NOT NULL DEFAULT '', machine_contact_address_district TEXT NOT NULL DEFAULT '', machine_contact_address_state TEXT NOT NULL DEFAULT '', machine_contact_address_pincode TEXT NOT NULL DEFAULT '')"
     },
     {
       "type": "table",
@@ -1552,7 +1552,7 @@
       "type": "table",
       "name": "sub_contractors",
       "table": "sub_contractors",
-      "sql": "CREATE TABLE sub_contractors ( id INTEGER PRIMARY KEY AUTOINCREMENT, client_id INTEGER NOT NULL REFERENCES clients(id) ON DELETE CASCADE, name TEXT NOT NULL, phone TEXT, email TEXT, notes TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL , gst_number TEXT, address TEXT, photo_url TEXT, designation TEXT DEFAULT '')"
+      "sql": "CREATE TABLE sub_contractors ( id INTEGER PRIMARY KEY AUTOINCREMENT, client_id INTEGER NOT NULL REFERENCES clients(id) ON DELETE CASCADE, name TEXT NOT NULL, phone TEXT, email TEXT, notes TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL , gst_number TEXT, address TEXT, photo_url TEXT, designation TEXT DEFAULT '', address_line1 TEXT NOT NULL DEFAULT '', address_line2 TEXT NOT NULL DEFAULT '', address_city TEXT NOT NULL DEFAULT '', address_district TEXT NOT NULL DEFAULT '', address_state TEXT NOT NULL DEFAULT '', address_pincode TEXT NOT NULL DEFAULT '')"
     },
     {
       "type": "table",
@@ -1624,7 +1624,7 @@
       "type": "table",
       "name": "vendors",
       "table": "vendors",
-      "sql": "CREATE TABLE vendors ( id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, alias TEXT DEFAULT '', gst_number TEXT DEFAULT '', address TEXT DEFAULT '', contact_name TEXT DEFAULT '', phone TEXT DEFAULT '', email TEXT DEFAULT '', is_archived INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL , logo_url TEXT DEFAULT '', photo_url TEXT DEFAULT '', supplies_raw_material INTEGER NOT NULL DEFAULT 0, does_outsourcing INTEGER NOT NULL DEFAULT 0)"
+      "sql": "CREATE TABLE vendors ( id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, alias TEXT DEFAULT '', gst_number TEXT DEFAULT '', address TEXT DEFAULT '', contact_name TEXT DEFAULT '', phone TEXT DEFAULT '', email TEXT DEFAULT '', is_archived INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL , logo_url TEXT DEFAULT '', photo_url TEXT DEFAULT '', supplies_raw_material INTEGER NOT NULL DEFAULT 0, does_outsourcing INTEGER NOT NULL DEFAULT 0, address_line1 TEXT NOT NULL DEFAULT '', address_line2 TEXT NOT NULL DEFAULT '', address_city TEXT NOT NULL DEFAULT '', address_district TEXT NOT NULL DEFAULT '', address_state TEXT NOT NULL DEFAULT '', address_pincode TEXT NOT NULL DEFAULT '')"
     },
     {
       "type": "trigger",
@@ -2982,13 +2982,13 @@
       "type": "table",
       "name": "clients",
       "table": "clients",
-      "sql": "CREATE TABLE clients ( id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, alias TEXT DEFAULT '', gst_number TEXT DEFAULT '', address TEXT DEFAULT '', is_archived INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL , logo_url TEXT DEFAULT '', photo_url TEXT DEFAULT '')"
+      "sql": "CREATE TABLE clients ( id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, alias TEXT DEFAULT '', gst_number TEXT DEFAULT '', address TEXT DEFAULT '', is_archived INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL , logo_url TEXT DEFAULT '', photo_url TEXT DEFAULT '', address_line1 TEXT NOT NULL DEFAULT '', address_line2 TEXT NOT NULL DEFAULT '', address_city TEXT NOT NULL DEFAULT '', address_district TEXT NOT NULL DEFAULT '', address_state TEXT NOT NULL DEFAULT '', address_pincode TEXT NOT NULL DEFAULT '')"
     },
     {
       "type": "table",
       "name": "company_profiles",
       "table": "company_profiles",
-      "sql": "CREATE TABLE company_profiles ( id INTEGER PRIMARY KEY AUTOINCREMENT, company_name TEXT NOT NULL, mobile TEXT DEFAULT '', business_description TEXT DEFAULT '', address TEXT DEFAULT '', state_code TEXT DEFAULT '', gstin TEXT DEFAULT '', logo_url TEXT DEFAULT '', signature_label TEXT DEFAULT '', is_active INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL, updated_at TEXT NOT NULL )"
+      "sql": "CREATE TABLE company_profiles ( id INTEGER PRIMARY KEY AUTOINCREMENT, company_name TEXT NOT NULL, mobile TEXT DEFAULT '', business_description TEXT DEFAULT '', address TEXT DEFAULT '', state_code TEXT DEFAULT '', gstin TEXT DEFAULT '', logo_url TEXT DEFAULT '', signature_label TEXT DEFAULT '', is_active INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL, updated_at TEXT NOT NULL , address_line1 TEXT NOT NULL DEFAULT '', address_line2 TEXT NOT NULL DEFAULT '', address_city TEXT NOT NULL DEFAULT '', address_district TEXT NOT NULL DEFAULT '', address_state TEXT NOT NULL DEFAULT '', address_pincode TEXT NOT NULL DEFAULT '')"
     },
     {
       "type": "table",
@@ -3048,7 +3048,7 @@
       "type": "table",
       "name": "employees",
       "table": "employees",
-      "sql": "CREATE TABLE employees ( id INTEGER PRIMARY KEY AUTOINCREMENT, department_id INTEGER NOT NULL, name TEXT NOT NULL, role TEXT DEFAULT '', phone TEXT DEFAULT '', aadhar_number TEXT DEFAULT '', aadhar_photo_url TEXT DEFAULT '', pan_number TEXT DEFAULT '', pan_photo_url TEXT DEFAULT '', address TEXT DEFAULT '', employee_photo_url TEXT DEFAULT '', employment_type TEXT DEFAULT 'in-house', status TEXT DEFAULT 'active', barcode_id TEXT DEFAULT '', is_archived INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, FOREIGN KEY (department_id) REFERENCES departments (id) ON DELETE CASCADE )"
+      "sql": "CREATE TABLE employees ( id INTEGER PRIMARY KEY AUTOINCREMENT, department_id INTEGER NOT NULL, name TEXT NOT NULL, role TEXT DEFAULT '', phone TEXT DEFAULT '', aadhar_number TEXT DEFAULT '', aadhar_photo_url TEXT DEFAULT '', pan_number TEXT DEFAULT '', pan_photo_url TEXT DEFAULT '', address TEXT DEFAULT '', employee_photo_url TEXT DEFAULT '', employment_type TEXT DEFAULT 'in-house', status TEXT DEFAULT 'active', barcode_id TEXT DEFAULT '', is_archived INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, address_line1 TEXT NOT NULL DEFAULT '', address_line2 TEXT NOT NULL DEFAULT '', address_city TEXT NOT NULL DEFAULT '', address_district TEXT NOT NULL DEFAULT '', address_state TEXT NOT NULL DEFAULT '', address_pincode TEXT NOT NULL DEFAULT '', FOREIGN KEY (department_id) REFERENCES departments (id) ON DELETE CASCADE )"
     },
     {
       "type": "table",
@@ -3240,7 +3240,7 @@
       "type": "table",
       "name": "machines",
       "table": "machines",
-      "sql": "CREATE TABLE machines ( id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, asset_id TEXT NOT NULL UNIQUE, primary_photo_url TEXT, group_id INTEGER REFERENCES groups(id), make_model TEXT, serial_number TEXT, location TEXT, installation_date TEXT, status TEXT NOT NULL, custom_properties TEXT NOT NULL DEFAULT '[]', created_at TEXT NOT NULL, updated_at TEXT NOT NULL , barcode TEXT NOT NULL DEFAULT '', manufactured_on TEXT, report_output_per_hour REAL, setup_minutes REAL, labor_count REAL, power_kw REAL, report_notes TEXT NOT NULL DEFAULT '', machine_weight TEXT NOT NULL DEFAULT '', machine_rpm TEXT NOT NULL DEFAULT '', motor_hp TEXT NOT NULL DEFAULT '', motor_make TEXT NOT NULL DEFAULT '', motor_phase TEXT NOT NULL DEFAULT '', motor_rpm TEXT NOT NULL DEFAULT '', pulley_size TEXT NOT NULL DEFAULT '')"
+      "sql": "CREATE TABLE machines ( id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, asset_id TEXT NOT NULL UNIQUE, primary_photo_url TEXT, group_id INTEGER REFERENCES groups(id), make_model TEXT, serial_number TEXT, location TEXT, installation_date TEXT, status TEXT NOT NULL, custom_properties TEXT NOT NULL DEFAULT '[]', created_at TEXT NOT NULL, updated_at TEXT NOT NULL , barcode TEXT NOT NULL DEFAULT '', manufactured_on TEXT, motor_made_on TEXT, report_output_per_hour REAL, setup_minutes REAL, labor_count REAL, power_kw REAL, report_notes TEXT NOT NULL DEFAULT '', machine_weight TEXT NOT NULL DEFAULT '', machine_contact TEXT NOT NULL DEFAULT '', machine_contact_phone TEXT NOT NULL DEFAULT '', machine_contact_email TEXT NOT NULL DEFAULT '', machine_contact_address TEXT NOT NULL DEFAULT '', machine_rpm TEXT NOT NULL DEFAULT '', motor_hp TEXT NOT NULL DEFAULT '', motor_make TEXT NOT NULL DEFAULT '', motor_phase TEXT NOT NULL DEFAULT '', motor_rpm TEXT NOT NULL DEFAULT '', pulley_size TEXT NOT NULL DEFAULT '', machine_contact_address_line1 TEXT NOT NULL DEFAULT '', machine_contact_address_line2 TEXT NOT NULL DEFAULT '', machine_contact_address_city TEXT NOT NULL DEFAULT '', machine_contact_address_district TEXT NOT NULL DEFAULT '', machine_contact_address_state TEXT NOT NULL DEFAULT '', machine_contact_address_pincode TEXT NOT NULL DEFAULT '')"
     },
     {
       "type": "table",
@@ -3480,7 +3480,7 @@
       "type": "table",
       "name": "sub_contractors",
       "table": "sub_contractors",
-      "sql": "CREATE TABLE sub_contractors ( id INTEGER PRIMARY KEY AUTOINCREMENT, client_id INTEGER NOT NULL REFERENCES clients(id) ON DELETE CASCADE, name TEXT NOT NULL, phone TEXT, email TEXT, notes TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL )"
+      "sql": "CREATE TABLE sub_contractors ( id INTEGER PRIMARY KEY AUTOINCREMENT, client_id INTEGER NOT NULL REFERENCES clients(id) ON DELETE CASCADE, name TEXT NOT NULL, phone TEXT, email TEXT, notes TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL , address_line1 TEXT NOT NULL DEFAULT '', address_line2 TEXT NOT NULL DEFAULT '', address_city TEXT NOT NULL DEFAULT '', address_district TEXT NOT NULL DEFAULT '', address_state TEXT NOT NULL DEFAULT '', address_pincode TEXT NOT NULL DEFAULT '')"
     },
     {
       "type": "table",
@@ -3552,7 +3552,7 @@
       "type": "table",
       "name": "vendors",
       "table": "vendors",
-      "sql": "CREATE TABLE vendors ( id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, alias TEXT DEFAULT '', gst_number TEXT DEFAULT '', address TEXT DEFAULT '', contact_name TEXT DEFAULT '', phone TEXT DEFAULT '', email TEXT DEFAULT '', is_archived INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL , logo_url TEXT DEFAULT '', photo_url TEXT DEFAULT '', supplies_raw_material INTEGER NOT NULL DEFAULT 0, does_outsourcing INTEGER NOT NULL DEFAULT 0)"
+      "sql": "CREATE TABLE vendors ( id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, alias TEXT DEFAULT '', gst_number TEXT DEFAULT '', address TEXT DEFAULT '', contact_name TEXT DEFAULT '', phone TEXT DEFAULT '', email TEXT DEFAULT '', is_archived INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL , logo_url TEXT DEFAULT '', photo_url TEXT DEFAULT '', supplies_raw_material INTEGER NOT NULL DEFAULT 0, does_outsourcing INTEGER NOT NULL DEFAULT 0, address_line1 TEXT NOT NULL DEFAULT '', address_line2 TEXT NOT NULL DEFAULT '', address_city TEXT NOT NULL DEFAULT '', address_district TEXT NOT NULL DEFAULT '', address_state TEXT NOT NULL DEFAULT '', address_pincode TEXT NOT NULL DEFAULT '')"
     },
     {
       "type": "trigger",

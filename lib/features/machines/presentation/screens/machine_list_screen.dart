@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:core_erp/core/widgets/force_capacity_field.dart'
     show formatCapacityFromKgf;
 import 'package:barcode_widget/barcode_widget.dart';
@@ -42,7 +43,21 @@ class MachinesScreen extends StatefulWidget {
     final origin = box is RenderBox && box.hasSize
         ? box.localToGlobal(Offset.zero) & box.size
         : null;
-    return showMachineFormDialog(context, machine: machine, origin: origin);
+    MachinesProvider? machines;
+    try {
+      machines = context.read<MachinesProvider>();
+    } catch (_) {
+      // Opened from somewhere without the machines list: nothing to refresh.
+    }
+    // Photos added in the dialog go straight to the photo store, not through
+    // a save: read the machines again as it closes so the cards show them.
+    return showMachineFormDialog(
+      context,
+      machine: machine,
+      origin: origin,
+    ).whenComplete(() {
+      if (machines != null) unawaited(machines.refresh());
+    });
   }
 
   @override

@@ -234,3 +234,40 @@ test('people: an employee can be linked to an existing login, once, and unlinked
   assert.equal(linked.body.employee.userId, userId);
   assert.equal(linked.body.employee.login.email, 'one@example.test', 'the login keeps its own email');
 });
+
+test('people: an employee address is kept in its parts, and the one-line address is written from them', async (t) => {
+  // Owner, 2026-12-01: "in employee address, give a format like usually
+  // forms has".
+  const ctx = await boot();
+  t.after(() => closeServer(ctx.server));
+  const dept = await makeDepartment(ctx, 'Address Dept');
+
+  const parts = {
+    line1: '12 Shanti Niwas',
+    line2: '  MG   Road, Camp ',
+    city: 'Pune',
+    district: 'Pune',
+    state: 'Maharashtra',
+    pincode: '411001',
+  };
+  const made = await api(ctx, 'POST', '/api/employees', { departmentId: dept.id, name: 'Ravi', addressParts: parts });
+  assert.equal(made.status, 201, JSON.stringify(made.body));
+  const employee = made.body.employee;
+  assert.deepEqual(employee.addressParts, { ...parts, line2: 'MG Road, Camp' });
+  assert.equal(employee.address, '12 Shanti Niwas, MG Road, Camp, Pune, Pune, Maharashtra - 411001');
+
+  // Absent keeps; a part cleared drops out of the line.
+  const kept = await api(ctx, 'PATCH', `/api/employees/${employee.id}`, { role: 'Operator' });
+  assert.equal(kept.body.employee.addressParts.city, 'Pune');
+  const changed = await api(ctx, 'PATCH', `/api/employees/${employee.id}`, {
+    addressParts: { ...parts, line2: '', district: '' },
+  });
+  assert.equal(changed.status, 200, JSON.stringify(changed.body));
+  assert.equal(changed.body.employee.address, '12 Shanti Niwas, Pune, Maharashtra - 411001');
+
+  const badPin = await api(ctx, 'PATCH', `/api/employees/${employee.id}`, {
+    addressParts: { ...parts, pincode: '4110' },
+  });
+  assert.equal(badPin.status, 400);
+  assert.match(badPin.body.error, /PIN code/);
+});

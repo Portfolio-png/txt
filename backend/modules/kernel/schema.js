@@ -390,6 +390,9 @@ async function createSchema({ run, all, get }) {
   // Retried writes apply once (kernel/idempotency.js).
   await run(IDEMPOTENCY_SCHEMA);
   await run('CREATE INDEX IF NOT EXISTS idx_idempotency_log_created ON idempotency_log(created_at)');
+
+  // The company's address in its parts (2026-12-01).
+  await require('../../kernel/address-parts').ensureAddressColumns({ run, all }, 'company_profiles');
 }
 
 module.exports = { createSchema };

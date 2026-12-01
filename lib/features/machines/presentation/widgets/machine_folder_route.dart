@@ -236,11 +236,16 @@ class _FolderState extends State<_Folder> {
                         top: 0,
                         width: _BackPainter.tabWidth - 6,
                         height: _tab,
-                        child: ListenableBuilder(
-                          listenable: _tabSlot,
-                          builder: (context, _) =>
-                              _tabSlot._builder?.call(context) ??
-                              const SizedBox.shrink(),
+                        // A Material under the title: without one, text on a
+                        // route draws with the debug yellow underline.
+                        child: Material(
+                          type: MaterialType.transparency,
+                          child: ListenableBuilder(
+                            listenable: _tabSlot,
+                            builder: (context, _) =>
+                                _tabSlot._builder?.call(context) ??
+                                const SizedBox.shrink(),
+                          ),
                         ),
                       ),
                       // L: the front, a plain rectangle the whole way

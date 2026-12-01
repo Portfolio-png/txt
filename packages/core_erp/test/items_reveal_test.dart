@@ -280,7 +280,7 @@ void main() {
     expect(items.pendingRevealItemId, isNull);
 
     // Group and base item unfolded, so the variant's row is on screen...
-    // A row's name carries its group after it now ("… patti dolly").
+    // A row is named Part No "No.", Alloy, Part Name ("1 No. MS patti").
     expect(find.textContaining('Socket Earthing'), findsWidgets);
     expect(find.textContaining('Socket Earthing 6 Amp'), findsWidgets);
     // ...and it is the one row lit up.

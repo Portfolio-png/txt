@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -5,6 +6,7 @@ import 'package:core_erp/core/services/config_service.dart';
 import 'package:core_erp/core/widgets/app_toast.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:showcaseview/showcaseview.dart';
 
 import 'package:core_erp/app/preferences/preferences_provider.dart';
@@ -54,6 +56,131 @@ class _AppSidebarState extends State<AppSidebar> {
   /// unreachable from the sidebar until now, and a closed drawer would leave
   /// them exactly as hard to find as they were.
   final Set<String> _expandedParents = <String>{'configurator_items'};
+
+  /// Rearranging (owner, 2026-12-01: "give a drag icon to rearrange the
+  /// buttons on navigation sidebar too"): on, every button shows a handle and
+  /// a button dropped on another of its section takes that place. Off, the
+  /// handles go. The order is the signed-in person's own, kept on this
+  /// computer; an entry it does not name goes in at its usual place.
+  bool _arranging = false;
+
+  /// Each section's order as its person left it: 'modules', 'masters'.
+  final Map<String, List<String>> _order = <String, List<String>>{};
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadOrder());
+  }
+
+  String _orderPrefKey(String section) {
+    var who = 'local';
+    try {
+      final id = context.read<AuthProvider>().user?.id;
+      if (id != null) who = 'u$id';
+    } catch (_) {
+      // Nobody signed in here (a test): one order for the computer.
+    }
+    return 'sidebar_order.$section.$who';
+  }
+
+  Future<void> _loadOrder() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (!mounted) return;
+      final loaded = <String, List<String>>{};
+      for (final section in const ['modules', 'masters']) {
+        final kept = prefs.getStringList(_orderPrefKey(section));
+        if (kept != null) loaded[section] = kept;
+      }
+      if (loaded.isNotEmpty) setState(() => _order.addAll(loaded));
+    } catch (_) {
+      // Nothing kept: the usual order.
+    }
+  }
+
+  /// [items] in [section]'s kept order; any it does not name keep their
+  /// usual place.
+  List<_SidebarItemData> _ordered(
+    String section,
+    List<_SidebarItemData> items,
+  ) {
+    final kept = _order[section];
+    if (kept == null) return items;
+    final byKey = {for (final item in items) item.key: item};
+    final keys = [
+      for (final key in kept)
+        if (byKey.containsKey(key)) key,
+    ];
+    for (final (i, item) in items.indexed) {
+      if (!keys.contains(item.key)) {
+        keys.insert(i.clamp(0, keys.length), item.key);
+      }
+    }
+    return [for (final key in keys) byKey[key]!];
+  }
+
+  /// [moved] dropped on [onto] in [section]: it takes that place.
+  void _moveEntry(
+    String section,
+    List<_SidebarItemData> shown,
+    String moved,
+    String onto,
+  ) {
+    if (moved == onto) return;
+    final keys = [for (final item in shown) item.key];
+    final from = keys.indexOf(moved);
+    final to = keys.indexOf(onto);
+    if (from < 0 || to < 0) return;
+    keys.remove(moved);
+    final at = keys.indexOf(onto);
+    // Moving down lands after the one dropped on; up, before it.
+    keys.insert(from < to ? at + 1 : at, moved);
+    setState(() => _order[section] = keys);
+    unawaited(_saveOrder(section));
+  }
+
+  Future<void> _saveOrder(String section) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final keys = _order[section];
+      if (keys == null) {
+        await prefs.remove(_orderPrefKey(section));
+      } else {
+        await prefs.setStringList(_orderPrefKey(section), keys);
+      }
+    } catch (_) {
+      // Kept for this session only.
+    }
+  }
+
+  void _resetOrder() {
+    setState(_order.clear);
+    unawaited(_saveOrder('modules'));
+    unawaited(_saveOrder('masters'));
+  }
+
+  List<_SidebarItemData> get _shownModules => _ordered('modules', [
+    for (final item in _moduleItems)
+      if (ConfigService.instance.isModuleEnabled(item.key)) item,
+  ]);
+
+  List<_SidebarItemData> _shownMasters({required bool canOpenSheet}) =>
+      _ordered('masters', [
+        ..._visibleConfiguratorItems,
+        // Onboarding (the item sheet), right under Pipelines (owner,
+        // 2026-12-01: "move sheet to below pipeline and change its name to
+        // Onboarding"), greyed when it can't open.
+        _SidebarItemData(
+          _onboardingKey,
+          'Onboarding',
+          Icons.table_chart_outlined,
+          disabledReason: canOpenSheet
+              ? null
+              : 'You do not have permission to create records '
+                    '(config.write).',
+        ),
+      ]);
 
   /// What was selected when this was last built, so an arrival can be told
   /// apart from a rebuild.
@@ -117,7 +244,8 @@ class _AppSidebarState extends State<AppSidebar> {
     _SidebarItemData('configurator_units', 'Units', Icons.straighten_outlined),
     _SidebarItemData(
       'configurator_materials',
-      'Materials',
+      // Named Alloys (owner, 2026-12-01); the key stays as it was.
+      'Alloys',
       Icons.layers_outlined,
     ),
     _SidebarItemData(
@@ -161,12 +289,12 @@ class _AppSidebarState extends State<AppSidebar> {
   List<String> _visibleSidebarKeys({required bool isConfiguratorExpanded}) {
     final mastersOn = ConfigService.instance.isModuleEnabled('masters');
     return <String>[
-      ..._moduleItems
-          .where((item) => ConfigService.instance.isModuleEnabled(item.key))
-          .map((item) => item.key),
+      ..._shownModules.map((item) => item.key),
       if (mastersOn) 'configurator',
       if (mastersOn && isConfiguratorExpanded)
-        ..._visibleConfiguratorItems.expand(
+        ..._shownMasters(canOpenSheet: false)
+            .where((item) => item.key != _onboardingKey)
+            .expand(
           (item) => <String>[
             item.key,
             if (_expandedParents.contains(item.key))
@@ -177,6 +305,12 @@ class _AppSidebarState extends State<AppSidebar> {
   }
 
   void _selectKey(String key, {bool skipTransition = false}) {
+    // Onboarding opens the item sheet over everything; it is not a screen
+    // the shell switches to.
+    if (key == _onboardingKey) {
+      unawaited(_openItemSheet());
+      return;
+    }
     widget.onItemSelected?.call(key);
     if (widget.onItemSelected == null) {
       context.read<NavigationProvider>().select(
@@ -374,23 +508,38 @@ class _AppSidebarState extends State<AppSidebar> {
                               _SidebarSection(
                                 title: 'Modules',
                                 compact: widget.compact,
-                                children: _moduleItems
-                                    .where(
-                                      (item) => ConfigService.instance
-                                          .isModuleEnabled(item.key),
-                                    )
-                                    .toList(),
+                                children: _shownModules,
                                 selectedKey: selectedKey,
                                 onSelected: _selectKey,
                                 focusNodeForKey: _focusNodeFor,
                                 ordersShowcaseKey: widget.ordersShowcaseKey,
+                                section: 'modules',
+                                arranging: _arranging && !widget.compact,
+                                onMove: (moved, onto) => _moveEntry(
+                                  'modules',
+                                  _shownModules,
+                                  moved,
+                                  onto,
+                                ),
                               ),
                               if (mastersOn) ...[
                                 const SizedBox(height: 10),
                                 _SidebarSection(
                                   title: 'Configurator',
                                   compact: widget.compact,
-                                  children: _visibleConfiguratorItems,
+                                  children: _shownMasters(
+                                    canOpenSheet: canOpenSettings,
+                                  ),
+                                  section: 'masters',
+                                  arranging: _arranging && !widget.compact,
+                                  onMove: (moved, onto) => _moveEntry(
+                                    'masters',
+                                    _shownMasters(
+                                      canOpenSheet: canOpenSettings,
+                                    ),
+                                    moved,
+                                    onto,
+                                  ),
                                   selectedKey: selectedKey,
                                   isExpandable: true,
                                   isExpanded: isConfiguratorExpanded,
@@ -405,16 +554,20 @@ class _AppSidebarState extends State<AppSidebar> {
                                   focusNodeForKey: _focusNodeFor,
                                   expandedParents: _expandedParents,
                                   onToggleParent: _toggleParent,
-                                  headerAction: _ItemSheetButton(
-                                    enabled: canOpenSettings,
-                                    onTap: _openItemSheet,
-                                  ),
                                 ),
                               ],
                             ],
                           ),
                         ),
                       ),
+                      if (!widget.compact)
+                        _ArrangeSidebarBar(
+                          arranging: _arranging,
+                          customised: _order.isNotEmpty,
+                          onToggle: () =>
+                              setState(() => _arranging = !_arranging),
+                          onReset: _resetOrder,
+                        ),
                       if (!widget.compact && !canOpenSettings) ...[
                         // Settings holds destructive data controls and stays
                         // admin-only; Sync Health is for whoever is at the
@@ -506,7 +659,17 @@ class _SidebarSection extends StatelessWidget {
     this.expandedParents = const <String>{},
     this.onToggleParent,
     this.headerAction,
+    this.section = '',
+    this.arranging = false,
+    this.onMove,
   });
+
+  /// Which order this section keeps ('modules', 'masters').
+  final String section;
+
+  /// Handles drawn beside every button; one dropped on another moves.
+  final bool arranging;
+  final void Function(String moved, String onto)? onMove;
 
   final String title;
   final List<_SidebarItemData> children;
@@ -537,6 +700,73 @@ class _SidebarSection extends StatelessWidget {
     return itemKey == selectedKey;
   }
 
+  /// [tile] with a drag handle at its left while [arranging]: dragged onto
+  /// another button of this section, it takes that place (its children go
+  /// with it). Not arranging, the tile alone.
+  Widget _arrangeable(_SidebarItemData item, Widget tile) {
+    if (!arranging || onMove == null) return tile;
+    final move = _SidebarMove(section, item.key);
+    return DragTarget<_SidebarMove>(
+      key: ValueKey<String>('sidebar_arrange_${item.key}'),
+      onWillAcceptWithDetails: (d) =>
+          d.data.section == section && d.data.key != item.key,
+      onAcceptWithDetails: (d) => onMove!(d.data.key, item.key),
+      builder: (context, candidates, _) => Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(34),
+          border: Border.all(
+            color: candidates.isEmpty
+                ? Colors.transparent
+                : SoftErpTheme.accent,
+            width: 2,
+          ),
+        ),
+        child: Row(
+          children: [
+            Draggable<_SidebarMove>(
+              data: move,
+              axis: Axis.vertical,
+              feedback: Material(
+                elevation: 6,
+                borderRadius: BorderRadius.circular(20),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 10,
+                  ),
+                  child: Text(
+                    item.label,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+              childWhenDragging: const SizedBox(width: 26),
+              child: Tooltip(
+                message: 'Drag onto another button to move ${item.label} there',
+                child: MouseRegion(
+                  cursor: SystemMouseCursors.grab,
+                  child: SizedBox(
+                    width: 26,
+                    child: Icon(
+                      Icons.drag_indicator_rounded,
+                      key: ValueKey<String>('sidebar_handle_${item.key}'),
+                      size: 20,
+                      color: SoftErpTheme.textSecondary,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Expanded(child: tile),
+          ],
+        ),
+      ),
+    );
+  }
+
   /// One entry and, under it, the destinations that belong to it.
   ///
   /// The compact rail draws icons with no labels, so an indented tree would be
@@ -553,7 +783,7 @@ class _SidebarSection extends StatelessWidget {
     return <Widget>[
       Padding(
         padding: EdgeInsets.only(bottom: tileSpacing),
-        child: _SidebarTile(
+        child: _arrangeable(item, _SidebarTile(
           item: item,
           compact: compact,
           isSelected: _matchesSelectedKey(item.key),
@@ -568,22 +798,76 @@ class _SidebarSection extends StatelessWidget {
               ? () => onToggleParent!(item.key)
               : null,
           onTapAlsoExpands: hasChildren,
-        ),
+        )),
       ),
-      if (expanded)
-        for (final child in item.children)
-          Padding(
-            padding: EdgeInsets.only(bottom: tileSpacing),
-            child: _SidebarTile(
-              item: child,
-              compact: compact,
-              isSelected: _matchesSelectedKey(child.key),
-              inactiveColor: inactiveColor,
-              focusNode: focusNodeForKey(child.key),
-              onTap: () => onSelected(child.key),
-              indented: true,
+      // The children's bubbles sit in from their parent's, on a guide line,
+      // so they read as part of it (owner, 2026-12-01: "indent item groups
+      // and item sets bubble under items to denote they are inherited under
+      // item screen").
+      // They come in smoothly (owner, 2026-12-01: "give a lil smooth
+      // animation when that indent comes"): the group opens downward, fades
+      // in and slides from under its parent into the indent; folding runs it
+      // back.
+      if (hasChildren)
+        AnimatedSwitcher(
+          duration: const Duration(milliseconds: 260),
+          reverseDuration: const Duration(milliseconds: 200),
+          switchInCurve: Curves.easeOutCubic,
+          switchOutCurve: Curves.easeInCubic,
+          layoutBuilder: (current, previous) => Stack(
+            alignment: Alignment.topLeft,
+            children: [...previous, ?current],
+          ),
+          transitionBuilder: (child, animation) => SizeTransition(
+            sizeFactor: animation,
+            axisAlignment: -1,
+            child: FadeTransition(
+              opacity: animation,
+              child: SlideTransition(
+                position: Tween<Offset>(
+                  begin: const Offset(-0.08, 0),
+                  end: Offset.zero,
+                ).animate(animation),
+                child: child,
+              ),
             ),
           ),
+          child: !expanded
+              ? SizedBox(
+                  key: ValueKey<String>('sidebar_children_${item.key}_folded'),
+                  width: double.infinity,
+                )
+              : Container(
+          key: ValueKey<String>('sidebar_children_${item.key}'),
+          margin: EdgeInsets.only(left: 22, bottom: tileSpacing),
+          padding: const EdgeInsets.only(left: 10),
+          decoration: const BoxDecoration(
+            border: Border(
+              left: BorderSide(color: SoftErpTheme.border, width: 2),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final (i, child) in item.children.indexed)
+                Padding(
+                  padding: EdgeInsets.only(
+                    bottom: i == item.children.length - 1 ? 0 : tileSpacing,
+                  ),
+                  child: _SidebarTile(
+                    item: child,
+                    compact: compact,
+                    isSelected: _matchesSelectedKey(child.key),
+                    inactiveColor: inactiveColor,
+                    focusNode: focusNodeForKey(child.key),
+                    onTap: () => onSelected(child.key),
+                    indented: true,
+                  ),
+                ),
+            ],
+          ),
+        ),
+        ),
     ];
   }
 
@@ -1947,16 +2231,21 @@ class _SidebarTile extends StatelessWidget {
             : viewportWidth < 1240
             ? 14.5
             : 16.0;
-        final foreground = isSelected ? Colors.white : SoftErpTheme.textPrimary;
+        final reason = item.disabledReason;
+        final foreground = reason != null
+            ? SoftErpTheme.textSecondary
+            : isSelected
+            ? Colors.white
+            : SoftErpTheme.textPrimary;
 
-        return Material(
+        final tile = Material(
           color: Colors.transparent,
           child: InkWell(
             key: ValueKey<String>('sidebar_tile_${item.key}'),
             focusNode: focusNode,
             canRequestFocus: true,
             borderRadius: BorderRadius.circular(compact ? 16 : 34),
-            onTap: () {
+            onTap: reason != null ? null : () {
               focusNode.requestFocus();
               onTap();
               if (onTapAlsoExpands && isExpanded == false) {
@@ -1973,10 +2262,12 @@ class _SidebarTile extends StatelessWidget {
                   ? 46
                   : 56,
               padding: EdgeInsets.only(
+                // A child's bubble is itself set in (see _tilesFor), so its
+                // text needs no extra inset.
                 left: compact
                     ? 12
                     : indented
-                    ? 34
+                    ? 16
                     : 20,
                 right: compact ? 12 : 20,
               ),
@@ -2041,78 +2332,84 @@ class _SidebarTile extends StatelessWidget {
             ),
           ),
         );
+        return reason == null
+            ? tile
+            : Tooltip(message: reason, child: tile);
       },
     );
   }
 }
 
-/// The item sheet, in the Masters header.
-///
-/// It sits inside the header's own InkWell, which toggles the drawer — so the
-/// pill swallows its gesture (the chevron beside it does the same), or opening
-/// the screen would fold Masters shut behind it.
-///
-/// One pill where there were two. The Masters header carried an **Express**
-/// pill and a **Factory Sheet** pill, which were two doors onto the same
-/// in-memory prototype: Express held its records in four lists and seeded
-/// groups and companies nobody created, and the Factory Sheet wizard's save
-/// toasted a hardcoded part code. Both are gone; this opens the real sheet.
-///
-/// Drawn whatever the permission, greyed with a tooltip when it cannot be
-/// used: a control that disappears reads as a missing feature.
-class _ItemSheetButton extends StatelessWidget {
-  const _ItemSheetButton({required this.enabled, required this.onTap});
+/// A sidebar button being dragged: its section, so another section's
+/// buttons do not take it.
+class _SidebarMove {
+  const _SidebarMove(this.section, this.key);
+  final String section;
+  final String key;
+}
 
-  final bool enabled;
-  final VoidCallback onTap;
+/// The sidebar's "Rearrange" button, and "Reset order" once someone has.
+class _ArrangeSidebarBar extends StatelessWidget {
+  const _ArrangeSidebarBar({
+    required this.arranging,
+    required this.customised,
+    required this.onToggle,
+    required this.onReset,
+  });
+
+  final bool arranging;
+  final bool customised;
+  final VoidCallback onToggle;
+  final VoidCallback onReset;
 
   @override
   Widget build(BuildContext context) {
-    final viewportWidth = MediaQuery.sizeOf(context).width;
-    // The header's own label size. Smaller would be easier to fit and is
-    // exactly what this project does not want.
-    final labelSize = viewportWidth < 1240 ? 14.5 : 16.0;
-    final foreground = enabled
-        ? SoftErpTheme.textPrimary
-        : SoftErpTheme.textSecondary;
-
-    final pill = Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
-      decoration: BoxDecoration(
-        // The chevron's own fill, so the two read as a pair of controls.
-        color: enabled ? const Color(0xFFE3E6FB) : const Color(0xFFEAEAEE),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
+    final style = TextButton.styleFrom(
+      foregroundColor: arranging
+          ? SoftErpTheme.accent
+          : SoftErpTheme.textSecondary,
+      textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+    );
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.only(top: 6),
+      // Wraps rather than overflows: at the sidebar's narrowest the two
+      // buttons do not fit on one line.
+      child: Wrap(
+        alignment: WrapAlignment.end,
+        spacing: 4,
         children: [
-          Icon(Icons.table_chart_outlined, size: 16, color: foreground),
-          const SizedBox(width: 6),
-          Text(
-            'Sheet',
-            style: TextStyle(
-              color: foreground,
-              fontWeight: FontWeight.w700,
-              fontSize: labelSize,
+          if (arranging && customised)
+            TextButton.icon(
+              key: const ValueKey<String>('sidebar_arrange_reset'),
+              style: style,
+              onPressed: onReset,
+              icon: const Icon(Icons.restart_alt_rounded, size: 18),
+              label: const Text('Reset order'),
+            ),
+          Tooltip(
+            message: arranging
+                ? 'Done moving the sidebar buttons'
+                : 'Move the sidebar buttons into your own order',
+            child: TextButton.icon(
+              key: const ValueKey<String>('sidebar_arrange_toggle'),
+              style: style,
+              onPressed: onToggle,
+              icon: Icon(
+                arranging ? Icons.check_rounded : Icons.drag_indicator_rounded,
+                size: 18,
+              ),
+              label: Text(arranging ? 'Done' : 'Rearrange'),
             ),
           ),
         ],
       ),
     );
-
-    return GestureDetector(
-      key: const ValueKey<String>('sidebar_item_sheet'),
-      behavior: HitTestBehavior.opaque,
-      onTap: enabled ? onTap : null,
-      child: Tooltip(
-        message: enabled
-            ? 'Item sheet — enter parts, their identity and their recipe'
-            : 'You do not have permission to create records (config.write).',
-        child: pill,
-      ),
-    );
   }
 }
+
+/// The Onboarding entry: opens the item sheet (ItemMasterSheetScreen).
+const String _onboardingKey = 'item_sheet';
 
 class _SidebarItemData {
   const _SidebarItemData(
@@ -2120,11 +2417,16 @@ class _SidebarItemData {
     this.label,
     this.icon, {
     this.children = const <_SidebarItemData>[],
+    this.disabledReason,
   });
 
   final String key;
   final String label;
   final IconData icon;
+
+  /// Why it can't be used now: drawn greyed with this as its tooltip, not
+  /// hidden — a control that disappears reads as a missing feature.
+  final String? disabledReason;
 
   /// Destinations that belong under this one, drawn indented beneath it.
   ///

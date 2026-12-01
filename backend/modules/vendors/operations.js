@@ -30,6 +30,7 @@ const vendorFields = {
   alias: text,
   gstNumber: text,
   address: text,
+  addressParts: { type: 'object', nullable: true },
   contactName: text,
   phone: text,
   email: text,

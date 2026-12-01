@@ -1,5 +1,7 @@
 'use strict';
 
+const { readAddressParts, addressPartsOf, writeAddressParts } = require('../../kernel/address-parts');
+
 const { MACHINE_TEXT_FIELDS } = require('./schema');
 const {
   buildMachineNo,
@@ -20,6 +22,8 @@ const {
 // is not one, a machine number somebody already holds.
 // ---------------------------------------------------------------------------
 
+const MACHINE_CONTACT_ADDRESS = { prefix: 'machine_contact_address_', lineColumn: 'machine_contact_address' };
+
 function createMachineService({ get, all, run, parseJson, desk }) {
   function rowToMachineDto(r) {
     return {
@@ -35,6 +39,8 @@ function createMachineService({ get, all, run, parseJson, desk }) {
       manufacturedYear: r.manufactured_year == null ? null : Number(r.manufactured_year),
       // The date of manufacture, when it was picked as one ('YYYY-MM-DD').
       manufacturedOn: r.manufactured_on || null,
+      // The motor's date of manufacture ('YYYY-MM-DD'), or null.
+      motorMadeOn: r.motor_made_on || null,
       feederMake: r.feeder_make || '',
       runningHours: r.running_hours == null ? null : Number(r.running_hours),
       strokesPerMinute:
@@ -44,6 +50,8 @@ function createMachineService({ get, all, run, parseJson, desk }) {
       dieFeedType: r.die_feed_type || '',
       // Weight and motor, as typed (schema.js MACHINE_TEXT_FIELDS).
       ...Object.fromEntries(MACHINE_TEXT_FIELDS.map(([wire, col]) => [wire, r[col] || ''])),
+      // The contact's address in its parts (2026-12-01).
+      machineContactAddressParts: addressPartsOf(r, MACHINE_CONTACT_ADDRESS),
       makeModel: r.make_model,
       serialNumber: r.serial_number,
       location: r.location,
@@ -209,11 +217,24 @@ function createMachineService({ get, all, run, parseJson, desk }) {
     const keptBarcode = keptText(barcode, 'barcode').trim();
     const finalBarcode = keptBarcode !== '' ? keptBarcode : finalAssetId;
 
+    // Once a photo is uploaded, the main photo's link belongs to the photo
+    // store (it is rewritten as photos come and go). A save carries the link
+    // its form opened with — empty for a machine whose photo was added after
+    // — and used to write it back over the new one (2026-12-01: "a photo was
+    // added but it didn't show up on the card").
+    // The uploads are the kernel's: asked at the desk, not read here.
+    const photoOwnedByStore = isUpdate
+      ? Number(
+          (await desk.ask('assets.primaryFor', { entityType: 'machine', entityId: Number(idText) }))
+            .row?.is_primary || 0,
+        ) === 1
+      : false;
+
     const columns = [
       keptText(name, 'name'),
       finalAssetId,
       finalBarcode,
-      kept(primaryPhotoUrl, 'primary_photo_url'),
+      kept(photoOwnedByStore ? undefined : primaryPhotoUrl, 'primary_photo_url'),
       normalizedGroupId,
       kept(makeModel, 'make_model'),
       kept(serialNumber, 'serial_number'),
@@ -297,20 +318,55 @@ function createMachineService({ get, all, run, parseJson, desk }) {
       );
     }
 
-    // Weight and motor: absent keeps, null or '' clears, text sets.
-    for (const [wire, column] of MACHINE_TEXT_FIELDS) {
-      const value = (body || {})[wire];
-      if (value === undefined) continue;
-      const text = value == null ? '' : String(value).trim().replace(/\s+/g, ' ');
-      if (text.length > 60) {
+    // The motor's date of manufacture: absent keeps, null or '' clears, a
+    // date sets it.
+    const motorMadeOn = (body || {}).motorMadeOn;
+    if (motorMadeOn !== undefined) {
+      const text = motorMadeOn == null ? '' : String(motorMadeOn).trim();
+      const day = text.slice(0, 10);
+      if (text && !/^\d{4}-\d{2}-\d{2}$/.test(day)) {
         return {
           refusal: {
             status: 400,
-            body: { success: false, machine: null, error: 'Keep each machine field under 60 characters.' },
+            body: { success: false, machine: null, error: 'Motor manufacturing date must be a date (YYYY-MM-DD).' },
+          },
+        };
+      }
+      await run('UPDATE machines SET motor_made_on = ? WHERE id = ?', [day || null, Number(resultId)]);
+    }
+
+    // Weight and motor: absent keeps, null or '' clears, text sets.
+    for (const [wire, column, longest = 60] of MACHINE_TEXT_FIELDS) {
+      const value = (body || {})[wire];
+      if (value === undefined) continue;
+      const text = value == null ? '' : String(value).trim().replace(/\s+/g, ' ');
+      if (text.length > longest) {
+        return {
+          refusal: {
+            status: 400,
+            body: { success: false, machine: null, error: `Keep each machine field under ${longest} characters.` },
+          },
+        };
+      }
+      if (wire === 'machineContactEmail' && text && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text)) {
+        return {
+          refusal: {
+            status: 400,
+            body: { success: false, machine: null, error: `"${text}" is not an email address.` },
           },
         };
       }
       await run(`UPDATE machines SET ${column} = ? WHERE id = ?`, [text, Number(resultId)]);
+    }
+
+    // The contact's address in its parts: absent keeps them; they write the
+    // one-line machine_contact_address too.
+    const contactParts = readAddressParts((body || {}).machineContactAddressParts);
+    if (contactParts.refusal) {
+      return { refusal: { status: 400, body: { success: false, machine: null, error: contactParts.refusal } } };
+    }
+    if (contactParts.parts) {
+      await writeAddressParts({ run, all }, 'machines', Number(resultId), contactParts.parts, MACHINE_CONTACT_ADDRESS);
     }
 
     const row = await get('SELECT * FROM machines WHERE id = ?', [resultId]);

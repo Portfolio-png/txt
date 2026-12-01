@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:paper/app/shell/app_sidebar.dart';
 import 'package:paper/app/shell/navigation_provider.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Item Groups and Item Sets had screens, routes and keys all along — and no
 /// way in from the sidebar. Unless you knew about a segmented control on the
@@ -26,7 +27,8 @@ const String _itemsTile = 'sidebar_tile_configurator_items';
 const String _groupsTile = 'sidebar_tile_configurator_groups';
 const String _setsTile = 'sidebar_tile_configurator_sets';
 const String _itemsChevron = 'sidebar_chevron_configurator_items';
-const String _sheetPill = 'sidebar_item_sheet';
+const String _onboarding = 'sidebar_tile_item_sheet';
+const String _pipelinesTile = 'sidebar_tile_production_pipelines';
 
 Finder _byTileKey(String key) => find.byKey(ValueKey<String>(key));
 
@@ -70,8 +72,10 @@ Future<NavigationProvider> _pumpSidebar(
   bool compact = false,
   String initialKey = 'inventory',
   bool canWrite = true,
+  bool keepPrefs = false,
 }) async {
-  tester.view.physicalSize = const Size(1600, 1400);
+  if (!keepPrefs) SharedPreferences.setMockInitialValues({});
+  tester.view.physicalSize = const Size(1600, 2200);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
 
@@ -83,10 +87,8 @@ Future<NavigationProvider> _pumpSidebar(
         ChangeNotifierProvider<AuthProvider>(
           create: (_) => _FakeAuth(allowed: canWrite),
         ),
-        // The Sheet pill pushes ItemMasterSheetScreen, which reads these two.
-        // Present so the tap runs the real path — the point of the test below
-        // is that the pill swallows its gesture, and a tap that throws on the
-        // way out proves nothing about the drawer.
+        // Onboarding pushes ItemMasterSheetScreen, which reads these two.
+        // Present so the tap runs the real path.
         ChangeNotifierProvider<ItemsProvider>(
           create: (_) => ItemsProvider(repository: _FakeItemRepository()),
         ),
@@ -98,7 +100,7 @@ Future<NavigationProvider> _pumpSidebar(
         home: Scaffold(
           body: SizedBox(
             width: 300,
-            height: 1400,
+            height: 2200,
             child: AppSidebar(compact: compact),
           ),
         ),
@@ -113,10 +115,9 @@ bool _isTileSelected(WidgetTester tester, String tileKey) {
   // Selection is painted as a gradient on the tile's container; an unselected
   // tile gets a flat colour instead.
   final container = tester.widget<Container>(
-    find.descendant(
-      of: _byTileKey(tileKey),
-      matching: find.byType(Container),
-    ).first,
+    find
+        .descendant(of: _byTileKey(tileKey), matching: find.byType(Container))
+        .first,
   );
   final decoration = container.decoration as BoxDecoration;
   return decoration.gradient != null;
@@ -171,6 +172,46 @@ void main() {
       findsOneWidget,
       reason: 'a parent that only navigated would hide what is under it',
     );
+  });
+
+  testWidgets('the children\'s bubbles sit in from Items\', on a guide line', (
+    tester,
+  ) async {
+    // Owner, 2026-12-01: "indent item groups and item sets bubble under
+    // items to denote they are inherited under item screen".
+    await _pumpSidebar(tester);
+    final items = tester.getRect(_byTileKey(_itemsTile));
+    for (final child in [_groupsTile, _setsTile]) {
+      final rect = tester.getRect(_byTileKey(child));
+      expect(rect.left, greaterThan(items.left + 20), reason: child);
+      expect(rect.right, lessThanOrEqualTo(items.right + 0.5), reason: child);
+    }
+    expect(
+      find.byKey(const ValueKey('sidebar_children_configurator_items')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('the children come in smoothly, not all at once', (tester) async {
+    await _pumpSidebar(tester);
+    await tester.tap(_byTileKey(_itemsChevron)); // fold
+    await tester.pumpAndSettle();
+    expect(_byTileKey(_groupsTile), findsNothing);
+
+    await tester.tap(_byTileKey(_itemsChevron)); // open
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 90));
+    final group = find.byKey(
+      const ValueKey('sidebar_children_configurator_items'),
+    );
+    expect(group, findsOneWidget, reason: 'already on its way in');
+    final fade = tester.widget<FadeTransition>(
+      find.ancestor(of: group, matching: find.byType(FadeTransition)).first,
+    );
+    expect(fade.opacity.value, inExclusiveRange(0.0, 1.0), reason: 'mid-fade');
+    await tester.pumpAndSettle();
+    expect(fade.opacity.value, 1.0);
+    expect(_byTileKey(_groupsTile), findsOneWidget);
   });
 
   testWidgets('a child is the thing lit, not its parent', (tester) async {
@@ -259,78 +300,170 @@ void main() {
     expect(navigation.selectedKey, 'configurator_groups');
   });
 
-  group('the Sheet pill', () {
-    testWidgets('sits in the Masters header', (tester) async {
+  group('Onboarding', () {
+    // Owner, 2026-12-01: "move sheet to below pipeline and change its name to
+    // Onboarding" — the item sheet's door, once a pill in the Masters header.
+    testWidgets('is a Masters button right under Pipelines', (tester) async {
       await _pumpSidebar(tester);
-
-      expect(_byTileKey(_sheetPill), findsOneWidget);
-      expect(find.text('Sheet'), findsOneWidget);
-      // Beside the title, not instead of it.
-      expect(find.text('Masters'), findsOneWidget);
+      expect(find.text('Onboarding'), findsOneWidget);
+      expect(find.text('Sheet'), findsNothing, reason: 'the pill is gone');
+      final pipelines = tester.getRect(_byTileKey(_pipelinesTile));
+      final onboarding = tester.getRect(_byTileKey(_onboarding));
+      expect(onboarding.top, greaterThan(pipelines.bottom - 1));
+      expect(onboarding.top - pipelines.bottom, lessThan(20), reason: 'next');
     });
 
-    testWidgets('opening it does not fold the drawer', (tester) async {
-      await _pumpSidebar(tester);
-      expect(_byTileKey(_itemsTile), findsOneWidget);
-
-      await tester.tap(_byTileKey(_sheetPill));
+    testWidgets('opening it does not move the shell', (tester) async {
+      final navigation = await _pumpSidebar(tester);
+      await tester.tap(_byTileKey(_onboarding));
       await tester.pump();
-
-      // The header's own InkWell toggles Masters, so a pill that did not
-      // swallow its tap would shut the drawer behind the window it opened.
       expect(
-        _byTileKey(_itemsTile),
-        findsOneWidget,
-        reason: 'the drawer stayed open',
+        navigation.selectedKey,
+        'inventory',
+        reason: 'it opens the sheet over the screen, it is not a screen',
       );
+      expect(_byTileKey(_itemsTile), findsOneWidget, reason: 'drawer open');
     });
 
     testWidgets('without permission it is greyed, not gone', (tester) async {
       await _pumpSidebar(tester, canWrite: false);
-
-      // Hiding a control until its precondition holds reads as a missing
-      // feature; this says why instead.
-      expect(_byTileKey(_sheetPill), findsOneWidget);
+      expect(_byTileKey(_onboarding), findsOneWidget);
+      expect(tester.widget<InkWell>(_byTileKey(_onboarding)).onTap, isNull);
       expect(
-        tester.widget<GestureDetector>(_byTileKey(_sheetPill)).onTap,
-        isNull,
-      );
-      // Scoped to the pill rather than counted. There used to be two pills
-      // here — Express and Factory Sheet — both gated on config.write, so the
-      // message appeared twice and a count broke when the pair changed.
-      expect(
-        find.descendant(
-          of: _byTileKey(_sheetPill),
-          matching: find.byTooltip(
-            'You do not have permission to create records (config.write).',
-          ),
-          matchRoot: true,
+        find.byTooltip(
+          'You do not have permission to create records (config.write).',
         ),
         findsOneWidget,
       );
     });
 
-    testWidgets('it folds away with the drawer', (tester) async {
-      await _pumpSidebar(tester);
-
-      await tester.tap(_byTileKey(_itemsChevron));
+    testWidgets('Tab steps past it rather than opening it', (tester) async {
+      final navigation = await _pumpSidebar(
+        tester,
+        initialKey: 'production_pipelines',
+      );
+      await tester.tap(_byTileKey(_pipelinesTile));
       await tester.pumpAndSettle();
-      // Folding Items is not folding Masters — the pill is in the header.
-      expect(_byTileKey(_sheetPill), findsOneWidget);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+      expect(navigation.selectedKey, isNot('item_sheet'));
+      expect(find.byType(SnackBar), findsNothing);
     });
+  });
 
-    testWidgets('the header still reads at the narrowest width', (
+  testWidgets('the Masters header still reads at the narrowest width', (
+    tester,
+  ) async {
+    await _pumpSidebar(tester);
+    expect(tester.takeException(), isNull);
+    final title = tester.widget<Text>(find.text('Masters'));
+    expect(title.overflow, TextOverflow.ellipsis);
+    expect(title.maxLines, 1);
+  });
+
+  group('rearranging the sidebar', () {
+    // Owner, 2026-12-01: "give a drag icon to rearrange the buttons on
+    // navigation sidebar too".
+    Future<void> drag(WidgetTester tester, String key, String ontoTile) async {
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byKey(ValueKey<String>('sidebar_handle_$key'))),
+      );
+      await tester.pump();
+      await gesture.moveBy(const Offset(0, 10));
+      await tester.pump();
+      await gesture.moveTo(tester.getCenter(_byTileKey(ontoTile)));
+      await tester.pump();
+      await gesture.up();
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('handles show only after Rearrange, and go on Done', (
       tester,
     ) async {
       await _pumpSidebar(tester);
-
-      // 300px is the narrowest the sidebar is drawn at here. The title shares
-      // the row with the pill now, so it has to be allowed to ellipsize
-      // rather than paint past its own edge.
+      expect(
+        find.byKey(const ValueKey('sidebar_handle_configurator_items')),
+        findsNothing,
+      );
+      await tester.tap(find.byKey(const ValueKey('sidebar_arrange_toggle')));
+      await tester.pumpAndSettle();
+      for (final key in [
+        'configurator_items',
+        'production_pipelines',
+        'item_sheet',
+      ]) {
+        expect(
+          find.byKey(ValueKey('sidebar_handle_$key')),
+          findsOneWidget,
+          reason: key,
+        );
+      }
       expect(tester.takeException(), isNull);
-      final title = tester.widget<Text>(find.text('Masters'));
-      expect(title.overflow, TextOverflow.ellipsis);
-      expect(title.maxLines, 1);
+      await tester.tap(find.byKey(const ValueKey('sidebar_arrange_toggle')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('sidebar_handle_configurator_items')),
+        findsNothing,
+      );
+    });
+
+    testWidgets('a button dropped on another takes its place, is kept, and '
+        'Reset puts it back', (tester) async {
+      await _pumpSidebar(tester);
+      await tester.tap(find.byKey(const ValueKey('sidebar_arrange_toggle')));
+      await tester.pumpAndSettle();
+      // Onboarding up onto Items: it goes before Items, Items' children with
+      // Items.
+      await drag(tester, 'item_sheet', _itemsTile);
+      final onboarding = tester.getRect(_byTileKey(_onboarding));
+      final items = tester.getRect(_byTileKey(_itemsTile));
+      expect(onboarding.top, lessThan(items.top));
+      expect(
+        tester.getRect(_byTileKey(_groupsTile)).top,
+        greaterThan(items.top),
+        reason: 'Item Groups still under Items',
+      );
+      final prefs = await SharedPreferences.getInstance();
+      final kept = prefs.getStringList('sidebar_order.masters.local')!;
+      expect(
+        kept.indexOf('item_sheet'),
+        lessThan(kept.indexOf('configurator_items')),
+      );
+
+      // Opened again, as it was left.
+      await tester.pumpWidget(const SizedBox());
+      await _pumpSidebar(tester, keepPrefs: true);
+      await tester.pumpAndSettle();
+      expect(
+        tester.getRect(_byTileKey(_onboarding)).top,
+        lessThan(tester.getRect(_byTileKey(_itemsTile)).top),
+      );
+
+      await tester.tap(find.byKey(const ValueKey('sidebar_arrange_toggle')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('sidebar_arrange_reset')));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getRect(_byTileKey(_onboarding)).top,
+        greaterThan(tester.getRect(_byTileKey(_pipelinesTile)).top),
+      );
+      expect(prefs.getStringList('sidebar_order.masters.local'), isNull);
+    });
+
+    testWidgets('a button does not cross into the other section', (
+      tester,
+    ) async {
+      await _pumpSidebar(tester);
+      await tester.tap(find.byKey(const ValueKey('sidebar_arrange_toggle')));
+      await tester.pumpAndSettle();
+      await drag(tester, 'item_sheet', 'sidebar_tile_dashboard');
+      expect(
+        tester.getRect(_byTileKey(_onboarding)).top,
+        greaterThan(tester.getRect(_byTileKey(_pipelinesTile)).top),
+        reason: 'still last in Masters',
+      );
     });
   });
 
@@ -343,8 +476,7 @@ void main() {
     expect(_byTileKey(_groupsTile), findsNothing);
     expect(_byTileKey(_setsTile), findsNothing);
     expect(_byTileKey(_itemsChevron), findsNothing);
-    // The compact header is one icon with no label beside it, so there is
-    // nowhere for a labelled pill to go.
-    expect(_byTileKey(_sheetPill), findsNothing);
+    // No room for handles on the rail.
+    expect(find.byKey(const ValueKey('sidebar_arrange_toggle')), findsNothing);
   });
 }

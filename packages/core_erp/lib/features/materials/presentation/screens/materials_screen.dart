@@ -83,12 +83,12 @@ class _MaterialsScreenState extends State<MaterialsScreen> {
         };
 
         return SoftMasterDataPage(
-          title: 'Materials',
+          title: 'Alloys',
           subtitleWidget: _MaterialsSubtitle(
             onOpenLibrary: () => GlobalMaterialsLibraryDialog.show(context),
           ),
           action: AppButton(
-            label: 'Add Material',
+            label: 'Add Alloy',
             icon: Icons.add,
             isLoading: provider.isSaving,
             onPressed: () => MaterialsScreen.openMaterialEditor(context),
@@ -96,7 +96,7 @@ class _MaterialsScreenState extends State<MaterialsScreen> {
           toolbar: SoftMasterToolbar(
             children: [
               SoftMasterSearchField(
-                hintText: 'Search materials',
+                hintText: 'Search alloys',
                 onChanged: provider.setSearchQuery,
               ),
               SoftSegmentedFilter<String>(
@@ -137,9 +137,9 @@ class _MaterialsScreenState extends State<MaterialsScreen> {
           ],
           body: materials.isEmpty
               ? AppEmptyState(
-                  title: 'No materials found',
+                  title: 'No alloys found',
                   message: provider.searchQuery.isEmpty
-                      ? 'Add the materials you cut, with the density your '
+                      ? 'Add the alloys you cut, with the density your '
                             'supplier quotes.'
                       : 'Nothing matches “${provider.searchQuery}”.',
                   icon: Icons.layers_outlined,
@@ -278,7 +278,7 @@ class _MaterialTable extends StatelessWidget {
   Widget build(BuildContext context) {
     return SoftMasterTable(
       columns: const [
-        SoftTableColumn('Material', flex: 3),
+        SoftTableColumn('Alloy', flex: 3),
         SoftTableColumn('Density', flex: 2),
         SoftTableColumn('Category', flex: 2),
         SoftTableColumn(ReferenceSheet.label, flex: 2),
@@ -445,7 +445,7 @@ class _MaterialEditorSheetState extends State<_MaterialEditorSheet> {
   Future<void> _save() async {
     final name = _name.text.trim();
     if (name.isEmpty) {
-      setState(() => _error = 'Give the material a name.');
+      setState(() => _error = 'Give the alloy a name.');
       return;
     }
     if (_densityValue <= 0) {
@@ -479,7 +479,7 @@ class _MaterialEditorSheetState extends State<_MaterialEditorSheet> {
       }
       showAppToast(
         context,
-        _isEditing ? 'Material saved' : 'Material added',
+        _isEditing ? 'Alloy saved' : 'Alloy added',
         kind: AppToastKind.success,
       );
     } else {
@@ -506,7 +506,7 @@ class _MaterialEditorSheetState extends State<_MaterialEditorSheet> {
     final provider = context.watch<MaterialsProvider>();
     final warning = _unitWarning;
     return ErpFormScaffold(
-      title: _isEditing ? widget.material!.name : 'Add Material',
+      title: _isEditing ? widget.material!.name : 'Add Alloy',
       subtitle: 'Density in grams per cubic centimetre',
       onClose: widget.onCancel ?? () => Navigator.of(context).pop(),
       errorBanner: _error == null ? null : _MaterialsBanner(message: _error!),
@@ -514,7 +514,7 @@ class _MaterialEditorSheetState extends State<_MaterialEditorSheet> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           ErpDialogSectionCard(
-            title: 'Material',
+            title: 'Alloy',
             child: Column(
               children: [
                 TextField(
@@ -606,7 +606,7 @@ class _MaterialEditorSheetState extends State<_MaterialEditorSheet> {
           ),
           const SizedBox(width: 12),
           AppButton(
-            label: _isEditing ? 'Save' : 'Add Material',
+            label: _isEditing ? 'Save' : 'Add Alloy',
             isLoading: provider.isSaving,
             onPressed: provider.isSaving ? null : _save,
           ),

@@ -1,3 +1,4 @@
+import '../../../core/domain/address_parts.dart';
 import 'party_contact.dart';
 
 class ClientDefinition {
@@ -7,6 +8,7 @@ class ClientDefinition {
     required this.alias,
     required this.gstNumber,
     required this.address,
+    this.addressParts = AddressParts.empty,
     required this.isArchived,
     required this.usageCount,
     required this.createdAt,
@@ -25,6 +27,9 @@ class ClientDefinition {
   final String alias;
   final String gstNumber;
   final String address;
+
+  /// [address] in its parts; empty for one saved before them.
+  final AddressParts addressParts;
   final bool isArchived;
   final int usageCount;
   final DateTime createdAt;
@@ -68,6 +73,7 @@ class ClientDefinition {
     String? alias,
     String? gstNumber,
     String? address,
+    AddressParts? addressParts,
     bool? isArchived,
     int? usageCount,
     DateTime? createdAt,
@@ -86,6 +92,7 @@ class ClientDefinition {
       alias: alias ?? this.alias,
       gstNumber: gstNumber ?? this.gstNumber,
       address: address ?? this.address,
+      addressParts: addressParts ?? this.addressParts,
       isArchived: isArchived ?? this.isArchived,
       usageCount: usageCount ?? this.usageCount,
       createdAt: createdAt ?? this.createdAt,

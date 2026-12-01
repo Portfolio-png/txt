@@ -356,7 +356,7 @@ function registerAssetsRoutes(app, {
       const entityType = String(req.body?.entityType || '').trim().toLowerCase();
       const entityId = Number(req.body?.entityId || 0);
       if (!PHOTO_REQUEST_TYPES.includes(entityType) || !Number.isInteger(entityId) || entityId <= 0) {
-        throw photoRequestError('A photo is asked for a part, company, person, die or machine by its id.', 400);
+        throw photoRequestError('A photo is asked for a part, company, person, die, machine or employee by its id.', 400);
       }
       if (!hasPermission(req, ASSET_ENTITY_PERMISSIONS[entityType].write)) {
         throw photoRequestError('You do not have permission to add photos to this record.', 403);
@@ -365,7 +365,7 @@ function registerAssetsRoutes(app, {
       let documentTitle = null;
       if (rawTitle !== undefined && rawTitle !== null) {
         if (!DOCUMENT_ENTITY_TYPES.has(entityType)) {
-          throw photoRequestError('Documents are kept for a client or a contractor.', 400);
+          throw photoRequestError('Documents are kept for a client, a contractor or an employee.', 400);
         }
         documentTitle = normalizeDocumentTitle(rawTitle);
       }

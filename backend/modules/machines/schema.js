@@ -43,6 +43,8 @@ async function createSchema({ run, all, get }) {
   // D.O.M. as a date, picked on a calendar (2026-11-24): 'YYYY-MM-DD'. Its
   // year is kept in manufactured_year too, which everything older reads.
   await ensureColumnExists('machines', 'manufactured_on', 'TEXT');
+  // The motor's own date of manufacture (owner, 2026-12-01), the same shape.
+  await ensureColumnExists('machines', 'motor_made_on', 'TEXT');
 
   await ensureColumnExists('machines', 'report_output_per_hour', 'REAL');
   await ensureColumnExists('machines', 'setup_minutes', 'REAL');
@@ -56,12 +58,23 @@ async function createSchema({ run, all, get }) {
   for (const column of MACHINE_TEXT_FIELDS.map(([, col]) => col)) {
     await ensureColumnExists('machines', column, "TEXT NOT NULL DEFAULT ''");
   }
+  // The contact's address in its parts (2026-12-01).
+  await require('../../kernel/address-parts').ensureAddressColumns({ run, all }, 'machines', {
+    prefix: 'machine_contact_address_',
+  });
 }
 
-/// [wire name, column]: the machine's free-text sheet fields added with the
-/// dialog's Motor card.
+/// [wire name, column, longest (60 unless said)]: the machine's free-text
+/// fields added with the dialog's cards.
 const MACHINE_TEXT_FIELDS = [
   ['machineWeight', 'machine_weight'],
+  // Who to call about it (owner, 2026-12-01): the name, then the number,
+  // email and address filled in the contact's drop-down. An address may run
+  // longer than a field; an email is checked for its shape (service.js).
+  ['machineContact', 'machine_contact'],
+  ['machineContactPhone', 'machine_contact_phone'],
+  ['machineContactEmail', 'machine_contact_email', 120],
+  ['machineContactAddress', 'machine_contact_address', 300],
   // The machine's own RPM, under Properties — not the motor's (owner,
   // 2026-11-30).
   ['machineRpm', 'machine_rpm'],

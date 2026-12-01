@@ -442,7 +442,8 @@
         }
       },
       "usedBy": [
-        "inventory"
+        "inventory",
+        "machines"
       ]
     },
     {
@@ -3399,6 +3400,10 @@
         "photoUrl": {
           "type": "string",
           "nullable": true
+        },
+        "addressParts": {
+          "type": "object",
+          "nullable": true
         }
       },
       "output": {
@@ -3806,6 +3811,10 @@
         "photoUrl": {
           "type": "string",
           "nullable": true
+        },
+        "addressParts": {
+          "type": "object",
+          "nullable": true
         }
       },
       "output": {
@@ -3951,6 +3960,10 @@
         "photoUrl": {
           "type": "string",
           "nullable": true
+        },
+        "addressParts": {
+          "type": "object",
+          "nullable": true
         }
       },
       "output": {
@@ -4036,6 +4049,10 @@
         },
         "photoUrl": {
           "type": "string",
+          "nullable": true
+        },
+        "addressParts": {
+          "type": "object",
           "nullable": true
         }
       },
@@ -4131,6 +4148,10 @@
         },
         "address": {
           "type": "string",
+          "nullable": true
+        },
+        "addressParts": {
+          "type": "object",
           "nullable": true
         },
         "contactName": {
@@ -4263,6 +4284,10 @@
             },
             "address": {
               "type": "string",
+              "nullable": true
+            },
+            "addressParts": {
+              "type": "object",
               "nullable": true
             },
             "contactName": {
@@ -11995,6 +12020,10 @@
           "type": "string",
           "nullable": true
         },
+        "addressParts": {
+          "type": "object",
+          "nullable": true
+        },
         "contactName": {
           "type": "string",
           "nullable": true
@@ -12195,6 +12224,10 @@
         },
         "address": {
           "type": "string",
+          "nullable": true
+        },
+        "addressParts": {
+          "type": "object",
           "nullable": true
         },
         "contactName": {
@@ -12446,6 +12479,7 @@
       "production.dies.assignedToActiveRun"
     ],
     "machines": [
+      "assets.primaryFor",
       "items.groups.name",
       "items.machines.forget",
       "production.machines.assignedToActiveRun"

@@ -1,3 +1,4 @@
+import '../../../../core/domain/address_parts.dart';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -60,7 +61,8 @@ class ApiVendorRepository implements VendorRepository {
         name: input.name,
         alias: input.alias,
         gstNumber: input.gstNumber,
-        address: input.address,
+        address: input.addressParts?.oneLine ?? input.address,
+        addressParts: input.addressParts ?? AddressParts.empty,
         contactName: input.contactName,
         phone: input.phone,
         email: input.email,
@@ -84,6 +86,8 @@ class ApiVendorRepository implements VendorRepository {
         'alias': input.alias,
         'gstNumber': input.gstNumber,
         'address': input.address,
+        if (input.addressParts != null)
+          'addressParts': input.addressParts!.toJson(),
         'contactName': input.contactName,
         'phone': input.phone,
         'email': input.email,
@@ -106,7 +110,8 @@ class ApiVendorRepository implements VendorRepository {
         name: input.name,
         alias: input.alias,
         gstNumber: input.gstNumber,
-        address: input.address,
+        address: input.addressParts?.oneLine ?? input.address,
+        addressParts: input.addressParts ?? AddressParts.empty,
         contactName: input.contactName,
         phone: input.phone,
         email: input.email,
@@ -131,6 +136,8 @@ class ApiVendorRepository implements VendorRepository {
         'alias': input.alias,
         'gstNumber': input.gstNumber,
         'address': input.address,
+        if (input.addressParts != null)
+          'addressParts': input.addressParts!.toJson(),
         'contactName': input.contactName,
         'phone': input.phone,
         'email': input.email,
@@ -208,6 +215,7 @@ class ApiVendorRepository implements VendorRepository {
       gstNumber:
           json['gstNumber'] as String? ?? json['gst_number'] as String? ?? '',
       address: json['address'] as String? ?? '',
+      addressParts: AddressParts.ofRecord(json),
       contactName:
           json['contactName'] as String? ??
           json['contact_name'] as String? ??

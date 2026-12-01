@@ -27,7 +27,7 @@ void main() {
     // trip succeeded, and AppShell laid out wide enough to draw the sidebar
     // inline rather than hiding it in a Drawer.
     expect(
-      find.byKey(const ValueKey<String>('sidebar_item_sheet')),
+      find.byKey(const ValueKey<String>('sidebar_tile_item_sheet')),
       findsOneWidget,
     );
 

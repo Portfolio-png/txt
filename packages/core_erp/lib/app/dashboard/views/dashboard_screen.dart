@@ -6,7 +6,11 @@ import '../../reports/views/challan_invoice_reconciliation_screen.dart';
 import '../../reports/widgets/client_report_generator_dialog.dart';
 
 class DashboardScreen extends StatelessWidget {
-  const DashboardScreen({super.key});
+  const DashboardScreen({super.key, this.blocks = const []});
+
+  /// Blocks the app adds above the report cards (the Maintenance block,
+  /// 2026-12-01) — the app's own data, which this package cannot read.
+  final List<Widget> blocks;
 
   @override
   Widget build(BuildContext context) {
@@ -27,7 +31,11 @@ class DashboardScreen extends StatelessWidget {
             'Welcome to Paper ERP. System is live.',
             style: TextStyle(color: SoftErpTheme.textSecondary, fontSize: 16),
           ),
-          const SizedBox(height: 48),
+          const SizedBox(height: 32),
+          if (blocks.isNotEmpty) ...[
+            Wrap(spacing: 24, runSpacing: 24, children: blocks),
+            const SizedBox(height: 24),
+          ],
           Wrap(
             spacing: 24,
             runSpacing: 24,

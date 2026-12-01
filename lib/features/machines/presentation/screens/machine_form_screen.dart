@@ -1,8 +1,11 @@
+import 'dart:math' as math;
 import '../widgets/machine_folder_route.dart';
 import 'package:flutter/services.dart';
 import 'dart:async';
 import 'package:core_erp/core/widgets/pick_or_type_field.dart';
 import 'package:core_erp/core/widgets/enter_chain_scope.dart';
+import 'package:core_erp/core/widgets/address_parts_fields.dart';
+import 'package:core_erp/core/domain/address_parts.dart';
 import 'package:core_erp/core/widgets/mini_photo.dart';
 import 'package:core_erp/core/services/entity_photos.dart';
 import 'package:core_erp/core/theme/soft_erp_theme.dart';
@@ -140,6 +143,11 @@ class _MachineEditorSheetState extends State<MachineEditorSheet> {
 
   // Weight and motor (owner, 2026-11-30), kept as typed.
   late final TextEditingController _weightController;
+  late final TextEditingController _contactController;
+  late final TextEditingController _contactPhoneController;
+  late final TextEditingController _contactEmailController;
+  /// The contact's address in its parts (owner, 2026-12-01: across the app).
+  final AddressPartsControllers _contactAddress = AddressPartsControllers();
   late final TextEditingController _machineRpmController;
   late final TextEditingController _motorHpController;
   late final TextEditingController _motorMakeController;
@@ -149,6 +157,7 @@ class _MachineEditorSheetState extends State<MachineEditorSheet> {
 
   /// Manufacturing date, picked on a calendar: 'YYYY-MM-DD'.
   String? _builtOn;
+  String? _motorBuiltOn;
 
   /// The machine code was picked or typed, so a group change leaves it.
   bool _codePinned = false;
@@ -305,6 +314,17 @@ class _MachineEditorSheetState extends State<MachineEditorSheet> {
     );
     final m = widget.machine;
     _weightController = TextEditingController(text: m?.machineWeight ?? '');
+    _contactController = TextEditingController(text: m?.machineContact ?? '');
+    _contactPhoneController = TextEditingController(
+      text: m?.machineContactPhone ?? '',
+    );
+    _contactEmailController = TextEditingController(
+      text: m?.machineContactEmail ?? '',
+    );
+    _contactAddress.load(
+      m?.machineContactAddressParts ?? AddressParts.empty,
+      legacy: m?.machineContactAddress ?? '',
+    );
     _machineRpmController = TextEditingController(text: m?.machineRpm ?? '');
     _motorHpController = TextEditingController(text: m?.motorHp ?? '');
     _motorMakeController = TextEditingController(text: m?.motorMake ?? '');
@@ -312,6 +332,7 @@ class _MachineEditorSheetState extends State<MachineEditorSheet> {
     _motorRpmController = TextEditingController(text: m?.motorRpm ?? '');
     _pulleyController = TextEditingController(text: m?.pulleySize ?? '');
     _builtOn = m?.manufacturedOn;
+    _motorBuiltOn = m?.motorMadeOn;
     _codePinned = (m?.assetId ?? '').trim().isNotEmpty;
     // Opened: the cursor in the first field, Group, for the Enter route.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -414,6 +435,10 @@ class _MachineEditorSheetState extends State<MachineEditorSheet> {
     _capacityController.dispose();
     _dieFeedTypeController.dispose();
     _weightController.dispose();
+    _contactController.dispose();
+    _contactPhoneController.dispose();
+    _contactEmailController.dispose();
+    _contactAddress.dispose();
     _machineRpmController.dispose();
     _motorHpController.dispose();
     _motorMakeController.dispose();
@@ -541,9 +566,9 @@ class _MachineEditorSheetState extends State<MachineEditorSheet> {
 
   List<String> _chainKeys() => [
     for (final (card, ids) in [
-      (_cards[0], ['group', 'name', 'make', 'dom', 'weight']),
+      (_cards[0], ['group', 'name', 'make', 'dom', 'weight', 'contact']),
       (_cards[1], ['capacity', 'code', 'status', 'rpm', 'strokes', 'hours']),
-      (_cards[2], ['hp', 'motorMake', 'phase', 'rpm', 'pulley']),
+      (_cards[2], ['hp', 'motorMake', 'motorDom', 'phase', 'rpm', 'pulley']),
     ])
       for (final id in ids) 'arrange_${card}_$id',
   ];
@@ -560,7 +585,7 @@ class _MachineEditorSheetState extends State<MachineEditorSheet> {
         .toList(growable: false);
 
     final identity = _MachineSection(
-      title: 'Machine',
+      title: 'Machine Profile',
       caption: 'Who it is, who built it, when',
       icon: Icons.precision_manufacturing_rounded,
       child: ArrangeableFieldGrid(
@@ -647,12 +672,26 @@ class _MachineEditorSheetState extends State<MachineEditorSheet> {
               _used((m) => m.machineWeight),
             ),
           ),
+          // Who to call about it (owner, 2026-12-01): a button that drops
+          // down the contact's name, number, email and address.
+          ArrangeableField(
+            id: 'contact',
+            label: 'Machine Contact',
+            child: _ContactButton(
+              fieldKey: const ValueKey<String>('machine-contact-field'),
+              name: _contactController,
+              phone: _contactPhoneController,
+              email: _contactEmailController,
+              address: _contactAddress,
+              onChanged: () => setState(() {}),
+            ),
+          ),
         ],
       ),
     );
 
     final properties = _MachineSection(
-      title: 'Properties',
+      title: 'Machine Properties',
       caption: 'What it can press, and how fast',
       icon: Icons.tune_rounded,
       child: ArrangeableFieldGrid(
@@ -790,6 +829,18 @@ class _MachineEditorSheetState extends State<MachineEditorSheet> {
               _used((m) => m.motorMake),
             ),
           ),
+          // The motor's own date (owner, 2026-12-01: "add motor
+          // manufacturing date") — picked as the machine's is.
+          ArrangeableField(
+            id: 'motorDom',
+            label: 'Motor Manufacturing Date',
+            child: _DateField(
+              fieldKey: const ValueKey<String>('machine-motor-dom-field'),
+              label: 'Motor Manufacturing Date',
+              value: _motorBuiltOn,
+              onPicked: (day) => setState(() => _motorBuiltOn = day),
+            ),
+          ),
           ArrangeableField(
             id: 'phase',
             label: 'Phase',
@@ -851,24 +902,42 @@ class _MachineEditorSheetState extends State<MachineEditorSheet> {
           onHoldChanged: (holding) {
             if (!holding && _enterSaves) setState(() => _enterSaves = false);
           },
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          // The photos card runs the full height of the three cards beside
+          // it (owner, 2026-12-01: "elongate the photo box to match the sum
+          // of height of those three cards"). The cards set the height; the
+          // photos card is laid over the right of it, so no intrinsic pass.
+          child: Stack(
             children: [
-              Expanded(
-                flex: 7,
-                child: Column(
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    flex: 7,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        identity,
+                        const SizedBox(height: 12),
+                        properties,
+                        const SizedBox(height: 12),
+                        motor,
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  const Spacer(flex: 3),
+                ],
+              ),
+              Positioned.fill(
+                child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    identity,
-                    const SizedBox(height: 12),
-                    properties,
-                    const SizedBox(height: 12),
-                    motor,
+                    const Spacer(flex: 7),
+                    const SizedBox(width: 16),
+                    Expanded(flex: 3, child: _photosCard()),
                   ],
                 ),
               ),
-              const SizedBox(width: 16),
-              Expanded(flex: 3, child: _photosCard()),
             ],
           ),
         ),
@@ -923,29 +992,37 @@ class _MachineEditorSheetState extends State<MachineEditorSheet> {
       title: 'Photos',
       caption: 'From this computer or your phone',
       icon: Icons.photo_camera_rounded,
+      fill: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (MiniPhoto.isAvailable(context))
-            Center(
-              child: MiniPhoto(
-                key: ValueKey<String>('machine_dialog_photos_${id ?? 'new'}'),
-                owner: PhotoOwner.machine,
-                id: id,
-                size: 132,
-                label: 'Machine photos',
-                what: 'machine photo',
-                fallbackUrl: current?.primaryPhotoUrl,
-                disabledReason:
-                    'Save the machine first — then add photos from this '
-                    'computer or the phone',
-                onOpen: id == null
-                    ? null
-                    : () => showMachinePhotoGallery(
-                        context,
-                        machineId: id,
-                        machineName: name,
-                      ),
+            Expanded(
+              child: LayoutBuilder(
+                // As big as the card's room allows: it is square.
+                builder: (context, box) => Center(
+                  child: MiniPhoto(
+                    key: ValueKey<String>(
+                      'machine_dialog_photos_${id ?? 'new'}',
+                    ),
+                    owner: PhotoOwner.machine,
+                    id: id,
+                    size: math.max(48.0, math.min(box.maxWidth, box.maxHeight)),
+                    label: 'Machine photos',
+                    what: 'machine photo',
+                    fallbackUrl: current?.primaryPhotoUrl,
+                    disabledReason:
+                        'Save the machine first — then add photos from this '
+                        'computer or the phone',
+                    onOpen: id == null
+                        ? null
+                        : () => showMachinePhotoGallery(
+                            context,
+                            machineId: id,
+                            machineName: name,
+                          ),
+                  ),
+                ),
               ),
             ),
           if (id == null) ...[
@@ -1091,9 +1168,15 @@ class _MachineEditorSheetState extends State<MachineEditorSheet> {
       dieFeedType: _dieFeedTypeController.text.trim(),
       manufacturedOn: _builtOn,
       machineWeight: _weightController.text.trim(),
+      machineContact: _contactController.text.trim(),
+      machineContactPhone: _contactPhoneController.text.trim(),
+      machineContactEmail: _contactEmailController.text.trim(),
+      machineContactAddress: _contactAddress.value.oneLine,
+      machineContactAddressParts: _contactAddress.value,
       machineRpm: _machineRpmController.text.trim(),
       motorHp: _motorHpController.text.trim(),
       motorMake: _motorMakeController.text.trim(),
+      motorMadeOn: _motorBuiltOn,
       motorPhase: _motorPhaseController.text.trim(),
       motorRpm: _motorRpmController.text.trim(),
       pulleySize: _pulleyController.text.trim(),
@@ -1267,6 +1350,318 @@ class _DateFieldState extends State<_DateField> {
   }
 }
 
+/// Machine Contact as a button (owner, 2026-12-01: "when clicked it will drop
+/// down with fields to fill — address, email, number"). The button shows who
+/// it is; the drop-down under it holds the name, number, email and address.
+/// Enter opens it (as a date field's calendar), Enter goes down its fields,
+/// and Enter on the last closes it and moves on; Escape or a click outside
+/// closes it, keeping what was typed.
+class _ContactButton extends StatefulWidget {
+  const _ContactButton({
+    required this.fieldKey,
+    required this.name,
+    required this.phone,
+    required this.email,
+    required this.address,
+    required this.onChanged,
+  });
+
+  final Key fieldKey;
+  final TextEditingController name;
+  final TextEditingController phone;
+  final TextEditingController email;
+  final AddressPartsControllers address;
+  final VoidCallback onChanged;
+
+  @override
+  State<_ContactButton> createState() => _ContactButtonState();
+}
+
+/// An email's shape, as the server checks it.
+final RegExp _emailShape = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
+
+class _ContactButtonState extends State<_ContactButton> {
+  final FocusNode _focus = FocusNode(debugLabel: 'machine-contact');
+  bool _open = false;
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  Future<void> _show() async {
+    final box = context.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return;
+    final at = box.localToGlobal(Offset.zero) & box.size;
+    setState(() => _open = true);
+    final moveOn = await showGeneralDialog<bool>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'Close contact',
+      barrierColor: Colors.transparent,
+      transitionDuration: const Duration(milliseconds: 180),
+      pageBuilder: (context, _, _) => _ContactDropDown(
+        anchor: at,
+        name: widget.name,
+        phone: widget.phone,
+        email: widget.email,
+        address: widget.address,
+      ),
+      transitionBuilder: (context, animation, _, child) {
+        final eased = CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOutCubic,
+        );
+        return FadeTransition(
+          opacity: eased,
+          child: SlideTransition(
+            position: Tween(
+              begin: const Offset(0, -0.02),
+              end: Offset.zero,
+            ).animate(eased),
+            child: child,
+          ),
+        );
+      },
+    );
+    if (!mounted) return;
+    setState(() => _open = false);
+    widget.onChanged();
+    _focus.requestFocus();
+    if (moveOn == true) tabOutFrom(_focus, back: false);
+  }
+
+  String get _shown {
+    final name = widget.name.text.trim();
+    final phone = widget.phone.text.trim();
+    return [name, phone].where((p) => p.isNotEmpty).join(' · ');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final shown = _shown;
+    final badEmail =
+        widget.email.text.trim().isNotEmpty &&
+        !_emailShape.hasMatch(widget.email.text.trim());
+    return Focus(
+      key: widget.fieldKey,
+      focusNode: _focus,
+      onKeyEvent: (node, event) {
+        if (event is! KeyDownEvent || !EnterTwice.isEnter(event)) {
+          return KeyEventResult.ignored;
+        }
+        if (EnterTwice.isSecond(event) &&
+            Actions.maybeFind<TabOutIntent>(node.context!) != null) {
+          tabOutFrom(_focus, back: false);
+          return KeyEventResult.handled;
+        }
+        unawaited(_show());
+        return KeyEventResult.handled;
+      },
+      child: Builder(
+        builder: (context) => InkWell(
+          onTap: () {
+            _focus.requestFocus();
+            unawaited(_show());
+          },
+          child: InputDecorator(
+            isFocused: _open || Focus.of(context).hasFocus,
+            decoration: InputDecoration(
+              labelText: 'Machine Contact',
+              isDense: true,
+              errorText: badEmail ? 'Check the email' : null,
+              suffixIcon: AnimatedRotation(
+                turns: _open ? 0.5 : 0,
+                duration: const Duration(milliseconds: 180),
+                child: const Icon(Icons.expand_more_rounded, size: 22),
+              ),
+            ),
+            child: Text(
+              shown.isEmpty ? 'Add contact' : shown,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 15,
+                color: shown.isEmpty
+                    ? SoftErpTheme.textSecondary
+                    : SoftErpTheme.textPrimary,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The drop-down under Machine Contact: four boxes and Done. Pops true when
+/// Enter left the last box (the Enter route goes on), else null.
+class _ContactDropDown extends StatefulWidget {
+  const _ContactDropDown({
+    required this.anchor,
+    required this.name,
+    required this.phone,
+    required this.email,
+    required this.address,
+  });
+
+  final Rect anchor;
+  final TextEditingController name;
+  final TextEditingController phone;
+  final TextEditingController email;
+  final AddressPartsControllers address;
+
+  @override
+  State<_ContactDropDown> createState() => _ContactDropDownState();
+}
+
+class _ContactDropDownState extends State<_ContactDropDown> {
+  /// Enter through the boxes as everywhere else (Enter keeps, Enter again
+  /// goes on); past the PIN code the drop-down closes and the dialog's own
+  /// Enter route goes on.
+  final GlobalKey<EnterChainScopeState> _chain = GlobalKey();
+
+  static final List<String> _keys = [
+    'machine-contact-name',
+    'machine-contact-phone',
+    'machine-contact-email',
+    ...AddressPartsControllers.chainKeys('machine-contact'),
+  ];
+
+  Widget _box(
+    String id,
+    String label,
+    IconData icon,
+    TextEditingController controller, {
+    TextInputType? keyboard,
+    String? error,
+  }) {
+    return TextField(
+      key: ValueKey<String>('machine-contact-$id'),
+      controller: controller,
+      autofocus: id == 'name',
+      keyboardType: keyboard,
+      onChanged: (_) => setState(() {}),
+      style: const TextStyle(fontSize: 15),
+      decoration: InputDecoration(
+        labelText: label,
+        isDense: true,
+        errorText: error,
+        prefixIcon: Icon(icon, size: 20),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final screen = MediaQuery.sizeOf(context);
+    final width = math.min(
+      screen.width - 24,
+      math.max(widget.anchor.width, 480.0),
+    );
+    final left = math.min(widget.anchor.left, screen.width - width - 12);
+    const height = 470.0;
+    // Below the button when it fits; above it when it does not.
+    final below = widget.anchor.bottom + 6 + height <= screen.height;
+    final top = below
+        ? widget.anchor.bottom + 6
+        : math.max(12.0, widget.anchor.top - 6 - height);
+    final email = widget.email.text.trim();
+    return Stack(
+      children: [
+        Positioned(
+          left: math.max(12.0, left),
+          top: top,
+          width: width,
+          child: Material(
+            key: const ValueKey<String>('machine-contact-dropdown'),
+            color: Colors.white,
+            elevation: 10,
+            shadowColor: const Color(0x33000000),
+            borderRadius: BorderRadius.circular(16),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+              child: EnterChainScope(
+                key: _chain,
+                fieldKeys: () => _keys,
+                onEnd: () => Navigator.of(context).pop(true),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _box(
+                      'name',
+                      'Name',
+                      Icons.person_outline_rounded,
+                      widget.name,
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: _box(
+                            'phone',
+                            'Number',
+                            Icons.call_outlined,
+                            widget.phone,
+                            keyboard: TextInputType.phone,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: _box(
+                            'email',
+                            'Email',
+                            Icons.mail_outline_rounded,
+                            widget.email,
+                            keyboard: TextInputType.emailAddress,
+                            error:
+                                email.isNotEmpty && !_emailShape.hasMatch(email)
+                                ? 'Not an email address'
+                                : null,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'Address',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: _quiet,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    // As forms ask for it (owner, 2026-12-01).
+                    AddressPartsFields(
+                      controllers: widget.address,
+                      keyPrefix: 'machine-contact',
+                      perRow: 2,
+                    ),
+                    const SizedBox(height: 10),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: AppButton(
+                        key: const ValueKey<String>('machine-contact-done'),
+                        label: 'Done',
+                        dense: true,
+                        onPressed: () => Navigator.of(context).pop(),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// The dialog's cards in an industrial-yellow-on-Apple look (owner,
 /// 2026-11-30: "colors of CAT company like that yellow and something from
 /// Apple's design"): plain white with large soft corners and a barely-there
@@ -1283,12 +1678,17 @@ class _MachineSection extends StatefulWidget {
     required this.caption,
     required this.icon,
     required this.child,
+    this.fill = false,
   });
 
   final String title;
   final String caption;
   final IconData icon;
   final Widget child;
+
+  /// Takes the height it is given (the photos card, as tall as the three
+  /// cards beside it) instead of its content's.
+  final bool fill;
 
   @override
   State<_MachineSection> createState() => _MachineSectionState();
@@ -1374,7 +1774,7 @@ class _MachineSectionState extends State<_MachineSection> {
               ],
             ),
             const SizedBox(height: 10),
-            child,
+            if (widget.fill) Expanded(child: child) else child,
           ],
         ),
       ),

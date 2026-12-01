@@ -28,6 +28,8 @@
 // reversed. See 055-die-makers.sql.
 // ---------------------------------------------------------------------------
 
+const { readAddressParts, addressPartsOf, writeAddressParts } = require('../../kernel/address-parts');
+
 const DIE_MAKER_COLUMNS = [
   'name',
   'alias',
@@ -63,6 +65,7 @@ function rowToDto(row) {
     alias: row.alias || '',
     gstNumber: row.gst_number || '',
     address: row.address || '',
+    addressParts: addressPartsOf(row),
     contactName: row.contact_name || '',
     designation: row.designation || '',
     phone: row.phone || '',
@@ -135,6 +138,8 @@ function createDieMakerService({ get, all, run }) {
 
       const gstError = gstComplaint(body.gstNumber);
       if (gstError) return { ok: false, status: 400, error: gstError };
+      const readParts = readAddressParts(body.addressParts);
+      if (readParts.refusal) return { ok: false, status: 400, error: readParts.refusal };
 
       // Checked before the insert so the answer names the maker rather than an
       // index. The unique index is still the guard that actually holds.
@@ -156,6 +161,7 @@ function createDieMakerService({ get, all, run }) {
         [...values, now, now],
       );
 
+      if (readParts.parts) await writeAddressParts({ run, all }, 'die_makers', result.lastID, readParts.parts);
       const row = await get(`${LIST_SQL} WHERE m.id = ?`, [result.lastID]);
       // The ROW travels too: Track reads it to title the entry.
       return { ok: true, dieMaker: rowToDto(row), id: result.lastID, row };
@@ -172,6 +178,8 @@ function createDieMakerService({ get, all, run }) {
 
       const gstError = gstComplaint(body.gstNumber);
       if (gstError) return { ok: false, status: 400, error: gstError };
+      const readParts = readAddressParts(body.addressParts);
+      if (readParts.refusal) return { ok: false, status: 400, error: readParts.refusal };
 
       // Absent means leave alone; present-and-empty means clear. The
       // difference matters because this editor is also opened pre-filled from
@@ -199,6 +207,7 @@ function createDieMakerService({ get, all, run }) {
         params.push(new Date().toISOString(), id);
         await run(`UPDATE die_makers SET ${sets.join(', ')} WHERE id = ?`, params);
       }
+      if (readParts.parts) await writeAddressParts({ run, all }, 'die_makers', id, readParts.parts);
 
       const row = await get(`${LIST_SQL} WHERE m.id = ?`, [id]);
       // Before AND after for Track, both read the same way — the list query

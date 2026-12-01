@@ -1,9 +1,11 @@
+import '../../../core/domain/address_parts.dart';
 class CreateClientInput {
   const CreateClientInput({
     required this.name,
     this.alias = '',
     this.gstNumber = '',
     this.address = '',
+    this.addressParts,
     this.logoUrl = '',
     this.photoUrl = '',
     this.contactName = '',
@@ -16,6 +18,9 @@ class CreateClientInput {
   final String alias;
   final String gstNumber;
   final String address;
+
+  /// The address in its parts; null sends none (the server keeps them).
+  final AddressParts? addressParts;
   final String logoUrl;
   final String photoUrl;
 
@@ -33,6 +38,7 @@ class UpdateClientInput {
     this.alias = '',
     this.gstNumber = '',
     this.address = '',
+    this.addressParts,
     this.logoUrl = '',
     this.photoUrl = '',
     this.contactName = '',
@@ -46,6 +52,9 @@ class UpdateClientInput {
   final String alias;
   final String gstNumber;
   final String address;
+
+  /// The address in its parts; null sends none (the server keeps them).
+  final AddressParts? addressParts;
   final String logoUrl;
   final String photoUrl;
 

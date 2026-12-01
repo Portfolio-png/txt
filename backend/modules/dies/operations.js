@@ -34,6 +34,7 @@ const makerFields = {
   alias: optionalText,
   gstNumber: optionalText,
   address: optionalText,
+  addressParts: { type: 'object', nullable: true },
   contactName: optionalText,
   designation: optionalText,
   phone: optionalText,

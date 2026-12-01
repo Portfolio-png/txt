@@ -1,3 +1,5 @@
+import '../../features/maintenance/maintenance_block.dart';
+import 'package:core_erp/core/domain/address_parts.dart';
 import 'dart:async';
 import 'package:core_erp/features/orders/presentation/providers/orders_provider.dart';
 import 'dart:io' show Platform;
@@ -832,9 +834,16 @@ void _registerAppFlowHooks() {
         // The dialog's weight and motor (2026-11-30): the sheet has none of
         // them, so they are carried too, or a correction would clear them.
         machineWeight: existing?.machineWeight ?? '',
+        machineContact: existing?.machineContact ?? '',
+        machineContactPhone: existing?.machineContactPhone ?? '',
+        machineContactEmail: existing?.machineContactEmail ?? '',
+        machineContactAddress: existing?.machineContactAddress ?? '',
+        machineContactAddressParts:
+            existing?.machineContactAddressParts ?? AddressParts.empty,
         machineRpm: existing?.machineRpm ?? '',
         motorHp: existing?.motorHp ?? '',
         motorMake: existing?.motorMake ?? '',
+        motorMadeOn: existing?.motorMadeOn,
         motorPhase: existing?.motorPhase ?? '',
         motorRpm: existing?.motorRpm ?? '',
         pulleySize: existing?.pulleySize ?? '',
@@ -1109,7 +1118,7 @@ class _ShellContentSwitcher extends StatelessWidget {
           child: KeyedSubtree(
             key: ValueKey<String>(allowed ? key : 'dashboard'),
             child: !allowed
-                ? const DashboardScreen()
+                ? const DashboardScreen(blocks: [MaintenanceBlock()])
                 : switch (key) {
                     'inventory' => const InventoryScreen(),
                     'inventory_scan' => const MaterialScanScreen(),
@@ -1266,7 +1275,7 @@ class _ShellContentSwitcher extends StatelessWidget {
                     ),
                     'configurator_dies' => const DiesScreen(),
                     'action_center' => const ActionCenterScreen(),
-                    _ => const DashboardScreen(),
+                    _ => const DashboardScreen(blocks: [MaintenanceBlock()]),
                   },
           ),
         );

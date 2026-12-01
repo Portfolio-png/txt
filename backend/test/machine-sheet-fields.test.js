@@ -404,6 +404,7 @@ test('a machine keeps its weight and motor as typed; absent keeps, empty clears'
       assetId: 'MOTOR-1',
       status: 'active',
       machineWeight: ' 1500 ',
+      machineContact: 'Ramesh  98220 11223',
       motorHp: '7.5',
       motorMake: 'Crompton',
       motorPhase: '3 phase',
@@ -413,6 +414,22 @@ test('a machine keeps its weight and motor as typed; absent keeps, empty clears'
     assert.equal(made.status, 200, JSON.stringify(made.body));
     const m = made.body.machine;
     assert.equal(m.machineWeight, '1500');
+    assert.equal(m.machineContact, 'Ramesh 98220 11223', 'kept as typed, spaces tidied');
+
+    // The contact's drop-down (2026-12-01): number, email, address.
+    const contact = await save({
+      id: m.id, name: 'Press 1', assetId: 'MOTOR-1', status: 'active',
+      machineContact: 'Ramesh',
+      machineContactPhone: '+91 98220 11223',
+      machineContactEmail: 'ramesh@mayank.in',
+      machineContactAddress: 'Plot 14, MIDC Bhosari, Pune 411026 — beside the ' + 'x'.repeat(30),
+    });
+    assert.equal(contact.status, 200, JSON.stringify(contact.body));
+    assert.equal(contact.body.machine.machineContactPhone, '+91 98220 11223');
+    assert.equal(contact.body.machine.machineContactEmail, 'ramesh@mayank.in');
+    assert.ok(contact.body.machine.machineContactAddress.length > 60, 'an address runs past 60');
+    const badEmail = await save({ id: m.id, name: 'Press 1', assetId: 'MOTOR-1', status: 'active', machineContactEmail: 'ramesh at mayank' });
+    assert.equal(badEmail.status, 400);
     assert.equal(m.motorHp, '7.5');
     assert.equal(m.motorMake, 'Crompton');
     assert.equal(m.motorPhase, '3 phase');
@@ -426,6 +443,19 @@ test('a machine keeps its weight and motor as typed; absent keeps, empty clears'
 
     const tooLong = await save({ id: m.id, name: 'Press 1', assetId: 'MOTOR-1', status: 'active', motorMake: 'x'.repeat(61) });
     assert.equal(tooLong.status, 400);
+
+    // The motor's own date of manufacture (2026-12-01): absent keeps, null
+    // clears, not-a-date is refused, and it is not the machine's D.O.M.
+    const dated = await save({ id: m.id, name: 'Press 1', assetId: 'MOTOR-1', status: 'active', motorMadeOn: '2019-02-11' });
+    assert.equal(dated.status, 200, JSON.stringify(dated.body));
+    assert.equal(dated.body.machine.motorMadeOn, '2019-02-11');
+    assert.equal(dated.body.machine.manufacturedOn, null);
+    const kept = await save({ id: m.id, name: 'Press 1', assetId: 'MOTOR-1', status: 'active' });
+    assert.equal(kept.body.machine.motorMadeOn, '2019-02-11', 'absent keeps');
+    const badDate = await save({ id: m.id, name: 'Press 1', assetId: 'MOTOR-1', status: 'active', motorMadeOn: '11/02/2019' });
+    assert.equal(badDate.status, 400);
+    const cleared = await save({ id: m.id, name: 'Press 1', assetId: 'MOTOR-1', status: 'active', motorMadeOn: null });
+    assert.equal(cleared.body.machine.motorMadeOn, null, 'null clears');
   } finally {
     await closeServer(ctx.server);
   }

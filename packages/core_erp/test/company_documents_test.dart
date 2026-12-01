@@ -150,24 +150,26 @@ class _World {
     await tester.binding.setSurfaceSize(Size(1300, height));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
-      MultiProvider(
-        providers: [
-          ChangeNotifierProvider<CompanyDocumentsProvider>.value(value: documents),
-          ChangeNotifierProvider<PhotoRequestsProvider>.value(value: requests),
-          ChangeNotifierProvider<ClientsProvider>.value(value: clients),
-          ChangeNotifierProvider<SubContractorsProvider>.value(value: contractors),
-          ChangeNotifierProvider<EntityPhotosProvider>(
-            create: (_) => EntityPhotosProvider(
-              repository: EntityPhotoRepository(baseUrl: 'http://x', useMockResponses: true),
-              listen: false,
-            ),
-          ),
-        ],
-        child: MaterialApp(home: Scaffold(body: Center(child: SizedBox(width: 900, child: child)))),
-      ),
+      wrap(MaterialApp(home: Scaffold(body: Center(child: SizedBox(width: 900, child: child))))),
     );
     await tester.pumpAndSettle();
   }
+
+  Widget wrap(Widget app) => MultiProvider(
+    providers: [
+      ChangeNotifierProvider<CompanyDocumentsProvider>.value(value: documents),
+      ChangeNotifierProvider<PhotoRequestsProvider>.value(value: requests),
+      ChangeNotifierProvider<ClientsProvider>.value(value: clients),
+      ChangeNotifierProvider<SubContractorsProvider>.value(value: contractors),
+      ChangeNotifierProvider<EntityPhotosProvider>(
+        create: (_) => EntityPhotosProvider(
+          repository: EntityPhotoRepository(baseUrl: 'http://x', useMockResponses: true),
+          listen: false,
+        ),
+      ),
+    ],
+    child: app,
+  );
 }
 
 Future<void> _addFromPc(WidgetTester tester, String owner, String id, {String name = ''}) async {
@@ -419,6 +421,54 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('the client dialog is horizontal, as the Machine one is', (tester) async {
+    // Owner, 2026-12-01: "the way we have the horizontal creation modal for
+    // machine master, do that for clients, vendor".
+    final world = _World();
+    await world.clients.refresh();
+    tester.view.physicalSize = const Size(1366, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      world.wrap(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => ClientsScreen.openEditor(context),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Client'), findsOneWidget, reason: 'the title');
+    final save = tester.getRect(find.widgetWithText(AppButton, 'Create Client'));
+    expect(save.bottom, lessThanOrEqualTo(900));
+    for (final field in [
+      'client-name-field', 'client-alias-field', 'client-gst-field', 'client-address-line1', 'client-address-pincode',
+      'client-contact-name-field', 'client-designation-field', 'client-phone-field', 'client-email-field',
+    ]) {
+      expect(tester.getRect(find.byKey(ValueKey<String>(field))).bottom, lessThan(save.top), reason: field);
+    }
+    expect(
+      tester.getTopLeft(find.byKey(const ValueKey<String>('client-name-field'))).dy,
+      tester.getTopLeft(find.byKey(const ValueKey<String>('client-gst-field'))).dy,
+      reason: 'three to a row',
+    );
+    final profile = tester.getRect(find.byKey(const ValueKey<String>('client-section-Client Profile')));
+    final documents = tester.getRect(find.byKey(const ValueKey<String>('client-section-Documents')));
+    final photos = tester.getRect(find.byKey(const ValueKey<String>('client-section-Photos')));
+    expect(photos.left, greaterThan(profile.right));
+    expect(photos.top, moreOrLessEquals(profile.top, epsilon: 0.5));
+    expect(photos.bottom, moreOrLessEquals(documents.bottom, epsilon: 0.5));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Create Client uploads the documents picked in the editor', (tester) async {
     final world = _World();
     ClientDefinition? saved;
@@ -431,7 +481,7 @@ void main() {
       height: 2400,
     );
     expect(find.text('Documents'), findsWidgets);
-    await tester.enterText(find.widgetWithText(TextFormField, 'Name'), 'Mehta Cartons');
+    await tester.enterText(find.byKey(const ValueKey<String>('client-name-field')), 'Mehta Cartons');
 
     picked = _file('agreement.pdf', 'application/pdf', 4096);
     await addHeldFromPc(tester, 'client', 'Supply agreement');

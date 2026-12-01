@@ -1,3 +1,4 @@
+import 'package:core_erp/core/domain/address_parts.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:core_erp/core/services/config_service.dart';
@@ -419,9 +420,19 @@ class ApiMachineRepository implements MachineRepository {
       capacityKgf: json['capacityKgf'] as int?,
       dieFeedType: json['dieFeedType'] as String? ?? '',
       machineWeight: json['machineWeight'] as String? ?? '',
+      machineContact: json['machineContact'] as String? ?? '',
+      machineContactPhone: json['machineContactPhone'] as String? ?? '',
+      machineContactEmail: json['machineContactEmail'] as String? ?? '',
+      machineContactAddress: json['machineContactAddress'] as String? ?? '',
+      machineContactAddressParts: AddressParts.ofRecord(
+        json,
+        key: 'machineContactAddressParts',
+        prefix: 'machine_contact_address_',
+      ),
       machineRpm: json['machineRpm'] as String? ?? '',
       motorHp: json['motorHp'] as String? ?? '',
       motorMake: json['motorMake'] as String? ?? '',
+      motorMadeOn: json['motorMadeOn'] as String?,
       motorPhase: json['motorPhase'] as String? ?? '',
       motorRpm: json['motorRpm'] as String? ?? '',
       pulleySize: json['pulleySize'] as String? ?? '',
@@ -451,7 +462,9 @@ class ApiMachineRepository implements MachineRepository {
       'name': m.name,
       'assetId': m.assetId,
       'barcode': m.barcode,
-      'primaryPhotoUrl': m.primaryPhotoUrl,
+      // Not sent: the main photo's link is the photo store's (uploads and
+      // the gallery set it). A form's copy is from when it opened, and sent
+      // back it would hide a photo added since. Absent keeps it.
       'groupId': m.groupId,
       'makeModel': m.makeModel,
       'serialNumber': m.serialNumber,
@@ -472,9 +485,20 @@ class ApiMachineRepository implements MachineRepository {
       'capacityKgf': m.capacityKgf,
       'dieFeedType': m.dieFeedType,
       'machineWeight': m.machineWeight,
+      'machineContact': m.machineContact,
+      'machineContactPhone': m.machineContactPhone,
+      'machineContactEmail': m.machineContactEmail,
+      'machineContactAddress': m.machineContactAddress,
+      // Not sent empty over a one-line address from before the parts: that
+      // would write the line away (the server rebuilds it from the parts).
+      if (!(m.machineContactAddressParts.isEmpty &&
+          m.machineContactAddress.trim().isNotEmpty))
+        'machineContactAddressParts': m.machineContactAddressParts.toJson(),
       'machineRpm': m.machineRpm,
       'motorHp': m.motorHp,
       'motorMake': m.motorMake,
+      // Always sent: null clears it (every save starts from the machine).
+      'motorMadeOn': m.motorMadeOn,
       'motorPhase': m.motorPhase,
       'motorRpm': m.motorRpm,
       'pulleySize': m.pulleySize,

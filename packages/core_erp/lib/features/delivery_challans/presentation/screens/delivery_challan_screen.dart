@@ -1,3 +1,5 @@
+import '../../../../core/domain/address_parts.dart';
+import '../../../../core/widgets/address_parts_fields.dart';
 import 'dart:convert';
 import 'dart:io' show File, Platform;
 import 'dart:math' as math;
@@ -5704,6 +5706,9 @@ class _CompanyProfileEditor extends StatefulWidget {
 class _CompanyProfileEditorState extends State<_CompanyProfileEditor> {
   late final Map<String, TextEditingController> _controllers;
 
+  /// The address in its parts (2026-12-01).
+  final AddressPartsControllers _addressParts = AddressPartsControllers();
+
   @override
   void initState() {
     super.initState();
@@ -5722,6 +5727,10 @@ class _CompanyProfileEditorState extends State<_CompanyProfileEditor> {
       'logoUrl': TextEditingController(text: profile.logoUrl),
       'signatureLabel': TextEditingController(text: profile.signatureLabel),
     };
+    _addressParts.load(
+      profile.addressParts ?? AddressParts.empty,
+      legacy: profile.address,
+    );
   }
 
   @override
@@ -5729,6 +5738,7 @@ class _CompanyProfileEditorState extends State<_CompanyProfileEditor> {
     for (final controller in _controllers.values) {
       controller.dispose();
     }
+    _addressParts.dispose();
     super.dispose();
   }
 
@@ -5769,7 +5779,14 @@ class _CompanyProfileEditorState extends State<_CompanyProfileEditor> {
           const SizedBox(height: 10),
           _profileField('Business description', 'businessDescription'),
           const SizedBox(height: 10),
-          _profileField('Address', 'address', maxLines: 3),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: AddressPartsFields(
+              controllers: _addressParts,
+              keyPrefix: 'company-editor',
+              perRow: 2,
+            ),
+          ),
           const SizedBox(height: 10),
           Row(
             children: [
@@ -5828,7 +5845,8 @@ class _CompanyProfileEditorState extends State<_CompanyProfileEditor> {
             companyName: _controllers['companyName']!.text,
             mobile: _controllers['mobile']!.text,
             businessDescription: _controllers['businessDescription']!.text,
-            address: _controllers['address']!.text,
+            address: _addressParts.value.oneLine,
+            addressParts: _addressParts.value,
             stateCode: _controllers['stateCode']!.text,
             gstin: _controllers['gstin']!.text,
             logoUrl: _controllers['logoUrl']!.text,

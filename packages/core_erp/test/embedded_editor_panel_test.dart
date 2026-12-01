@@ -43,7 +43,7 @@ void main() {
 
     await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Brass');
     await tester.enterText(find.widgetWithText(TextField, 'Density'), '8.5');
-    await tester.tap(find.text('Add Material').last);
+    await tester.tap(find.text('Add Alloy').last);
     await tester.pumpAndSettle();
 
     expect(saved?.name, 'Brass');

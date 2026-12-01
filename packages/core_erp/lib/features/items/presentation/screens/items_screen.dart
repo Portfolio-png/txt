@@ -1667,8 +1667,8 @@ class _ItemRow extends StatelessWidget {
         groupName.toLowerCase().trim() == 'scrap' ||
         item.name.toLowerCase().contains('scrap') ||
         item.displayName.toLowerCase().contains('scrap');
-    // "1 MS patti dolly": Part No, Alloy, Part Name, Group.
-    final listName = partListName(item, groupName: groupName);
+    // "1 No. MS patti": Part No with "No.", Alloy, Part Name.
+    final listName = partListName(item);
 
     return SoftMasterRow(
       isHighlighted: isHighlighted,

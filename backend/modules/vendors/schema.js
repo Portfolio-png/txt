@@ -7,6 +7,7 @@
 // ---------------------------------------------------------------------------
 
 const { ensureColumnExists: ensureColumn } = require('../../kernel/schema-kit');
+const { ensureAddressColumns } = require('../../kernel/address-parts');
 
 async function createSchema({ run, all, get }) {
   const ensureColumnExists = (table, column, definition) => ensureColumn({ run, all }, table, column, definition);
@@ -46,6 +47,9 @@ async function createSchema({ run, all, get }) {
   // both. Ticks on the vendor form; an older vendor is neither until ticked.
   await ensureColumnExists('vendors', 'supplies_raw_material', 'INTEGER NOT NULL DEFAULT 0');
   await ensureColumnExists('vendors', 'does_outsourcing', 'INTEGER NOT NULL DEFAULT 0');
+
+  // The address in its parts (2026-12-01).
+  await ensureAddressColumns({ run, all }, 'vendors');
 }
 
 module.exports = { createSchema };

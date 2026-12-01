@@ -181,6 +181,7 @@ class DepartmentsRepository {
     String barcodeId, {
     String email = '',
     String dateOfBirth = '',
+    EmployeeAddress? addressParts,
   }) async {
     if (useMockResponses) {
       await Future<void>.delayed(const Duration(milliseconds: 400));
@@ -194,7 +195,8 @@ class DepartmentsRepository {
         aadharPhotoUrl: aadharPhotoUrl,
         panNumber: panNumber,
         panPhotoUrl: panPhotoUrl,
-        address: address,
+        address: addressParts?.oneLine ?? address,
+        addressParts: addressParts ?? EmployeeAddress.empty,
         employeePhotoUrl: employeePhotoUrl,
         employmentType: employmentType,
         barcodeId: barcodeId,
@@ -220,6 +222,8 @@ class DepartmentsRepository {
         'panNumber': panNumber,
         'panPhotoUrl': panPhotoUrl,
         'address': address,
+        // The parts; the server writes `address` from them.
+        if (addressParts != null) 'addressParts': addressParts.toJson(),
         'employeePhotoUrl': employeePhotoUrl,
         'employmentType': employmentType,
         'barcodeId': barcodeId,
@@ -256,6 +260,7 @@ class DepartmentsRepository {
     String barcodeId, {
     String? email,
     String? dateOfBirth,
+    EmployeeAddress? addressParts,
   }) async {
     if (useMockResponses) {
       await Future<void>.delayed(const Duration(milliseconds: 400));
@@ -270,7 +275,8 @@ class DepartmentsRepository {
         aadharPhotoUrl: aadharPhotoUrl,
         panNumber: panNumber,
         panPhotoUrl: panPhotoUrl,
-        address: address,
+        address: addressParts?.oneLine ?? address,
+        addressParts: addressParts,
         employeePhotoUrl: employeePhotoUrl,
         employmentType: employmentType,
         barcodeId: barcodeId,
@@ -295,6 +301,8 @@ class DepartmentsRepository {
         'panNumber': panNumber,
         'panPhotoUrl': panPhotoUrl,
         'address': address,
+        // The parts; the server writes `address` from them.
+        if (addressParts != null) 'addressParts': addressParts.toJson(),
         'employeePhotoUrl': employeePhotoUrl,
         'employmentType': employmentType,
         'barcodeId': barcodeId,

@@ -4,11 +4,15 @@ import 'package:barcode_widget/barcode_widget.dart';
 import 'package:crypto/crypto.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:mime/mime.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/services/generic_asset_service.dart';
+import '../../../../core/services/photo_requests.dart';
+import '../../../../core/widgets/enter_chain_scope.dart';
+import '../../../../core/widgets/address_parts_fields.dart';
 import '../../../../core/theme/soft_erp_theme.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_toast.dart';
@@ -174,6 +178,19 @@ class _EmployeeEditorSheetState extends State<_EmployeeEditorSheet> {
   final _aadharNumberController = TextEditingController();
   final _panNumberController = TextEditingController();
   final _addressController = TextEditingController();
+  // The address in its parts, as forms ask for it (owner, 2026-12-01).
+  final _address = AddressPartsControllers();
+
+  /// Enter through the fields (Enter keeps, Enter again goes on); past the
+  /// last, one more Enter saves (owner, 2026-12-01: the same Enter as the
+  /// machine dialog).
+  final GlobalKey<EnterChainScopeState> _chainKey = GlobalKey();
+  bool _enterSaves = false;
+
+  /// Photo slots sent to the phone and not back yet: the slot's document
+  /// title (null = the employee's photo) → the box its link goes into.
+  final Map<String?, TextEditingController> _onPhone = {};
+  PhotoRequestsProvider? _requests;
   final _aadharPhotoUrlController = TextEditingController();
   final _panPhotoUrlController = TextEditingController();
   final _employeePhotoUrlController = TextEditingController();
@@ -224,6 +241,10 @@ class _EmployeeEditorSheetState extends State<_EmployeeEditorSheet> {
   @override
   void initState() {
     super.initState();
+    // The cursor starts in the first field, as the Machine dialog's does.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_pane == 0) _chainKey.currentState?.focusFirst();
+    });
     final emp = widget.employee;
     if (emp != null) {
       _savedEmployeeId = emp.id;
@@ -236,6 +257,7 @@ class _EmployeeEditorSheetState extends State<_EmployeeEditorSheet> {
       _aadharNumberController.text = emp.aadharNumber;
       _panNumberController.text = emp.panNumber;
       _addressController.text = emp.address;
+      _address.load(emp.addressParts, legacy: emp.address);
       _aadharPhotoUrlController.text = emp.aadharPhotoUrl;
       _panPhotoUrlController.text = emp.panPhotoUrl;
       _employeePhotoUrlController.text = emp.employeePhotoUrl;
@@ -254,6 +276,8 @@ class _EmployeeEditorSheetState extends State<_EmployeeEditorSheet> {
     _aadharNumberController.dispose();
     _panNumberController.dispose();
     _addressController.dispose();
+    _address.dispose();
+    _requests?.removeListener(_phoneJobsChanged);
     _aadharPhotoUrlController.dispose();
     _panPhotoUrlController.dispose();
     _employeePhotoUrlController.dispose();
@@ -295,6 +319,147 @@ class _EmployeeEditorSheetState extends State<_EmployeeEditorSheet> {
     }
   }
 
+  Widget _addressGrid() => AddressPartsFields(
+    controllers: _address,
+    keyPrefix: 'employee',
+    perRow: 2,
+    decoration: _decoration,
+  );
+
+  EmployeeAddress get _addressParts => _address.value;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_requests != null) return;
+    try {
+      _requests = Provider.of<PhotoRequestsProvider>(context, listen: false)
+        ..addListener(_phoneJobsChanged);
+    } catch (_) {
+      // No phone queue in this app: the slots say so.
+    }
+  }
+
+  /// A slot on the phone is done when its job leaves the queue: read the
+  /// employee again and put the new link in its box.
+  Future<void> _phoneJobsChanged() async {
+    final requests = _requests;
+    final id = _savedEmployeeId;
+    if (requests == null || id == null || _onPhone.isEmpty) return;
+    final done = [
+      for (final title in _onPhone.keys)
+        if (requests.pendingFor('employee', '$id', documentTitle: title) ==
+            null)
+          title,
+    ];
+    if (done.isEmpty) return;
+    final departments = context.read<DepartmentsProvider>();
+    await departments.load();
+    if (!mounted) return;
+    final fresh = departments.employeeById(id);
+    setState(() {
+      for (final title in done) {
+        final box = _onPhone.remove(title)!;
+        if (fresh == null) continue;
+        final url = switch (title) {
+          'Aadhar Card' => fresh.aadharPhotoUrl,
+          'PAN Card' => fresh.panPhotoUrl,
+          _ => fresh.employeePhotoUrl,
+        };
+        if (url.isNotEmpty) box.text = url;
+      }
+    });
+  }
+
+  /// Sends one photo slot to the signed-in person's phone. A new employee is
+  /// saved first: the phone files the shot on a record.
+  Future<void> _takeOnPhone(
+    String? documentTitle,
+    TextEditingController box,
+  ) async {
+    final requests = _requests;
+    if (requests == null) {
+      showAppSnack(
+        const SnackBar(content: Text('Phone photos are not set up here.')),
+      );
+      return;
+    }
+    if (_savedEmployeeId == null) {
+      if (_nameController.text.trim().isEmpty) {
+        showAppSnack(
+          const SnackBar(
+            content: Text(
+              'Give the employee a name first — the phone needs '
+              'someone to file the photo on.',
+            ),
+          ),
+        );
+        return;
+      }
+      if (!await _persist(close: false) || _savedEmployeeId == null) return;
+    }
+    final name = _nameController.text.trim();
+    final error = await requests.ask(
+      'employee',
+      '$_savedEmployeeId',
+      context: 'for $name',
+      documentTitle: documentTitle,
+    );
+    if (!mounted) return;
+    if (error != null) {
+      showAppSnack(SnackBar(content: Text(error)));
+      return;
+    }
+    setState(() => _onPhone[documentTitle] = box);
+    showAppSnack(
+      SnackBar(
+        content: Text(
+          'Sent to your phone — take ${documentTitle ?? 'the photo'} there.',
+        ),
+      ),
+    );
+  }
+
+  Future<void> _cancelPhone(String? documentTitle) async {
+    final requests = _requests;
+    final id = _savedEmployeeId;
+    if (requests == null || id == null) return;
+    final job = requests.pendingFor(
+      'employee',
+      '$id',
+      documentTitle: documentTitle,
+    );
+    setState(() => _onPhone.remove(documentTitle));
+    if (job != null) await requests.withdraw(job);
+  }
+
+  Widget _photoSlot(
+    String label,
+    IconData icon,
+    TextEditingController box, {
+    String? documentTitle,
+  }) => _EmployeeImagePickerField(
+    key: ValueKey<String>('employee-photo-slot-${documentTitle ?? 'photo'}'),
+    controller: box,
+    label: label,
+    placeholderIcon: icon,
+    onPhone: _onPhone.containsKey(documentTitle),
+    onTakeOnPhone: () => _takeOnPhone(documentTitle, box),
+    onCancelPhone: () => _cancelPhone(documentTitle),
+  );
+
+  /// Every box in Enter order, as drawn.
+  List<String> _chainKeys() => [
+    'employee-name-field',
+    'employee-role-field',
+    'employee-phone-field',
+    'employee-email-field',
+    ...AddressPartsControllers.chainKeys('employee'),
+    'employee-aadhar-field',
+    'employee-pan-field',
+    if (_employmentType == 'freelancer') 'employee-barcode-field',
+  ];
+
   Future<bool> _persist({required bool close}) async {
     final name = _nameController.text.trim();
     if (name.isEmpty) return false;
@@ -312,12 +477,13 @@ class _EmployeeEditorSheetState extends State<_EmployeeEditorSheet> {
         _aadharPhotoUrlController.text.trim(),
         _panNumberController.text.trim(),
         _panPhotoUrlController.text.trim(),
-        _addressController.text.trim(),
+        _addressParts.oneLine,
         _employeePhotoUrlController.text.trim(),
         _employmentType,
         _barcodeIdController.text.trim(),
         email: _emailController.text.trim(),
         dateOfBirth: _dateOfBirth,
+        addressParts: _addressParts,
       );
       if (success) _savedEmployeeId = provider.lastUpsertedEmployee?.id;
     } else {
@@ -331,12 +497,13 @@ class _EmployeeEditorSheetState extends State<_EmployeeEditorSheet> {
         _aadharPhotoUrlController.text.trim(),
         _panNumberController.text.trim(),
         _panPhotoUrlController.text.trim(),
-        _addressController.text.trim(),
+        _addressParts.oneLine,
         _employeePhotoUrlController.text.trim(),
         _employmentType,
         _barcodeIdController.text.trim(),
         email: _emailController.text.trim(),
         dateOfBirth: _dateOfBirth,
+        addressParts: _addressParts,
       );
     }
 
@@ -487,264 +654,308 @@ class _EmployeeEditorSheetState extends State<_EmployeeEditorSheet> {
                 key: const ValueKey('account'),
                 child: _accountBody(),
               )
-            : Row(
-                key: const ValueKey('details'),
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        ErpDialogSectionCard(
-                          title: 'Details',
-                          child: Column(
-                            children: [
-                              _Field(
-                                controller: _nameController,
-                                label: 'Employee Name',
-                              ),
-                              const SizedBox(height: 14),
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: _Field(
-                                      controller: _roleController,
-                                      label: 'Role / Position',
-                                    ),
-                                  ),
-                                  const SizedBox(width: 14),
-                                  Expanded(
-                                    child: _Field(
-                                      controller: _phoneController,
-                                      label: 'Phone',
-                                      keyboardType: TextInputType.phone,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 14),
-                              const SizedBox(height: 14),
-                              _Field(
-                                controller: _emailController,
-                                label: 'Email (for login/profile)',
-                                keyboardType: TextInputType.emailAddress,
-                              ),
-                              const SizedBox(height: 14),
-                              InkWell(
-                                onTap: _pickDateOfBirth,
-                                child: InputDecorator(
-                                  decoration: _decoration(
-                                    'Date of Birth (sets staff login code)',
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          _dateOfBirth.isEmpty
-                                              ? 'Not set'
-                                              : _dateOfBirth,
-                                          style: TextStyle(
-                                            color: _dateOfBirth.isEmpty
-                                                ? SoftErpTheme.textSecondary
-                                                : SoftErpTheme.textPrimary,
-                                            fontSize: 14,
-                                          ),
-                                        ),
-                                      ),
-                                      if (_ddmmPreview != null)
-                                        Padding(
-                                          padding: const EdgeInsets.only(
-                                            right: 8,
-                                          ),
-                                          child: Text(
-                                            'code ${_ddmmPreview!}',
-                                            style: const TextStyle(
-                                              color: SoftErpTheme.textSecondary,
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w600,
-                                            ),
-                                          ),
-                                        ),
-                                      const Icon(
-                                        Icons.calendar_today_outlined,
-                                        size: 16,
-                                        color: SoftErpTheme.textSecondary,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 14),
-                              _Field(
-                                controller: _addressController,
-                                label: 'Address',
-                                maxLines: 2,
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        ErpDialogSectionCard(
-                          title: 'Identity Numbers',
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: _Field(
-                                  controller: _aadharNumberController,
-                                  label: 'Aadhar Number',
-                                ),
-                              ),
-                              const SizedBox(width: 14),
-                              Expanded(
-                                child: _Field(
-                                  controller: _panNumberController,
-                                  label: 'PAN Number',
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        ErpDialogSectionCard(
-                          title: 'Engagement',
-                          child: Column(
-                            children: [
-                              DropdownButtonFormField<String>(
-                                value:
-                                    _supportedEmploymentTypes.containsKey(
-                                      _employmentType,
-                                    )
-                                    ? _employmentType
-                                    : 'in-house',
-                                isExpanded: true,
-                                icon: const Icon(
-                                  Icons.keyboard_arrow_down_rounded,
-                                  color: SoftErpTheme.textSecondary,
-                                ),
-                                dropdownColor: Colors.white,
-                                borderRadius: BorderRadius.circular(8),
-                                style: const TextStyle(
-                                  fontSize: 14,
-                                  color: SoftErpTheme.textPrimary,
-                                ),
-                                decoration: _decoration('Employment Type'),
-                                items: _supportedEmploymentTypes.entries
-                                    .map(
-                                      (e) => DropdownMenuItem<String>(
-                                        value: e.key,
-                                        child: Text(e.value),
-                                      ),
-                                    )
-                                    .toList(growable: false),
-                                onChanged: (val) {
-                                  if (val == null) return;
-                                  setState(() {
-                                    _employmentType = val;
-                                    if (val == 'freelancer' &&
-                                        _barcodeIdController.text.isEmpty) {
-                                      _barcodeIdController.text =
-                                          _generateBarcode();
-                                    }
-                                  });
-                                },
-                              ),
-                              if (isFreelancer) ...[
-                                const SizedBox(height: 14),
+            : EnterChainScope(
+                key: _chainKey,
+                fieldKeys: _chainKeys,
+                inReadingOrder: true,
+                onEnd: () {
+                  if (_enterSaves) {
+                    _persist(close: true);
+                    return;
+                  }
+                  setState(() => _enterSaves = true);
+                  _chainKey.currentState?.hold();
+                },
+                onHoldChanged: (holding) {
+                  if (!holding && _enterSaves) {
+                    setState(() => _enterSaves = false);
+                  }
+                },
+                child: Row(
+                  key: const ValueKey('details'),
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          ErpDialogSectionCard(
+                            title: 'Details',
+                            child: Column(
+                              children: [
                                 _Field(
-                                  controller: _barcodeIdController,
-                                  label: 'Freelancer Barcode ID',
-                                  suffix: IconButton(
-                                    icon: const Icon(Icons.refresh),
-                                    tooltip: 'Regenerate',
-                                    onPressed: () => setState(
-                                      () => _barcodeIdController.text =
-                                          _generateBarcode(),
-                                    ),
+                                  fieldKey: const ValueKey<String>(
+                                    'employee-name-field',
                                   ),
+                                  controller: _nameController,
+                                  label: 'Employee Name',
                                 ),
-                                const SizedBox(height: 8),
+                                const SizedBox(height: 14),
                                 Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const Padding(
-                                      padding: EdgeInsets.only(top: 2),
-                                      child: Icon(
-                                        Icons.info_outline_rounded,
-                                        size: 16,
-                                        color: SoftErpTheme.textSecondary,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 7),
-                                    const Expanded(
-                                      child: Text(
-                                        'This code identifies the freelancer at job hand-off and internal scan points.',
-                                        style: TextStyle(
-                                          color: SoftErpTheme.textSecondary,
-                                          fontSize: 12,
-                                          height: 1.4,
+                                    Expanded(
+                                      child: _Field(
+                                        fieldKey: const ValueKey<String>(
+                                          'employee-role-field',
                                         ),
+                                        controller: _roleController,
+                                        label: 'Role / Position',
                                       ),
                                     ),
-                                    const SizedBox(width: 12),
-                                    AppButton(
-                                      label: 'Preview ID card',
-                                      icon: Icons.badge_outlined,
-                                      variant: AppButtonVariant.secondary,
-                                      onPressed:
-                                          _barcodeIdController.text
-                                              .trim()
-                                              .isEmpty
-                                          ? null
-                                          : _showIdCard,
+                                    const SizedBox(width: 14),
+                                    Expanded(
+                                      child: _Field(
+                                        fieldKey: const ValueKey<String>(
+                                          'employee-phone-field',
+                                        ),
+                                        controller: _phoneController,
+                                        label: 'Phone',
+                                        keyboardType: TextInputType.phone,
+                                      ),
                                     ),
                                   ],
                                 ),
+                                const SizedBox(height: 14),
+                                _Field(
+                                  fieldKey: const ValueKey<String>(
+                                    'employee-email-field',
+                                  ),
+                                  controller: _emailController,
+                                  label: 'Email (for login/profile)',
+                                  keyboardType: TextInputType.emailAddress,
+                                ),
+                                const SizedBox(height: 14),
+                                InkWell(
+                                  onTap: _pickDateOfBirth,
+                                  child: InputDecorator(
+                                    decoration: _decoration(
+                                      'Date of Birth (sets staff login code)',
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            _dateOfBirth.isEmpty
+                                                ? 'Not set'
+                                                : _dateOfBirth,
+                                            style: TextStyle(
+                                              color: _dateOfBirth.isEmpty
+                                                  ? SoftErpTheme.textSecondary
+                                                  : SoftErpTheme.textPrimary,
+                                              fontSize: 14,
+                                            ),
+                                          ),
+                                        ),
+                                        if (_ddmmPreview != null)
+                                          Padding(
+                                            padding: const EdgeInsets.only(
+                                              right: 8,
+                                            ),
+                                            child: Text(
+                                              'code ${_ddmmPreview!}',
+                                              style: const TextStyle(
+                                                color:
+                                                    SoftErpTheme.textSecondary,
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                          ),
+                                        const Icon(
+                                          Icons.calendar_today_outlined,
+                                          size: 16,
+                                          color: SoftErpTheme.textSecondary,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
                               ],
-                            ],
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 24),
-                  SizedBox(
-                    width: 320,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        ErpDialogSectionCard(
-                          title: 'Photos & Documents',
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              _EmployeeImagePickerField(
-                                controller: _employeePhotoUrlController,
-                                label: 'Employee Photo',
-                                placeholderIcon: Icons.person,
-                              ),
-                              const SizedBox(height: 16),
-                              const Divider(),
-                              const SizedBox(height: 16),
-                              _EmployeeImagePickerField(
-                                controller: _aadharPhotoUrlController,
-                                label: 'Aadhar Card',
-                                placeholderIcon: Icons.credit_card,
-                              ),
-                              const SizedBox(height: 16),
-                              const Divider(),
-                              const SizedBox(height: 16),
-                              _EmployeeImagePickerField(
-                                controller: _panPhotoUrlController,
-                                label: 'PAN Card',
-                                placeholderIcon: Icons.credit_card_outlined,
-                              ),
-                            ],
+                          const SizedBox(height: 16),
+                          // The address as forms ask for it (owner,
+                          // 2026-12-01): house and building, street and
+                          // area, city, district, state, PIN code.
+                          ErpDialogSectionCard(
+                            title: 'Address',
+                            child: _addressGrid(),
                           ),
-                        ),
-                      ],
+                          const SizedBox(height: 16),
+                          ErpDialogSectionCard(
+                            title: 'Identity Numbers',
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: _Field(
+                                    fieldKey: const ValueKey<String>(
+                                      'employee-aadhar-field',
+                                    ),
+                                    controller: _aadharNumberController,
+                                    label: 'Aadhar Number',
+                                  ),
+                                ),
+                                const SizedBox(width: 14),
+                                Expanded(
+                                  child: _Field(
+                                    fieldKey: const ValueKey<String>(
+                                      'employee-pan-field',
+                                    ),
+                                    controller: _panNumberController,
+                                    label: 'PAN Number',
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          ErpDialogSectionCard(
+                            title: 'Engagement',
+                            child: Column(
+                              children: [
+                                DropdownButtonFormField<String>(
+                                  value:
+                                      _supportedEmploymentTypes.containsKey(
+                                        _employmentType,
+                                      )
+                                      ? _employmentType
+                                      : 'in-house',
+                                  isExpanded: true,
+                                  icon: const Icon(
+                                    Icons.keyboard_arrow_down_rounded,
+                                    color: SoftErpTheme.textSecondary,
+                                  ),
+                                  dropdownColor: Colors.white,
+                                  borderRadius: BorderRadius.circular(8),
+                                  style: const TextStyle(
+                                    fontSize: 14,
+                                    color: SoftErpTheme.textPrimary,
+                                  ),
+                                  decoration: _decoration('Employment Type'),
+                                  items: _supportedEmploymentTypes.entries
+                                      .map(
+                                        (e) => DropdownMenuItem<String>(
+                                          value: e.key,
+                                          child: Text(e.value),
+                                        ),
+                                      )
+                                      .toList(growable: false),
+                                  onChanged: (val) {
+                                    if (val == null) return;
+                                    setState(() {
+                                      _employmentType = val;
+                                      if (val == 'freelancer' &&
+                                          _barcodeIdController.text.isEmpty) {
+                                        _barcodeIdController.text =
+                                            _generateBarcode();
+                                      }
+                                    });
+                                  },
+                                ),
+                                if (isFreelancer) ...[
+                                  const SizedBox(height: 14),
+                                  _Field(
+                                    fieldKey: const ValueKey<String>(
+                                      'employee-barcode-field',
+                                    ),
+                                    controller: _barcodeIdController,
+                                    label: 'Freelancer Barcode ID',
+                                    suffix: IconButton(
+                                      icon: const Icon(Icons.refresh),
+                                      tooltip: 'Regenerate',
+                                      onPressed: () => setState(
+                                        () => _barcodeIdController.text =
+                                            _generateBarcode(),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      const Padding(
+                                        padding: EdgeInsets.only(top: 2),
+                                        child: Icon(
+                                          Icons.info_outline_rounded,
+                                          size: 16,
+                                          color: SoftErpTheme.textSecondary,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 7),
+                                      const Expanded(
+                                        child: Text(
+                                          'This code identifies the freelancer at job hand-off and internal scan points.',
+                                          style: TextStyle(
+                                            color: SoftErpTheme.textSecondary,
+                                            fontSize: 12,
+                                            height: 1.4,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      AppButton(
+                                        label: 'Preview ID card',
+                                        icon: Icons.badge_outlined,
+                                        variant: AppButtonVariant.secondary,
+                                        onPressed:
+                                            _barcodeIdController.text
+                                                .trim()
+                                                .isEmpty
+                                            ? null
+                                            : _showIdCard,
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 24),
+                    SizedBox(
+                      width: 320,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          ErpDialogSectionCard(
+                            title: 'Photos & Documents',
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _photoSlot(
+                                  'Employee Photo',
+                                  Icons.person,
+                                  _employeePhotoUrlController,
+                                ),
+                                const SizedBox(height: 16),
+                                const Divider(),
+                                const SizedBox(height: 16),
+                                _photoSlot(
+                                  'Aadhar Card',
+                                  Icons.credit_card,
+                                  _aadharPhotoUrlController,
+                                  documentTitle: 'Aadhar Card',
+                                ),
+                                const SizedBox(height: 16),
+                                const Divider(),
+                                const SizedBox(height: 16),
+                                _photoSlot(
+                                  'PAN Card',
+                                  Icons.credit_card_outlined,
+                                  _panPhotoUrlController,
+                                  documentTitle: 'PAN Card',
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
       ),
       footer: _pane == 1
@@ -763,6 +974,17 @@ class _EmployeeEditorSheetState extends State<_EmployeeEditorSheet> {
           : Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
+                if (_enterSaves) ...[
+                  const Text(
+                    'Enter again saves',
+                    key: ValueKey<String>('employee-enter-saves'),
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: SoftErpTheme.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                ],
                 AppButton(
                   label: 'Cancel',
                   variant: AppButtonVariant.secondary,
@@ -942,38 +1164,51 @@ class _Field extends StatelessWidget {
   const _Field({
     required this.controller,
     required this.label,
+    this.fieldKey,
     this.keyboardType,
     this.suffix,
-    this.maxLines = 1,
   });
 
+  final Key? fieldKey;
   final TextEditingController controller;
   final String label;
   final TextInputType? keyboardType;
   final Widget? suffix;
-  final int maxLines;
 
   @override
   Widget build(BuildContext context) {
     return TextField(
+      key: fieldKey,
       controller: controller,
       keyboardType: keyboardType,
-      maxLines: maxLines,
       decoration: _decoration(label, suffix: suffix),
     );
   }
 }
 
+
 class _EmployeeImagePickerField extends StatefulWidget {
   const _EmployeeImagePickerField({
+    super.key,
     required this.controller,
     required this.label,
     required this.placeholderIcon,
+    required this.onTakeOnPhone,
+    required this.onCancelPhone,
+    this.onPhone = false,
   });
 
   final TextEditingController controller;
   final String label;
   final IconData placeholderIcon;
+
+  /// Two ways in (owner, 2026-12-01: "give those two options of take from
+  /// phone or upload from pc"): this sends the slot to the phone.
+  final VoidCallback onTakeOnPhone;
+  final VoidCallback onCancelPhone;
+
+  /// Sent to the phone and not back yet.
+  final bool onPhone;
 
   @override
   State<_EmployeeImagePickerField> createState() =>
@@ -1109,6 +1344,58 @@ class _EmployeeImagePickerFieldState extends State<_EmployeeImagePickerField> {
   @override
   Widget build(BuildContext context) {
     final url = widget.controller.text.trim();
+    final slot = widget.key is ValueKey<String>
+        ? (widget.key! as ValueKey<String>).value
+        : widget.label;
+    final ways = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        AppButton(
+          key: ValueKey<String>('$slot-phone'),
+          label: url.isEmpty ? 'Take on phone' : 'Retake on phone',
+          icon: Icons.phone_iphone_rounded,
+          variant: AppButtonVariant.secondary,
+          dense: true,
+          onPressed: _isUploading ? null : widget.onTakeOnPhone,
+        ),
+        const SizedBox(width: 8),
+        AppButton(
+          key: ValueKey<String>('$slot-pc'),
+          label: url.isEmpty ? 'Upload from PC' : 'Reupload',
+          icon: Icons.upload_file,
+          variant: url.isEmpty
+              ? AppButtonVariant.secondary
+              : AppButtonVariant.primary,
+          dense: true,
+          isLoading: _isUploading,
+          onPressed: _pickAndUploadImage,
+        ),
+      ],
+    );
+    final waiting = Column(
+      key: ValueKey<String>('$slot-waiting'),
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        const Icon(
+          Icons.phone_iphone_rounded,
+          color: SoftErpTheme.accent,
+          size: 24,
+        ),
+        const SizedBox(height: 4),
+        const Text(
+          'Waiting for your phone…',
+          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+        ),
+        TextButton(
+          onPressed: widget.onCancelPhone,
+          style: TextButton.styleFrom(
+            visualDensity: VisualDensity.compact,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+          child: const Text('Take it back', style: TextStyle(fontSize: 14)),
+        ),
+      ],
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1119,7 +1406,7 @@ class _EmployeeImagePickerFieldState extends State<_EmployeeImagePickerField> {
               widget.label,
               style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
             ),
-            if (url.isNotEmpty)
+            if (url.isNotEmpty && !widget.onPhone)
               TextButton.icon(
                 onPressed: () async {
                   await _deleteOldS3Object(url);
@@ -1149,7 +1436,9 @@ class _EmployeeImagePickerFieldState extends State<_EmployeeImagePickerField> {
             border: Border.all(color: const Color(0xFFE2E8F0)),
           ),
           clipBehavior: Clip.antiAlias,
-          child: url.isNotEmpty
+          child: widget.onPhone
+              ? waiting
+              : url.isNotEmpty
               ? Stack(
                   fit: StackFit.expand,
                   children: [
@@ -1162,37 +1451,20 @@ class _EmployeeImagePickerFieldState extends State<_EmployeeImagePickerField> {
                         size: 48,
                       ),
                     ),
-                    Positioned(
-                      right: 8,
-                      bottom: 8,
-                      child: AppButton(
-                        label: 'Reupload',
-                        icon: Icons.upload_file,
-                        isLoading: _isUploading,
-                        onPressed: _pickAndUploadImage,
-                      ),
-                    ),
+                    Positioned(right: 8, bottom: 8, child: ways),
                   ],
                 )
-              : Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        widget.placeholderIcon,
-                        color: const Color(0xFF94A3B8),
-                        size: 32,
-                      ),
-                      const SizedBox(height: 12),
-                      AppButton(
-                        label: 'Upload',
-                        icon: Icons.upload_file,
-                        variant: AppButtonVariant.secondary,
-                        isLoading: _isUploading,
-                        onPressed: _pickAndUploadImage,
-                      ),
-                    ],
-                  ),
+              : Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      widget.placeholderIcon,
+                      color: const Color(0xFF94A3B8),
+                      size: 30,
+                    ),
+                    const SizedBox(height: 10),
+                    FittedBox(child: ways),
+                  ],
                 ),
         ),
       ],
