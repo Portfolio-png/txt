@@ -170,9 +170,21 @@ void main() {
     expect(const PipelineMachines().uses(_machine()), isFalse, reason: 'no pipelines');
   });
 
-  test('a feeder\'s capacity reads as its width; a press\'s as tons', () {
-    final feeder = _machine().copyWith(feedWidthNm: 300 * 1000000);
-    expect(machineCapacityText(feeder), '300 mm');
+  test('a feeder\'s capacity reads as its size; a press\'s as tons', () {
+    const mm = 1000000;
+    final feeder = _machine().copyWith(
+      feederSize: const FeederSize(
+        lengthMinNm: 100 * mm,
+        lengthMaxNm: 300 * mm,
+        breadthMinNm: 20 * mm,
+        breadthMaxNm: 150 * mm,
+      ),
+    );
+    expect(machineCapacityText(feeder), 'L 100–300 · B 20–150 mm');
+    expect(
+      machineCapacityText(_machine().copyWith(feederSize: const FeederSize(lengthMaxNm: 300 * mm))),
+      'L up to 300 mm',
+    );
     final press = _machine().copyWith(capacityKind: 'rated', capacityKgf: 35000);
     expect(machineCapacityText(press), '35 Ton');
   });

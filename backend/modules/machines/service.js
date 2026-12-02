@@ -2,7 +2,7 @@
 
 const { readAddressParts, addressPartsOf, writeAddressParts, addressLine } = require('../../kernel/address-parts');
 
-const { MACHINE_TEXT_FIELDS } = require('./schema');
+const { MACHINE_TEXT_FIELDS, FEEDER_SIZE } = require('./schema');
 const {
   buildMachineNo,
   nextMachineNo,
@@ -85,10 +85,10 @@ function createMachineService({ get, all, run, parseJson, desk }) {
       manufacturedOn: r.manufactured_on || null,
       // The motor's date of manufacture ('YYYY-MM-DD'), or null.
       motorMadeOn: r.motor_made_on || null,
-      // A feeder's capacity: the width it feeds, in whole nanometres, and the
-      // unit it was typed in. Null for anything not measured so.
-      feedWidthNm: r.feed_width_nm == null ? null : Number(r.feed_width_nm),
-      feedWidthUnit: r.feed_width_unit || 'mm',
+      // A feeder's size: length and breadth, min and max, in whole
+      // nanometres, and the unit they were typed in. Null where not given.
+      ...Object.fromEntries(FEEDER_SIZE.map(([wire, column]) => [wire, r[column] == null ? null : Number(r[column])])),
+      feedUnit: r.feed_unit || 'mm',
       feederMake: r.feeder_make || '',
       runningHours: r.running_hours == null ? null : Number(r.running_hours),
       strokesPerMinute:
@@ -392,21 +392,47 @@ function createMachineService({ get, all, run, parseJson, desk }) {
       await run('UPDATE machines SET motor_made_on = ? WHERE id = ?', [day || null, Number(resultId)]);
     }
 
-    // A feeder's width: absent keeps, null clears, a whole number of
+    // A feeder's size: each part absent keeps, null clears, a whole number of
     // nanometres sets it — never a fraction (the units contract refuses one).
-    const feedWidthNm = (body || {}).feedWidthNm;
-    if (feedWidthNm !== undefined) {
-      const value = feedWidthNm == null || feedWidthNm === '' ? null : Number(feedWidthNm);
+    // A minimum above its maximum is refused by name.
+    const size = {};
+    for (const [wire, column] of FEEDER_SIZE) {
+      const raw = (body || {})[wire];
+      if (raw === undefined) continue;
+      const value = raw == null || raw === '' ? null : Number(raw);
       if (value != null && (!Number.isSafeInteger(value) || value < 0)) {
         return {
           refusal: {
             status: 400,
-            body: { success: false, machine: null, error: 'Feed width must be a whole number of nanometres.' },
+            body: { success: false, machine: null, error: 'A feeder size must be a whole number of nanometres.' },
           },
         };
       }
-      const unit = String((body || {}).feedWidthUnit || 'mm').trim().slice(0, 12) || 'mm';
-      await run('UPDATE machines SET feed_width_nm = ?, feed_width_unit = ? WHERE id = ?', [value, unit, Number(resultId)]);
+      size[column] = value;
+    }
+    if (Object.keys(size).length) {
+      const before = await get(`SELECT ${FEEDER_SIZE.map(([, c]) => c).join(', ')} FROM machines WHERE id = ?`, [Number(resultId)]);
+      const after = { ...before, ...size };
+      for (const [noun, min, max] of [
+        ['length', 'feed_length_min_nm', 'feed_length_max_nm'],
+        ['breadth', 'feed_breadth_min_nm', 'feed_breadth_max_nm'],
+      ]) {
+        if (after[min] != null && after[max] != null && Number(after[min]) > Number(after[max])) {
+          return {
+            refusal: {
+              status: 400,
+              body: { success: false, machine: null, error: `The feeder's minimum ${noun} is more than its maximum.` },
+            },
+          };
+        }
+      }
+      const columns = Object.keys(size);
+      const unit = String((body || {}).feedUnit || 'mm').trim().slice(0, 12) || 'mm';
+      await run(
+        `UPDATE machines SET ${columns.map((c) => `${c} = ?`).join(', ')}, feed_unit = ? WHERE id = ?`,
+        [...columns.map((c) => size[c]), unit, Number(resultId)],
+      );
+      await retireOldFeedWidth(Number(resultId));
     }
 
     // Weight and motor: absent keeps, null or '' clears, text sets.
@@ -495,6 +521,28 @@ function createMachineService({ get, all, run, parseJson, desk }) {
 
     const row = await get('SELECT * FROM machines WHERE id = ?', [resultId]);
     return { isUpdate, resultId, beforeRow, row, machine: rowToMachineDto(row) };
+  }
+
+  /// The single feed width a short-lived build kept (feed_width_nm /
+  /// feed_width_unit, 2026-12-02) before a feeder's size became length and
+  /// breadth, min and max. Owner: the old value goes when that feeder is
+  /// edited and its new size entered — and once no machine holds one, the
+  /// columns go too. Nothing reads them; a database that never had them has
+  /// nothing to do.
+  async function retireOldFeedWidth(machineId) {
+    const old = await all(
+      "SELECT name FROM pragma_table_info('machines') WHERE name IN ('feed_width_nm', 'feed_width_unit')",
+    );
+    if (!old.length) return;
+    const hasWidth = old.some((c) => c.name === 'feed_width_nm');
+    if (hasWidth) {
+      await run('UPDATE machines SET feed_width_nm = NULL WHERE id = ?', [machineId]);
+      const left = await get('SELECT COUNT(*) AS n FROM machines WHERE feed_width_nm IS NOT NULL');
+      if (Number(left?.n || 0) > 0) return;
+    }
+    for (const { name } of old) {
+      await run(`ALTER TABLE machines DROP COLUMN ${name}`);
+    }
   }
 
   /// The row about to go, and its removal. Whether it MAY go is the caller's

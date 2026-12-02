@@ -429,8 +429,7 @@ class ApiMachineRepository implements MachineRepository {
         key: 'machineContactAddressParts',
         prefix: 'machine_contact_address_',
       ),
-      feedWidthNm: (json['feedWidthNm'] as num?)?.toInt(),
-      feedWidthUnit: json['feedWidthUnit'] as String? ?? 'mm',
+      feederSize: FeederSize.fromJson(json),
       // Lists from a server that has them (2026-12-02); null from an older
       // one, and the single fields stand in.
       machineContactPhones: (json['machineContactPhones'] as List?)
@@ -508,9 +507,9 @@ class ApiMachineRepository implements MachineRepository {
       if (!(m.machineContactAddressParts.isEmpty &&
           m.machineContactAddress.trim().isNotEmpty))
         'machineContactAddressParts': m.machineContactAddressParts.toJson(),
-      // A feeder's width; null clears it (every save starts from the machine).
-      'feedWidthNm': m.feedWidthNm,
-      'feedWidthUnit': m.feedWidthUnit,
+      // A feeder's size; null clears a part (every save starts from the
+      // machine, so what it has is sent back).
+      ...m.feederSize.toJson(),
       // The whole lists, only when the editor showed them (null says
       // nothing; [] clears).
       if (m.machineContactPhones != null)

@@ -1477,12 +1477,26 @@ class _MachineRow extends StatelessWidget {
 }
 
 /// A machine's capacity as the screen writes it: "60 Ton", "Free hand", a
-/// feeder's "300 mm", or ''.
+/// feeder's "L 100–300 · B 20–150 mm", or ''.
 String machineCapacityText(Machine machine) {
-  final width = machine.feedWidthNm;
-  if (width != null && width > 0) {
-    final unit = machine.feedWidthUnit.isEmpty ? 'mm' : machine.feedWidthUnit;
-    return '${formatLengthFromNanometres(width, unit)} $unit';
+  final size = machine.feederSize;
+  if (!size.isEmpty) {
+    final unit = size.unit.isEmpty ? 'mm' : size.unit;
+    String span(int? min, int? max) {
+      final lo = formatLengthFromNanometres(min, unit);
+      final hi = formatLengthFromNanometres(max, unit);
+      if (lo.isEmpty && hi.isEmpty) return '';
+      if (lo.isEmpty) return 'up to $hi';
+      if (hi.isEmpty) return 'from $lo';
+      return lo == hi ? lo : '$lo–$hi';
+    }
+
+    final length = span(size.lengthMinNm, size.lengthMaxNm);
+    final breadth = span(size.breadthMinNm, size.breadthMaxNm);
+    return [
+      if (length.isNotEmpty) 'L $length',
+      if (breadth.isNotEmpty) 'B $breadth',
+    ].join(' · ') + ' $unit';
   }
   if (machine.capacityKind == 'free_hand') return 'Free hand';
   final kgf = machine.capacityKgf;

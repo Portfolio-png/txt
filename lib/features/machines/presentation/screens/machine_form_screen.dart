@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'dart:async';
 import 'package:core_erp/core/widgets/length_unit_field.dart'
     show formatLengthFromNanometres, parseLengthToNanometres;
+import 'package:core_erp/core/widgets/min_max_length_field.dart';
 import 'package:core_erp/core/widgets/pick_or_type_field.dart';
 import 'package:core_erp/core/widgets/enter_chain_scope.dart';
 import 'package:core_erp/core/widgets/address_parts_fields.dart';
@@ -143,8 +144,12 @@ class _MachineEditorSheetState extends State<MachineEditorSheet> {
   late final TextEditingController _strokesPerMinuteController;
   late final TextEditingController _capacityController;
 
-  /// A feeder's capacity: the width it feeds, in mm (owner, 2026-12-02).
-  late final TextEditingController _feedWidthController;
+  /// A feeder's capacity (owner, 2026-12-02): the strip it takes, a length
+  /// and a breadth, each from a minimum to a maximum, in mm.
+  late final TextEditingController _feedLengthMin;
+  late final TextEditingController _feedLengthMax;
+  late final TextEditingController _feedBreadthMin;
+  late final TextEditingController _feedBreadthMax;
   late final TextEditingController _dieFeedTypeController;
 
   // Weight and motor (owner, 2026-11-30), kept as typed.
@@ -307,9 +312,13 @@ class _MachineEditorSheetState extends State<MachineEditorSheet> {
       text: widget.machine?.strokesPerMinute?.toString() ?? '',
     );
     _capacityKind = CapacityKind.fromWire(widget.machine?.capacityKind);
-    _feedWidthController = TextEditingController(
-      text: formatLengthFromNanometres(widget.machine?.feedWidthNm, 'mm'),
-    );
+    final size = widget.machine?.feederSize ?? FeederSize.none;
+    TextEditingController mm(int? nm) =>
+        TextEditingController(text: formatLengthFromNanometres(nm, 'mm'));
+    _feedLengthMin = mm(size.lengthMinNm);
+    _feedLengthMax = mm(size.lengthMaxNm);
+    _feedBreadthMin = mm(size.breadthMinNm);
+    _feedBreadthMax = mm(size.breadthMaxNm);
     _capacityController = TextEditingController(
       text: formatCapacityFromKgf(widget.machine?.capacityKgf, _capacityUnit),
     );
@@ -430,7 +439,10 @@ class _MachineEditorSheetState extends State<MachineEditorSheet> {
     _runningHoursController.dispose();
     _strokesPerMinuteController.dispose();
     _capacityController.dispose();
-    _feedWidthController.dispose();
+    _feedLengthMin.dispose();
+    _feedLengthMax.dispose();
+    _feedBreadthMin.dispose();
+    _feedBreadthMax.dispose();
     _dieFeedTypeController.dispose();
     _weightController.dispose();
     _contact.dispose();
@@ -488,16 +500,49 @@ class _MachineEditorSheetState extends State<MachineEditorSheet> {
       }
     }
     if (_isFeeder) {
-      final width = parseLengthToNanometres(_feedWidthController.text, 'mm');
-      if (width.isFailure) return 'Capacity: ${width.error}';
+      final problem =
+          _feederSizeProblem('Length', _feedLengthMin, _feedLengthMax) ??
+          _feederSizeProblem('Breadth', _feedBreadthMin, _feedBreadthMax);
+      if (problem != null) return problem;
     } else if (_capacityError != null) {
       return 'Capacity: $_capacityError';
     }
     return null;
   }
 
+  /// What is wrong with a feeder's min / max pair, or null.
+  String? _feederSizeProblem(
+    String noun,
+    TextEditingController min,
+    TextEditingController max,
+  ) {
+    final lo = parseLengthToNanometres(min.text, 'mm');
+    final hi = parseLengthToNanometres(max.text, 'mm');
+    if (lo.isFailure) return '$noun min: ${lo.error}';
+    if (hi.isFailure) return '$noun max: ${hi.error}';
+    if (lo.nanometres != null &&
+        hi.nanometres != null &&
+        lo.nanometres! > hi.nanometres!) {
+      return '$noun: the minimum is more than the maximum';
+    }
+    return null;
+  }
+
+  /// The feeder's size as typed; empty for a machine that is not a feeder.
+  FeederSize get _feederSize {
+    if (!_isFeeder) return FeederSize.none;
+    int? nm(TextEditingController c) =>
+        parseLengthToNanometres(c.text, 'mm').nanometres;
+    return FeederSize(
+      lengthMinNm: nm(_feedLengthMin),
+      lengthMaxNm: nm(_feedLengthMax),
+      breadthMinNm: nm(_feedBreadthMin),
+      breadthMaxNm: nm(_feedBreadthMax),
+    );
+  }
+
   /// Whether the group picked is the default Feeders group: its capacity is a
-  /// width in mm, not a force.
+  /// strip's size in mm, not a force; it has no motor, RPM or strokes.
   bool get _isFeeder =>
       _groupId != null &&
       (context.read<GroupsProvider>().findById(_groupId)?.isFeeders ?? false);
@@ -595,10 +640,27 @@ class _MachineEditorSheetState extends State<MachineEditorSheet> {
   List<String> _chainKeys() => [
     for (final (card, ids) in [
       (_cards[0], ['group', 'name', 'make', 'dom', 'weight', 'contact']),
-      (_cards[1], ['capacity', 'code', 'status', 'rpm', 'strokes', 'hours']),
-      (_cards[2], ['hp', 'motorMake', 'motorDom', 'phase', 'rpm', 'pulley']),
+      if (_isFeeder)
+        (_cards[1], ['length', 'breadth', 'code', 'status', 'hours'])
+      else
+        (_cards[1], ['capacity', 'code', 'status', 'rpm', 'strokes', 'hours']),
+      // A feeder has no motor card.
+      if (!_isFeeder)
+        (_cards[2], ['hp', 'motorMake', 'motorDom', 'phase', 'rpm', 'pulley']),
     ])
-      for (final id in ids) 'arrange_${card}_$id',
+      for (final id in ids)
+        // A min / max box is two stops: its min, then its max.
+        ...switch (id) {
+          'length' when _isFeeder => [
+            'machine-feed-length-min',
+            'machine-feed-length-max',
+          ],
+          'breadth' when _isFeeder => [
+            'machine-feed-breadth-min',
+            'machine-feed-breadth-max',
+          ],
+          _ => ['arrange_${card}_$id'],
+        },
   ];
 
   @override
@@ -725,61 +787,80 @@ class _MachineEditorSheetState extends State<MachineEditorSheet> {
         perRow: 3,
         showHandles: _arranging,
         fields: [
-          ArrangeableField(
-            id: 'capacity',
-            label: 'Capacity',
-            child: _isFeeder
-                // A feeder feeds a strip this wide (owner, 2026-12-02).
-                ? PickOrTypeField(
-                    fieldKey: const ValueKey<String>('machine-feed-width-field'),
-                    controller: _feedWidthController,
-                    label: 'Capacity (mm)',
-                    options: [
-                      for (final m in context.read<MachinesProvider>().machines)
-                        if ((m.feedWidthNm ?? 0) > 0)
-                          formatLengthFromNanometres(m.feedWidthNm, 'mm'),
-                    ].toSet().toList(),
-                    searchKeyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    errorText: parseLengthToNanometres(
-                      _feedWidthController.text,
-                      'mm',
-                    ).error,
-                    decoration: const InputDecoration(isDense: true),
-                    onChanged: () => setState(() {}),
-                  )
-                : ForceCapacityField(
-              fieldKey: const ValueKey<String>('machine-capacity-field'),
-              controller: _capacityController,
-              unitSymbol: _capacityUnit,
-              kind: _capacityKind,
-              errorText: _capacityError,
-              compactFreeHand: true,
-              suggestions: [
-                for (final m in context.read<MachinesProvider>().machines)
-                  if ((m.capacityKgf ?? 0) > 0)
-                    formatCapacityFromKgf(m.capacityKgf, _capacityUnit),
-              ].toSet().toList(),
-              onUnitChanged: (symbol) => setState(() {
-                _capacityUnit = symbol;
-                _capacityError = null;
-              }),
-              onKindChanged: (kind) => setState(() {
-                _capacityKind = kind;
-                _capacityError = null;
-              }),
-              onChanged: () {
-                final parsed = parseCapacityToKgf(
-                  _capacityController.text,
-                  _capacityUnit,
-                );
-                if (parsed.error != _capacityError) {
-                  setState(() => _capacityError = parsed.error);
-                }
-              },
+          // A feeder's capacity is the strip it takes: length and breadth,
+          // each min to max (owner, 2026-12-02). Anything else's is a force.
+          if (_isFeeder) ...[
+            ArrangeableField(
+              id: 'length',
+              label: 'Length',
+              child: MinMaxLengthField(
+                key: const ValueKey<String>('machine-feed-length-field'),
+                label: 'Length',
+                minController: _feedLengthMin,
+                maxController: _feedLengthMax,
+                minKey: const ValueKey<String>('machine-feed-length-min'),
+                maxKey: const ValueKey<String>('machine-feed-length-max'),
+                errorText: _feederSizeProblem(
+                  'Length',
+                  _feedLengthMin,
+                  _feedLengthMax,
+                ),
+                onChanged: () => setState(() {}),
+              ),
             ),
-          ),
+            ArrangeableField(
+              id: 'breadth',
+              label: 'Breadth',
+              child: MinMaxLengthField(
+                key: const ValueKey<String>('machine-feed-breadth-field'),
+                label: 'Breadth',
+                minController: _feedBreadthMin,
+                maxController: _feedBreadthMax,
+                minKey: const ValueKey<String>('machine-feed-breadth-min'),
+                maxKey: const ValueKey<String>('machine-feed-breadth-max'),
+                errorText: _feederSizeProblem(
+                  'Breadth',
+                  _feedBreadthMin,
+                  _feedBreadthMax,
+                ),
+                onChanged: () => setState(() {}),
+              ),
+            ),
+          ] else
+            ArrangeableField(
+              id: 'capacity',
+              label: 'Capacity',
+              child: ForceCapacityField(
+                fieldKey: const ValueKey<String>('machine-capacity-field'),
+                controller: _capacityController,
+                unitSymbol: _capacityUnit,
+                kind: _capacityKind,
+                errorText: _capacityError,
+                compactFreeHand: true,
+                suggestions: [
+                  for (final m in context.read<MachinesProvider>().machines)
+                    if ((m.capacityKgf ?? 0) > 0)
+                      formatCapacityFromKgf(m.capacityKgf, _capacityUnit),
+                ].toSet().toList(),
+                onUnitChanged: (symbol) => setState(() {
+                  _capacityUnit = symbol;
+                  _capacityError = null;
+                }),
+                onKindChanged: (kind) => setState(() {
+                  _capacityKind = kind;
+                  _capacityError = null;
+                }),
+                onChanged: () {
+                  final parsed = parseCapacityToKgf(
+                    _capacityController.text,
+                    _capacityUnit,
+                  );
+                  if (parsed.error != _capacityError) {
+                    setState(() => _capacityError = parsed.error);
+                  }
+                },
+              ),
+            ),
           ArrangeableField(
             id: 'code',
             label: 'Machine Code',
@@ -812,27 +893,29 @@ class _MachineEditorSheetState extends State<MachineEditorSheet> {
             ),
           ),
           // The machine's own RPM (owner, 2026-11-30) — the motor's is in
-          // the Motor card.
-          ArrangeableField(
-            id: 'rpm',
-            label: 'RPM',
-            child: _pick(
-              'machine-rpm',
-              'RPM',
-              _machineRpmController,
-              _used((m) => m.machineRpm),
+          // the Motor card. A feeder has neither RPM nor strokes.
+          if (!_isFeeder)
+            ArrangeableField(
+              id: 'rpm',
+              label: 'RPM',
+              child: _pick(
+                'machine-rpm',
+                'RPM',
+                _machineRpmController,
+                _used((m) => m.machineRpm),
+              ),
             ),
-          ),
-          ArrangeableField(
-            id: 'strokes',
-            label: 'Stroke / Min',
-            child: _pick(
-              'strokes',
-              'Stroke / Min',
-              _strokesPerMinuteController,
-              _used((m) => '${m.strokesPerMinute ?? ''}'),
+          if (!_isFeeder)
+            ArrangeableField(
+              id: 'strokes',
+              label: 'Stroke / Min',
+              child: _pick(
+                'strokes',
+                'Stroke / Min',
+                _strokesPerMinuteController,
+                _used((m) => '${m.strokesPerMinute ?? ''}'),
+              ),
             ),
-          ),
           ArrangeableField(
             id: 'hours',
             label: 'Running Hrs',
@@ -967,8 +1050,8 @@ class _MachineEditorSheetState extends State<MachineEditorSheet> {
                         identity,
                         const SizedBox(height: 12),
                         properties,
-                        const SizedBox(height: 12),
-                        motor,
+                        // A feeder has no motor (owner, 2026-12-02).
+                        if (!_isFeeder) ...[const SizedBox(height: 12), motor],
                       ],
                     ),
                   ),
@@ -1222,10 +1305,7 @@ class _MachineEditorSheetState extends State<MachineEditorSheet> {
       capacityKgf: _isFeeder || _capacityKind == CapacityKind.freeHand
           ? null
           : parseCapacityToKgf(_capacityController.text, _capacityUnit).kgf,
-      feedWidthNm: _isFeeder
-          ? parseLengthToNanometres(_feedWidthController.text, 'mm').nanometres
-          : null,
-      feedWidthUnit: 'mm',
+      feederSize: _feederSize,
       dieFeedType: _dieFeedTypeController.text.trim(),
       manufacturedOn: _builtOn,
       machineWeight: _weightController.text.trim(),

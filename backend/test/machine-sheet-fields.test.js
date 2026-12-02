@@ -522,22 +522,64 @@ test('a contact has several numbers, emails and addresses; the first is the sing
   }
 });
 
-test('a feeder keeps its capacity as a width: whole nanometres and the unit typed', async () => {
-  // Owner, 2026-12-02: a feeder's capacity is in mm.
-  const ctx = await boot('paper-machine-feed-width-', 'machine-feed-width@paper.local');
+test('a feeder keeps its size: length and breadth, min and max, in whole nanometres', async () => {
+  // Owner, 2026-12-02: a feeder's capacity is a length and a breadth, each
+  // from a minimum to a maximum, in mm.
+  const ctx = await boot('paper-machine-feeder-size-', 'machine-feeder-size@paper.local');
+  const mm = (n) => n * 1000000;
   try {
     const made = await saveMachine(ctx, {
-      name: 'F-1', assetId: 'F-1', status: 'active', feedWidthNm: 300 * 1000000, feedWidthUnit: 'mm',
+      name: 'F-1', assetId: 'F-1', status: 'active', feedUnit: 'mm',
+      feedLengthMinNm: mm(100), feedLengthMaxNm: mm(300), feedBreadthMinNm: mm(20), feedBreadthMaxNm: mm(150),
     });
     assert.equal(made.status, 200, JSON.stringify(made.body));
-    assert.equal(made.body.machine.feedWidthNm, 300000000);
-    assert.equal(made.body.machine.feedWidthUnit, 'mm');
-    const kept = await saveMachine(ctx, { id: made.body.machine.id, name: 'F-1', assetId: 'F-1', status: 'active' });
-    assert.equal(kept.body.machine.feedWidthNm, 300000000, 'absent keeps');
-    const half = await saveMachine(ctx, { id: made.body.machine.id, name: 'F-1', assetId: 'F-1', status: 'active', feedWidthNm: 1.5 });
-    assert.equal(half.status, 400, 'a fraction of a nanometre is refused');
-    const cleared = await saveMachine(ctx, { id: made.body.machine.id, name: 'F-1', assetId: 'F-1', status: 'active', feedWidthNm: null });
-    assert.equal(cleared.body.machine.feedWidthNm, null);
+    const m = made.body.machine;
+    assert.deepEqual(
+      [m.feedLengthMinNm, m.feedLengthMaxNm, m.feedBreadthMinNm, m.feedBreadthMaxNm, m.feedUnit],
+      [mm(100), mm(300), mm(20), mm(150), 'mm'],
+    );
+    const id = m.id;
+    const base = { id, name: 'F-1', assetId: 'F-1', status: 'active' };
+    assert.equal((await saveMachine(ctx, base)).body.machine.feedLengthMaxNm, mm(300), 'absent keeps');
+    const upsideDown = await saveMachine(ctx, { ...base, feedLengthMinNm: mm(400) });
+    assert.equal(upsideDown.status, 400, 'min above the max it already has');
+    assert.match(upsideDown.body.error, /minimum length is more than its maximum/);
+    assert.equal((await saveMachine(ctx, { ...base, feedBreadthMinNm: 1.5 })).status, 400, 'a fraction refused');
+    const cleared = await saveMachine(ctx, { ...base, feedLengthMinNm: null, feedLengthMaxNm: null });
+    assert.equal(cleared.body.machine.feedLengthMinNm, null);
+    assert.equal(cleared.body.machine.feedBreadthMaxNm, mm(150), 'the rest kept');
+  } finally {
+    await closeServer(ctx.server);
+  }
+});
+
+test('the old single feed width goes when its feeder is edited, and its columns with the last one', async () => {
+  // Owner, 2026-12-02: "for old columns … delete those columns when edit is
+  // clicked for that feeder and new entries will be entered".
+  const ctx = await boot('paper-machine-old-feed-width-', 'machine-old-width@paper.local');
+  const mm = (n) => n * 1000000;
+  const columns = async () =>
+    (await ctx.backend.all("SELECT name FROM pragma_table_info('machines') WHERE name LIKE 'feed_width%' ORDER BY name"))
+      .map((c) => c.name);
+  try {
+    // A database the short-lived build ran on: the two columns, two feeders with a width.
+    await ctx.backend.run('ALTER TABLE machines ADD COLUMN feed_width_nm INTEGER');
+    await ctx.backend.run("ALTER TABLE machines ADD COLUMN feed_width_unit TEXT NOT NULL DEFAULT 'mm'");
+    const a = (await saveMachine(ctx, { name: 'F-1', assetId: 'F-1', status: 'active' })).body.machine;
+    const b = (await saveMachine(ctx, { name: 'F-2', assetId: 'F-2', status: 'active' })).body.machine;
+    await ctx.backend.run('UPDATE machines SET feed_width_nm = ? WHERE id IN (?, ?)', [mm(300), a.id, b.id]);
+
+    // F-1 edited with its new size: its old width is gone; F-2 still has one, so the columns stay.
+    const edited = await saveMachine(ctx, { id: a.id, name: 'F-1', assetId: 'F-1', status: 'active', feedLengthMaxNm: mm(300) });
+    assert.equal(edited.status, 200, JSON.stringify(edited.body));
+    assert.equal((await ctx.backend.get('SELECT feed_width_nm AS w FROM machines WHERE id = ?', [a.id])).w, null);
+    assert.deepEqual(await columns(), ['feed_width_nm', 'feed_width_unit']);
+
+    // The last one edited: the columns go.
+    await saveMachine(ctx, { id: b.id, name: 'F-2', assetId: 'F-2', status: 'active', feedBreadthMaxNm: mm(150) });
+    assert.deepEqual(await columns(), []);
+    // And a later save has nothing to do.
+    assert.equal((await saveMachine(ctx, { id: b.id, name: 'F-2', assetId: 'F-2', status: 'active', feedBreadthMinNm: mm(20) })).status, 200);
   } finally {
     await closeServer(ctx.server);
   }

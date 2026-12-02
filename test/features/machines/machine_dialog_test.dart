@@ -545,27 +545,67 @@ void main() {
     expect(made.machineContactAddressParts.city, 'Pune');
   });
 
-  testWidgets('a feeder\'s capacity is a width in mm; any other machine\'s a force', (tester) async {
-    // Owner, 2026-12-02: "when feeder is chosen as group in machine creation
-    // dialog, change unit of capacity to mm".
+  testWidgets('a feeder: no motor, RPM or strokes; its capacity is length and '
+      'breadth, each min | max in mm', (tester) async {
+    // Owner, 2026-12-02: "when feeder is chosen, remove motor section and
+    // remove RPM and SPM … instead of capacity show length and breadth with
+    // mm … min | ____ | ____ | max".
     final opened = await _open(tester);
-    expect(find.byKey(const ValueKey('machine-capacity-field')), findsOneWidget, reason: 'no group: a force');
+    expect(find.text('What drives it'), findsOneWidget, reason: 'a press has a motor');
     await tester.tap(find.byKey(const ValueKey('machine-group-field')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Feeders').last);
     await tester.pumpAndSettle();
+
+    expect(find.text('What drives it'), findsNothing, reason: 'no motor card');
     expect(find.byKey(const ValueKey('machine-capacity-field')), findsNothing);
-    expect(find.byKey(const ValueKey('machine-feed-width-field')), findsOneWidget);
-    expect(find.text('Capacity (mm)'), findsWidgets);
-    await _pickOrType(tester, 'machine-feed-width-field', '300');
+    expect(find.byKey(const ValueKey('machine-machine-rpm-field')), findsNothing);
+    expect(find.byKey(const ValueKey('machine-strokes-field')), findsNothing);
+    expect(find.byKey(const ValueKey('machine-feed-length-field')), findsOneWidget);
+    expect(find.byKey(const ValueKey('machine-feed-breadth-field')), findsOneWidget);
+    expect(find.text('min'), findsNWidgets(2));
+    expect(find.text('max'), findsNWidgets(2));
+    expect(find.text('mm'), findsNWidgets(2), reason: 'the unit inside each box');
+
+    // A minimum above its maximum is said, and not saved.
+    await tester.enterText(find.byKey(const ValueKey('machine-feed-length-min')), '400');
+    await tester.enterText(find.byKey(const ValueKey('machine-feed-length-max')), '300');
+    await tester.pump();
+    expect(find.text('Length: the minimum is more than the maximum'), findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('machine-feed-length-min')), '100');
+    await tester.enterText(find.byKey(const ValueKey('machine-feed-breadth-min')), '20');
+    await tester.enterText(find.byKey(const ValueKey('machine-feed-breadth-max')), '150');
+    await tester.pump();
 
     await tester.tap(find.byKey(const ValueKey('machine-dialog-save')));
     await tester.pumpAndSettle();
-    final made = opened.repo.saved.last;
-    expect(made.feedWidthNm, 300 * 1000000, reason: 'whole nanometres');
-    expect(made.feedWidthUnit, 'mm');
-    expect(made.capacityKgf, isNull, reason: 'a feeder keeps no tonnage');
+    final size = opened.repo.saved.last.feederSize;
+    const mm = 1000000;
+    expect([size.lengthMinNm, size.lengthMaxNm, size.breadthMinNm, size.breadthMaxNm],
+        [100 * mm, 300 * mm, 20 * mm, 150 * mm]);
+    expect(opened.repo.saved.last.capacityKgf, isNull, reason: 'a feeder keeps no tonnage');
+    expect(tester.takeException(), isNull);
   });
+
+  testWidgets('Enter through a feeder\'s length and breadth: min, then max', (tester) async {
+    await _open(tester);
+    await tester.tap(find.byKey(const ValueKey('machine-group-field')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Feeders').last);
+    await tester.pumpAndSettle();
+    bool focused(String key) => tester
+        .widget<EditableText>(find.descendant(of: find.byKey(ValueKey(key)), matching: find.byType(EditableText)))
+        .focusNode
+        .hasFocus;
+    await tester.tap(find.byKey(const ValueKey('machine-feed-length-min')));
+    await tester.pump();
+    for (final next in ['machine-feed-length-max', 'machine-feed-breadth-min', 'machine-feed-breadth-max']) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter); // keeps
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter); // goes on
+      await tester.pumpAndSettle();
+      expect(focused(next), isTrue, reason: next);
+    }
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
   testWidgets('an empty list does not trap Enter: Capacity and Machine Code '
       'on a workspace with no machines', (tester) async {

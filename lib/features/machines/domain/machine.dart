@@ -71,8 +71,7 @@ class Machine {
     this.machineContactEmail = '',
     this.machineContactAddress = '',
     this.machineContactAddressParts = AddressParts.empty,
-    this.feedWidthNm,
-    this.feedWidthUnit = 'mm',
+    this.feederSize = FeederSize.none,
     this.machineContactPhones,
     this.machineContactEmails,
     this.machineContactAddresses,
@@ -158,13 +157,9 @@ class Machine {
   /// [machineContactAddress] in its parts (2026-12-01).
   final AddressParts machineContactAddressParts;
 
-  /// A feeder's capacity: the width it feeds, in whole nanometres (owner,
-  /// 2026-12-02: "when feeder is chosen … change unit of capacity to mm").
-  /// Null for a machine whose capacity is a force ([capacityKgf]).
-  final int? feedWidthNm;
-
-  /// The unit [feedWidthNm] was typed in, for showing it again.
-  final String feedWidthUnit;
+  /// A feeder's capacity: the size of strip it takes (owner, 2026-12-02).
+  /// Empty for a machine whose capacity is a force ([capacityKgf]).
+  final FeederSize feederSize;
 
   /// Every number, email and address the contact has (owner, 2026-12-02:
   /// "there can be multiple"), the single ones above first. Null says nothing
@@ -244,8 +239,7 @@ class Machine {
     String? machineContactEmail,
     String? machineContactAddress,
     AddressParts? machineContactAddressParts,
-    Object? feedWidthNm = _keepFeedWidth,
-    String? feedWidthUnit,
+    FeederSize? feederSize,
     List<String>? machineContactPhones,
     List<String>? machineContactEmails,
     List<AddressParts>? machineContactAddresses,
@@ -311,10 +305,7 @@ class Machine {
           machineContactAddress ?? this.machineContactAddress,
       machineContactAddressParts:
           machineContactAddressParts ?? this.machineContactAddressParts,
-      feedWidthNm: identical(feedWidthNm, _keepFeedWidth)
-          ? this.feedWidthNm
-          : feedWidthNm as int?,
-      feedWidthUnit: feedWidthUnit ?? this.feedWidthUnit,
+      feederSize: feederSize ?? this.feederSize,
       machineContactPhones: machineContactPhones ?? this.machineContactPhones,
       machineContactEmails: machineContactEmails ?? this.machineContactEmails,
       machineContactAddresses:
@@ -446,5 +437,49 @@ class MachineSaveException implements Exception {
   String toString() => message;
 }
 
-/// copyWith's "leave feedWidthNm as it is" — null clears it.
-const Object _keepFeedWidth = Object();
+/// A feeder's capacity (owner, 2026-12-02): the strip it takes, a length and
+/// a breadth, each from a minimum to a maximum. Lengths are whole nanometres
+/// with the unit they were typed in (the units contract); null where not
+/// given.
+class FeederSize {
+  const FeederSize({
+    this.lengthMinNm,
+    this.lengthMaxNm,
+    this.breadthMinNm,
+    this.breadthMaxNm,
+    this.unit = 'mm',
+  });
+
+  static const FeederSize none = FeederSize();
+
+  final int? lengthMinNm;
+  final int? lengthMaxNm;
+  final int? breadthMinNm;
+  final int? breadthMaxNm;
+  final String unit;
+
+  bool get isEmpty =>
+      lengthMinNm == null &&
+      lengthMaxNm == null &&
+      breadthMinNm == null &&
+      breadthMaxNm == null;
+
+  factory FeederSize.fromJson(Map<String, dynamic> json) {
+    int? nm(String key) => (json[key] as num?)?.toInt();
+    return FeederSize(
+      lengthMinNm: nm('feedLengthMinNm'),
+      lengthMaxNm: nm('feedLengthMaxNm'),
+      breadthMinNm: nm('feedBreadthMinNm'),
+      breadthMaxNm: nm('feedBreadthMaxNm'),
+      unit: (json['feedUnit'] as String?) ?? 'mm',
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'feedLengthMinNm': lengthMinNm,
+    'feedLengthMaxNm': lengthMaxNm,
+    'feedBreadthMinNm': breadthMinNm,
+    'feedBreadthMaxNm': breadthMaxNm,
+    'feedUnit': unit,
+  };
+}

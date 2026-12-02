@@ -45,11 +45,14 @@ async function createSchema({ run, all, get }) {
   await ensureColumnExists('machines', 'manufactured_on', 'TEXT');
   // The motor's own date of manufacture (owner, 2026-12-01), the same shape.
   await ensureColumnExists('machines', 'motor_made_on', 'TEXT');
-  // A feeder's capacity is the width it feeds, not a force (owner, 2026-12-02:
-  // "when feeder is chosen as group … change unit of capacity to mm"). A
-  // length: whole nanometres, with the unit it was typed in (units contract).
-  await ensureColumnExists('machines', 'feed_width_nm', 'INTEGER');
-  await ensureColumnExists('machines', 'feed_width_unit', "TEXT NOT NULL DEFAULT 'mm'");
+  // A feeder's capacity is the size of strip it takes, not a force (owner,
+  // 2026-12-02): a length and a breadth, each from a minimum to a maximum.
+  // Lengths: whole nanometres, with the unit they were typed in (units
+  // contract).
+  for (const column of FEEDER_SIZE_COLUMNS) {
+    await ensureColumnExists('machines', column, 'INTEGER');
+  }
+  await ensureColumnExists('machines', 'feed_unit', "TEXT NOT NULL DEFAULT 'mm'");
 
   await ensureColumnExists('machines', 'report_output_per_hour', 'REAL');
   await ensureColumnExists('machines', 'setup_minutes', 'REAL');
@@ -74,6 +77,15 @@ async function createSchema({ run, all, get }) {
     await ensureColumnExists('machines', column, "TEXT NOT NULL DEFAULT '[]'");
   }
 }
+
+/// [wire name, column] of a feeder's size: length and breadth, min and max.
+const FEEDER_SIZE = [
+  ['feedLengthMinNm', 'feed_length_min_nm'],
+  ['feedLengthMaxNm', 'feed_length_max_nm'],
+  ['feedBreadthMinNm', 'feed_breadth_min_nm'],
+  ['feedBreadthMaxNm', 'feed_breadth_max_nm'],
+];
+const FEEDER_SIZE_COLUMNS = FEEDER_SIZE.map(([, column]) => column);
 
 const MACHINE_CONTACT_LIST_COLUMNS = [
   'machine_contact_phones_json',
@@ -102,4 +114,4 @@ const MACHINE_TEXT_FIELDS = [
   ['pulleySize', 'pulley_size'],
 ];
 
-module.exports = { createSchema, MACHINE_TEXT_FIELDS, MACHINE_CONTACT_LIST_COLUMNS };
+module.exports = { createSchema, MACHINE_TEXT_FIELDS, MACHINE_CONTACT_LIST_COLUMNS, FEEDER_SIZE };
