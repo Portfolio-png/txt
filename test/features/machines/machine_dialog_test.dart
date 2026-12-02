@@ -416,6 +416,30 @@ void main() {
     expect(opened.repo.saved.length, 1);
   }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
+  testWidgets('an empty list does not trap Enter: Capacity and Machine Code '
+      'on a workspace with no machines', (tester) async {
+    // Owner, 2026-12-02 ("a problem with capacity and machine code row for
+    // [[enter]]"): with no machines saved, Capacity offers nothing and Machine
+    // Code nothing before a group — and Enter in an empty list did nothing,
+    // so the cursor could not get past either.
+    await _open(tester);
+    await tester.tap(find.byKey(const ValueKey('machine-capacity-field')));
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter); // nothing to pick: closes
+    await tester.pumpAndSettle();
+    expect(_focused(), ('properties', 'capacity'));
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter); // and goes on
+    await tester.pumpAndSettle();
+    expect(_focused(), ('properties', 'code'));
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter); // opens its list
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter); // empty: closes
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter); // goes on
+    await tester.pumpAndSettle();
+    expect(_focused(), ('properties', 'status'));
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
   testWidgets('past the last field Enter says it will save, and the next '
       'Enter creates the machine', (tester) async {
     final opened = await _open(tester);

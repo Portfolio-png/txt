@@ -770,8 +770,17 @@ class _SearchableSelectMenu<T> extends StatelessWidget {
       }
       if (key == LogicalKeyboardKey.enter ||
           key == LogicalKeyboardKey.numpadEnter) {
-        if (event is KeyDownEvent && highlighted >= 0) {
-          unawaited(take(highlighted));
+        if (event is KeyDownEvent) {
+          if (highlighted >= 0) {
+            unawaited(take(highlighted));
+          } else {
+            // Nothing to pick — an empty list (a fresh workspace's Capacity,
+            // a Machine Code before its group) with nothing typed. Close it
+            // keeping the field as it was, as a pick would, so the next Enter
+            // goes on. It used to do nothing, and Enter was stuck in the
+            // field (owner, 2026-12-02).
+            _closeMenu(context);
+          }
         }
         return KeyEventResult.handled;
       }
@@ -843,7 +852,11 @@ class _SearchableSelectMenu<T> extends StatelessWidget {
                     keyboardType: keyboardType,
                     // An input method's "done" is Enter too.
                     onSubmitted: (_) {
-                      if (highlighted >= 0) unawaited(take(highlighted));
+                      if (highlighted >= 0) {
+                        unawaited(take(highlighted));
+                      } else {
+                        _closeMenu(context);
+                      }
                     },
                     autofocus:
                         Theme.of(context).platform != TargetPlatform.android &&
