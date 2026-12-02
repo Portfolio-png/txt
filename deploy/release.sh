@@ -91,7 +91,8 @@ start_or_reload() {
   if pm2 describe "$APP_NAME" >/dev/null 2>&1; then
     pm2 reload "$APP_NAME" --update-env
   else
-    pm2 start "$CURRENT/server.js" --name "$APP_NAME" --update-env
+    # Long enough for kernel/graceful-stop.js to let running saves finish.
+    pm2 start "$CURRENT/server.js" --name "$APP_NAME" --update-env --kill-timeout 12000
   fi
 }
 

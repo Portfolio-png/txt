@@ -311,6 +311,8 @@ const KERNEL_TABLES = [
   // per-user settings; the two migration ledgers.
   'barcode_ledger', 'changelog', 'global_audit_logs', 'photo_requests',
   'user_preferences', 'schema_migrations', '_migrations',
+  // Values hidden from dropdown lists, across the app (2026-12-02).
+  'dropdown_hidden_values',
 ];
 
 // Code and tables, but no entry in MODULES yet (no permission keys, no place in

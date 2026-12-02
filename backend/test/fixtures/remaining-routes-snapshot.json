@@ -125,6 +125,15 @@
   },
   "error": "Authentication required."
  },
+ "anonymous GET /api/lists/hidden": {
+  "status": 401,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Authentication required."
+ },
  "anonymous GET /api/payroll/components": {
   "status": 401,
   "type": "application/json",
@@ -640,6 +649,15 @@
   },
   "error": "Authentication required."
  },
+ "anonymous POST /api/lists/hidden": {
+  "status": 401,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Authentication required."
+ },
  "anonymous POST /api/order-po-documents/:id/read-url": {
   "status": 401,
   "type": "application/json",
@@ -839,6 +857,15 @@
   "error": "Authentication required."
  },
  "anonymous DELETE /api/favorites/:itemId/:variationLeafNodeId": {
+  "status": 401,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Authentication required."
+ },
+ "anonymous DELETE /api/lists/hidden": {
   "status": 401,
   "type": "application/json",
   "shape": {
@@ -1062,6 +1089,15 @@
   "type": "application/json",
   "shape": {
    "favorites": [],
+   "success": "boolean"
+  }
+ },
+ "owner GET /api/lists/hidden": {
+  "status": 200,
+  "type": "application/json",
+  "shape": {
+   "error": "null",
+   "hidden": {},
    "success": "boolean"
   }
  },
@@ -1702,6 +1738,15 @@
   },
   "error": "itemId is required"
  },
+ "owner POST /api/lists/hidden": {
+  "status": 400,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Say which list and which value."
+ },
  "owner POST /api/order-po-documents/:id/read-url": {
   "status": 404,
   "type": "application/json",
@@ -1916,6 +1961,15 @@
   "shape": {
    "success": "boolean"
   }
+ },
+ "owner DELETE /api/lists/hidden": {
+  "status": 400,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Say which list and which value."
  },
  "owner DELETE /api/permission-templates/:id": {
   "status": 404,

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
 
+import 'package:core_erp/core/services/dropdown_hidden_values.dart';
 import 'package:core_erp/core/theme/soft_erp_theme.dart';
 import 'package:core_erp/core/network/authenticated_http_client.dart';
 import 'package:core_erp/features/auth/presentation/providers/auth_provider.dart';
@@ -950,6 +951,13 @@ class _AuthGateState extends State<_AuthGate> {
       _outboxChanges ??= OutboxSession.instance.changes.listen((_) {
         if (mounted) context.read<DeliveryChallanProvider>().refresh();
       });
+    }
+    // Wrong entries taken out of dropdown lists (×), as on the desktop.
+    if (!widget.demoMode) {
+      DropdownHiddenValues.instance.attach(
+        client: AuthenticatedHttpClient(tokenResolver: () => auth.token),
+        baseUrl: widget.apiUrl,
+      );
     }
     final replica = widget.demoMode
         ? Future<void>.value()

@@ -1239,6 +1239,13 @@ app.get('/health', (_req, res) => {
   });
 });
 
+// Saves in progress finish before a restart; new ones are turned away with a
+// 503 the app resends (kernel/graceful-stop.js).
+const gracefulStop = require('./kernel/graceful-stop').createGracefulStop({
+  waitMs: Number(process.env.PAPER_SHUTDOWN_WAIT_MS || 10000),
+});
+app.use(gracefulStop.middleware);
+
 app.use((req, res, next) => {
   if (req.path === '/health') {
     next();
@@ -1253,6 +1260,8 @@ app.use((req, res, next) => {
     return;
   }
   if (!dbReady) {
+    // Retry-After: the app resends a write that met a starting server.
+    res.set('Retry-After', '2');
     res.status(503).json({
       success: false,
       message: 'Backend is still starting. Please retry in a moment.',
@@ -11711,6 +11720,14 @@ function startServer() {
       resolve(server);
     });
     server.on('error', reject);
+    // pm2 restart / stop: let what is running finish first.
+    for (const signal of ['SIGINT', 'SIGTERM']) {
+      process.once(signal, () => {
+        gracefulStop.stop(server, {
+          closeDb: () => new Promise((done) => db.close(() => done())),
+        });
+      });
+    }
   });
 }
 
@@ -12058,6 +12075,7 @@ app.use((error, req, res, _next) => {
 });
 
 module.exports = {
+  gracefulStop,
   serverBackups,
   serverTelemetry,
   startServerTelemetry,

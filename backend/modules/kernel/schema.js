@@ -214,6 +214,22 @@ async function createSchema({ run, all, get }) {
     )
   `);
 
+  // Values hidden from a dropdown's list (owner, 2026-12-02: "give a delete ×
+  // in dropdown so that wrong entries can be deleted"). Most lists are the
+  // values records already carry, so a wrong one cannot be deleted without
+  // changing the records: it is hidden from the list instead, for everyone.
+  // list_key names the field; value_key is the value lower-cased.
+  await run(`
+    CREATE TABLE IF NOT EXISTS dropdown_hidden_values (
+      list_key TEXT NOT NULL,
+      value_key TEXT NOT NULL,
+      value TEXT NOT NULL,
+      hidden_by INTEGER,
+      hidden_at TEXT NOT NULL,
+      PRIMARY KEY (list_key, value_key)
+    )
+  `);
+
   await run(`
     CREATE TABLE IF NOT EXISTS search_history (
       id INTEGER PRIMARY KEY AUTOINCREMENT,

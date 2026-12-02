@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
+import 'package:core_erp/core/services/dropdown_hidden_values.dart';
 import 'package:core_erp/core/services/config_service.dart';
 import 'package:core_erp/core/services/quit_guard.dart';
 import 'package:provider/provider.dart';
@@ -1310,6 +1311,13 @@ class _AuthGateState extends State<_AuthGate> {
             ),
             namespace: namespace,
           );
+    // Wrong entries taken out of dropdown lists (×), for every computer.
+    if (!widget.isDemoMode) {
+      DropdownHiddenValues.instance.attach(
+        client: AuthenticatedHttpClient(tokenResolver: () => auth.token),
+        baseUrl: _apiBaseUrl,
+      );
+    }
     // The update feed is behind the login, so it is asked now (Windows only).
     unawaited(AutoUpdaterService.instance.checkWithServer(
       _apiBaseUrl,

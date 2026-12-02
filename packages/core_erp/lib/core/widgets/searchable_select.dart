@@ -215,6 +215,8 @@ class SearchableSelectField<T> extends FormField<T> {
     this.secondaryCreateOptionLabelBuilder,
     this.inlinePanelBuilder,
     this.keyboardType,
+    this.onDeleteOption,
+    this.deleteBlockedReason,
     super.validator,
   }) : super(
          initialValue: value,
@@ -350,6 +352,13 @@ class SearchableSelectField<T> extends FormField<T> {
   final SearchableSelectInlinePanelBuilder<T>? inlinePanelBuilder;
   final TextInputType? keyboardType;
 
+  /// A × on each row that takes it out of the list (true when gone). Null:
+  /// no ×.
+  final SearchableSelectDeleteOption<T>? onDeleteOption;
+
+  /// Why a row's × cannot be used now, drawn disabled with the reason.
+  final SearchableSelectDeleteBlocked<T>? deleteBlockedReason;
+
   @override
   FormFieldState<T> createState() => _SearchableSelectFieldState<T>();
 }
@@ -393,6 +402,8 @@ class _SearchableSelectFieldState<T> extends FormFieldState<T> {
           widget.secondaryCreateOptionLabelBuilder,
       inlinePanelBuilder: widget.inlinePanelBuilder,
       keyboardType: widget.keyboardType,
+      onDeleteOption: widget.onDeleteOption,
+      deleteBlockedReason: widget.deleteBlockedReason,
       onTabOut: (back) => tabbedBack = back,
     );
     // Back on the field, picked or not, so Tab goes on from here. A click
@@ -1178,10 +1189,11 @@ class _SearchableSelectOptionTileState<T>
                     ),
                     tooltip:
                         widget.deleteBlockedReason ??
-                        'Delete “${widget.option.label}”',
+                        'Remove “${widget.option.label}” from the list',
                     visualDensity: VisualDensity.compact,
                     color: const Color(0xFFB91C1C),
-                    icon: const Icon(Icons.delete_outline_rounded, size: 20),
+                    // An ×: "take this out of the list" (owner, 2026-12-02).
+                    icon: const Icon(Icons.close_rounded, size: 20),
                     onPressed: widget.deleteBlockedReason != null
                         ? null
                         : widget.onDelete,

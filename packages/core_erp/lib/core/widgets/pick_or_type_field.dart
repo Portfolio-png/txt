@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../services/dropdown_hidden_values.dart';
+import 'app_toast.dart';
+import 'confirm_dialog.dart';
 import 'searchable_select.dart';
 
 /// A searchable dropdown over the values already used, that also takes a new
@@ -22,6 +25,7 @@ class PickOrTypeField extends StatelessWidget {
     this.searchKeyboardType,
     this.decoration,
     this.floatLabel = true,
+    this.listKey,
   });
 
   /// On the field itself, for finding it in a test.
@@ -44,16 +48,66 @@ class PickOrTypeField extends StatelessWidget {
   /// the search dialog.
   final bool floatLabel;
 
+  /// Which list this is, for hiding a wrong entry from it (× on a row). The
+  /// field's own key by default ("machine-make-field"), else its label — so a
+  /// machine's Name and a contact's Name are different lists.
+  final String? listKey;
+
+  String get _list {
+    if (listKey != null) return listKey!;
+    final key = fieldKey;
+    if (key is ValueKey<String>) return key.value;
+    return label.trim().toLowerCase();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final hidden = DropdownHiddenValues.instance;
+    return ListenableBuilder(
+      listenable: hidden,
+      builder: (context, _) => _build(context, hidden),
+    );
+  }
+
+  /// × on a row: hides it from this list for everyone, after asking. The
+  /// records that carry it keep it (owner, 2026-12-02: "give a delete × in
+  /// dropdown so that wrong entries can be deleted from the dropdown").
+  Future<bool> _hide(
+    BuildContext context,
+    DropdownHiddenValues hidden,
+    SearchableSelectOption<String> option,
+  ) async {
+    final ok = await showConfirmDialog(
+      context,
+      title: 'Remove “${option.label}” from this list?',
+      message:
+          'It stops being offered here, on every computer. Records that '
+          'already have it keep it.',
+      confirmLabel: 'Remove',
+    );
+    if (!ok || !context.mounted) return false;
+    final problem = await hidden.hide(_list, option.value);
+    if (problem != null) {
+      if (context.mounted) {
+        showAppToast(context, problem, kind: AppToastKind.error);
+      }
+      return false;
+    }
+    return true;
+  }
+
+  Widget _build(BuildContext context, DropdownHiddenValues hidden) {
     final current = controller.text.trim();
+    final list = _list;
     // The value on the form is always one of the choices, typed or not, so
     // the field shows it and the list marks it.
     final values = <String>[
       if (current.isNotEmpty) current,
       for (final option in options)
         if (option.trim().isNotEmpty &&
-            option.trim().toLowerCase() != current.toLowerCase())
+            option.trim().toLowerCase() != current.toLowerCase() &&
+            // Taken out of the list (×), unless it is this record's own.
+            !hidden.isHidden(list, option))
           option.trim(),
     ];
     bool known(String query) =>
@@ -67,6 +121,14 @@ class PickOrTypeField extends StatelessWidget {
       searchHintText: 'Search or type a new $label',
       keyboardType: searchKeyboardType,
       emptyText: 'Nothing used yet — type one',
+      // × on each row takes a wrong entry out of the list.
+      onDeleteOption: !enabled || !hidden.attached
+          ? null
+          : (option) => _hide(context, hidden, option),
+      deleteBlockedReason: (option) =>
+          option.value.toLowerCase() == current.toLowerCase()
+          ? 'This record has it — change it first'
+          : null,
       options: [
         for (final value in values)
           SearchableSelectOption<String>(value: value, label: value),
