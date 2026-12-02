@@ -144,11 +144,9 @@ class _MachineEditorSheetState extends State<MachineEditorSheet> {
 
   // Weight and motor (owner, 2026-11-30), kept as typed.
   late final TextEditingController _weightController;
-  late final TextEditingController _contactController;
-  late final TextEditingController _contactPhoneController;
-  late final TextEditingController _contactEmailController;
+  /// The contact: its name and every number, email and address.
+  final ContactDraft _contact = ContactDraft();
   /// The contact's address in its parts (owner, 2026-12-01: across the app).
-  final AddressPartsControllers _contactAddress = AddressPartsControllers();
   late final TextEditingController _machineRpmController;
   late final TextEditingController _motorHpController;
   late final TextEditingController _motorMakeController;
@@ -315,17 +313,7 @@ class _MachineEditorSheetState extends State<MachineEditorSheet> {
     );
     final m = widget.machine;
     _weightController = TextEditingController(text: m?.machineWeight ?? '');
-    _contactController = TextEditingController(text: m?.machineContact ?? '');
-    _contactPhoneController = TextEditingController(
-      text: m?.machineContactPhone ?? '',
-    );
-    _contactEmailController = TextEditingController(
-      text: m?.machineContactEmail ?? '',
-    );
-    _contactAddress.load(
-      m?.machineContactAddressParts ?? AddressParts.empty,
-      legacy: m?.machineContactAddress ?? '',
-    );
+    _contact.load(m);
     _machineRpmController = TextEditingController(text: m?.machineRpm ?? '');
     _motorHpController = TextEditingController(text: m?.motorHp ?? '');
     _motorMakeController = TextEditingController(text: m?.motorMake ?? '');
@@ -436,10 +424,7 @@ class _MachineEditorSheetState extends State<MachineEditorSheet> {
     _capacityController.dispose();
     _dieFeedTypeController.dispose();
     _weightController.dispose();
-    _contactController.dispose();
-    _contactPhoneController.dispose();
-    _contactEmailController.dispose();
-    _contactAddress.dispose();
+    _contact.dispose();
     _machineRpmController.dispose();
     _motorHpController.dispose();
     _motorMakeController.dispose();
@@ -534,9 +519,9 @@ class _MachineEditorSheetState extends State<MachineEditorSheet> {
             seen.add(m.machineContact.trim().toLowerCase()))
           MachineContact(
             name: m.machineContact.trim(),
-            phone: m.machineContactPhone.trim(),
-            email: m.machineContactEmail.trim(),
-            address: m.machineContactAddressParts,
+            phones: m.contactPhones,
+            emails: m.contactEmails,
+            addresses: m.contactAddresses,
             addressLine: m.machineContactAddress,
           ),
     ];
@@ -702,10 +687,7 @@ class _MachineEditorSheetState extends State<MachineEditorSheet> {
             label: 'Machine Contact',
             child: _ContactButton(
               fieldKey: const ValueKey<String>('machine-contact-field'),
-              name: _contactController,
-              phone: _contactPhoneController,
-              email: _contactEmailController,
-              address: _contactAddress,
+              draft: _contact,
               contacts: _knownContacts(),
               onChanged: () => setState(() {}),
             ),
@@ -1197,11 +1179,18 @@ class _MachineEditorSheetState extends State<MachineEditorSheet> {
       dieFeedType: _dieFeedTypeController.text.trim(),
       manufacturedOn: _builtOn,
       machineWeight: _weightController.text.trim(),
-      machineContact: _contactController.text.trim(),
-      machineContactPhone: _contactPhoneController.text.trim(),
-      machineContactEmail: _contactEmailController.text.trim(),
-      machineContactAddress: _contactAddress.value.oneLine,
-      machineContactAddressParts: _contactAddress.value,
+      machineContact: _contact.name.text.trim(),
+      // The first of each is the single field everything older reads; the
+      // lists carry them all (2026-12-02).
+      machineContactPhone: _contact.phoneValues.firstOrNull ?? '',
+      machineContactEmail: _contact.emailValues.firstOrNull ?? '',
+      machineContactAddress:
+          _contact.addressValues.firstOrNull?.oneLine ?? '',
+      machineContactAddressParts:
+          _contact.addressValues.firstOrNull ?? AddressParts.empty,
+      machineContactPhones: _contact.phoneValues,
+      machineContactEmails: _contact.emailValues,
+      machineContactAddresses: _contact.addressValues,
       machineRpm: _machineRpmController.text.trim(),
       motorHp: _motorHpController.text.trim(),
       motorMake: _motorMakeController.text.trim(),
@@ -1381,26 +1370,21 @@ class _DateFieldState extends State<_DateField> {
 
 /// Machine Contact as a button (owner, 2026-12-01: "when clicked it will drop
 /// down with fields to fill — address, email, number"). The button shows who
-/// it is; the drop-down under it holds the name, number, email and address.
-/// Enter opens it (as a date field's calendar), Enter goes down its fields,
-/// and Enter on the last closes it and moves on; Escape or a click outside
-/// closes it, keeping what was typed.
+/// it is; the drop-down under it holds the name and every number, email and
+/// address the contact has (2026-12-02: "there can be multiple").
+/// Enter opens it, Enter goes down its fields, and Enter on the last closes
+/// it and moves on; Escape or a click outside closes it, keeping what was
+/// typed.
 class _ContactButton extends StatefulWidget {
   const _ContactButton({
     required this.fieldKey,
-    required this.name,
-    required this.phone,
-    required this.email,
-    required this.address,
+    required this.draft,
     required this.onChanged,
     this.contacts = const <MachineContact>[],
   });
 
   final Key fieldKey;
-  final TextEditingController name;
-  final TextEditingController phone;
-  final TextEditingController email;
-  final AddressPartsControllers address;
+  final ContactDraft draft;
   final VoidCallback onChanged;
 
   /// Contacts other machines already have, for the Name list.
@@ -1414,19 +1398,166 @@ class _ContactButton extends StatefulWidget {
 class MachineContact {
   const MachineContact({
     required this.name,
-    this.phone = '',
-    this.email = '',
-    this.address = AddressParts.empty,
+    this.phones = const <String>[],
+    this.emails = const <String>[],
+    this.addresses = const <AddressParts>[],
     this.addressLine = '',
   });
 
   final String name;
-  final String phone;
-  final String email;
-  final AddressParts address;
+  final List<String> phones;
+  final List<String> emails;
+  final List<AddressParts> addresses;
 
   /// The one-line address a machine saved before there were parts.
   final String addressLine;
+}
+
+/// The contact being edited: a name, and one box or more for each of its
+/// numbers, emails and addresses. Owned by the dialog, edited in the
+/// drop-down; there is always at least one box of each, so the first keeps
+/// the keys it always had.
+class ContactDraft extends ChangeNotifier {
+  ContactDraft();
+
+  final TextEditingController name = TextEditingController();
+  final List<TextEditingController> phones = [TextEditingController()];
+  final List<TextEditingController> emails = [TextEditingController()];
+  final List<AddressPartsControllers> addresses = [AddressPartsControllers()];
+
+  void load(Machine? m) {
+    name.text = m?.machineContact ?? '';
+    _fill(
+      phones: m?.contactPhones ?? const [],
+      emails: m?.contactEmails ?? const [],
+      addresses: m?.contactAddresses ?? const [],
+      legacyAddress: m?.machineContactAddress ?? '',
+    );
+  }
+
+  /// A known contact picked by name: its numbers, emails and addresses.
+  void fillFrom(MachineContact c) => _fill(
+    phones: c.phones,
+    emails: c.emails,
+    addresses: c.addresses,
+    legacyAddress: c.addressLine,
+  );
+
+  void _fill({
+    required List<String> phones,
+    required List<String> emails,
+    required List<AddressParts> addresses,
+    required String legacyAddress,
+  }) {
+    _resize(this.phones, phones.isEmpty ? 1 : phones.length, TextEditingController.new);
+    _resize(this.emails, emails.isEmpty ? 1 : emails.length, TextEditingController.new);
+    _resizeAddresses(addresses.isEmpty ? 1 : addresses.length);
+    for (var i = 0; i < this.phones.length; i += 1) {
+      this.phones[i].text = i < phones.length ? phones[i] : '';
+    }
+    for (var i = 0; i < this.emails.length; i += 1) {
+      this.emails[i].text = i < emails.length ? emails[i] : '';
+    }
+    for (var i = 0; i < this.addresses.length; i += 1) {
+      this.addresses[i].load(
+        i < addresses.length ? addresses[i] : AddressParts.empty,
+        // A one-line address from before the parts opens in the first box.
+        legacy: i == 0 && addresses.isEmpty ? legacyAddress : '',
+      );
+    }
+    notifyListeners();
+  }
+
+  static void _resize(
+    List<TextEditingController> list,
+    int length,
+    TextEditingController Function() make,
+  ) {
+    while (list.length > length) {
+      list.removeLast().dispose();
+    }
+    while (list.length < length) {
+      list.add(make());
+    }
+  }
+
+  void _resizeAddresses(int length) {
+    while (addresses.length > length) {
+      addresses.removeLast().dispose();
+    }
+    while (addresses.length < length) {
+      addresses.add(AddressPartsControllers());
+    }
+  }
+
+  void addPhone() {
+    phones.add(TextEditingController());
+    notifyListeners();
+  }
+
+  void addEmail() {
+    emails.add(TextEditingController());
+    notifyListeners();
+  }
+
+  void addAddress() {
+    addresses.add(AddressPartsControllers());
+    notifyListeners();
+  }
+
+  void removePhone(int i) {
+    if (phones.length > 1) phones.removeAt(i).dispose();
+    notifyListeners();
+  }
+
+  void removeEmail(int i) {
+    if (emails.length > 1) emails.removeAt(i).dispose();
+    notifyListeners();
+  }
+
+  void removeAddress(int i) {
+    if (addresses.length > 1) addresses.removeAt(i).dispose();
+    notifyListeners();
+  }
+
+  List<String> get phoneValues => [
+    for (final c in phones)
+      if (c.text.trim().isNotEmpty) c.text.trim(),
+  ];
+
+  List<String> get emailValues => [
+    for (final c in emails)
+      if (c.text.trim().isNotEmpty) c.text.trim(),
+  ];
+
+  List<AddressParts> get addressValues => [
+    for (final a in addresses)
+      if (!a.value.isEmpty) a.value,
+  ];
+
+  bool get hasBadEmail =>
+      emailValues.any((e) => !_emailShape.hasMatch(e));
+
+  /// The keys of a phone, email or address box: the first keeps the one it
+  /// always had.
+  static String phoneKey(int i) =>
+      i == 0 ? 'machine-contact-phone' : 'machine-contact-phone-$i';
+  static String emailKey(int i) =>
+      i == 0 ? 'machine-contact-email' : 'machine-contact-email-$i';
+  static String addressPrefix(int i) =>
+      i == 0 ? 'machine-contact' : 'machine-contact-$i';
+
+  @override
+  void dispose() {
+    name.dispose();
+    for (final c in [...phones, ...emails]) {
+      c.dispose();
+    }
+    for (final a in addresses) {
+      a.dispose();
+    }
+    super.dispose();
+  }
 }
 
 /// An email's shape, as the server checks it.
@@ -1455,10 +1586,7 @@ class _ContactButtonState extends State<_ContactButton> {
       transitionDuration: const Duration(milliseconds: 180),
       pageBuilder: (context, _, _) => _ContactDropDown(
         anchor: at,
-        name: widget.name,
-        phone: widget.phone,
-        email: widget.email,
-        address: widget.address,
+        draft: widget.draft,
         contacts: widget.contacts,
       ),
       transitionBuilder: (context, animation, _, child) {
@@ -1486,17 +1614,19 @@ class _ContactButtonState extends State<_ContactButton> {
   }
 
   String get _shown {
-    final name = widget.name.text.trim();
-    final phone = widget.phone.text.trim();
-    return [name, phone].where((p) => p.isNotEmpty).join(' · ');
+    final name = widget.draft.name.text.trim();
+    final phones = widget.draft.phoneValues;
+    return [
+      name,
+      if (phones.isNotEmpty) phones.first,
+      if (phones.length > 1) '+${phones.length - 1}',
+    ].where((p) => p.isNotEmpty).join(' · ');
   }
 
   @override
   Widget build(BuildContext context) {
     final shown = _shown;
-    final badEmail =
-        widget.email.text.trim().isNotEmpty &&
-        !_emailShape.hasMatch(widget.email.text.trim());
+    final badEmail = widget.draft.hasBadEmail;
     return Focus(
       key: widget.fieldKey,
       focusNode: _focus,
@@ -1548,23 +1678,18 @@ class _ContactButtonState extends State<_ContactButton> {
   }
 }
 
-/// The drop-down under Machine Contact: four boxes and Done. Pops true when
-/// Enter left the last box (the Enter route goes on), else null.
+/// The drop-down under Machine Contact: the name, then every number, email
+/// and address with "+ Add", and Done. Pops true when Enter left the last box
+/// (the Enter route goes on), else null.
 class _ContactDropDown extends StatefulWidget {
   const _ContactDropDown({
     required this.anchor,
-    required this.name,
-    required this.phone,
-    required this.email,
-    required this.address,
+    required this.draft,
     this.contacts = const <MachineContact>[],
   });
 
   final Rect anchor;
-  final TextEditingController name;
-  final TextEditingController phone;
-  final TextEditingController email;
-  final AddressPartsControllers address;
+  final ContactDraft draft;
   final List<MachineContact> contacts;
 
   @override
@@ -1573,178 +1698,299 @@ class _ContactDropDown extends StatefulWidget {
 
 class _ContactDropDownState extends State<_ContactDropDown> {
   /// Enter through the boxes as everywhere else (Enter keeps, Enter again
-  /// goes on); past the PIN code the drop-down closes and the dialog's own
-  /// Enter route goes on.
+  /// goes on); past the last PIN code the drop-down closes and the dialog's
+  /// own Enter route goes on.
   final GlobalKey<EnterChainScopeState> _chain = GlobalKey();
 
-  static final List<String> _keys = [
+  ContactDraft get _draft => widget.draft;
+
+  List<String> _keys() => [
     'machine-contact-name',
-    'machine-contact-phone',
-    'machine-contact-email',
-    ...AddressPartsControllers.chainKeys('machine-contact'),
+    for (var i = 0; i < _draft.phones.length; i += 1) ContactDraft.phoneKey(i),
+    for (var i = 0; i < _draft.emails.length; i += 1) ContactDraft.emailKey(i),
+    for (var i = 0; i < _draft.addresses.length; i += 1)
+      ...AddressPartsControllers.chainKeys(ContactDraft.addressPrefix(i)),
   ];
 
   @override
   void initState() {
     super.initState();
-    // The cursor in Name as the drop-down opens — a list now, so it is put
-    // there rather than autofocused.
+    _draft.addListener(_redraw);
+    // The cursor in Name as the drop-down opens — a list, so it is put there
+    // rather than autofocused.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _chain.currentState?.focusFirst();
     });
   }
 
+  @override
+  void dispose() {
+    _draft.removeListener(_redraw);
+    super.dispose();
+  }
+
+  void _redraw() {
+    if (mounted) setState(() {});
+  }
+
   /// Name picked or typed: a contact another machine has fills in the rest —
-  /// the same person, the same number, email and address.
+  /// the same person, the same numbers, emails and addresses.
   void _named() {
-    final typed = widget.name.text.trim().toLowerCase();
+    final typed = _draft.name.text.trim().toLowerCase();
     final known = widget.contacts
         .where((c) => c.name.toLowerCase() == typed)
         .firstOrNull;
-    setState(() {
-      if (known == null) return;
-      widget.phone.text = known.phone;
-      widget.email.text = known.email;
-      widget.address.load(known.address, legacy: known.addressLine);
+    if (known != null) _draft.fillFrom(known);
+    setState(() {});
+  }
+
+  /// A new box, with the cursor in it.
+  void _added(String key) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final field = find(key);
+      field?.requestFocus();
     });
   }
 
+  /// The text box under [key], if drawn.
+  FocusNode? find(String key) {
+    FocusNode? node;
+    void walk(Element e) {
+      if (node != null) return;
+      final w = e.widget;
+      if (w.key == ValueKey<String>(key)) {
+        void inner(Element x) {
+          if (node != null) return;
+          if (x.widget is EditableText) {
+            node = (x.widget as EditableText).focusNode;
+            return;
+          }
+          x.visitChildren(inner);
+        }
+
+        inner(e);
+        return;
+      }
+      e.visitChildren(walk);
+    }
+
+    (context as Element).visitChildren(walk);
+    return node;
+  }
+
   Widget _box(
-    String id,
+    String key,
     String label,
     IconData icon,
     TextEditingController controller, {
     TextInputType? keyboard,
     String? error,
+    VoidCallback? onRemove,
   }) {
-    return TextField(
-      key: ValueKey<String>('machine-contact-$id'),
-      controller: controller,
-      keyboardType: keyboard,
-      onChanged: (_) => setState(() {}),
-      style: const TextStyle(fontSize: 15),
-      decoration: InputDecoration(
-        labelText: label,
-        isDense: true,
-        errorText: error,
-        prefixIcon: Icon(icon, size: 20),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: TextField(
+              key: ValueKey<String>(key),
+              controller: controller,
+              keyboardType: keyboard,
+              onChanged: (_) => setState(() {}),
+              style: const TextStyle(fontSize: 15),
+              decoration: InputDecoration(
+                labelText: label,
+                isDense: true,
+                errorText: error,
+                prefixIcon: Icon(icon, size: 20),
+              ),
+            ),
+          ),
+          if (onRemove != null)
+            // A click's, not a stop on the Enter route.
+            ExcludeFocus(
+              child: IconButton(
+                key: ValueKey<String>('$key-remove'),
+                tooltip: 'Remove',
+                icon: const Icon(Icons.close_rounded, size: 18),
+                onPressed: onRemove,
+              ),
+            ),
+        ],
       ),
     );
   }
+
+  Widget _add(String key, String label, VoidCallback onPressed) {
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: ExcludeFocus(
+        child: TextButton.icon(
+          key: ValueKey<String>(key),
+          onPressed: onPressed,
+          icon: const Icon(Icons.add_rounded, size: 18),
+          label: Text(label, style: const TextStyle(fontSize: 14)),
+        ),
+      ),
+    );
+  }
+
+  static const TextStyle _heading = TextStyle(
+    fontSize: 14,
+    fontWeight: FontWeight.w600,
+    color: _quiet,
+  );
 
   @override
   Widget build(BuildContext context) {
     final screen = MediaQuery.sizeOf(context);
     final width = math.min(
       screen.width - 24,
-      math.max(widget.anchor.width, 480.0),
+      math.max(widget.anchor.width, 520.0),
     );
     final left = math.min(widget.anchor.left, screen.width - width - 12);
-    const height = 470.0;
-    // Below the button when it fits; above it when it does not.
-    final below = widget.anchor.bottom + 6 + height <= screen.height;
-    final top = below
-        ? widget.anchor.bottom + 6
-        : math.max(12.0, widget.anchor.top - 6 - height);
-    final email = widget.email.text.trim();
+    // Below the button when there is room; above it when there is more.
+    final roomBelow = screen.height - widget.anchor.bottom - 18;
+    final roomAbove = widget.anchor.top - 18;
+    final below = roomBelow >= 420 || roomBelow >= roomAbove;
+    final maxHeight = math.max(240.0, below ? roomBelow : roomAbove);
+    final draft = _draft;
+    final card = Material(
+      key: const ValueKey<String>('machine-contact-dropdown'),
+      color: Colors.white,
+      elevation: 10,
+      shadowColor: const Color(0x33000000),
+      borderRadius: BorderRadius.circular(16),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: maxHeight),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+          child: EnterChainScope(
+            key: _chain,
+            fieldKeys: _keys,
+            onEnd: () => Navigator.of(context).pop(true),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // A list of the contacts other machines have; a new name is
+                // typed.
+                PickOrTypeField(
+                  fieldKey: const ValueKey<String>('machine-contact-name'),
+                  controller: draft.name,
+                  label: 'Name',
+                  options: [for (final c in widget.contacts) c.name],
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    prefixIcon: Icon(Icons.person_outline_rounded, size: 20),
+                  ),
+                  onChanged: _named,
+                ),
+                const SizedBox(height: 12),
+                const Text('Numbers', style: _heading),
+                const SizedBox(height: 6),
+                for (var i = 0; i < draft.phones.length; i += 1)
+                  _box(
+                    ContactDraft.phoneKey(i),
+                    i == 0 ? 'Number' : 'Number ${i + 1}',
+                    Icons.call_outlined,
+                    draft.phones[i],
+                    keyboard: TextInputType.phone,
+                    onRemove: draft.phones.length > 1
+                        ? () => draft.removePhone(i)
+                        : null,
+                  ),
+                _add('machine-contact-add-phone', 'Add number', () {
+                  draft.addPhone();
+                  _added(ContactDraft.phoneKey(draft.phones.length - 1));
+                }),
+                const SizedBox(height: 4),
+                const Text('Emails', style: _heading),
+                const SizedBox(height: 6),
+                for (var i = 0; i < draft.emails.length; i += 1)
+                  _box(
+                    ContactDraft.emailKey(i),
+                    i == 0 ? 'Email' : 'Email ${i + 1}',
+                    Icons.mail_outline_rounded,
+                    draft.emails[i],
+                    keyboard: TextInputType.emailAddress,
+                    error: draft.emails[i].text.trim().isNotEmpty &&
+                            !_emailShape.hasMatch(draft.emails[i].text.trim())
+                        ? 'Not an email address'
+                        : null,
+                    onRemove: draft.emails.length > 1
+                        ? () => draft.removeEmail(i)
+                        : null,
+                  ),
+                _add('machine-contact-add-email', 'Add email', () {
+                  draft.addEmail();
+                  _added(ContactDraft.emailKey(draft.emails.length - 1));
+                }),
+                for (var i = 0; i < draft.addresses.length; i += 1) ...[
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          draft.addresses.length == 1
+                              ? 'Address'
+                              : 'Address ${i + 1}',
+                          style: _heading,
+                        ),
+                      ),
+                      if (draft.addresses.length > 1)
+                        ExcludeFocus(
+                          child: TextButton(
+                            key: ValueKey<String>(
+                              '${ContactDraft.addressPrefix(i)}-address-remove',
+                            ),
+                            onPressed: () => draft.removeAddress(i),
+                            child: const Text('Remove'),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  // As forms ask for it (owner, 2026-12-01).
+                  AddressPartsFields(
+                    key: ObjectKey(draft.addresses[i]),
+                    controllers: draft.addresses[i],
+                    keyPrefix: ContactDraft.addressPrefix(i),
+                    perRow: 2,
+                  ),
+                ],
+                _add('machine-contact-add-address', 'Add address', () {
+                  draft.addAddress();
+                  _added(
+                    '${ContactDraft.addressPrefix(draft.addresses.length - 1)}'
+                    '-address-line1',
+                  );
+                }),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: AppButton(
+                    key: const ValueKey<String>('machine-contact-done'),
+                    label: 'Done',
+                    dense: true,
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
     return Stack(
       children: [
         Positioned(
           left: math.max(12.0, left),
-          top: top,
+          top: below ? widget.anchor.bottom + 6 : null,
+          bottom: below ? null : screen.height - widget.anchor.top + 6,
           width: width,
-          child: Material(
-            key: const ValueKey<String>('machine-contact-dropdown'),
-            color: Colors.white,
-            elevation: 10,
-            shadowColor: const Color(0x33000000),
-            borderRadius: BorderRadius.circular(16),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
-              child: EnterChainScope(
-                key: _chain,
-                fieldKeys: () => _keys,
-                onEnd: () => Navigator.of(context).pop(true),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // A list of the contacts other machines have; a new name
-                    // is typed.
-                    PickOrTypeField(
-                      fieldKey: const ValueKey<String>('machine-contact-name'),
-                      controller: widget.name,
-                      label: 'Name',
-                      options: [for (final c in widget.contacts) c.name],
-                      decoration: const InputDecoration(
-                        isDense: true,
-                        prefixIcon: Icon(
-                          Icons.person_outline_rounded,
-                          size: 20,
-                        ),
-                      ),
-                      onChanged: _named,
-                    ),
-                    const SizedBox(height: 10),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: _box(
-                            'phone',
-                            'Number',
-                            Icons.call_outlined,
-                            widget.phone,
-                            keyboard: TextInputType.phone,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: _box(
-                            'email',
-                            'Email',
-                            Icons.mail_outline_rounded,
-                            widget.email,
-                            keyboard: TextInputType.emailAddress,
-                            error:
-                                email.isNotEmpty && !_emailShape.hasMatch(email)
-                                ? 'Not an email address'
-                                : null,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    const Text(
-                      'Address',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: _quiet,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    // As forms ask for it (owner, 2026-12-01).
-                    AddressPartsFields(
-                      controllers: widget.address,
-                      keyPrefix: 'machine-contact',
-                      perRow: 2,
-                    ),
-                    const SizedBox(height: 10),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: AppButton(
-                        key: const ValueKey<String>('machine-contact-done'),
-                        label: 'Done',
-                        dense: true,
-                        onPressed: () => Navigator.of(context).pop(),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
+          child: card,
         ),
       ],
     );

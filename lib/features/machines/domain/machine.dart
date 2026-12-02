@@ -71,6 +71,9 @@ class Machine {
     this.machineContactEmail = '',
     this.machineContactAddress = '',
     this.machineContactAddressParts = AddressParts.empty,
+    this.machineContactPhones,
+    this.machineContactEmails,
+    this.machineContactAddresses,
     this.machineRpm = '',
     this.motorHp = '',
     this.motorMake = '',
@@ -153,6 +156,25 @@ class Machine {
   /// [machineContactAddress] in its parts (2026-12-01).
   final AddressParts machineContactAddressParts;
 
+  /// Every number, email and address the contact has (owner, 2026-12-02:
+  /// "there can be multiple"), the single ones above first. Null says nothing
+  /// — not sent, so a save that never showed them (the item sheet) cannot
+  /// clear them.
+  final List<String>? machineContactPhones;
+  final List<String>? machineContactEmails;
+  final List<AddressParts>? machineContactAddresses;
+
+  /// The contact's numbers, with the single one when no list was read.
+  List<String> get contactPhones =>
+      machineContactPhones ??
+      [if (machineContactPhone.trim().isNotEmpty) machineContactPhone.trim()];
+  List<String> get contactEmails =>
+      machineContactEmails ??
+      [if (machineContactEmail.trim().isNotEmpty) machineContactEmail.trim()];
+  List<AddressParts> get contactAddresses =>
+      machineContactAddresses ??
+      [if (!machineContactAddressParts.isEmpty) machineContactAddressParts];
+
   /// The machine's own revolutions per minute, as typed — not the motor's.
   final String machineRpm;
 
@@ -212,6 +234,9 @@ class Machine {
     String? machineContactEmail,
     String? machineContactAddress,
     AddressParts? machineContactAddressParts,
+    List<String>? machineContactPhones,
+    List<String>? machineContactEmails,
+    List<AddressParts>? machineContactAddresses,
     String? machineRpm,
     String? motorHp,
     String? motorMake,
@@ -274,6 +299,10 @@ class Machine {
           machineContactAddress ?? this.machineContactAddress,
       machineContactAddressParts:
           machineContactAddressParts ?? this.machineContactAddressParts,
+      machineContactPhones: machineContactPhones ?? this.machineContactPhones,
+      machineContactEmails: machineContactEmails ?? this.machineContactEmails,
+      machineContactAddresses:
+          machineContactAddresses ?? this.machineContactAddresses,
       machineRpm: machineRpm ?? this.machineRpm,
       motorHp: motorHp ?? this.motorHp,
       motorMake: motorMake ?? this.motorMake,

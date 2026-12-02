@@ -62,7 +62,19 @@ async function createSchema({ run, all, get }) {
   await require('../../kernel/address-parts').ensureAddressColumns({ run, all }, 'machines', {
     prefix: 'machine_contact_address_',
   });
+  // A contact has several numbers, emails and addresses (owner, 2026-12-02).
+  // Each a JSON array; the single columns above keep mirroring the FIRST, so
+  // everything that reads them (the card, reports, older apps) is unchanged.
+  for (const column of MACHINE_CONTACT_LIST_COLUMNS) {
+    await ensureColumnExists('machines', column, "TEXT NOT NULL DEFAULT '[]'");
+  }
 }
+
+const MACHINE_CONTACT_LIST_COLUMNS = [
+  'machine_contact_phones_json',
+  'machine_contact_emails_json',
+  'machine_contact_addresses_json',
+];
 
 /// [wire name, column, longest (60 unless said)]: the machine's free-text
 /// fields added with the dialog's cards.
@@ -85,4 +97,4 @@ const MACHINE_TEXT_FIELDS = [
   ['pulleySize', 'pulley_size'],
 ];
 
-module.exports = { createSchema, MACHINE_TEXT_FIELDS };
+module.exports = { createSchema, MACHINE_TEXT_FIELDS, MACHINE_CONTACT_LIST_COLUMNS };

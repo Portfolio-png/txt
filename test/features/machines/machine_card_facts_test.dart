@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paper/features/machines/data/machine_repository.dart';
 import 'package:paper/features/machines/domain/machine.dart';
+import 'package:paper/features/machines/domain/machine_status_view.dart';
 import 'package:paper/features/machines/presentation/providers/machine_provider.dart';
 import 'package:paper/features/machines/presentation/screens/machine_list_screen.dart';
 import 'package:provider/provider.dart';
@@ -76,11 +77,11 @@ final _press = Machine(
   updatedAt: DateTime(2026),
 );
 
-Future<void> _pump(WidgetTester tester, double scale) async {
+Future<void> _pump(WidgetTester tester, double scale, {bool grid = true}) async {
   // A fresh screen each time: it reads the card size once, as it opens.
   await tester.pumpWidget(const SizedBox());
   SharedPreferences.setMockInitialValues({
-    'machines_grid_view': true,
+    'machines_grid_view': grid,
     'machines_card_scale': scale,
   });
   tester.view.physicalSize = const Size(1600, 1200);
@@ -160,5 +161,24 @@ void main() {
       }
       expect(tester.takeException(), isNull, reason: 'at ${scale}x');
     }
+  });
+
+  testWidgets('the list shows capacity, SPM, running hrs and pulley; the '
+      'status pill is coloured and carries the total running hours', (tester) async {
+    // Owner, 2026-12-02: those columns in place of group and capabilities;
+    // total = running hours a day × days from the date made till yesterday.
+    await _pump(tester, 1.0, grid: false);
+    for (final header in ['Capacity', 'SPM', 'Running Hrs', 'Pulley Size', 'Status']) {
+      expect(find.text(header), findsOneWidget, reason: header);
+    }
+    expect(find.text('Group'), findsNothing);
+    expect(find.text('Capabilities'), findsNothing);
+    expect(find.text('35 Ton'), findsOneWidget);
+    expect(find.text('110'), findsOneWidget);
+    expect(find.text('5001 h/day'), findsOneWidget);
+    expect(find.text('12 in'), findsOneWidget);
+    final total = totalRunningHours(_press)!;
+    expect(find.text('ACTIVE · ${formatHours(total)}'), findsOneWidget);
+    expect(tester.takeException(), isNull, reason: 'nothing overflows');
   });
 }

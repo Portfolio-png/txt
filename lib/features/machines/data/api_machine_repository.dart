@@ -429,6 +429,18 @@ class ApiMachineRepository implements MachineRepository {
         key: 'machineContactAddressParts',
         prefix: 'machine_contact_address_',
       ),
+      // Lists from a server that has them (2026-12-02); null from an older
+      // one, and the single fields stand in.
+      machineContactPhones: (json['machineContactPhones'] as List?)
+          ?.map((v) => '$v')
+          .toList(),
+      machineContactEmails: (json['machineContactEmails'] as List?)
+          ?.map((v) => '$v')
+          .toList(),
+      machineContactAddresses: (json['machineContactAddresses'] as List?)
+          ?.whereType<Map>()
+          .map((v) => AddressParts.fromJsonOrEmpty(Map<String, dynamic>.from(v)))
+          .toList(),
       machineRpm: json['machineRpm'] as String? ?? '',
       motorHp: json['motorHp'] as String? ?? '',
       motorMake: json['motorMake'] as String? ?? '',
@@ -494,6 +506,16 @@ class ApiMachineRepository implements MachineRepository {
       if (!(m.machineContactAddressParts.isEmpty &&
           m.machineContactAddress.trim().isNotEmpty))
         'machineContactAddressParts': m.machineContactAddressParts.toJson(),
+      // The whole lists, only when the editor showed them (null says
+      // nothing; [] clears).
+      if (m.machineContactPhones != null)
+        'machineContactPhones': m.machineContactPhones,
+      if (m.machineContactEmails != null)
+        'machineContactEmails': m.machineContactEmails,
+      if (m.machineContactAddresses != null)
+        'machineContactAddresses': [
+          for (final a in m.machineContactAddresses!) a.toJson(),
+        ],
       'machineRpm': m.machineRpm,
       'motorHp': m.motorHp,
       'motorMake': m.motorMake,

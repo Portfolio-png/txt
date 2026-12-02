@@ -460,3 +460,64 @@ test('a machine keeps its weight and motor as typed; absent keeps, empty clears'
     await closeServer(ctx.server);
   }
 });
+
+test('a contact has several numbers, emails and addresses; the first is the single one', async () => {
+  // Owner, 2026-12-02: "there can be multiple mobile numbers, email, address
+  // for machine contact".
+  const ctx = await boot('paper-machine-contact-lists-', 'machine-contact-lists@paper.local');
+  try {
+    const made = await saveMachine(ctx, {
+      name: 'Press 7',
+      assetId: 'CONTACT-7',
+      status: 'active',
+      machineContact: 'Ramesh',
+      machineContactPhones: [' 98220 11223 ', '', '98220 11223', '020 2712 0000'],
+      machineContactEmails: ['ramesh@mayank.in', 'service@mayank.in'],
+      machineContactAddresses: [
+        { line1: 'Plot 14', line2: 'MIDC Bhosari', city: 'Pune', pincode: '411026' },
+        { line1: '', city: '' },
+        { line1: 'Shop 3', city: 'Nashik', pincode: '422007' },
+      ],
+    });
+    assert.equal(made.status, 200, JSON.stringify(made.body));
+    const m = made.body.machine;
+    assert.deepEqual(m.machineContactPhones, ['98220 11223', '020 2712 0000'], 'trimmed, blanks and repeats dropped');
+    assert.deepEqual(m.machineContactEmails, ['ramesh@mayank.in', 'service@mayank.in']);
+    assert.deepEqual(m.machineContactAddresses.map((a) => a.city), ['Pune', 'Nashik'], 'an empty address dropped');
+    // The first of each is the single field everything older reads.
+    assert.equal(m.machineContactPhone, '98220 11223');
+    assert.equal(m.machineContactEmail, 'ramesh@mayank.in');
+    assert.equal(m.machineContactAddressParts.city, 'Pune');
+    assert.equal(m.machineContactAddress, 'Plot 14, MIDC Bhosari, Pune - 411026');
+
+    // Absent keeps; a bad email or PIN is refused by name.
+    const kept = await saveMachine(ctx, { id: m.id, name: 'Press 7', assetId: 'CONTACT-7', status: 'active' });
+    assert.deepEqual(kept.body.machine.machineContactPhones, ['98220 11223', '020 2712 0000']);
+    const badEmail = await saveMachine(ctx, { id: m.id, name: 'Press 7', assetId: 'CONTACT-7', status: 'active', machineContactEmails: ['nope'] });
+    assert.equal(badEmail.status, 400);
+    assert.match(badEmail.body.error, /not an email/);
+    const badPin = await saveMachine(ctx, {
+      id: m.id, name: 'Press 7', assetId: 'CONTACT-7', status: 'active',
+      machineContactAddresses: [{ line1: 'X', pincode: '12' }],
+    });
+    assert.equal(badPin.status, 400);
+
+    // An older app writes only the single number: it leads the list.
+    const older = await saveMachine(ctx, {
+      id: m.id, name: 'Press 7', assetId: 'CONTACT-7', status: 'active', machineContactPhone: '99999 00000',
+    });
+    assert.deepEqual(older.body.machine.machineContactPhones, ['99999 00000', '98220 11223', '020 2712 0000']);
+
+    // [] clears, the single one with it.
+    const cleared = await saveMachine(ctx, {
+      id: m.id, name: 'Press 7', assetId: 'CONTACT-7', status: 'active',
+      machineContactPhones: [], machineContactAddresses: [],
+    });
+    assert.deepEqual(cleared.body.machine.machineContactPhones, []);
+    assert.equal(cleared.body.machine.machineContactPhone, '');
+    assert.deepEqual(cleared.body.machine.machineContactAddresses, []);
+    assert.equal(cleared.body.machine.machineContactAddress, '');
+  } finally {
+    await closeServer(ctx.server);
+  }
+});

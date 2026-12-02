@@ -6,6 +6,7 @@ import 'package:core_erp/core/services/entity_photos.dart';
 import 'package:core_erp/core/services/photo_requests.dart';
 import 'package:core_erp/core/theme/soft_erp_theme.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart' show ImagePicker, ImageSource;
 import 'package:provider/provider.dart';
 
 import 'capture_source.dart';
@@ -19,10 +20,15 @@ import 'zoom_preview.dart';
 /// the right thing without looking back at the desktop. A shot is checked
 /// (Retake / Use photo) before it uploads; after it, the next job opens.
 class PhotoCaptureScreen extends StatefulWidget {
-  const PhotoCaptureScreen({super.key, this.source});
+  const PhotoCaptureScreen({super.key, this.source, this.pickFromPhone});
 
   /// Where the photos come from; the phone's back camera when not given.
   final CaptureSource? source;
+
+  /// A photo already on the phone (owner, 2026-12-02: "give an option to
+  /// attach from phone as well as camera"); the phone's own photo picker when
+  /// not given. Null when nothing was picked.
+  final Future<XFile?> Function()? pickFromPhone;
 
   @override
   State<PhotoCaptureScreen> createState() => _PhotoCaptureScreenState();
@@ -76,6 +82,30 @@ class _PhotoCaptureScreenState extends State<PhotoCaptureScreen> {
       });
     } catch (error) {
       if (mounted) setState(() => _error = 'The photo was not taken: $error');
+    } finally {
+      if (mounted) setState(() => _working = false);
+    }
+  }
+
+  /// A photo from the phone's gallery instead of the camera. It is checked,
+  /// cropped and used exactly as a shot is — and it works when the camera
+  /// does not.
+  Future<void> _fromPhone(PhotoRequest request) async {
+    setState(() => _working = true);
+    try {
+      final picked = await (widget.pickFromPhone ??
+          () => ImagePicker().pickImage(source: ImageSource.gallery))();
+      if (picked == null || !mounted) return;
+      final bytes = await picked.readAsBytes();
+      if (!mounted) return;
+      setState(() {
+        _shot = picked;
+        _shotBytes = bytes;
+        _shotFor = request.id;
+        _error = null;
+      });
+    } catch (error) {
+      if (mounted) setState(() => _error = 'The photo could not be opened: $error');
     } finally {
       if (mounted) setState(() => _working = false);
     }
@@ -217,6 +247,7 @@ class _PhotoCaptureScreenState extends State<PhotoCaptureScreen> {
                                 busy: _working,
                                 canShoot: !_opening && _cameraError == null,
                                 onShoot: () => _take(request),
+                                onFromPhone: () => _fromPhone(request),
                                 onSkip: () => _skip(request),
                                 onClose: () => Navigator.of(context).maybePop(),
                               )
@@ -327,11 +358,15 @@ class _ShootBar extends StatelessWidget {
     required this.onShoot,
     required this.onSkip,
     required this.onClose,
+    required this.onFromPhone,
   });
 
   final bool busy;
   final bool canShoot;
   final VoidCallback onShoot;
+
+  /// A photo already on the phone, beside the shutter.
+  final VoidCallback onFromPhone;
   final VoidCallback onSkip;
   final VoidCallback onClose;
 
@@ -342,14 +377,50 @@ class _ShootBar extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: IconButton(
-                key: const ValueKey<String>('photo-close'),
-                tooltip: 'Close — the photos wait here',
-                onPressed: onClose,
-                icon: const Icon(Icons.close_rounded, color: Colors.white, size: 30),
-              ),
+            child: Row(
+              children: [
+                IconButton(
+                  key: const ValueKey<String>('photo-close'),
+                  tooltip: 'Close — the photos wait here',
+                  onPressed: onClose,
+                  icon: const Icon(Icons.close_rounded, color: Colors.white, size: 30),
+                ),
+                const Spacer(),
+                // From the phone's photos — the camera's other way in, where
+                // camera apps keep it: beside the shutter.
+                Semantics(
+                  button: true,
+                  label: 'Attach from phone',
+                  child: InkWell(
+                    key: const ValueKey<String>('photo-from-phone'),
+                    onTap: busy ? null : onFromPhone,
+                    borderRadius: BorderRadius.circular(12),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.photo_library_outlined,
+                            color: busy ? Colors.white38 : Colors.white,
+                            size: 28,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Phone',
+                            style: TextStyle(
+                              color: busy ? Colors.white38 : Colors.white,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+              ],
             ),
           ),
           Semantics(

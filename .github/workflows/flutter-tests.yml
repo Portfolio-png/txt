@@ -106,6 +106,7 @@ jobs:
             test/features/machines/machine_card_facts_test.dart \
             test/features/machines/feeder_suggestions_test.dart \
             test/features/machines/machine_group_order_test.dart \
+            test/features/machines/machine_status_view_test.dart \
             test/features/pm/node_configurator_screen_test.dart \
             test/features/pm/pm_group_item_cascade_section_test.dart \
             test/features/pm/pm_item_master_detail_screen_test.dart \

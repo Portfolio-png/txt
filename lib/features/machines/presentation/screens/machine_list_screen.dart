@@ -18,6 +18,9 @@ import 'package:core_erp/core/widgets/soft_primitives.dart';
 import 'package:core_erp/core/navigation/app_navigation.dart';
 import 'package:core_erp/features/groups/presentation/screens/groups_screen.dart';
 import '../../domain/machine.dart';
+import '../../domain/machine_status_view.dart';
+import 'package:core_erp/features/items/domain/item_definition.dart';
+import 'package:core_erp/features/items/presentation/providers/items_provider.dart';
 import '../providers/machine_provider.dart';
 import 'machine_form_screen.dart';
 import 'package:core_erp/features/groups/presentation/providers/groups_provider.dart';
@@ -79,6 +82,46 @@ class _MachinesScreenState extends State<MachinesScreen> {
   void initState() {
     super.initState();
     _loadSettings();
+    // The parts say which machines run something: a machine none is assigned
+    // to shows STALLED. Loaded here, as the Dies screen loads them for names.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      try {
+        context.read<ItemsProvider>().initialize();
+      } catch (_) {
+        // No parts here (a test, a host without them): nothing is stalled.
+      }
+    });
+  }
+
+  List<ItemDefinition>? _countedItems;
+  Map<String, int> _counted = const {};
+
+  /// How many parts each machine is assigned to, by machine id — null while
+  /// the parts are not loaded, so nothing is called stalled on a guess. Built
+  /// once per parts list, not once per row.
+  Map<String, int>? _partsByMachine(BuildContext context) {
+    ItemsProvider? items;
+    try {
+      items = context.watch<ItemsProvider>();
+    } catch (_) {
+      return null;
+    }
+    if (!items.isInitialized || (items.isLoading && items.items.isEmpty)) {
+      return null;
+    }
+    final list = items.items;
+    if (!identical(list, _countedItems)) {
+      final counts = <String, int>{};
+      for (final item in list) {
+        for (final link in item.machines) {
+          counts[link.id] = (counts[link.id] ?? 0) + 1;
+        }
+      }
+      _countedItems = list;
+      _counted = counts;
+    }
+    return _counted;
   }
 
   Future<void> _loadSettings() async {
@@ -120,6 +163,7 @@ class _MachinesScreenState extends State<MachinesScreen> {
           for (final g in groupsProvider.groups) g.id: g.name,
         };
         final machines = provider.filteredMachinesWithGroups(groupNames);
+        final parts = _partsByMachine(context);
 
         return SoftMasterDataPage(
           title: 'Machines',
@@ -144,8 +188,8 @@ class _MachinesScreenState extends State<MachinesScreen> {
                   icon: Icons.precision_manufacturing_outlined,
                 )
               : _isGridView
-              ? _MachinesGrid(machines: machines, scale: _cardScale)
-              : _MachinesTable(machines: machines),
+              ? _MachinesGrid(machines: machines, scale: _cardScale, parts: parts)
+              : _MachinesTable(machines: machines, parts: parts),
         );
       },
     );
@@ -255,10 +299,13 @@ class _CardScaleControl extends StatelessWidget {
 // ─── Grid ──────────────────────────────────────────────────────────────────────
 
 class _MachinesGrid extends StatelessWidget {
-  const _MachinesGrid({required this.machines, required this.scale});
+  const _MachinesGrid({required this.machines, required this.scale, this.parts});
 
   final List<Machine> machines;
   final double scale;
+
+  /// Parts per machine id; null while the parts are not loaded.
+  final Map<String, int>? parts;
 
   @override
   Widget build(BuildContext context) {
@@ -278,7 +325,11 @@ class _MachinesGrid extends StatelessWidget {
           ),
           itemCount: machines.length,
           itemBuilder: (context, index) =>
-              _MachineCard(machine: machines[index], scale: scale),
+              _MachineCard(
+                machine: machines[index],
+                scale: scale,
+                partsAssigned: parts == null ? null : (parts![machines[index].id] ?? 0),
+              ),
         );
       },
     );
@@ -286,8 +337,11 @@ class _MachinesGrid extends StatelessWidget {
 }
 
 class _MachineCard extends StatefulWidget {
-  const _MachineCard({required this.machine, this.scale = 1.0});
+  const _MachineCard({required this.machine, this.scale = 1.0, this.partsAssigned});
   final Machine machine;
+
+  /// Parts this machine is assigned to; null while the parts are not loaded.
+  final int? partsAssigned;
 
   /// The card's size on the slider (0.5–2): the bigger, the more of the
   /// machine's values it shows (owner, 2026-11-30).
@@ -320,7 +374,10 @@ class _MachineCardState extends State<_MachineCard> {
         ? (groups.findById(machine.groupId!)?.name ?? 'Unknown Group')
         : 'No Group';
 
-    final statusColor = _statusColors(machine.status);
+    final statusView = machineStatusView(
+      machine,
+      partsAssigned: widget.partsAssigned,
+    );
     // Same rule the barcode chip uses to decide whether it renders at all.
     final hasBarcodeRow =
         (machine.barcode.isNotEmpty ? machine.barcode : machine.assetId)
@@ -454,17 +511,9 @@ class _MachineCardState extends State<_MachineCard> {
                                   // Shrinks on the smallest cards rather than
                                   // spilling past the edge (it did at 0.5×).
                                   Flexible(
-                                    child: FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      alignment: Alignment.centerLeft,
-                                      child: SoftStatusPill(
-                                        label: machine.status.name
-                                            .toUpperCase(),
-                                        background: statusColor.$1,
-                                        textColor: statusColor.$2,
-                                        borderColor: statusColor.$3,
-                                      ),
-                                    ),
+                                    // The pill fits itself: the hours as a
+                                    // span of time when they do not fit.
+                                    child: MachineStatusPill(view: statusView),
                                   ),
                                   const Spacer(),
                                   _MachineQueueBattery(
@@ -538,24 +587,101 @@ class _MachineCardState extends State<_MachineCard> {
   }
 }
 
-(Color, Color, Color) _statusColors(MachineStatus status) {
+/// The status colours (owner, 2026-12-02): green ACTIVE, camel yellow
+/// STALLED, orange MAINTENANCE, red DECOMMISSIONED — background, text,
+/// border.
+(Color, Color, Color) _statusColors(ShownMachineStatus status) {
   return switch (status) {
-    MachineStatus.active => (
-      const Color(0xFFECFDF5),
-      const Color(0xFF0F766E),
-      const Color(0xFFBFEAD8),
+    ShownMachineStatus.active => (
+      const Color(0xFFE7F6EC),
+      const Color(0xFF15803D),
+      const Color(0xFFB7E2C4),
     ),
-    MachineStatus.maintenance => (
-      const Color(0xFFFFFBEB),
-      const Color(0xFFB45309),
-      const Color(0xFFFEF3C7),
+    ShownMachineStatus.stalled => (
+      const Color(0xFFF6ECDA),
+      const Color(0xFF8B6A3E),
+      const Color(0xFFE3CFA9),
     ),
-    MachineStatus.decommissioned => (
-      const Color(0xFFF3F4F6),
-      const Color(0xFF4B5563),
-      const Color(0xFFE5E7EB),
+    ShownMachineStatus.maintenance => (
+      const Color(0xFFFFEDDF),
+      const Color(0xFFC2410C),
+      const Color(0xFFFDCBA4),
+    ),
+    ShownMachineStatus.decommissioned => (
+      const Color(0xFFFDE8E8),
+      const Color(0xFFB91C1C),
+      const Color(0xFFF8C4C4),
     ),
   };
+}
+
+/// A machine's status as a coloured pill, with its total running hours when
+/// they are known ("ACTIVE · 48,200 h"); the hover says why — a stalled
+/// machine, that no part is assigned to it. Too narrow for the hours, it
+/// writes them as a span of time instead ("ACTIVE · 5Y6M3D", owner,
+/// 2026-12-02); too narrow even for that, it shrinks.
+class MachineStatusPill extends StatelessWidget {
+  const MachineStatusPill({super.key, required this.view, this.showHours = true});
+
+  final MachineStatusView view;
+  final bool showHours;
+
+  /// SoftStatusPill's own text and the room around it (padding 11 a side,
+  /// a 1-pixel border).
+  static const TextStyle _text = TextStyle(fontSize: 12, fontWeight: FontWeight.w700);
+  static const double _chrome = 11 * 2 + 2;
+
+  static double _width(BuildContext context, String label) {
+    final painter = TextPainter(
+      text: TextSpan(text: label, style: _text),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final width = painter.width + _chrome;
+    painter.dispose();
+    return width;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = _statusColors(view.status);
+    final hours = showHours ? view.totalHours : null;
+    final full = hours == null ? view.label : '${view.label} · ${formatHours(hours)}';
+    final compact = hours == null
+        ? view.label
+        : '${view.label} · ${compactRunningTime(hours)}';
+    final reason = hours == null
+        ? view.reason
+        : '${view.reason}\n${formatHours(hours)} ≈ ${compactRunningTime(hours)} '
+              '(years of 365 days, months of 30).';
+    return Tooltip(
+      message: reason,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final room = constraints.maxWidth;
+          final label = !room.isFinite || _width(context, full) <= room
+              ? full
+              : compact;
+          final pill = SoftStatusPill(
+            key: const ValueKey<String>('machine-status-pill'),
+            label: label,
+            background: colors.$1,
+            textColor: colors.$2,
+            borderColor: colors.$3,
+          );
+          // Narrower still: the short form, shrunk to fit.
+          return room.isFinite && _width(context, label) > room
+              ? FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: pill,
+                )
+              : pill;
+        },
+      ),
+    );
+  }
 }
 
 /// Three-dot more button shown on card hover.
@@ -1093,38 +1219,47 @@ class _MenuEntry extends StatelessWidget {
 // ─── Table ─────────────────────────────────────────────────────────────────────
 
 class _MachinesTable extends StatelessWidget {
-  const _MachinesTable({required this.machines});
+  const _MachinesTable({required this.machines, this.parts});
   final List<Machine> machines;
+
+  /// Parts per machine id; null while the parts are not loaded.
+  final Map<String, int>? parts;
 
   @override
   Widget build(BuildContext context) {
+    // Capacity, SPM, running hours and pulley in place of group and
+    // capabilities (owner, 2026-12-02).
     return SoftMasterTable(
       minWidth: 1200,
       columns: const [
         SoftTableColumn('Photo', flex: 1),
         SoftTableColumn('Name & Model', flex: 3),
-        SoftTableColumn('Group', flex: 2),
-        SoftTableColumn('Capabilities', flex: 2),
-        SoftTableColumn('Status', flex: 2),
+        SoftTableColumn('Capacity', flex: 2),
+        SoftTableColumn('SPM', flex: 1),
+        SoftTableColumn('Running Hrs', flex: 2),
+        SoftTableColumn('Pulley Size', flex: 2),
+        SoftTableColumn('Status', flex: 3),
         SoftTableColumn('Actions', flex: 2),
       ],
       itemCount: machines.length,
-      rowBuilder: (context, index) => _MachineRow(machine: machines[index]),
+      rowBuilder: (context, index) => _MachineRow(
+        machine: machines[index],
+        partsAssigned: parts == null ? null : (parts![machines[index].id] ?? 0),
+      ),
     );
   }
 }
 
 class _MachineRow extends StatelessWidget {
-  const _MachineRow({required this.machine});
+  const _MachineRow({required this.machine, this.partsAssigned});
   final Machine machine;
+  final int? partsAssigned;
+
+  static String _or(String text) => text.trim().isEmpty ? '—' : text.trim();
 
   @override
   Widget build(BuildContext context) {
-    final groups = context.watch<GroupsProvider>();
-    final groupName = machine.groupId != null
-        ? (groups.findById(machine.groupId!)?.name ?? 'Unknown Group')
-        : '—';
-    final statusColors = _statusColors(machine.status);
+    final perDay = machine.runningHours;
 
     return SoftMasterRow(
       children: [
@@ -1169,47 +1304,27 @@ class _MachineRow extends StatelessWidget {
             ],
           ),
         ),
-        Expanded(flex: 2, child: SoftInlineText(groupName)),
+        Expanded(flex: 2, child: SoftInlineText(_or(machineCapacityText(machine)))),
         Expanded(
-          flex: 2,
-          child: machine.capabilities.isEmpty
-              ? const SoftInlineText('—')
-              : Wrap(
-                  children: machine.capabilities
-                      .map(
-                        (c) => Container(
-                          margin: const EdgeInsets.only(bottom: 4),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF1F5F9),
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Text(
-                            '${c.processType}: ${c.inputMaterialName}→${c.outputMaterialName}',
-                            style: const TextStyle(
-                              fontSize: 11,
-                              color: Color(0xFF475569),
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      )
-                      .toList(),
-                ),
+          flex: 1,
+          child: SoftInlineText(_or('${machine.strokesPerMinute ?? ''}')),
         ),
         Expanded(
           flex: 2,
+          child: SoftInlineText(
+            perDay == null || perDay <= 0 ? '—' : '$perDay h/day',
+          ),
+        ),
+        Expanded(
+          flex: 2,
+          child: SoftInlineText(_or(pulleyInInches(machine.pulleySize))),
+        ),
+        Expanded(
+          flex: 3,
           child: Align(
             alignment: Alignment.centerLeft,
-            child: SoftStatusPill(
-              label: machine.status.name.toUpperCase(),
-              background: statusColors.$1,
-              textColor: statusColors.$2,
-              borderColor: statusColors.$3,
+            child: MachineStatusPill(
+              view: machineStatusView(machine, partsAssigned: partsAssigned),
             ),
           ),
         ),
@@ -1258,6 +1373,14 @@ class _MachineRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A machine's capacity as the screen writes it: "60 Ton", "Free hand", or ''.
+String machineCapacityText(Machine machine) {
+  if (machine.capacityKind == 'free_hand') return 'Free hand';
+  final kgf = machine.capacityKgf;
+  if (kgf == null || kgf <= 0) return '';
+  return '${formatCapacityFromKgf(kgf, 'Ton')} Ton';
 }
 
 /// A copy to open in the editor as a new machine: every field carried, with
@@ -1336,12 +1459,7 @@ class _MachineFacts extends StatelessWidget {
     return machine.manufacturedYear?.toString() ?? '';
   }
 
-  String _capacity() {
-    if (machine.capacityKind == 'free_hand') return 'Free hand';
-    final kgf = machine.capacityKgf;
-    if (kgf == null || kgf <= 0) return '';
-    return '${formatCapacityFromKgf(kgf, 'Ton')} Ton';
-  }
+  String _capacity() => machineCapacityText(machine);
 
   Widget _pair(String label, String value) {
     final shown = value.trim();

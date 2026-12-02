@@ -470,6 +470,67 @@ void main() {
     expect(made.machineContactAddressParts.pincode, '411026');
   });
 
+  testWidgets('a contact has several numbers, emails and addresses: "Add" '
+      'gives another box, × takes one away, all are saved', (tester) async {
+    // Owner, 2026-12-02: "there can be multiple mobile numbers, email,
+    // address for machine contact".
+    final opened = await _open(tester);
+    await tester.tap(find.byKey(const ValueKey('machine-group-field')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Power Press').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('machine-contact-field')));
+    await tester.pumpAndSettle();
+    await _pickOrType(tester, 'machine-contact-name', 'Ramesh');
+
+    Future<void> type(String key, String value) async {
+      await tester.enterText(find.byKey(ValueKey(key)), value);
+      await tester.pump();
+    }
+
+    Future<void> add(String what) async {
+      final button = find.byKey(ValueKey('machine-contact-add-$what'));
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+    }
+
+    await type('machine-contact-phone', '98220 11223');
+    await add('phone');
+    await type('machine-contact-phone-1', '020 2712 0000');
+    await add('phone');
+    await type('machine-contact-phone-2', 'wrong');
+    await tester.tap(find.byKey(const ValueKey('machine-contact-phone-2-remove')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('machine-contact-phone-2')), findsNothing);
+
+    await type('machine-contact-email', 'ramesh@mayank.in');
+    await add('email');
+    await type('machine-contact-email-1', 'service@mayank.in');
+
+    await type('machine-contact-address-line1', 'Plot 14');
+    await type('machine-contact-address-city', 'Pune');
+    await add('address');
+    await tester.ensureVisible(find.byKey(const ValueKey('machine-contact-1-address-line1')));
+    await type('machine-contact-1-address-line1', 'Shop 3');
+    await type('machine-contact-1-address-city', 'Nashik');
+
+    final done = find.byKey(const ValueKey('machine-contact-done'));
+    await tester.ensureVisible(done);
+    await tester.tap(done);
+    await tester.pumpAndSettle();
+    expect(find.text('Ramesh · 98220 11223 · +1'), findsOneWidget, reason: 'the button says there are more');
+
+    await tester.tap(find.byKey(const ValueKey('machine-dialog-save')));
+    await tester.pumpAndSettle();
+    final made = opened.repo.saved.last;
+    expect(made.machineContactPhones, ['98220 11223', '020 2712 0000']);
+    expect(made.machineContactPhone, '98220 11223', reason: 'the first is the single one');
+    expect(made.machineContactEmails, ['ramesh@mayank.in', 'service@mayank.in']);
+    expect(made.machineContactAddresses!.map((a) => a.city), ['Pune', 'Nashik']);
+    expect(made.machineContactAddressParts.city, 'Pune');
+  });
+
   testWidgets('an empty list does not trap Enter: Capacity and Machine Code '
       'on a workspace with no machines', (tester) async {
     // Owner, 2026-12-02 ("a problem with capacity and machine code row for

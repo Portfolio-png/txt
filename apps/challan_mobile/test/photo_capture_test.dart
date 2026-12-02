@@ -165,6 +165,45 @@ void main() {
     expect(find.text('All done — 2 photos sent'), findsOneWidget);
   });
 
+  testWidgets('a photo already on the phone can be attached instead of a shot', (tester) async {
+    // Owner, 2026-12-02: "even if it's take on phone, give an option to
+    // attach from phone as well as camera".
+    await requests.refresh();
+    final camera = _Camera();
+    var picks = 0;
+    await tester.pumpWidget(host(PhotoCaptureScreen(
+      source: camera,
+      pickFromPhone: () async {
+        picks += 1;
+        return XFile.fromData(_png, name: 'gallery.png', mimeType: 'image/png');
+      },
+    )));
+    await tester.pumpAndSettle();
+    expect(find.text('Phone'), findsOneWidget, reason: 'beside the shutter');
+
+    // Picked: checked as a shot is, then used — uploaded to the die.
+    await tester.tap(find.byKey(const ValueKey<String>('photo-from-phone')));
+    await tester.pumpAndSettle();
+    expect(picks, 1);
+    expect(camera.shots, 0, reason: 'the camera took nothing');
+    expect(find.byKey(const ValueKey<String>('photo-use')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey<String>('photo-use')));
+    await tester.pumpAndSettle();
+    expect(queue.completed.single.$1, 1);
+    expect((await store.primaryPhotos('die', ['31'])).keys, ['31']);
+
+    // Nothing picked (the picker closed): still on the camera, nothing sent.
+    await tester.pumpWidget(host(PhotoCaptureScreen(
+      source: camera,
+      pickFromPhone: () async => null,
+    )));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey<String>('photo-from-phone')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey<String>('photo-shutter')), findsOneWidget);
+    expect(queue.completed, hasLength(1));
+  });
+
   testWidgets('a shot can be cropped before it is used; Cancel keeps it as taken', (tester) async {
     await requests.refresh();
     await tester.pumpWidget(host(PhotoCaptureScreen(source: _Camera())));

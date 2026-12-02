@@ -1,6 +1,6 @@
 'use strict';
 
-const { readAddressParts, addressPartsOf, writeAddressParts } = require('../../kernel/address-parts');
+const { readAddressParts, addressPartsOf, writeAddressParts, addressLine } = require('../../kernel/address-parts');
 
 const { MACHINE_TEXT_FIELDS } = require('./schema');
 const {
@@ -23,6 +23,50 @@ const {
 // ---------------------------------------------------------------------------
 
 const MACHINE_CONTACT_ADDRESS = { prefix: 'machine_contact_address_', lineColumn: 'machine_contact_address' };
+
+// A contact's numbers, emails and addresses (owner, 2026-12-02: "there can be
+// multiple mobile numbers, email, address for machine contact"). Each list is
+// kept whole in its JSON column; its FIRST entry is mirrored into the single
+// column everything older reads.
+const CONTACT_LIST_MAX = 10;
+const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function parseList(json) {
+  try {
+    const value = JSON.parse(json || '[]');
+    return Array.isArray(value) ? value : [];
+  } catch (_) {
+    return [];
+  }
+}
+
+/// The list as the app should see it: what is stored, with the single
+/// column's value first — an older app writes only that one, and the two must
+/// not disagree.
+function withFirst(list, first, key = (v) => String(v).toLowerCase()) {
+  if (first == null || first === '' || (typeof first === 'object' && !addressLine(first))) return list;
+  const k = key(first);
+  return [first, ...list.filter((v) => key(v) !== k)];
+}
+
+/// Cleans a sent list of texts: trimmed, blanks and repeats dropped. A refusal
+/// for a list that is not one, too long, or holding a bad email.
+function readTextList(raw, { longest, email = false, noun }) {
+  if (!Array.isArray(raw)) return { refusal: `${noun} must be a list.` };
+  const seen = new Set();
+  const out = [];
+  for (const item of raw) {
+    const text = item == null ? '' : String(item).trim().replace(/\s+/g, ' ');
+    if (!text) continue;
+    if (text.length > longest) return { refusal: `Keep each ${noun.toLowerCase()} under ${longest} characters.` };
+    if (email && !EMAIL_SHAPE.test(text)) return { refusal: `"${text}" is not an email address.` };
+    if (seen.has(text.toLowerCase())) continue;
+    seen.add(text.toLowerCase());
+    out.push(text);
+  }
+  if (out.length > CONTACT_LIST_MAX) return { refusal: `At most ${CONTACT_LIST_MAX} ${noun.toLowerCase()}.` };
+  return { list: out };
+}
 
 function createMachineService({ get, all, run, parseJson, desk }) {
   function rowToMachineDto(r) {
@@ -52,6 +96,15 @@ function createMachineService({ get, all, run, parseJson, desk }) {
       ...Object.fromEntries(MACHINE_TEXT_FIELDS.map(([wire, col]) => [wire, r[col] || ''])),
       // The contact's address in its parts (2026-12-01).
       machineContactAddressParts: addressPartsOf(r, MACHINE_CONTACT_ADDRESS),
+      // Every number, email and address the contact has (2026-12-02), the
+      // single ones above first.
+      machineContactPhones: withFirst(parseList(r.machine_contact_phones_json), r.machine_contact_phone || ''),
+      machineContactEmails: withFirst(parseList(r.machine_contact_emails_json), r.machine_contact_email || ''),
+      machineContactAddresses: withFirst(
+        parseList(r.machine_contact_addresses_json),
+        addressPartsOf(r, MACHINE_CONTACT_ADDRESS),
+        (parts) => addressLine(parts || {}).toLowerCase(),
+      ),
       makeModel: r.make_model,
       serialNumber: r.serial_number,
       location: r.location,
@@ -367,6 +420,56 @@ function createMachineService({ get, all, run, parseJson, desk }) {
     }
     if (contactParts.parts) {
       await writeAddressParts({ run, all }, 'machines', Number(resultId), contactParts.parts, MACHINE_CONTACT_ADDRESS);
+    }
+
+    // The contact's lists: absent keeps, [] clears. Each writes its first entry
+    // into the single column too, after the single fields above, so the list
+    // is what wins.
+    const lists = [
+      ['machineContactPhones', 'machine_contact_phones_json', 'machine_contact_phone', { longest: 60, noun: 'Numbers' }],
+      ['machineContactEmails', 'machine_contact_emails_json', 'machine_contact_email', { longest: 120, email: true, noun: 'Emails' }],
+    ];
+    for (const [wire, listColumn, singleColumn, rules] of lists) {
+      const raw = (body || {})[wire];
+      if (raw === undefined) continue;
+      const read = readTextList(raw, rules);
+      if (read.refusal) {
+        return { refusal: { status: 400, body: { success: false, machine: null, error: read.refusal } } };
+      }
+      await run(`UPDATE machines SET ${listColumn} = ?, ${singleColumn} = ? WHERE id = ?`, [
+        JSON.stringify(read.list),
+        read.list[0] || '',
+        Number(resultId),
+      ]);
+    }
+    const rawAddresses = (body || {}).machineContactAddresses;
+    if (rawAddresses !== undefined) {
+      if (!Array.isArray(rawAddresses)) {
+        return { refusal: { status: 400, body: { success: false, machine: null, error: 'Addresses must be a list.' } } };
+      }
+      const addresses = [];
+      const seen = new Set();
+      for (const item of rawAddresses) {
+        const read = readAddressParts(item ?? {});
+        if (read.refusal) {
+          return { refusal: { status: 400, body: { success: false, machine: null, error: read.refusal } } };
+        }
+        const line = addressLine(read.parts).toLowerCase();
+        if (!line || seen.has(line)) continue;
+        seen.add(line);
+        addresses.push(read.parts);
+      }
+      if (addresses.length > CONTACT_LIST_MAX) {
+        return {
+          refusal: { status: 400, body: { success: false, machine: null, error: `At most ${CONTACT_LIST_MAX} addresses.` } },
+        };
+      }
+      await run('UPDATE machines SET machine_contact_addresses_json = ? WHERE id = ?', [
+        JSON.stringify(addresses),
+        Number(resultId),
+      ]);
+      const first = addresses[0] || { line1: '', line2: '', city: '', district: '', state: '', pincode: '' };
+      await writeAddressParts({ run, all }, 'machines', Number(resultId), first, MACHINE_CONTACT_ADDRESS);
     }
 
     const row = await get('SELECT * FROM machines WHERE id = ?', [resultId]);
