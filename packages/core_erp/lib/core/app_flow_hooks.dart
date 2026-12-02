@@ -271,7 +271,13 @@ class MachineSheetSuggestions {
     this.strokesPerMinute = const <String>[],
     this.capacitiesKgf = const <int>[],
     this.machines = const <MachineSheetDraft>[],
+    this.feeders = const <MachineSheetDraft>[],
   });
+
+  /// The machines in the default Feeders group — offered ONLY where a coil or
+  /// roll picks the feeder that feeds it, and kept out of [machines] (owner,
+  /// 2026-12-02: feeders "will only be visible to strip, coil and roll").
+  final List<MachineSheetDraft> feeders;
 
   /// Every machine in the master, each with its id in
   /// [MachineSheetDraft.machineId]: the item sheet's Machine No. lists a

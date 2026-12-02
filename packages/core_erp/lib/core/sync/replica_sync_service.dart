@@ -79,6 +79,13 @@ class ReplicaSyncService {
 
   final _changed = StreamController<Set<String>>.broadcast();
 
+  final _replaced = StreamController<void>.broadcast();
+
+  /// Fires when a catch-up threw away an existing copy for a fresh one — after
+  /// a Clear Data, most often. Every provider should re-read then: what they
+  /// hold came from the copy that was thrown away.
+  Stream<void> get replaced => _replaced.stream;
+
   /// Which local tables just changed. A provider listens and re-reads only what
   /// it cares about, instead of every provider refreshing on every event.
   Stream<Set<String>> get changedTables => _changed.stream;
@@ -132,13 +139,30 @@ class ReplicaSyncService {
   /// a time when it does not. Either way the head it is a copy as of is
   /// recorded, so the next launch replays from there rather than downloading
   /// everything again.
-  Future<int> catchUp() async {
+  Future<int> catchUp() {
+    // One at a time. A wipe sends `workspace_reset`, then closes the stream,
+    // which catches up again on reconnect: two runs at once would both take a
+    // fresh copy, and the first to finish would clear [_catchingUp] under the
+    // second.
+    return _catchUpInFlight ??= _catchUp().whenComplete(() {
+      _catchUpInFlight = null;
+    });
+  }
+
+  Future<int>? _catchUpInFlight;
+
+  Future<int> _catchUp() async {
     final engine = _engine;
     final cursor = _cursor;
     if (engine == null || cursor == null) return 0;
 
     _catchingUp = true;
     try {
+      // A copy existed before this run. Taking a fresh one then means the
+      // server's history was cut — a wipe, a restore, or pruning — and
+      // anything a provider loaded from the old copy may name records that are
+      // gone.
+      final hadCopy = await cursor.lastChangelogId() > 0;
       final result = await ReplicaCatchUp(
         engine: engine,
         cursor: cursor,
@@ -154,6 +178,7 @@ class ReplicaSyncService {
           for (final table in _listTables)
             TableChange(table: table, recordId: 0, action: 'INSERT'),
         ]);
+        if (hadCopy && !_replaced.isClosed) _replaced.add(null);
       }
       if (result.replayed.isNotEmpty) _announce(result.replayed);
       return result.replayed.length;
@@ -253,5 +278,6 @@ class ReplicaSyncService {
   Future<void> dispose() async {
     await stop();
     await _changed.close();
+    await _replaced.close();
   }
 }

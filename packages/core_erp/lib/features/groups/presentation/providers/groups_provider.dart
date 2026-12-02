@@ -92,6 +92,10 @@ class GroupsProvider extends ChangeNotifier {
       _groups.where((g) => g.groupType == 'item').toList();
   List<GroupDefinition> get machineGroups =>
       _groups.where((g) => g.groupType == 'machine').toList();
+
+  /// The default Feeders machine group's id, or null before groups load.
+  int? get feedersGroupId =>
+      _groups.where((g) => g.isFeeders).firstOrNull?.id;
   List<GroupDefinition> get dieGroups =>
       _groups.where((g) => g.groupType == 'die').toList();
   bool get isLoading => _isLoading;

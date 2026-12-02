@@ -230,8 +230,24 @@ function registerRealtimeRoutesBeforeLogin(app, {
       }
     };
 
+    // A wipe (Clear Data, Factory Reset, a demo reload): say so, then end the
+    // stream. The app reconnects in a few seconds and its catch-up finds the
+    // hole the wipe left in the changelog, so it takes a fresh copy — the
+    // close is what reaches a build that does not know `workspace_reset`.
+    const workspaceResetListener = () => {
+      try {
+        res.write(`event: custom-event\n`);
+        res.write(`data: ${JSON.stringify({ event: 'workspace_reset', data: null })}\n\n`);
+        flush();
+        res.end();
+      } catch (_) {
+        // client connection closed
+      }
+    };
+
     changeEmitter.on('table-change', listener);
     changeEmitter.on('custom-event', customEventListener);
+    changeEmitter.on('workspace-reset', workspaceResetListener);
 
     // Heartbeat to keep the connection (and any idle proxy) alive.
     const heartbeat = setInterval(() => {
@@ -246,6 +262,7 @@ function registerRealtimeRoutesBeforeLogin(app, {
     req.on('close', () => {
       changeEmitter.off('table-change', listener);
       changeEmitter.off('custom-event', customEventListener);
+      changeEmitter.off('workspace-reset', workspaceResetListener);
       clearInterval(heartbeat);
     });
   });

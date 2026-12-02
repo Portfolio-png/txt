@@ -1,4 +1,5 @@
 import '../../features/maintenance/maintenance_block.dart';
+import 'workspace_refresh.dart';
 import 'package:core_erp/core/domain/address_parts.dart';
 import 'dart:async';
 import 'package:core_erp/features/orders/presentation/providers/orders_provider.dart';
@@ -9,6 +10,8 @@ import 'package:flutter/material.dart';
 import 'package:showcaseview/showcaseview.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:core_erp/core/app_flow_hooks.dart';
+import 'package:core_erp/core/sync/replica_session.dart';
+import 'package:core_erp/features/groups/presentation/providers/groups_provider.dart';
 import 'package:core_erp/core/navigation/app_navigation.dart';
 import 'package:core_erp/core/services/config_service.dart';
 import 'package:flutter/services.dart';
@@ -46,6 +49,7 @@ import '../../features/dies/domain/die.dart';
 import '../../features/machines/domain/machine.dart';
 import '../../features/machines/domain/machine_capability.dart';
 import '../../features/machines/presentation/providers/machine_provider.dart';
+import '../../features/machines/domain/machine_sheet_suggestions.dart';
 import '../../features/dies/presentation/providers/die_provider.dart';
 import '../../features/dies/presentation/screens/die_list_screen.dart';
 import '../../features/dies/presentation/widgets/die_inspector_panel.dart';
@@ -83,6 +87,25 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> {
   final GlobalKey _ordersKey = GlobalKey();
   bool _tutorialChecked = false;
+
+  /// A wipe — here, or on another computer — replaced the replica with a fresh
+  /// copy. Every provider re-reads, or the forms' dropdowns keep offering the
+  /// dies, machines and clients that were deleted (owner, 2026-12-02).
+  StreamSubscription<void>? _workspaceReplaced;
+
+  @override
+  void initState() {
+    super.initState();
+    _workspaceReplaced = ReplicaSession.instance.workspaceReplaced.listen((_) {
+      if (mounted) refreshWorkspace(context, catchUpFirst: false);
+    });
+  }
+
+  @override
+  void dispose() {
+    _workspaceReplaced?.cancel();
+    super.dispose();
+  }
 
   bool get _isDesktopPlatform =>
       kIsWeb || Platform.isMacOS || Platform.isWindows || Platform.isLinux;
@@ -871,55 +894,11 @@ void _registerAppFlowHooks() {
   };
   AppFlowHooks.machineSheetSuggestions ??= (context) async {
     final provider = context.read<MachinesProvider>();
+    final feedersGroupId = context.read<GroupsProvider>().feedersGroupId;
     await provider.initialize();
-    // Newest first, so the answer someone gave most recently is offered first.
-    final machines = provider.machines.toList()
-      ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
-    List<String> distinct(String Function(Machine) read) {
-      final seen = <String>{};
-      final names = <String>[];
-      for (final machine in machines) {
-        final value = read(machine).trim();
-        if (value.isEmpty || !seen.add(value.toLowerCase())) continue;
-        names.add(value);
-      }
-      return names;
-    }
-
-    final capacities = <int>{};
-    for (final machine in machines) {
-      final kgf = machine.capacityKgf;
-      if (kgf != null && kgf > 0) capacities.add(kgf);
-    }
-    return MachineSheetSuggestions(
-      makes: distinct((machine) => machine.machineMake),
-      feederMakes: distinct((machine) => machine.feederMake),
-      dieFeedTypes: distinct((machine) => machine.dieFeedType),
-      names: distinct((machine) => machine.name),
-      years: distinct((machine) => '${machine.manufacturedYear ?? ''}'),
-      runningHours: distinct((machine) => '${machine.runningHours ?? ''}'),
-      strokesPerMinute:
-          distinct((machine) => '${machine.strokesPerMinute ?? ''}'),
-      capacitiesKgf: capacities.toList(),
-      // The machines themselves, for the sheet's Machine No. to pick from.
-      machines: [
-        for (final machine in machines)
-          MachineSheetDraft(
-            machineId: machine.id,
-            assetId: machine.assetId,
-            name: machine.name,
-            groupId: machine.groupId,
-            machineMake: machine.machineMake,
-            manufacturedYear: machine.manufacturedYear,
-            manufacturedOn: machine.manufacturedOn,
-            feederMake: machine.feederMake,
-            runningHours: machine.runningHours,
-            strokesPerMinute: machine.strokesPerMinute,
-            capacityKind: machine.capacityKind,
-            capacityKgf: machine.capacityKgf,
-            dieFeedType: machine.dieFeedType,
-          ),
-      ],
+    return machineSheetSuggestionsFrom(
+      provider.machines,
+      feedersGroupId: feedersGroupId,
     );
   };
   // Unread today — see the note on `dieEditor` above.

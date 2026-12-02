@@ -102,7 +102,6 @@ void main() {
     String? thickness,
     ValueChanged<String>? onThicknessChanged,
     VendorsProvider? vendors,
-    List<String> feederMakeOptions = const [],
   }) async {
     tester.view.physicalSize = const Size(1400, 900);
     tester.view.devicePixelRatio = 1;
@@ -128,7 +127,6 @@ void main() {
                     grade: grade,
                     thickness: thickness,
                     onThicknessChanged: onThicknessChanged,
-                    feederMakeOptions: feederMakeOptions,
                     // These tests are about a plan whose form was picked (the pick itself is
                     // tested on its own: 'no form is the form until one is picked').
                     baseline: baseline.copyWith(formChosen: true),
@@ -742,12 +740,19 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('a coil or roll records its feeder make in Operation; a '
+    // Feeders are machines in the default Feeders group (owner, 2026-12-02:
+    // "show machines from the feeder [group] and let the user select it
+    // there"). The press is a machine too, and is not a feeder.
+    const feeders = [
+      MachineSheetDraft(machineId: '7', assetId: 'F-1', name: 'Servo feeder', machineMake: 'Kaiser'),
+      MachineSheetDraft(machineId: '8', assetId: 'F-2', name: 'Air feeder', machineMake: 'Vasant'),
+    ];
+    const press = MachineSheetDraft(machineId: '1', assetId: 'PP-1', name: 'Power press');
+
+    testWidgets('a coil or roll picks its FEEDER from the Feeders group; a '
         'sheet or strip has none', (tester) async {
-      // Owner, 2026-11-27: "include feeder make when roll and coil is
-      // selected in raw material. add feeder make in operations".
       AppFlowHooks.machineSheetSuggestions = (context) async =>
-          const MachineSheetSuggestions(feederMakes: ['Kaiser', 'Vasant']);
+          const MachineSheetSuggestions(machines: [press], feeders: feeders);
       addTearDown(() => AppFlowHooks.machineSheetSuggestions = null);
       PenPaperBaseline? saved;
       await mount(tester, onSave: (b) => saved = b);
@@ -755,17 +760,17 @@ void main() {
       for (final form in [RawForm.sheet, RawForm.strip]) {
         await tester.tap(find.byKey(ValueKey<String>('raw-form-${form.name}')));
         await tester.pumpAndSettle();
-        expect(find.text('FEEDER MAKE'), findsNothing, reason: form.label);
+        expect(find.text('FEEDER'), findsNothing, reason: form.label);
       }
       await tester.tap(find.byKey(const ValueKey<String>('raw-form-roll')));
       await tester.pumpAndSettle();
       await reveal(tester, 'roll-feeder');
-      expect(find.text('FEEDER MAKE'), findsOneWidget, reason: 'a roll is fed');
+      expect(find.text('FEEDER'), findsOneWidget, reason: 'a roll is fed');
 
       await tester.tap(find.byKey(const ValueKey<String>('raw-form-coil')));
       await tester.pumpAndSettle();
       await reveal(tester, 'coil-feeder');
-      expect(find.text('FEEDER MAKE'), findsOneWidget);
+      expect(find.text('FEEDER'), findsOneWidget);
       // In Operation, above the pitch.
       await reveal(tester, 'coil-pitch');
       expect(
@@ -773,55 +778,63 @@ void main() {
         lessThan(tester.getTopLeft(find.byKey(const ValueKey('coil-pitch'))).dy),
       );
 
-      // The machines' feeder makes are offered.
+      // The Feeders group's machines are offered — and only those.
       await tester.tap(find.byKey(const ValueKey('coil-feeder')));
       await tester.pumpAndSettle();
-      expect(find.text('Vasant'), findsWidgets);
-      await tester.tap(find.text('Kaiser').last);
+      expect(find.text('F-2 · Air feeder (Vasant)'), findsWidgets);
+      expect(find.textContaining('PP-1'), findsNothing, reason: 'a press is not a feeder');
+      await tester.tap(find.text('F-1 · Servo feeder (Kaiser)').last);
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Save Raw Sheet'));
       await tester.pump();
-      expect(saved!.formOf(RawForm.coil).feederMake, 'Kaiser');
-      expect(saved!.formOf(RawForm.roll).feederMake, '');
+      final coil = saved!.formOf(RawForm.coil);
+      expect(coil.feederMachineId, '7');
+      expect(coil.feederName, 'F-1 · Servo feeder');
+      expect(coil.feederMake, 'Kaiser', reason: "the feeder's own make");
+      expect(saved!.formOf(RawForm.roll).feederMachineId, isNull);
       // Kept through the record.
-      final back = PenPaperBaseline.fromJson(saved!.toJson());
-      expect(back.formOf(RawForm.coil).feederMake, 'Kaiser');
+      final back = PenPaperBaseline.fromJson(saved!.toJson()).formOf(RawForm.coil);
+      expect(back.feederMachineId, '7');
+      expect(back.feederName, 'F-1 · Servo feeder');
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('a coil\'s feeder make offers those on other parts\' coils, '
-        'and read only it says why it cannot be changed', (tester) async {
-      // Feeder make left the machine (owner, 2026-11-27): what other parts'
-      // coils and rolls use is what is offered, then any machine's.
+    testWidgets('no feeders yet, or read only: drawn, and saying why', (tester) async {
       AppFlowHooks.machineSheetSuggestions = (context) async =>
-          const MachineSheetSuggestions(feederMakes: ['Vasant']);
+          const MachineSheetSuggestions(machines: [press]);
       addTearDown(() => AppFlowHooks.machineSheetSuggestions = null);
-      await mount(tester, feederMakeOptions: const ['Jay Shanti', 'vasant']);
+      await mount(tester);
       await tester.tap(find.byKey(const ValueKey<String>('raw-form-coil')));
       await tester.pumpAndSettle();
       await reveal(tester, 'coil-feeder');
-      await tester.tap(find.byKey(const ValueKey('coil-feeder')));
-      await tester.pumpAndSettle();
-      expect(find.text('Jay Shanti'), findsWidgets);
-      expect(find.text('vasant'), findsWidgets);
-      expect(find.text('Vasant'), findsNothing, reason: 'the same make, once');
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await tester.pumpAndSettle();
+      expect(find.text('FEEDER'), findsOneWidget);
+      expect(
+        find.byTooltip(
+          'No feeders yet — add a machine to the Feeders group on the Machines screen',
+        ),
+        findsOneWidget,
+      );
 
-      // Read only (before Edit): drawn, and saying why.
+      AppFlowHooks.machineSheetSuggestions = (context) async =>
+          const MachineSheetSuggestions(feeders: feeders);
       await mount(tester, readOnly: true, onEdit: () {});
       await tester.tap(find.byKey(const ValueKey<String>('raw-form-coil')));
       await tester.pumpAndSettle();
-      expect(find.byTooltip('Press Edit to change the feeder make'), findsOneWidget);
+      expect(find.byTooltip('Press Edit to change the feeder'), findsOneWidget);
     });
 
-    test('the review names a coil\'s feeder make; a strip has none to name', () {
+    test('the review names a coil\'s feeder; a strip has none to name', () {
       final plan = PenPaperBaseline.blank()
           .copyWith(lastForm: RawForm.coil, formChosen: true)
           .withForm(
             RawForm.coil,
-            const RawStockForm(widthNm: 250000000, feederMake: 'Kaiser'),
+            const RawStockForm(
+              widthNm: 250000000,
+              feederMachineId: '7',
+              feederName: 'F-1 · Servo feeder',
+              feederMake: 'Kaiser',
+            ),
           )
           .withForm(
             RawForm.strip,
@@ -833,8 +846,10 @@ void main() {
         sheetLabel: '',
       );
       final coil = sections.firstWhere((s) => s.title == 'Coil');
+      expect(coil.rows, contains(('Feeder', 'F-1 · Servo feeder')));
       expect(coil.rows, contains(('Feeder make', 'Kaiser')));
       final strip = sections.firstWhere((s) => s.title == 'Strip');
+      expect(strip.rows.map((r) => r.$1), isNot(contains('Feeder')));
       expect(strip.rows.map((r) => r.$1), isNot(contains('Feeder make')));
     });
 
@@ -1353,10 +1368,14 @@ void main() {
       expect(focused(planning), 'sheet-length');
     });
 
-    testWidgets('a coil: Width, Thickness (Length undefined), Feeder make — '
+    testWidgets('a coil: Width, Thickness (Length undefined), Feeder — '
         'Enter opens its list, a pick and Enter go on — then Pitch', (tester) async {
       AppFlowHooks.machineSheetSuggestions = (context) async =>
-          const MachineSheetSuggestions(feederMakes: ['Kaiser']);
+          const MachineSheetSuggestions(
+            feeders: [
+              MachineSheetDraft(machineId: '7', assetId: 'F-1', name: 'Servo feeder', machineMake: 'Kaiser'),
+            ],
+          );
       addTearDown(() => AppFlowHooks.machineSheetSuggestions = null);
       PenPaperBaseline? saved;
       await mount(tester, onSave: (b) => saved = b);
@@ -1373,7 +1392,7 @@ void main() {
 
       await tester.sendKeyEvent(LogicalKeyboardKey.enter); // opens its list
       await tester.pumpAndSettle();
-      await tester.sendKeyEvent(LogicalKeyboardKey.enter); // picks Kaiser
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter); // picks F-1
       await tester.pumpAndSettle();
       await tester.sendKeyEvent(LogicalKeyboardKey.enter); // and goes on
       await tester.pumpAndSettle();
@@ -1392,6 +1411,7 @@ void main() {
       expect(find.text('Material data'), findsWidgets);
       await tester.tap(find.text('Save Raw Sheet'));
       await tester.pump();
+      expect(saved!.formOf(RawForm.coil).feederMachineId, '7');
       expect(saved!.formOf(RawForm.coil).feederMake, 'Kaiser');
       expect(saved!.formOf(RawForm.coil).pitchNm, 3 * 1000000);
       // The list's search takes the cursor on a desktop, as in the app.

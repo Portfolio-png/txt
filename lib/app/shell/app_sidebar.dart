@@ -14,22 +14,12 @@ import 'package:core_erp/core/theme/soft_erp_theme.dart';
 import 'package:core_erp/core/widgets/confirm_dialog.dart';
 import 'package:core_erp/features/auth/data/auth_api.dart';
 import 'package:core_erp/features/auth/presentation/providers/auth_provider.dart';
-import 'package:core_erp/features/clients/presentation/providers/clients_provider.dart';
-import 'package:core_erp/features/delivery_challans/presentation/providers/delivery_challan_provider.dart';
-import 'package:core_erp/features/groups/presentation/providers/groups_provider.dart';
 import 'package:core_erp/features/items/presentation/screens/item_master_sheet_screen.dart';
-import 'package:core_erp/features/inventory/presentation/providers/inventory_provider.dart';
-import 'package:core_erp/features/items/presentation/providers/items_provider.dart';
 import 'package:core_erp/features/items/presentation/widgets/item_form_sections_dialog.dart';
-import 'package:core_erp/features/orders/presentation/providers/orders_provider.dart';
-import 'package:core_erp/features/units/presentation/providers/units_provider.dart';
-import 'package:core_erp/features/vendors/presentation/providers/vendors_provider.dart';
-import 'package:core_erp/features/die_makers/presentation/providers/die_makers_provider.dart';
 import 'package:core_erp/core/sync/sync_health.dart';
 import 'package:core_erp/features/sync_health/sync_health_screen.dart';
-import '../../features/dies/presentation/providers/die_provider.dart';
-import '../../features/machines/presentation/providers/machine_provider.dart';
 import 'navigation_provider.dart';
+import 'workspace_refresh.dart';
 
 class AppSidebar extends StatefulWidget {
   const AppSidebar({
@@ -1337,21 +1327,9 @@ class _SettingsPreferencesDialogState
       return;
     }
 
-    await Future.wait<void>(<Future<void>>[
-      context.read<GroupsProvider>().refresh(),
-      context.read<UnitsProvider>().refresh(),
-      context.read<ClientsProvider>().refresh(),
-      context.read<VendorsProvider>().refresh(),
-      context.read<ItemsProvider>().refresh(),
-      context.read<OrdersProvider>().refresh(),
-      context.read<InventoryProvider>().refresh(),
-      context.read<DeliveryChallanProvider>().refresh(),
-      // The die masters too: their providers stay "loaded" across a reset,
-      // so the maker picker kept offering makers that no longer exist.
-      context.read<DiesProvider>().refresh(),
-      context.read<MachinesProvider>().refresh(),
-      context.read<DieMakersProvider>().refresh(),
-    ]);
+    // The replica first (the wipe left a hole in the changelog, so this takes
+    // a fresh copy), then every provider the forms' dropdowns read.
+    await refreshWorkspace(context);
 
     if (!mounted) {
       return;
@@ -1458,21 +1436,9 @@ class _SettingsPreferencesDialogState
       return;
     }
 
-    await Future.wait<void>(<Future<void>>[
-      context.read<GroupsProvider>().refresh(),
-      context.read<UnitsProvider>().refresh(),
-      context.read<ClientsProvider>().refresh(),
-      context.read<VendorsProvider>().refresh(),
-      context.read<ItemsProvider>().refresh(),
-      context.read<OrdersProvider>().refresh(),
-      context.read<InventoryProvider>().refresh(),
-      context.read<DeliveryChallanProvider>().refresh(),
-      // The die masters too: their providers stay "loaded" across a reset,
-      // so the maker picker kept offering makers that no longer exist.
-      context.read<DiesProvider>().refresh(),
-      context.read<MachinesProvider>().refresh(),
-      context.read<DieMakersProvider>().refresh(),
-    ]);
+    // The replica first (the wipe left a hole in the changelog, so this takes
+    // a fresh copy), then every provider the forms' dropdowns read.
+    await refreshWorkspace(context);
 
     if (!mounted) {
       return;

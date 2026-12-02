@@ -5,7 +5,8 @@ const test = require('node:test');
 const { makeTempDir } = require('./helpers/temp-dir');
 const { ensureSystemGroups } = require('../modules/items/system-groups');
 
-// The groups the app ships: Raw Materials › Rivets, Springs.
+// The groups the app ships: Raw Materials › Rivets, Springs; and Feeders, a
+// machine group.
 // They must exist on a fresh workspace, come back after Clear Data, and refuse
 // the edits that would lose them (delete, archive, rename, move).
 
@@ -51,7 +52,7 @@ function api(ctx, method, route, body) {
 
 async function systemGroups(backend) {
   return backend.all(
-    `SELECT g.id, g.system_key AS key, g.name, g.parent_group_id AS parentId,
+    `SELECT g.id, g.system_key AS key, g.name, g.group_type AS type, g.parent_group_id AS parentId,
             p.system_key AS parentKey, u.name AS unit, g.is_archived AS archived
        FROM groups g
        LEFT JOIN groups p ON p.id = g.parent_group_id
@@ -68,14 +69,15 @@ test('default raw-material groups: seeded, guarded, and back after Clear Data', 
 
   const seeded = await systemGroups(backend);
   assert.deepEqual(
-    seeded.map(({ key, name, parentKey, unit, archived }) => ({ key, name, parentKey, unit, archived })),
+    seeded.map(({ key, name, type, parentKey, unit, archived }) => ({ key, name, type, parentKey, unit, archived })),
     [
-      { key: 'raw_materials', name: 'Raw Materials', parentKey: null, unit: 'Primary Unit', archived: 0 },
-      { key: 'raw_materials.rivets', name: 'Rivets', parentKey: 'raw_materials', unit: 'Piece', archived: 0 },
-      { key: 'raw_materials.springs', name: 'Springs', parentKey: 'raw_materials', unit: 'Piece', archived: 0 },
+      { key: 'machines.feeders', name: 'Feeders', type: 'machine', parentKey: null, unit: 'Primary Unit', archived: 0 },
+      { key: 'raw_materials', name: 'Raw Materials', type: 'item', parentKey: null, unit: 'Primary Unit', archived: 0 },
+      { key: 'raw_materials.rivets', name: 'Rivets', type: 'item', parentKey: 'raw_materials', unit: 'Piece', archived: 0 },
+      { key: 'raw_materials.springs', name: 'Springs', type: 'item', parentKey: 'raw_materials', unit: 'Piece', archived: 0 },
     ],
   );
-  const [raw, rivets] = seeded;
+  const [, raw, rivets] = seeded;
 
   // The API says which groups are defaults.
   const listed = await api(ctx, 'GET', '/api/groups');
@@ -126,6 +128,7 @@ test('default raw-material groups: seeded, guarded, and back after Clear Data', 
   assert.equal(cleared.status, 200);
   const after = await systemGroups(backend);
   assert.deepEqual(after.map((g) => [g.key, g.name, g.unit]), [
+    ['machines.feeders', 'Feeders', 'Primary Unit'],
     ['raw_materials', 'Raw Materials', 'Primary Unit'],
     ['raw_materials.rivets', 'Rivets', 'Piece'],
     ['raw_materials.springs', 'Springs', 'Piece'],
@@ -156,4 +159,41 @@ test('the seed claims groups that already exist under a known name, and is idemp
   const claimed = await backend.get('SELECT system_key, is_archived FROM groups WHERE id = ?', [rivets.id]);
   assert.equal(claimed.system_key, 'raw_materials.rivets');
   assert.equal(claimed.is_archived, 0);
+});
+
+test('Feeders: a default machine group, guarded, its machines on the machine form, back after Clear Data', async (t) => {
+  const ctx = await boot();
+  t.after(() => new Promise((resolve) => ctx.server.close(resolve)));
+  const { backend } = ctx;
+  const feeders = await backend.get("SELECT id, unit_id FROM groups WHERE system_key = 'machines.feeders'");
+  assert.ok(feeders, 'seeded');
+
+  // Offered where machine groups are: the API says it is a machine default.
+  const listed = await api(ctx, 'GET', '/api/groups');
+  const row = (listed.body.groups || listed.body).find((g) => g.id === feeders.id);
+  assert.equal(row.groupType, 'machine');
+  assert.equal(row.systemKey, 'machines.feeders');
+
+  // Guarded like the other defaults.
+  assert.equal((await api(ctx, 'DELETE', `/api/groups/${feeders.id}`)).status, 409);
+  assert.equal((await api(ctx, 'PATCH', `/api/groups/${feeders.id}/archive`)).status, 409);
+  const rename = await api(ctx, 'PATCH', `/api/groups/${feeders.id}`, {
+    name: 'Feeder units', parentGroupId: null, unitId: feeders.unit_id, groupType: 'machine',
+  });
+  assert.equal(rename.status, 409);
+
+  // A feeder is a machine: the same record, the same fields.
+  const made = await api(ctx, 'POST', '/api/machines', {
+    name: 'Servo feeder', assetId: 'F-1', status: 'active', groupId: feeders.id,
+    machineMake: 'Acme', motorHp: '2',
+  });
+  assert.ok([200, 201].includes(made.status), JSON.stringify(made.body));
+  assert.equal(made.body.machine.groupId, feeders.id);
+  assert.equal(made.body.machine.machineMake, 'Acme');
+
+  // Clear Data: the feeder goes, the group comes back.
+  assert.equal((await api(ctx, 'POST', '/api/admin/clear-data')).status, 200);
+  assert.equal((await backend.get('SELECT COUNT(*) AS n FROM machines')).n, 0);
+  const back = await backend.get("SELECT id, group_type FROM groups WHERE system_key = 'machines.feeders'");
+  assert.equal(back.group_type, 'machine');
 });

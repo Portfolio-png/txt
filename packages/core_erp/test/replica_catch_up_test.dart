@@ -196,6 +196,31 @@ void main() {
     expect(await cursor.lastChangelogId(), 900);
   });
 
+  test('after a Clear Data the copy is replaced, and what was deleted is gone', () async {
+    // Owner, 2026-12-02: the dies and machines stayed in every dropdown after
+    // Clear Data. The server wipes its changelog and leaves its marker at
+    // head + 2 (backend writeWorkspaceResetMarker), then re-seeds its default
+    // groups after it. Without the hole the replay was just those groups.
+    await catchUp().run();
+    expect((await db.query('local_vendors')).length, 1);
+    server
+      ..lists['items'] = <Map<String, dynamic>>[]
+      ..lists['vendors'] = <Map<String, dynamic>>[]
+      ..log.clear()
+      ..log.addAll(<TableChange>[
+        const TableChange(table: 'workspace', recordId: 0, action: 'RESET', changelogId: 43),
+        const TableChange(table: 'groups', recordId: 1, action: 'INSERT', changelogId: 44),
+      ]);
+    server.calls.clear();
+
+    final result = await catchUp().run();
+    expect(result.hydrated, isTrue);
+    expect(server.calls, <String>['changes 41', 'bootstrap']);
+    expect(await db.query('local_items'), isEmpty);
+    expect(await db.query('local_vendors'), isEmpty);
+    expect(await cursor.lastChangelogId(), 44);
+  });
+
   test('a cursor past the end of the server\'s log takes a fresh copy', () async {
     // The copy was made on another log: a server restored from a backup, or
     // another server altogether. Its cursor is ahead, so nothing ever replays.

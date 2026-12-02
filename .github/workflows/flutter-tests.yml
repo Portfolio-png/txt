@@ -104,6 +104,7 @@ jobs:
             test/features/machines/arrangeable_field_grid_test.dart \
             test/features/machines/machine_dialog_test.dart \
             test/features/machines/machine_card_facts_test.dart \
+            test/features/machines/feeder_suggestions_test.dart \
             test/features/pm/node_configurator_screen_test.dart \
             test/features/pm/pm_group_item_cascade_section_test.dart \
             test/features/pm/pm_item_master_detail_screen_test.dart \

@@ -5,6 +5,11 @@
 //   Raw Materials            raw_materials
 //   ├── Rivets               raw_materials.rivets
 //   └── Springs              raw_materials.springs
+//   Feeders                  machines.feeders      (a MACHINE group)
+//
+// Feeders (owner, 2026-12-02: "a feeders machine group which will be by
+// default like we have primary groups") is a machine group: the machines in
+// it are entered on the same Machine dialog as every other machine.
 //
 // They come back after a Clear Data or a Factory Reset: both wipe `groups` and
 // then call ensurePrimaryGroupAndUnit (server.js), which calls
@@ -45,6 +50,14 @@ const SYSTEM_GROUPS = [
     knownNames: ['springs', 'spring'],
     unit: 'piece',
   },
+  {
+    key: 'machines.feeders',
+    name: 'Feeders',
+    parentKey: null,
+    groupType: 'machine',
+    knownNames: ['feeders', 'feeder'],
+    unit: 'primary',
+  },
 ];
 
 const SYSTEM_GROUP_BY_KEY = new Map(SYSTEM_GROUPS.map((g) => [g.key, g]));
@@ -75,12 +88,12 @@ async function ensureSystemGroups({ run, get }, units) {
       row = await get(
         `SELECT id, is_archived, parent_group_id FROM groups
           WHERE system_key IS NULL
-            AND group_type = 'item'
+            AND group_type = ?
             AND ${parentId == null ? 'parent_group_id IS NULL' : 'parent_group_id = ?'}
             AND LOWER(TRIM(name)) IN (${placeholders})
           ORDER BY is_archived ASC, id ASC
           LIMIT 1`,
-        [...(parentId == null ? [] : [parentId]), ...def.knownNames],
+        [def.groupType || 'item', ...(parentId == null ? [] : [parentId]), ...def.knownNames],
       );
       if (row) {
         await run('UPDATE groups SET system_key = ?, updated_at = ? WHERE id = ?', [
@@ -96,8 +109,8 @@ async function ensureSystemGroups({ run, get }, units) {
       const unitId = units?.[def.unit] ?? units?.primary ?? null;
       const result = await run(
         `INSERT INTO groups (name, group_type, group_structure, description, parent_group_id, unit_id, system_key, is_archived, created_at, updated_at)
-         VALUES (?, 'item', 'hierarchical', '', ?, ?, ?, 0, ?, ?)`,
-        [def.name, parentId, unitId, def.key, now, now],
+         VALUES (?, ?, 'hierarchical', '', ?, ?, ?, 0, ?, ?)`,
+        [def.name, def.groupType || 'item', parentId, unitId, def.key, now, now],
       );
       row = { id: result.lastID, is_archived: 0, parent_group_id: parentId };
     } else if (Number(row.is_archived) === 1) {

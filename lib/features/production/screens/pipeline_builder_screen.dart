@@ -2941,8 +2941,16 @@ class _UnifiedMachineFieldState extends State<_UnifiedMachineField> {
       machinesProvider = context.watch<MachinesProvider>();
     } catch (_) {}
 
-    final groups = groupsProvider?.machineGroups ?? const <GroupDefinition>[];
-    final machines = machinesProvider?.machines ?? const <Machine>[];
+    // Feeders stay out: a feeder is picked where a coil or roll is, not as a
+    // stage's machine (owner, 2026-12-02). One already chosen still shows,
+    // through the "current value" option below.
+    final feedersGroupId = groupsProvider?.feedersGroupId;
+    final groups = (groupsProvider?.machineGroups ?? const <GroupDefinition>[])
+        .where((g) => !g.isFeeders)
+        .toList();
+    final machines = (machinesProvider?.machines ?? const <Machine>[])
+        .where((m) => feedersGroupId == null || m.groupId != feedersGroupId)
+        .toList();
 
     String? currentValue;
     if (widget.selectedMachineId != null &&

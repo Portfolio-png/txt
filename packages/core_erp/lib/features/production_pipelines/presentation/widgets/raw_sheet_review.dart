@@ -106,7 +106,11 @@ List<RawSheetReviewSection> rawSheetReviewSections({
     if (plan.lengthKnown) add(rows, 'Length', length(plan.lengthNm, plan.lengthUnit));
     add(rows, 'Thickness', length(plan.thicknessNm, plan.thicknessUnit));
     add(rows, 'Pitch', length(plan.pitchNm, plan.pitchUnit));
-    if (band.isFed) add(rows, 'Feeder make', given(plan.feederMake));
+    if (band.isFed) {
+      // The feeder machine picked (2026-12-02); an older plan's typed make.
+      add(rows, 'Feeder', given(plan.feederName));
+      add(rows, 'Feeder make', given(plan.feederMake));
+    }
     if (fromLength != null && fromLength > 0) {
       rows.add(('Parts from the length', '$fromLength'));
     }

@@ -27,6 +27,15 @@ class ReplicaSession {
   final StreamController<Set<String>> _changedTables = StreamController<Set<String>>.broadcast();
   StreamSubscription<Set<String>>? _changedRelay;
 
+  final StreamController<void> _workspaceReplaced = StreamController<void>.broadcast();
+  StreamSubscription<void>? _replacedRelay;
+
+  /// The replica was thrown away for a fresh copy — the workspace was wiped
+  /// (Clear Data, a demo reload), here or on another computer. The app
+  /// re-reads every provider on it, or its dropdowns keep offering records
+  /// that are gone. Outlives a service swap, like [changedTables].
+  Stream<void> get workspaceReplaced => _workspaceReplaced.stream;
+
   /// The local tables the replica just applied changes to — live, or on a
   /// catch-up. Outlives a service swap (sign-in as someone else), so a provider
   /// can listen once.
@@ -70,11 +79,15 @@ class ReplicaSession {
         );
         await _changedRelay?.cancel();
         _changedRelay = _service!.changedTables.listen(_changedTables.add);
+        await _replacedRelay?.cancel();
+        _replacedRelay = _service!.replaced.listen((_) => _workspaceReplaced.add(null));
       }
       final service = _service!;
       await service.start(namespace);
       SocketService.instance.off('table-change', _onTableChange);
       SocketService.instance.on('table-change', _onTableChange);
+      SocketService.instance.off('workspace_reset', _onWorkspaceReset);
+      SocketService.instance.on('workspace_reset', _onWorkspaceReset);
       // Whenever the change stream comes up — a reconnect, or the first
       // connect of a phone that started offline — whatever happened while it
       // was down is replayed. One small request when nothing did.
@@ -118,10 +131,25 @@ class ReplicaSession {
     service.catchUp().then((_) => _readLastSync());
   }
 
+  /// The workspace was wiped. The catch-up finds the hole the wipe left in
+  /// the changelog and takes a fresh copy, which fires [workspaceReplaced].
+  void _onWorkspaceReset(dynamic _) {
+    final service = _service;
+    if (service == null) return;
+    service.catchUp().then((_) => _readLastSync());
+  }
+
   void _onTableChange(dynamic data) {
     if (data is! Map) return;
     final table = '${data['table'] ?? ''}';
     if (table.isEmpty) return;
+    // A wipe's marker row (replayed on a reconnect). Applied as a change, the
+    // engine would credit it and move the cursor over the hole that tells the
+    // catch-up to take a fresh copy; this is what catching up is for instead.
+    if (table == 'workspace') {
+      _onWorkspaceReset(null);
+      return;
+    }
     final changelogId = data['changelogId'];
     _service?.onTableChange(
       TableChange(

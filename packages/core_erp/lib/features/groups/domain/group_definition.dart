@@ -1,6 +1,9 @@
 import '../../items/domain/item_form_sections.dart';
 import 'group_cover.dart';
 
+/// The default Feeders machine group's key (backend modules/items/system-groups.js).
+const String feedersGroupSystemKey = 'machines.feeders';
+
 class GroupDefinition {
   const GroupDefinition({
     required this.id,
@@ -53,6 +56,10 @@ class GroupDefinition {
 
   /// Whether this is one of the groups the app ships (see [systemKey]).
   bool get isSystem => systemKey != null && systemKey!.isNotEmpty;
+
+  /// The default Feeders machine group. Its machines feed a coil or roll into
+  /// the press, and are offered only there (owner, 2026-12-02).
+  bool get isFeeders => systemKey == feedersGroupSystemKey;
 
   final int usageCount;
 

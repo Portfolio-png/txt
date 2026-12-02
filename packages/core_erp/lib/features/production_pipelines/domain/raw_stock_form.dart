@@ -53,6 +53,8 @@ class RawStockForm {
     this.vendorName = '',
     this.grade = '',
     this.feederMake = '',
+    this.feederMachineId,
+    this.feederName = '',
     this.reconciliation = PenPaperStageReconciliation.empty,
   });
 
@@ -83,6 +85,16 @@ class RawStockForm {
   /// Empty on a strip, which no feeder feeds.
   final String feederMake;
 
+  /// The feeder itself: a machine from the default Feeders group (owner,
+  /// 2026-12-02: "show machines from the feeder [group] and let the user
+  /// select it there"). Null when none was picked — older plans hold only a
+  /// typed [feederMake].
+  final String? feederMachineId;
+
+  /// The picked feeder as it read when picked ("F-1 · Servo feeder"), so the
+  /// plan reads back without the machines master — the vendor's pattern.
+  final String feederName;
+
   /// Weight in, pieces out — typed, never derived.
   final PenPaperStageReconciliation reconciliation;
 
@@ -97,6 +109,7 @@ class RawStockForm {
       vendorId != null ||
       vendorName.trim().isNotEmpty ||
       feederMake.trim().isNotEmpty ||
+      feederMachineId != null ||
       reconciliation.inputKg > 0 ||
       reconciliation.outputKg > 0 ||
       reconciliation.piecesOut > 0 ||
@@ -135,6 +148,8 @@ class RawStockForm {
     String? vendorName,
     String? grade,
     String? feederMake,
+    Object? feederMachineId = _keep,
+    String? feederName,
     PenPaperStageReconciliation? reconciliation,
   }) =>
       RawStockForm(
@@ -151,6 +166,10 @@ class RawStockForm {
         vendorName: vendorName ?? this.vendorName,
         grade: grade ?? this.grade,
         feederMake: feederMake ?? this.feederMake,
+        feederMachineId: identical(feederMachineId, _keep)
+            ? this.feederMachineId
+            : feederMachineId as String?,
+        feederName: feederName ?? this.feederName,
         reconciliation: reconciliation ?? this.reconciliation,
       );
 
@@ -167,6 +186,8 @@ class RawStockForm {
         if (vendorName.isNotEmpty) 'vendorName': vendorName,
         if (grade.isNotEmpty) 'grade': grade,
         if (feederMake.isNotEmpty) 'feederMake': feederMake,
+        if (feederMachineId != null) 'feederMachineId': feederMachineId,
+        if (feederName.isNotEmpty) 'feederName': feederName,
         'reconciliation': reconciliation.toJson(),
       };
 
@@ -193,6 +214,11 @@ class RawStockForm {
       vendorName: '${json['vendorName'] ?? ''}',
       grade: '${json['grade'] ?? ''}'.trim(),
       feederMake: '${json['feederMake'] ?? ''}'.trim(),
+      feederMachineId: switch ('${json['feederMachineId'] ?? ''}'.trim()) {
+        '' => null,
+        final id => id,
+      },
+      feederName: '${json['feederName'] ?? ''}'.trim(),
       reconciliation: recon is Map<String, dynamic>
           ? PenPaperStageReconciliation.fromJson(recon)
           : PenPaperStageReconciliation.empty,

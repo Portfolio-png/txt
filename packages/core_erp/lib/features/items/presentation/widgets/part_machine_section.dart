@@ -888,6 +888,11 @@ class _PartMachineSectionState extends State<PartMachineSection> {
                               value: _groupId,
                               groupType: 'machine',
                               scope: GroupPickerScope.all,
+                              // A feeder is not what a part runs on: it is
+                              // picked where a coil or roll is (2026-12-02).
+                              excludeGroupId: context
+                                  .watch<GroupsProvider>()
+                                  .feedersGroupId,
                               fieldEnabled: enabled,
                               dialogTitle: 'Machine Type',
                               searchHintText:

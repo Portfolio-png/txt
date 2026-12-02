@@ -1,5 +1,4 @@
 import '../../../../core/widgets/enter_chain_scope.dart';
-import '../../../../core/widgets/pick_or_type_field.dart';
 import '../../../../core/app_flow_hooks.dart';
 import 'dart:async' show unawaited;
 import 'dart:convert' show jsonEncode;
@@ -119,7 +118,6 @@ class MasterDataPanel extends StatefulWidget {
     this.grade,
     this.thickness,
     this.onThicknessChanged,
-    this.feederMakeOptions = const <String>[],
   });
 
   /// The baseline the panel opens on. Edits are made to a working copy, so the
@@ -207,10 +205,6 @@ class MasterDataPanel extends StatefulWidget {
   final String? thickness;
   final ValueChanged<String>? onThicknessChanged;
 
-  /// Feeder makes already in use — on other parts' coils and rolls — to
-  /// offer in a coil's or roll's FEEDER MAKE beside any the machines have.
-  final List<String> feederMakeOptions;
-
   /// Whether the Sheet form shows its shear plan — Shear into, the region
   /// cuts, the yield. Off for now (owner, 2026-11-27: "we will have this
   /// afterwards"); its tests turn it on, so it is kept working for when it
@@ -284,11 +278,10 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
   final TextEditingController _bandLengthController = TextEditingController();
   final TextEditingController _bandPitchController = TextEditingController();
 
-  /// A coil's or roll's feeder make, in the Operation section.
-  final TextEditingController _feederController = TextEditingController();
 
-  /// Feeder makes the machines master already has, offered first.
-  List<String> _feederMakes = const <String>[];
+  /// The machines in the default Feeders group, for a coil's or roll's
+  /// FEEDER. Null until asked.
+  List<MachineSheetDraft>? _feeders;
 
   /// Forms whose length was set to Known but not typed yet: the field stays
   /// open rather than snapping back to Undefined while it is empty.
@@ -408,7 +401,7 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
   void initState() {
     super.initState();
     _baseline = _withoutSheetPitch(widget.baseline);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _loadFeederMakes());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadFeeders());
     widget.onDraftSource?.call(_readDraft, true);
     widget.onPagerSource?.call(_turnPage, true);
     _widthController = TextEditingController();
@@ -604,7 +597,6 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
     _bandWidthController.dispose();
     _bandLengthController.dispose();
     _bandPitchController.dispose();
-    _feederController.dispose();
     for (final list in _bandControllers.values) {
       for (final band in list) {
         band.dispose();
@@ -1254,63 +1246,101 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
       plan.pitchNm,
       plan.pitchUnit,
     );
-    _feederController.text = plan.feederMake;
   }
 
-  /// The feeder makes typed on machines before — the same feeders feed the
-  /// coils. Asked once; none when the host gives no machines.
-  Future<void> _loadFeederMakes() async {
+  /// The Feeders group's machines. Asked once; none when the host gives no
+  /// machines.
+  Future<void> _loadFeeders() async {
     final hook = AppFlowHooks.machineSheetSuggestions;
     if (hook == null || !mounted) return;
     try {
       final suggestions = await hook(context);
       if (!mounted) return;
-      setState(() => _feederMakes = suggestions.feederMakes);
+      setState(() => _feeders = suggestions.feeders);
     } catch (_) {
-      // Typed instead.
+      if (mounted) setState(() => _feeders = const <MachineSheetDraft>[]);
     }
   }
 
-  /// FEEDER MAKE, for a coil or roll: what feeds it into the press (owner,
-  /// 2026-11-27: "include feeder make when roll and coil is selected").
-  /// What FEEDER MAKE offers: the ones on other parts' coils and rolls, then
-  /// any the machines carry, each once.
-  List<String> get _feederMakeChoices {
-    final seen = <String>{};
-    return [
-      for (final make in [...widget.feederMakeOptions, ..._feederMakes])
-        if (make.trim().isNotEmpty && seen.add(make.trim().toLowerCase()))
-          make.trim(),
-    ];
-  }
+  static String _feederLabel(MachineSheetDraft feeder) => [
+    feeder.assetId.trim(),
+    if (feeder.name.trim().isNotEmpty &&
+        feeder.name.trim().toLowerCase() != feeder.assetId.trim().toLowerCase())
+      feeder.name.trim(),
+  ].where((part) => part.isNotEmpty).join(' · ');
 
-  Widget _feederMakeRow() {
+  /// FEEDER, for a coil or roll: what feeds it into the press (owner,
+  /// 2026-11-27: "include feeder make when roll and coil is selected"). Since
+  /// 2026-12-02 it is picked from the machines in the default Feeders group —
+  /// a feeder is a machine, entered on the Machine dialog — and the plan keeps
+  /// its id, how it read, and its make.
+  Widget _feederRow() {
+    final plan = _baseline.formOf(_form);
+    final feeders = _feeders ?? const <MachineSheetDraft>[];
+    final current = plan.feederMachineId;
+    final none = _feeders != null && feeders.isEmpty;
+    final enabled = !widget.readOnly && feeders.isNotEmpty;
+    // Never hidden: drawn disabled, saying why.
+    final why = widget.readOnly
+        ? (widget.onEdit != null
+              ? 'Press Edit to change the feeder'
+              : 'Save the part first — then its raw sheet can be edited')
+        : none
+        ? 'No feeders yet — add a machine to the Feeders group on the Machines screen'
+        : '';
+    final was = plan.feederName.isNotEmpty ? plan.feederName : plan.feederMake;
     return Row(
       children: [
         const SizedBox(
           width: _labelWidth,
-          child: Text('FEEDER MAKE', style: _rowLabel),
+          child: Text('FEEDER', style: _rowLabel),
         ),
         Expanded(
-          // Read only it does nothing when clicked, so it says why rather
-          // than looking broken.
           child: Tooltip(
-            message: !widget.readOnly
-                ? ''
-                : (widget.onEdit != null
-                      ? 'Press Edit to change the feeder make'
-                      : 'Save the part first — then its raw sheet can be edited'),
-            child: PickOrTypeField(
-              fieldKey: ValueKey<String>('${_form.name}-feeder'),
-              controller: _feederController,
-              label: 'Feeder make',
-              options: _feederMakeChoices,
-              enabled: !widget.readOnly,
-              floatLabel: false,
-              onChanged: () => _updateBand(
-                (plan) =>
-                    plan.copyWith(feederMake: _feederController.text.trim()),
+            message: why,
+            child: SearchableSelectField<String>(
+              key: ValueKey<String>('${_form.name}-feeder'),
+              value: feeders.any((f) => f.machineId == current) ? current : null,
+              fieldEnabled: enabled,
+              dialogTitle: 'Feeder',
+              searchHintText: 'Search feeders',
+              emptyText: 'No machines in the Feeders group',
+              options: [
+                for (final feeder in feeders)
+                  if (feeder.machineId != null)
+                    SearchableSelectOption<String>(
+                      value: feeder.machineId!,
+                      label: feeder.machineMake.trim().isEmpty
+                          ? _feederLabel(feeder)
+                          : '${_feederLabel(feeder)} (${feeder.machineMake.trim()})',
+                      searchText:
+                          '${feeder.assetId} ${feeder.name} ${feeder.machineMake}',
+                    ),
+              ],
+              decoration: InputDecoration(
+                isDense: true,
+                hintText: was.isNotEmpty
+                    ? was
+                    : (none ? 'No feeders yet' : 'Which feeder feeds it'),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(
+                    SoftErpTheme.radiusControl,
+                  ),
+                ),
               ),
+              onChanged: (id) {
+                final picked = feeders
+                    .where((f) => f.machineId == id)
+                    .firstOrNull;
+                _updateBand(
+                  (plan) => plan.copyWith(
+                    feederMachineId: picked?.machineId,
+                    feederName: picked == null ? '' : _feederLabel(picked),
+                    // The feeder's make is the machine's own make.
+                    feederMake: picked?.machineMake.trim() ?? '',
+                  ),
+                );
+              },
             ),
           ),
         ),
@@ -2202,7 +2232,7 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
           // The sheet is sheared into strips and blanks; a strip, coil or
           // roll is fed through the press, one part every pitch.
           if (_form.isBand) ...[
-            if (_form.isFed) ...[_feederMakeRow(), const SizedBox(height: 10)],
+            if (_form.isFed) ...[_feederRow(), const SizedBox(height: 10)],
             _bandPitchRow(),
             const SizedBox(height: 10),
             _bandYield(),

@@ -594,6 +594,62 @@ async function resyncChangelogCursor() {
   return lastEmittedChangeId;
 }
 
+/// True while a workspace wipe runs. The drain reads on the same connection as
+/// the wipe's transaction, so without this it pushed the wipe's own rows (the
+/// reset marker, the re-seeded default groups) to connected apps mid-wipe —
+/// and an app that applies a live change moves its cursor to it, stepping over
+/// the gap that tells it to take a fresh copy.
+let workspaceWipeInFlight = false;
+
+/// The changelog id a wipe leaves its marker at: two past anything ever
+/// written, so the log has a hole where `head + 1` was.
+///
+/// That hole is the signal. A replica's catch-up already treats "the next
+/// change I need is older than the oldest the server holds" as pruned history
+/// and takes a fresh copy (ReplicaCatchUp on the client). A wipe IS all history
+/// pruned — but the changelog is AUTOINCREMENT, so without the hole the ids
+/// after a Clear Data simply carried on, every app replayed the handful of
+/// default groups re-seeded afterwards, and kept every die, machine, client
+/// and item the wipe had deleted (owner, 2026-12-02: "after clearing the data,
+/// the data in the drop downs stays there").
+async function writeWorkspaceResetMarker() {
+  const seq = await get("SELECT seq FROM sqlite_sequence WHERE name = 'changelog'").catch(() => null);
+  const max = await get('SELECT MAX(id) AS head FROM changelog').catch(() => null);
+  const last = Math.max(Number(seq?.seq || 0), Number(max?.head || 0));
+  const markerId = last + 2;
+  // Anything the wipe's own deletes logged (Factory Reset leaves the triggers
+  // on) describes a workspace that no longer exists, and would sit below the
+  // marker as the oldest change — closing the hole.
+  await run('DELETE FROM changelog');
+  await run(
+    `INSERT INTO changelog (id, table_name, record_id, event_type, timestamp)
+     VALUES (?, 'workspace', 0, 'RESET', datetime('now'))`,
+    [markerId],
+  );
+  return markerId;
+}
+
+/// Runs a wipe with the live push held, then tells every connected app.
+///
+/// Afterwards the push cursor skips past everything the wipe wrote (connected
+/// apps take a fresh copy instead of hearing it row by row), and each open
+/// event stream is sent `workspace_reset` and closed. Closing is what reaches
+/// builds that do not know the event: they reconnect, catch up, find the hole
+/// and take a fresh copy.
+async function withWorkspaceWipe(wipe) {
+  workspaceWipeInFlight = true;
+  let wiped = false;
+  try {
+    const result = await wipe();
+    wiped = true;
+    return result;
+  } finally {
+    await resyncChangelogCursor();
+    workspaceWipeInFlight = false;
+    if (wiped) changeEmitter.emit('workspace-reset');
+  }
+}
+
 async function pruneChangelog() {
   try {
     const row = await get('SELECT COUNT(*) AS total, MAX(id) AS head FROM changelog');
@@ -639,6 +695,7 @@ async function drainChangelog() {
 }
 
 async function drainChangelogOnce() {
+  if (workspaceWipeInFlight) return 0;
   try {
     const rows = await all(
       `SELECT id, table_name, record_id, event_type
@@ -9101,7 +9158,7 @@ app.post(
           ip: req.ip,
         }),
       );
-      await factoryResetData();
+      await withWorkspaceWipe(factoryResetData);
       console.warn('[factory-reset] complete');
       res.json({ success: true, error: null });
     } catch (error) {
@@ -9120,7 +9177,7 @@ app.post(
   requirePermission('config.write'),
   async (_req, res) => {
     try {
-      await clearAllData();
+      await withWorkspaceWipe(clearAllData);
       res.json({ success: true, error: null });
     } catch (error) {
       res.status(error.statusCode || 500).json({
@@ -9563,6 +9620,7 @@ async function factoryResetData() {
       if (FACTORY_RESET_PRESERVED_TABLES.includes(table.name)) continue;
       await run("DELETE FROM " + table.name + "");
     }
+    await writeWorkspaceResetMarker();
     await bootstrapSuperAdminIfNeeded();
     await ensurePrimaryGroupAndUnit();
     await run('COMMIT');
@@ -9635,6 +9693,10 @@ async function clearAllData() {
         await run("DELETE FROM " + table.name + "");
       }
     }
+
+    // A hole in the changelog, so every replica takes a fresh copy instead of
+    // keeping what was just deleted (see writeWorkspaceResetMarker).
+    await writeWorkspaceResetMarker();
 
     // Protection goes straight back on. A window where the ledger is writable
     // must not outlive the reset that opened it.
@@ -10652,11 +10714,13 @@ async function reseedDemoData(scenarioId = 'default') {
 
 async function resetAndSeedDemoData(scenarioId = 'default') {
   await initDb();
-  await clearAllData();
-  await reseedDemoData(scenarioId);
-  // Seeding wrote through the triggers. Skip past all of it rather than
-  // narrating a rebuild to everyone who happens to be connected.
-  await resyncChangelogCursor();
+  // Seeding writes through the triggers. The wrapper skips past all of it
+  // rather than narrating a rebuild to everyone who happens to be connected,
+  // and tells them to take a fresh copy instead.
+  await withWorkspaceWipe(async () => {
+    await clearAllData();
+    await reseedDemoData(scenarioId);
+  });
 }
 
 // The people master (departments, employees, their login links) left for
