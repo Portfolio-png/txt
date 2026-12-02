@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../../../core/widgets/party_import_dialog.dart';
+import '../../../../core/services/party_import_service.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
@@ -378,6 +380,48 @@ class _DepartmentList extends StatelessWidget {
 class _EmployeePanel extends StatelessWidget {
   const _EmployeePanel();
 
+  /// Bulk-create employees of [departmentId] from the Excel template. Rows go
+  /// through the same provider call as the form.
+  static Future<void> _importEmployees(BuildContext context, int departmentId) async {
+    final provider = context.read<DepartmentsProvider>();
+    await PartyImportDialog.open(
+      context,
+      kind: PartyKind.employee,
+      existingNames: provider
+          .employeesForDepartment(departmentId)
+          .map((e) => e.name)
+          .toList(growable: false),
+      onImportRow: (values) async {
+        final type = (values['employmentType'] ?? '').trim().toLowerCase();
+        final ok = await provider.createEmployee(
+          departmentId,
+          values['name'] ?? '',
+          values['role'] ?? '',
+          values['phone'] ?? '',
+          values['aadharNumber'] ?? '',
+          '',
+          values['panNumber'] ?? '',
+          '',
+          values['address'] ?? '',
+          '',
+          type.isEmpty ? 'in-house' : type,
+          '',
+          email: values['email'] ?? '',
+          extras: EmployeeExtras(
+            joiningDate: values['joiningDate'] ?? '',
+            uanNumber: values['uanNumber'] ?? '',
+            esicNumber: values['esicNumber'] ?? '',
+            bankAccountHolder: values['bankAccountHolder'] ?? '',
+            bankName: values['bankName'] ?? '',
+            bankAccountNumber: values['bankAccountNumber'] ?? '',
+            bankIfsc: (values['bankIfsc'] ?? '').toUpperCase(),
+          ),
+        );
+        return ok ? null : (provider.errorMessage ?? 'Could not be saved.');
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<DepartmentsProvider>();
@@ -440,6 +484,16 @@ class _EmployeePanel extends StatelessWidget {
                   ],
                 ),
               ),
+              // Owner, 2026-12-02: a button for employee import per
+              // department — the rows land in this one.
+              AppButton(
+                key: ValueKey<String>('import-employees-${selectedDept.id}'),
+                label: 'Import from Excel',
+                icon: Icons.table_view_outlined,
+                variant: AppButtonVariant.secondary,
+                onPressed: () => _importEmployees(context, selectedDept.id),
+              ),
+              const SizedBox(width: 10),
               AppButton(
                 label: 'Add Employee',
                 icon: Icons.person_add_alt_1,

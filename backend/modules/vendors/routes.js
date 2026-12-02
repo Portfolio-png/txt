@@ -9,6 +9,14 @@
 //   POST   /api/vendors                        add one
 //   PATCH  /api/vendors/:id                    change one
 //   DELETE /api/vendors/:id                    remove one nothing names
+//   GET    /api/vendors/groups                 the vendor groups
+//   POST   /api/vendors/groups                 add one (a name)
+//   PATCH  /api/vendors/groups/:id             rename one
+//   PUT    /api/vendors/groups/:id/members     exactly these vendors in it
+//   DELETE /api/vendors/groups/:id             delete one; its vendors stay
+//
+// The group routes come first, or /api/vendors/:id would answer
+// /api/vendors/groups.
 //
 // `vendors` is the first path segment, so the central CRUD gate maps every
 // route here to the vendors module.
@@ -24,6 +32,39 @@ const { httpKit } = require('../../kernel/desk-kit');
 module.exports = function registerVendorRoutes(ctx) {
   const { app, desk, requirePermission, trackCreate, trackUpdate, trackDelete } = ctx;
   const { ask } = httpKit(desk);
+
+  function groupRoute(operation, input, okStatus = 200) {
+    return async (req, res) => {
+      try {
+        const result = await ask(req, operation, input(req));
+        if (!result.ok) {
+          return res.status(result.status || 400).json({
+            success: false,
+            ...(result.code ? { code: result.code } : {}),
+            error: result.error,
+          });
+        }
+        const { ok, ...rest } = result;
+        res.status(okStatus).json({ success: true, ...rest, error: null });
+      } catch (error) {
+        res.status(500).json({ success: false, error: error.message });
+      }
+    };
+  }
+
+  app.get('/api/vendors/groups', requirePermission('config.read'),
+    groupRoute('vendors.groups.list', () => ({})));
+  app.post('/api/vendors/groups', requirePermission('config.write'),
+    groupRoute('vendors.groups.create', (req) => ({ name: req.body?.name ?? null }), 201));
+  app.patch('/api/vendors/groups/:id', requirePermission('config.write'),
+    groupRoute('vendors.groups.update', (req) => ({ id: Number(req.params.id), name: req.body?.name ?? null })));
+  app.put('/api/vendors/groups/:id/members', requirePermission('config.write'),
+    groupRoute('vendors.groups.setMembers', (req) => ({
+      id: Number(req.params.id),
+      vendorIds: Array.isArray(req.body?.vendorIds) ? req.body.vendorIds : null,
+    })));
+  app.delete('/api/vendors/groups/:id', requirePermission('config.write'),
+    groupRoute('vendors.groups.delete', (req) => ({ id: Number(req.params.id) })));
 
   app.get('/api/vendors', requirePermission('config.read'), async (req, res) => {
     try {

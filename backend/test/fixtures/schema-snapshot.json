@@ -794,6 +794,12 @@
     },
     {
       "type": "index",
+      "name": "idx_vendor_groups_name",
+      "table": "vendor_groups",
+      "sql": "CREATE UNIQUE INDEX idx_vendor_groups_name ON vendor_groups(name COLLATE NOCASE)"
+    },
+    {
+      "type": "index",
       "name": "ux_item_sheet_properties_key",
       "table": "item_sheet_properties",
       "sql": "CREATE UNIQUE INDEX ux_item_sheet_properties_key ON item_sheet_properties (property_key COLLATE NOCASE)"
@@ -970,7 +976,7 @@
       "type": "table",
       "name": "employees",
       "table": "employees",
-      "sql": "CREATE TABLE employees ( id INTEGER PRIMARY KEY AUTOINCREMENT, department_id INTEGER NOT NULL, name TEXT NOT NULL, role TEXT DEFAULT '', phone TEXT DEFAULT '', aadhar_number TEXT DEFAULT '', aadhar_photo_url TEXT DEFAULT '', pan_number TEXT DEFAULT '', pan_photo_url TEXT DEFAULT '', address TEXT DEFAULT '', employee_photo_url TEXT DEFAULT '', employment_type TEXT DEFAULT 'in-house', status TEXT DEFAULT 'active', barcode_id TEXT DEFAULT '', is_archived INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, address_line1 TEXT NOT NULL DEFAULT '', address_line2 TEXT NOT NULL DEFAULT '', address_city TEXT NOT NULL DEFAULT '', address_district TEXT NOT NULL DEFAULT '', address_state TEXT NOT NULL DEFAULT '', address_pincode TEXT NOT NULL DEFAULT '', bank_account_number TEXT DEFAULT '', ifsc_code TEXT DEFAULT '', uan_number TEXT DEFAULT '', esi_number TEXT DEFAULT '', tax_regime TEXT DEFAULT 'new', user_id INTEGER, email TEXT DEFAULT '', date_of_birth TEXT DEFAULT '', FOREIGN KEY (department_id) REFERENCES departments (id) ON DELETE CASCADE )"
+      "sql": "CREATE TABLE employees ( id INTEGER PRIMARY KEY AUTOINCREMENT, department_id INTEGER NOT NULL, name TEXT NOT NULL, role TEXT DEFAULT '', phone TEXT DEFAULT '', aadhar_number TEXT DEFAULT '', aadhar_photo_url TEXT DEFAULT '', pan_number TEXT DEFAULT '', pan_photo_url TEXT DEFAULT '', address TEXT DEFAULT '', employee_photo_url TEXT DEFAULT '', employment_type TEXT DEFAULT 'in-house', status TEXT DEFAULT 'active', barcode_id TEXT DEFAULT '', is_archived INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, address_line1 TEXT NOT NULL DEFAULT '', address_line2 TEXT NOT NULL DEFAULT '', address_city TEXT NOT NULL DEFAULT '', address_district TEXT NOT NULL DEFAULT '', address_state TEXT NOT NULL DEFAULT '', address_pincode TEXT NOT NULL DEFAULT '', joining_date TEXT NOT NULL DEFAULT '', uan_number TEXT NOT NULL DEFAULT '', esic_number TEXT NOT NULL DEFAULT '', bank_account_holder TEXT NOT NULL DEFAULT '', bank_name TEXT NOT NULL DEFAULT '', bank_account_number TEXT NOT NULL DEFAULT '', bank_ifsc TEXT NOT NULL DEFAULT '', bank_branch TEXT NOT NULL DEFAULT '', temp_address TEXT NOT NULL DEFAULT '', temp_address_line1 TEXT NOT NULL DEFAULT '', temp_address_line2 TEXT NOT NULL DEFAULT '', temp_address_city TEXT NOT NULL DEFAULT '', temp_address_district TEXT NOT NULL DEFAULT '', temp_address_state TEXT NOT NULL DEFAULT '', temp_address_pincode TEXT NOT NULL DEFAULT '', ifsc_code TEXT DEFAULT '', esi_number TEXT DEFAULT '', tax_regime TEXT DEFAULT 'new', user_id INTEGER, email TEXT DEFAULT '', date_of_birth TEXT DEFAULT '', FOREIGN KEY (department_id) REFERENCES departments (id) ON DELETE CASCADE )"
     },
     {
       "type": "table",
@@ -1628,9 +1634,15 @@
     },
     {
       "type": "table",
+      "name": "vendor_groups",
+      "table": "vendor_groups",
+      "sql": "CREATE TABLE vendor_groups ( id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL )"
+    },
+    {
+      "type": "table",
       "name": "vendors",
       "table": "vendors",
-      "sql": "CREATE TABLE vendors ( id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, alias TEXT DEFAULT '', gst_number TEXT DEFAULT '', address TEXT DEFAULT '', contact_name TEXT DEFAULT '', phone TEXT DEFAULT '', email TEXT DEFAULT '', is_archived INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL , logo_url TEXT DEFAULT '', photo_url TEXT DEFAULT '', supplies_raw_material INTEGER NOT NULL DEFAULT 0, does_outsourcing INTEGER NOT NULL DEFAULT 0, address_line1 TEXT NOT NULL DEFAULT '', address_line2 TEXT NOT NULL DEFAULT '', address_city TEXT NOT NULL DEFAULT '', address_district TEXT NOT NULL DEFAULT '', address_state TEXT NOT NULL DEFAULT '', address_pincode TEXT NOT NULL DEFAULT '')"
+      "sql": "CREATE TABLE vendors ( id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, alias TEXT DEFAULT '', gst_number TEXT DEFAULT '', address TEXT DEFAULT '', contact_name TEXT DEFAULT '', phone TEXT DEFAULT '', email TEXT DEFAULT '', is_archived INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL , logo_url TEXT DEFAULT '', photo_url TEXT DEFAULT '', supplies_raw_material INTEGER NOT NULL DEFAULT 0, does_outsourcing INTEGER NOT NULL DEFAULT 0, address_line1 TEXT NOT NULL DEFAULT '', address_line2 TEXT NOT NULL DEFAULT '', address_city TEXT NOT NULL DEFAULT '', address_district TEXT NOT NULL DEFAULT '', address_state TEXT NOT NULL DEFAULT '', address_pincode TEXT NOT NULL DEFAULT '', vendor_group_id INTEGER)"
     },
     {
       "type": "trigger",
@@ -2955,6 +2967,12 @@
       "sql": "CREATE UNIQUE INDEX idx_users_mobile_pin ON users(mobile_pin)"
     },
     {
+      "type": "index",
+      "name": "idx_vendor_groups_name",
+      "table": "vendor_groups",
+      "sql": "CREATE UNIQUE INDEX idx_vendor_groups_name ON vendor_groups(name COLLATE NOCASE)"
+    },
+    {
       "type": "table",
       "name": "_migrations",
       "table": "_migrations",
@@ -3078,7 +3096,7 @@
       "type": "table",
       "name": "employees",
       "table": "employees",
-      "sql": "CREATE TABLE employees ( id INTEGER PRIMARY KEY AUTOINCREMENT, department_id INTEGER NOT NULL, name TEXT NOT NULL, role TEXT DEFAULT '', phone TEXT DEFAULT '', aadhar_number TEXT DEFAULT '', aadhar_photo_url TEXT DEFAULT '', pan_number TEXT DEFAULT '', pan_photo_url TEXT DEFAULT '', address TEXT DEFAULT '', employee_photo_url TEXT DEFAULT '', employment_type TEXT DEFAULT 'in-house', status TEXT DEFAULT 'active', barcode_id TEXT DEFAULT '', is_archived INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, address_line1 TEXT NOT NULL DEFAULT '', address_line2 TEXT NOT NULL DEFAULT '', address_city TEXT NOT NULL DEFAULT '', address_district TEXT NOT NULL DEFAULT '', address_state TEXT NOT NULL DEFAULT '', address_pincode TEXT NOT NULL DEFAULT '', FOREIGN KEY (department_id) REFERENCES departments (id) ON DELETE CASCADE )"
+      "sql": "CREATE TABLE employees ( id INTEGER PRIMARY KEY AUTOINCREMENT, department_id INTEGER NOT NULL, name TEXT NOT NULL, role TEXT DEFAULT '', phone TEXT DEFAULT '', aadhar_number TEXT DEFAULT '', aadhar_photo_url TEXT DEFAULT '', pan_number TEXT DEFAULT '', pan_photo_url TEXT DEFAULT '', address TEXT DEFAULT '', employee_photo_url TEXT DEFAULT '', employment_type TEXT DEFAULT 'in-house', status TEXT DEFAULT 'active', barcode_id TEXT DEFAULT '', is_archived INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, address_line1 TEXT NOT NULL DEFAULT '', address_line2 TEXT NOT NULL DEFAULT '', address_city TEXT NOT NULL DEFAULT '', address_district TEXT NOT NULL DEFAULT '', address_state TEXT NOT NULL DEFAULT '', address_pincode TEXT NOT NULL DEFAULT '', joining_date TEXT NOT NULL DEFAULT '', uan_number TEXT NOT NULL DEFAULT '', esic_number TEXT NOT NULL DEFAULT '', bank_account_holder TEXT NOT NULL DEFAULT '', bank_name TEXT NOT NULL DEFAULT '', bank_account_number TEXT NOT NULL DEFAULT '', bank_ifsc TEXT NOT NULL DEFAULT '', bank_branch TEXT NOT NULL DEFAULT '', temp_address TEXT NOT NULL DEFAULT '', temp_address_line1 TEXT NOT NULL DEFAULT '', temp_address_line2 TEXT NOT NULL DEFAULT '', temp_address_city TEXT NOT NULL DEFAULT '', temp_address_district TEXT NOT NULL DEFAULT '', temp_address_state TEXT NOT NULL DEFAULT '', temp_address_pincode TEXT NOT NULL DEFAULT '', FOREIGN KEY (department_id) REFERENCES departments (id) ON DELETE CASCADE )"
     },
     {
       "type": "table",
@@ -3580,9 +3598,15 @@
     },
     {
       "type": "table",
+      "name": "vendor_groups",
+      "table": "vendor_groups",
+      "sql": "CREATE TABLE vendor_groups ( id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL )"
+    },
+    {
+      "type": "table",
       "name": "vendors",
       "table": "vendors",
-      "sql": "CREATE TABLE vendors ( id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, alias TEXT DEFAULT '', gst_number TEXT DEFAULT '', address TEXT DEFAULT '', contact_name TEXT DEFAULT '', phone TEXT DEFAULT '', email TEXT DEFAULT '', is_archived INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL , logo_url TEXT DEFAULT '', photo_url TEXT DEFAULT '', supplies_raw_material INTEGER NOT NULL DEFAULT 0, does_outsourcing INTEGER NOT NULL DEFAULT 0, address_line1 TEXT NOT NULL DEFAULT '', address_line2 TEXT NOT NULL DEFAULT '', address_city TEXT NOT NULL DEFAULT '', address_district TEXT NOT NULL DEFAULT '', address_state TEXT NOT NULL DEFAULT '', address_pincode TEXT NOT NULL DEFAULT '')"
+      "sql": "CREATE TABLE vendors ( id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, alias TEXT DEFAULT '', gst_number TEXT DEFAULT '', address TEXT DEFAULT '', contact_name TEXT DEFAULT '', phone TEXT DEFAULT '', email TEXT DEFAULT '', is_archived INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL , logo_url TEXT DEFAULT '', photo_url TEXT DEFAULT '', supplies_raw_material INTEGER NOT NULL DEFAULT 0, does_outsourcing INTEGER NOT NULL DEFAULT 0, address_line1 TEXT NOT NULL DEFAULT '', address_line2 TEXT NOT NULL DEFAULT '', address_city TEXT NOT NULL DEFAULT '', address_district TEXT NOT NULL DEFAULT '', address_state TEXT NOT NULL DEFAULT '', address_pincode TEXT NOT NULL DEFAULT '', vendor_group_id INTEGER)"
     },
     {
       "type": "trigger",

@@ -12051,6 +12051,10 @@
         "doesOutsourcing": {
           "type": "boolean",
           "nullable": true
+        },
+        "vendorGroupId": {
+          "type": "integer",
+          "nullable": true
         }
       },
       "output": {
@@ -12100,6 +12104,140 @@
       },
       "output": {
         "vendor": {
+          "type": "object",
+          "required": true
+        }
+      },
+      "usedBy": []
+    },
+    {
+      "name": "vendors.groups.create",
+      "module": "vendors",
+      "permission": "vendors.create",
+      "internal": false,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "Add a vendor group. Names are unique, ignoring case.",
+      "input": {
+        "name": {
+          "type": "string",
+          "nullable": true
+        }
+      },
+      "output": {
+        "group": {
+          "type": "object",
+          "required": true
+        }
+      },
+      "usedBy": []
+    },
+    {
+      "name": "vendors.groups.delete",
+      "module": "vendors",
+      "permission": "vendors.delete",
+      "internal": false,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "Delete a vendor group. Its vendors stay, in no group.",
+      "input": {
+        "id": {
+          "type": "integer",
+          "required": true,
+          "gt": 0
+        }
+      },
+      "output": {
+        "group": {
+          "type": "object",
+          "required": true
+        },
+        "released": {
+          "type": "integer",
+          "required": true
+        }
+      },
+      "usedBy": []
+    },
+    {
+      "name": "vendors.groups.list",
+      "module": "vendors",
+      "permission": "vendors.read",
+      "internal": false,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "Every vendor group, by name, with how many vendors are in each.",
+      "input": {},
+      "output": {
+        "groups": {
+          "type": "array",
+          "required": true,
+          "items": {
+            "type": "object"
+          }
+        }
+      },
+      "usedBy": []
+    },
+    {
+      "name": "vendors.groups.setMembers",
+      "module": "vendors",
+      "permission": "vendors.update",
+      "internal": false,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "Make a vendor group hold exactly these vendors. Only their group changes.",
+      "input": {
+        "id": {
+          "type": "integer",
+          "required": true,
+          "gt": 0
+        },
+        "vendorIds": {
+          "type": "array",
+          "required": true,
+          "items": {
+            "type": "integer"
+          }
+        }
+      },
+      "output": {
+        "group": {
+          "type": "object",
+          "required": true
+        },
+        "added": {
+          "type": "integer",
+          "required": true
+        },
+        "removed": {
+          "type": "integer",
+          "required": true
+        }
+      },
+      "usedBy": []
+    },
+    {
+      "name": "vendors.groups.update",
+      "module": "vendors",
+      "permission": "vendors.update",
+      "internal": false,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "Rename a vendor group.",
+      "input": {
+        "id": {
+          "type": "integer",
+          "required": true,
+          "gt": 0
+        },
+        "name": {
+          "type": "string",
+          "nullable": true
+        }
+      },
+      "output": {
+        "group": {
           "type": "object",
           "required": true
         }
@@ -12256,6 +12394,10 @@
         },
         "doesOutsourcing": {
           "type": "boolean",
+          "nullable": true
+        },
+        "vendorGroupId": {
+          "type": "integer",
           "nullable": true
         }
       },

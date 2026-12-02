@@ -479,4 +479,37 @@ void main() {
     // No room for handles on the rail.
     expect(find.byKey(const ValueKey('sidebar_arrange_toggle')), findsNothing);
   });
+
+  testWidgets('Rivets and Springs sit indented under Alloys, and selecting one opens Alloys', (tester) async {
+    final navigation = await _pumpSidebar(tester);
+    // Alloys starts folded: only Items is open by default.
+    expect(_byTileKey(_rivetsTile), findsNothing);
+    await tester.tap(_byTileKey('sidebar_chevron_configurator_materials'));
+    await tester.pumpAndSettle();
+    final alloys = tester.getRect(_byTileKey(_alloysTile));
+    for (final child in [_rivetsTile, _springsTile]) {
+      final rect = tester.getRect(_byTileKey(child));
+      expect(rect.left, greaterThan(alloys.left + 20), reason: child);
+    }
+    await tester.tap(_byTileKey(_springsTile));
+    await tester.pumpAndSettle();
+    expect(navigation.selectedKey, 'configurator_springs');
+    expect(_isTileSelected(tester, _springsTile), isTrue);
+    expect(_isTileSelected(tester, _alloysTile), isFalse);
+
+    // Arriving by code opens Alloys too.
+    await tester.tap(_byTileKey('sidebar_chevron_configurator_materials'));
+    await tester.pumpAndSettle();
+    expect(_byTileKey(_rivetsTile), findsNothing);
+    navigation.select('configurator_rivets');
+    await tester.pumpAndSettle();
+    expect(_byTileKey(_rivetsTile), findsOneWidget);
+  });
 }
+
+// Rivets and Springs nest under Alloys as Item Groups and Item Sets do under
+// Items (owner, 2026-12-02).
+const String _alloysTile = 'sidebar_tile_configurator_materials';
+const String _rivetsTile = 'sidebar_tile_configurator_rivets';
+const String _springsTile = 'sidebar_tile_configurator_springs';
+

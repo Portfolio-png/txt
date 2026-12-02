@@ -43,6 +43,7 @@ import '../../features/jobs/presentation/widgets/freelancer_barcode_listener.dar
 import '../../features/pm/presentation/screens/pm_screen.dart';
 import 'package:core_erp/features/materials/presentation/screens/materials_screen.dart';
 import 'package:core_erp/features/units/presentation/screens/units_screen.dart';
+import 'package:core_erp/features/raw_materials/presentation/raw_materials_screen.dart';
 import 'package:core_erp/features/vendors/presentation/screens/vendors_screen.dart';
 import '../../features/machines/presentation/screens/machine_list_screen.dart';
 import '../../features/dies/domain/die.dart';
@@ -530,6 +531,14 @@ class _PaperShortcutManagerState extends State<PaperShortcutManager> {
       case 'configurator_materials':
         _runModalShortcut(
           () async => MaterialsScreen.openMaterialEditor(context),
+        );
+      case 'configurator_rivets':
+        _runModalShortcut(
+          () => RawMaterialsScreen.openEditor(context, RawMaterialKind.rivets),
+        );
+      case 'configurator_springs':
+        _runModalShortcut(
+          () => RawMaterialsScreen.openEditor(context, RawMaterialKind.springs),
         );
       case 'configurator_machines':
       case 'configurator_machine_groups':
@@ -1258,6 +1267,12 @@ class _ShellContentSwitcher extends StatelessWidget {
                     'configurator_sets' => const SetsScreen(),
                     'configurator_units' => const UnitsScreen(),
                     'configurator_materials' => const MaterialsScreen(),
+                    'configurator_rivets' => const RawMaterialsScreen(
+                      kind: RawMaterialKind.rivets,
+                    ),
+                    'configurator_springs' => const RawMaterialsScreen(
+                      kind: RawMaterialKind.springs,
+                    ),
                     'configurator_machines' => const MachinesScreen(
                       initialTab: 0,
                     ),

@@ -180,7 +180,7 @@ const MODULES = {
     pathSegments: ['vendors'],
     recordSource: { table: 'vendors', idCol: 'id', label: 'name' },
     trackTables: { vendors: 'Vendor' },
-    tables: ['vendors'],
+    tables: ['vendors', 'vendor_groups'],
     evacuated: true,
   },
   items: {

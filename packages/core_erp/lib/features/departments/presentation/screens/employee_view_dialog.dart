@@ -211,9 +211,21 @@ class EmployeeViewDialog extends StatelessWidget {
         const SizedBox(height: 12),
         _buildInfoRow(
           Icons.home_outlined,
-          'Address',
+          employee.employmentType == 'freelancer'
+              ? 'Permanent Address'
+              : 'Address',
           employee.address.isEmpty ? '—' : employee.address,
         ),
+        if (employee.employmentType == 'freelancer') ...[
+          const SizedBox(height: 12),
+          _buildInfoRow(
+            Icons.night_shelter_outlined,
+            'Temporary Address',
+            employee.extras.temporaryAddress.isEmpty
+                ? '—'
+                : employee.extras.temporaryAddress,
+          ),
+        ],
         const SizedBox(height: 24),
         const Divider(),
         const SizedBox(height: 24),
@@ -230,6 +242,12 @@ class EmployeeViewDialog extends StatelessWidget {
           Icons.work_outline_rounded,
           'Employment Type',
           employee.employmentType,
+        ),
+        const SizedBox(height: 12),
+        _buildInfoRow(
+          Icons.event_available_outlined,
+          'Joining Date',
+          employee.extras.joiningDate.isEmpty ? '—' : employee.extras.joiningDate,
         ),
         if (employee.employmentType == 'freelancer' &&
             employee.barcodeId.isNotEmpty) ...[
@@ -287,6 +305,47 @@ class EmployeeViewDialog extends StatelessWidget {
           Icons.credit_card_outlined,
           'PAN Number',
           employee.panNumber.isEmpty ? '—' : employee.panNumber,
+        ),
+        const SizedBox(height: 12),
+        _buildInfoRow(
+          Icons.savings_outlined,
+          'PF (UAN) Number',
+          employee.extras.uanNumber.isEmpty ? '—' : employee.extras.uanNumber,
+        ),
+        const SizedBox(height: 12),
+        _buildInfoRow(
+          Icons.local_hospital_outlined,
+          'E.S.I.C. Number',
+          employee.extras.esicNumber.isEmpty ? '—' : employee.extras.esicNumber,
+        ),
+        const SizedBox(height: 24),
+        const Divider(),
+        const SizedBox(height: 24),
+        const Text(
+          'Bank Account',
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+            color: SoftErpTheme.textPrimary,
+          ),
+        ),
+        const SizedBox(height: 16),
+        _buildInfoRow(
+          Icons.account_balance_outlined,
+          'For transfers',
+          !employee.extras.hasBank
+              ? '—'
+              : [
+                  if (employee.extras.bankAccountHolder.isNotEmpty)
+                    employee.extras.bankAccountHolder,
+                  if (employee.extras.bankName.isNotEmpty) employee.extras.bankName,
+                  if (employee.extras.bankAccountNumber.isNotEmpty)
+                    'A/c ${employee.extras.bankAccountNumber}',
+                  if (employee.extras.bankIfsc.isNotEmpty)
+                    'IFSC ${employee.extras.bankIfsc}',
+                  if (employee.extras.bankBranch.isNotEmpty)
+                    employee.extras.bankBranch,
+                ].join(' · '),
         ),
       ],
     );

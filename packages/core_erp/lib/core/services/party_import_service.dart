@@ -5,14 +5,24 @@ import 'package:excel/excel.dart';
 
 /// Which master an import targets. Clients and vendors share the flow and
 /// differ only in their columns.
-enum PartyKind { client, vendor }
+enum PartyKind { client, vendor, employee }
 
 extension PartyKindX on PartyKind {
-  String get label => this == PartyKind.client ? 'Client' : 'Vendor';
-  String get pluralLabel => this == PartyKind.client ? 'Clients' : 'Vendors';
-  String get templateFileName => this == PartyKind.client
-      ? 'clients-import-template'
-      : 'vendors-import-template';
+  String get label => switch (this) {
+    PartyKind.client => 'Client',
+    PartyKind.vendor => 'Vendor',
+    PartyKind.employee => 'Employee',
+  };
+  String get pluralLabel => switch (this) {
+    PartyKind.client => 'Clients',
+    PartyKind.vendor => 'Vendors',
+    PartyKind.employee => 'Employees',
+  };
+  String get templateFileName => switch (this) {
+    PartyKind.client => 'clients-import-template',
+    PartyKind.vendor => 'vendors-import-template',
+    PartyKind.employee => 'employees-import-template',
+  };
 }
 
 /// One spreadsheet column, mapped to a field on the create input.
@@ -181,8 +191,108 @@ class PartyImportService {
     ),
   ];
 
-  static List<PartyColumn> columnsFor(PartyKind kind) =>
-      kind == PartyKind.client ? clientColumns : vendorColumns;
+  /// Employees of one department (owner, 2026-12-02: "a button for employee
+  /// import per department"). The department is the one the button sits on,
+  /// so it is not a column.
+  static const List<PartyColumn> employeeColumns = <PartyColumn>[
+    PartyColumn(
+      header: 'Name',
+      field: 'name',
+      required: true,
+      hint: 'Required.',
+      example: 'Ravi Kumar',
+    ),
+    PartyColumn(
+      header: 'Role',
+      field: 'role',
+      hint: 'Optional. Position on the floor.',
+      example: 'Press Operator',
+    ),
+    PartyColumn(
+      header: 'Phone',
+      field: 'phone',
+      hint: 'Optional. Digits, spaces and + only.',
+      example: '+91 98200 12345',
+    ),
+    PartyColumn(
+      header: 'Email',
+      field: 'email',
+      hint: 'Optional.',
+      example: 'ravi@example.com',
+    ),
+    PartyColumn(
+      header: 'Employment Type',
+      field: 'employmentType',
+      hint: 'Optional. in-house, contract, part_time or freelancer. Blank = in-house.',
+      example: 'in-house',
+    ),
+    PartyColumn(
+      header: 'Joining Date',
+      field: 'joiningDate',
+      hint: 'Optional. YYYY-MM-DD.',
+      example: '2026-11-15',
+    ),
+    PartyColumn(
+      header: 'Aadhar Number',
+      field: 'aadharNumber',
+      hint: 'Optional.',
+      example: '1234 5678 9012',
+    ),
+    PartyColumn(
+      header: 'PAN Number',
+      field: 'panNumber',
+      hint: 'Optional.',
+      example: 'ABCDE1234F',
+    ),
+    PartyColumn(
+      header: 'PF (UAN) Number',
+      field: 'uanNumber',
+      hint: 'Optional.',
+      example: '100123456789',
+    ),
+    PartyColumn(
+      header: 'ESIC Number',
+      field: 'esicNumber',
+      hint: 'Optional.',
+      example: '3100012345',
+    ),
+    PartyColumn(
+      header: 'Bank Account Holder',
+      field: 'bankAccountHolder',
+      hint: 'Optional.',
+      example: 'Ravi Kumar',
+    ),
+    PartyColumn(
+      header: 'Bank',
+      field: 'bankName',
+      hint: 'Optional.',
+      example: 'SBI',
+    ),
+    PartyColumn(
+      header: 'Account Number',
+      field: 'bankAccountNumber',
+      hint: 'Optional.',
+      example: '12345678901',
+    ),
+    PartyColumn(
+      header: 'IFSC',
+      field: 'bankIfsc',
+      hint: 'Optional.',
+      example: 'SBIN0001234',
+    ),
+    PartyColumn(
+      header: 'Address',
+      field: 'address',
+      hint: 'Optional. One line.',
+      example: '12 Shanti Niwas, MG Road, Pune - 411001',
+    ),
+  ];
+
+  static List<PartyColumn> columnsFor(PartyKind kind) => switch (kind) {
+    PartyKind.client => clientColumns,
+    PartyKind.vendor => vendorColumns,
+    PartyKind.employee => employeeColumns,
+  };
 
   /// Builds the downloadable .xlsx.
   ///

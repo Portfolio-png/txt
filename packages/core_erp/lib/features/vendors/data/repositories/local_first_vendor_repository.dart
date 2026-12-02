@@ -2,6 +2,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../../../../core/sync/replica_reader.dart';
 import '../../domain/vendor_definition.dart';
+import '../../domain/vendor_group.dart';
 import '../../domain/vendor_inputs.dart';
 import 'vendor_repository.dart';
 
@@ -13,7 +14,8 @@ import 'vendor_repository.dart';
 /// rows, and only when it is not known to be behind on this table (a live change
 /// it has not applied, or a write this client just made) — see
 /// ReplicaFreshness. Otherwise the network answers, as it always did.
-class LocalFirstVendorRepository implements VendorRepository {
+class LocalFirstVendorRepository
+    implements VendorRepository, VendorGroupRepository {
   LocalFirstVendorRepository({
     required VendorRepository remote,
     required Future<Database?> Function() replica,
@@ -60,6 +62,32 @@ class LocalFirstVendorRepository implements VendorRepository {
 
   @override
   Future<void> deleteVendor(int id) => _wrote(_remote.deleteVendor(id));
+
+  // Groups are small and not replicated: always the network.
+  VendorGroupRepository? get _groups =>
+      _remote is VendorGroupRepository ? _remote as VendorGroupRepository : null;
+
+  @override
+  Future<List<VendorGroup>> getVendorGroups() async =>
+      await _groups?.getVendorGroups() ?? const <VendorGroup>[];
+
+  @override
+  Future<VendorGroup> createVendorGroup(String name) =>
+      _groups!.createVendorGroup(name);
+
+  @override
+  Future<VendorGroup> renameVendorGroup(int id, String name) =>
+      _groups!.renameVendorGroup(id, name);
+
+  @override
+  Future<void> setVendorGroupMembers(int id, List<int> vendorIds) =>
+      _wrote(_groups!.setVendorGroupMembers(id, vendorIds));
+
+  /// Its vendors change too, so the vendors list reads from the network until
+  /// the replica has them.
+  @override
+  Future<void> deleteVendorGroup(int id) =>
+      _wrote(_groups!.deleteVendorGroup(id));
 
   /// A write just went to the server: until the replica has applied it, reads
   /// of what it touched go to the network.

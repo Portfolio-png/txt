@@ -18,7 +18,11 @@ class VendorDefinition {
     this.photoUrl = '',
     this.suppliesRawMaterial = false,
     this.doesOutsourcing = false,
+    this.vendorGroupId,
   });
+
+  /// The vendor group it is filed under, or null for none.
+  final int? vendorGroupId;
 
   /// What the vendor is for — ticks on the vendor form, either or both.
   final bool suppliesRawMaterial;
@@ -65,6 +69,7 @@ class VendorDefinition {
           json['supplies_raw_material'] == 1,
       doesOutsourcing:
           json['doesOutsourcing'] as bool? ?? json['does_outsourcing'] == 1,
+      vendorGroupId: groupIdOf(json),
       usageCount:
           json['usageCount'] as int? ?? json['usage_count'] as int? ?? 0,
       createdAt:
@@ -78,6 +83,13 @@ class VendorDefinition {
           ) ??
           DateTime.now(),
     );
+  }
+
+  static int? groupIdOf(Map<String, dynamic> json) {
+    final raw = json.containsKey('vendorGroupId')
+        ? json['vendorGroupId']
+        : json['vendor_group_id'];
+    return raw is num ? raw.toInt() : null;
   }
 
   String get displayLabel {

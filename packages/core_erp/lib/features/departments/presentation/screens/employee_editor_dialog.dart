@@ -199,6 +199,42 @@ class _EmployeeEditorSheetState extends State<_EmployeeEditorSheet> {
   String _employmentType = 'in-house';
   String _dateOfBirth = '';
 
+  // Owner, 2026-12-02: joining date, PF (UAN) and ESIC numbers, the bank
+  // account for transfers, and a freelancer's temporary address (the one
+  // above is the permanent one).
+  String _joiningDate = '';
+  final _uanController = TextEditingController();
+  final _esicController = TextEditingController();
+  final _bankHolderController = TextEditingController();
+  final _bankNameController = TextEditingController();
+  final _bankAccountController = TextEditingController();
+  final _bankIfscController = TextEditingController();
+  final _bankBranchController = TextEditingController();
+  final _tempAddress = AddressPartsControllers();
+
+  static const _bankKeys = [
+    'employee-bank-holder-field',
+    'employee-bank-name-field',
+    'employee-bank-account-field',
+    'employee-bank-ifsc-field',
+    'employee-bank-branch-field',
+  ];
+
+  EmployeeExtras get _extras => EmployeeExtras(
+    joiningDate: _joiningDate,
+    uanNumber: _uanController.text.trim(),
+    esicNumber: _esicController.text.trim(),
+    bankAccountHolder: _bankHolderController.text.trim(),
+    bankName: _bankNameController.text.trim(),
+    bankAccountNumber: _bankAccountController.text.trim(),
+    bankIfsc: _bankIfscController.text.trim().toUpperCase(),
+    bankBranch: _bankBranchController.text.trim(),
+    // Only a freelancer has one; for anyone else it is sent empty.
+    temporaryAddressParts: _employmentType == 'freelancer'
+        ? _tempAddress.value
+        : EmployeeAddress.empty,
+  );
+
   static const _supportedEmploymentTypes = <String, String>{
     'in-house': 'In-house (Full-time)',
     'contract': 'Contract',
@@ -258,6 +294,18 @@ class _EmployeeEditorSheetState extends State<_EmployeeEditorSheet> {
       _panNumberController.text = emp.panNumber;
       _addressController.text = emp.address;
       _address.load(emp.addressParts, legacy: emp.address);
+      _joiningDate = emp.extras.joiningDate;
+      _uanController.text = emp.extras.uanNumber;
+      _esicController.text = emp.extras.esicNumber;
+      _bankHolderController.text = emp.extras.bankAccountHolder;
+      _bankNameController.text = emp.extras.bankName;
+      _bankAccountController.text = emp.extras.bankAccountNumber;
+      _bankIfscController.text = emp.extras.bankIfsc;
+      _bankBranchController.text = emp.extras.bankBranch;
+      _tempAddress.load(
+        emp.extras.temporaryAddressParts,
+        legacy: emp.extras.temporaryAddress,
+      );
       _aadharPhotoUrlController.text = emp.aadharPhotoUrl;
       _panPhotoUrlController.text = emp.panPhotoUrl;
       _employeePhotoUrlController.text = emp.employeePhotoUrl;
@@ -277,6 +325,18 @@ class _EmployeeEditorSheetState extends State<_EmployeeEditorSheet> {
     _panNumberController.dispose();
     _addressController.dispose();
     _address.dispose();
+    _tempAddress.dispose();
+    for (final c in [
+      _uanController,
+      _esicController,
+      _bankHolderController,
+      _bankNameController,
+      _bankAccountController,
+      _bankIfscController,
+      _bankBranchController,
+    ]) {
+      c.dispose();
+    }
     _requests?.removeListener(_phoneJobsChanged);
     _aadharPhotoUrlController.dispose();
     _panPhotoUrlController.dispose();
@@ -296,6 +356,61 @@ class _EmployeeEditorSheetState extends State<_EmployeeEditorSheet> {
     ).firstMatch(_dateOfBirth.trim());
     return m == null ? null : '${m.group(3)}${m.group(2)}';
   }
+
+  Future<void> _pickJoiningDate() async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: DateTime.tryParse(_joiningDate) ?? now,
+      firstDate: DateTime(1980),
+      lastDate: DateTime(now.year + 1, 12, 31),
+      helpText: 'Select joining date',
+    );
+    if (picked != null) {
+      setState(() {
+        _joiningDate =
+            '${picked.year.toString().padLeft(4, '0')}-'
+            '${picked.month.toString().padLeft(2, '0')}-'
+            '${picked.day.toString().padLeft(2, '0')}';
+      });
+    }
+  }
+
+  /// A date shown in a box that opens the picker.
+  Widget _dateBox({
+    required Key key,
+    required String label,
+    required String value,
+    required VoidCallback onTap,
+    Widget? trailing,
+  }) => InkWell(
+    key: key,
+    onTap: onTap,
+    child: InputDecorator(
+      decoration: _decoration(label),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              value.isEmpty ? 'Not set' : value,
+              style: TextStyle(
+                color: value.isEmpty
+                    ? SoftErpTheme.textSecondary
+                    : SoftErpTheme.textPrimary,
+                fontSize: 14,
+              ),
+            ),
+          ),
+          ?trailing,
+          const Icon(
+            Icons.calendar_today_outlined,
+            size: 16,
+            color: SoftErpTheme.textSecondary,
+          ),
+        ],
+      ),
+    ),
+  );
 
   Future<void> _pickDateOfBirth() async {
     final now = DateTime.now();
@@ -455,8 +570,13 @@ class _EmployeeEditorSheetState extends State<_EmployeeEditorSheet> {
     'employee-phone-field',
     'employee-email-field',
     ...AddressPartsControllers.chainKeys('employee'),
+    if (_employmentType == 'freelancer')
+      ...AddressPartsControllers.chainKeys('employee-temp'),
     'employee-aadhar-field',
     'employee-pan-field',
+    'employee-uan-field',
+    'employee-esic-field',
+    ..._bankKeys,
     if (_employmentType == 'freelancer') 'employee-barcode-field',
   ];
 
@@ -484,6 +604,7 @@ class _EmployeeEditorSheetState extends State<_EmployeeEditorSheet> {
         email: _emailController.text.trim(),
         dateOfBirth: _dateOfBirth,
         addressParts: _addressParts,
+        extras: _extras,
       );
       if (success) _savedEmployeeId = provider.lastUpsertedEmployee?.id;
     } else {
@@ -504,6 +625,7 @@ class _EmployeeEditorSheetState extends State<_EmployeeEditorSheet> {
         email: _emailController.text.trim(),
         dateOfBirth: _dateOfBirth,
         addressParts: _addressParts,
+        extras: _extras,
       );
     }
 
@@ -778,32 +900,146 @@ class _EmployeeEditorSheetState extends State<_EmployeeEditorSheet> {
                           // 2026-12-01): house and building, street and
                           // area, city, district, state, PIN code.
                           ErpDialogSectionCard(
-                            title: 'Address',
+                            title: isFreelancer
+                                ? 'Permanent Address'
+                                : 'Address',
                             child: _addressGrid(),
                           ),
+                          if (isFreelancer) ...[
+                            const SizedBox(height: 16),
+                            // A freelancer has two (owner, 2026-12-02).
+                            ErpDialogSectionCard(
+                              key: const ValueKey<String>(
+                                'employee-temp-address-card',
+                              ),
+                              title: 'Temporary Address',
+                              child: AddressPartsFields(
+                                controllers: _tempAddress,
+                                keyPrefix: 'employee-temp',
+                                perRow: 2,
+                                decoration: _decoration,
+                              ),
+                            ),
+                          ],
                           const SizedBox(height: 16),
                           ErpDialogSectionCard(
                             title: 'Identity Numbers',
-                            child: Row(
+                            child: Column(
                               children: [
-                                Expanded(
-                                  child: _Field(
-                                    fieldKey: const ValueKey<String>(
-                                      'employee-aadhar-field',
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: _Field(
+                                        fieldKey: const ValueKey<String>(
+                                          'employee-aadhar-field',
+                                        ),
+                                        controller: _aadharNumberController,
+                                        label: 'Aadhar Number',
+                                      ),
                                     ),
-                                    controller: _aadharNumberController,
-                                    label: 'Aadhar Number',
-                                  ),
+                                    const SizedBox(width: 14),
+                                    Expanded(
+                                      child: _Field(
+                                        fieldKey: const ValueKey<String>(
+                                          'employee-pan-field',
+                                        ),
+                                        controller: _panNumberController,
+                                        label: 'PAN Number',
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                                const SizedBox(width: 14),
-                                Expanded(
-                                  child: _Field(
-                                    fieldKey: const ValueKey<String>(
-                                      'employee-pan-field',
+                                const SizedBox(height: 14),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: _Field(
+                                        fieldKey: const ValueKey<String>(
+                                          'employee-uan-field',
+                                        ),
+                                        controller: _uanController,
+                                        label: 'PF (UAN) Number',
+                                        keyboardType: TextInputType.number,
+                                      ),
                                     ),
-                                    controller: _panNumberController,
-                                    label: 'PAN Number',
-                                  ),
+                                    const SizedBox(width: 14),
+                                    Expanded(
+                                      child: _Field(
+                                        fieldKey: const ValueKey<String>(
+                                          'employee-esic-field',
+                                        ),
+                                        controller: _esicController,
+                                        label: 'E.S.I.C. Number',
+                                        keyboardType: TextInputType.number,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          ErpDialogSectionCard(
+                            title: 'Bank Account (for transfers)',
+                            child: Column(
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: _Field(
+                                        fieldKey: const ValueKey<String>(
+                                          'employee-bank-holder-field',
+                                        ),
+                                        controller: _bankHolderController,
+                                        label: 'Account holder name',
+                                      ),
+                                    ),
+                                    const SizedBox(width: 14),
+                                    Expanded(
+                                      child: _Field(
+                                        fieldKey: const ValueKey<String>(
+                                          'employee-bank-name-field',
+                                        ),
+                                        controller: _bankNameController,
+                                        label: 'Bank',
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 14),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: _Field(
+                                        fieldKey: const ValueKey<String>(
+                                          'employee-bank-account-field',
+                                        ),
+                                        controller: _bankAccountController,
+                                        label: 'Account number',
+                                        keyboardType: TextInputType.number,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 14),
+                                    Expanded(
+                                      child: _Field(
+                                        fieldKey: const ValueKey<String>(
+                                          'employee-bank-ifsc-field',
+                                        ),
+                                        controller: _bankIfscController,
+                                        label: 'IFSC',
+                                      ),
+                                    ),
+                                    const SizedBox(width: 14),
+                                    Expanded(
+                                      child: _Field(
+                                        fieldKey: const ValueKey<String>(
+                                          'employee-bank-branch-field',
+                                        ),
+                                        controller: _bankBranchController,
+                                        label: 'Branch',
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ],
                             ),
@@ -813,6 +1049,15 @@ class _EmployeeEditorSheetState extends State<_EmployeeEditorSheet> {
                             title: 'Engagement',
                             child: Column(
                               children: [
+                                _dateBox(
+                                  key: const ValueKey<String>(
+                                    'employee-joining-date',
+                                  ),
+                                  label: 'Joining Date',
+                                  value: _joiningDate,
+                                  onTap: _pickJoiningDate,
+                                ),
+                                const SizedBox(height: 14),
                                 DropdownButtonFormField<String>(
                                   value:
                                       _supportedEmploymentTypes.containsKey(

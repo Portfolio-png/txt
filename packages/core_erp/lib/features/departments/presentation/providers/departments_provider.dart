@@ -206,6 +206,7 @@ class DepartmentsProvider extends ChangeNotifier {
     String email = '',
     String dateOfBirth = '',
     EmployeeAddress? addressParts,
+    EmployeeExtras? extras,
   }) async {
     _setSaving(true);
     _clearError();
@@ -226,6 +227,7 @@ class DepartmentsProvider extends ChangeNotifier {
         email: email,
         dateOfBirth: dateOfBirth,
         addressParts: addressParts,
+        extras: extras,
       );
       _employees.add(emp);
       _lastUpsertedEmployee = emp;
@@ -256,6 +258,7 @@ class DepartmentsProvider extends ChangeNotifier {
     String? email,
     String? dateOfBirth,
     EmployeeAddress? addressParts,
+    EmployeeExtras? extras,
   }) async {
     _setSaving(true);
     _clearError();
@@ -277,6 +280,7 @@ class DepartmentsProvider extends ChangeNotifier {
         email: email,
         dateOfBirth: dateOfBirth,
         addressParts: addressParts,
+        extras: extras,
       );
       _lastUpsertedEmployee = emp;
       final index = _employees.indexWhere((e) => e.id == id);

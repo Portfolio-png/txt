@@ -6,6 +6,8 @@
 //   offered to users
 //     vendors.list · vendors.get · vendors.purchaseHistory
 //     vendors.create · vendors.update · vendors.delete
+//     vendors.groups.list · vendors.groups.create · vendors.groups.update
+//     vendors.groups.delete · vendors.groups.setMembers
 //
 //   internal — asked by other modules
 //     vendors.rows.get        a vendor's row, for challans
@@ -39,6 +41,8 @@ const vendorFields = {
   // Absent on an update keeps what is stored.
   suppliesRawMaterial: { type: 'boolean', nullable: true },
   doesOutsourcing: { type: 'boolean', nullable: true },
+  // Absent keeps the vendor's group; null takes it out of its group.
+  vendorGroupId: { type: 'integer', nullable: true },
 };
 const vendorResult = { fields: { vendor: { ...object, required: true } } };
 
@@ -164,6 +168,66 @@ module.exports = function vendorOperations({
         await trashAndDelete('vendors', vendorId, { user: ctx.actor?.user || null });
         return { ok: true, before };
       },
+    },
+
+    'vendors.groups.list': {
+      permission: 'vendors.read',
+      summary: 'Every vendor group, by name, with how many vendors are in each.',
+      output: { fields: { groups: { type: 'array', required: true, items: object } } },
+      run: async () => ({ ok: true, groups: await service.listVendorGroups() }),
+    },
+
+    'vendors.groups.create': {
+      permission: 'vendors.create',
+      summary: 'Add a vendor group. Names are unique, ignoring case.',
+      input: { fields: { name: text } },
+      output: { fields: { group: { ...object, required: true } } },
+      run: (input) =>
+        refusing(async () => ({ ok: true, group: await service.createVendorGroup(input) })),
+    },
+
+    'vendors.groups.update': {
+      permission: 'vendors.update',
+      summary: 'Rename a vendor group.',
+      input: { fields: { id, name: text } },
+      output: { fields: { group: { ...object, required: true } } },
+      run: (input) =>
+        refusing(async () => ({
+          ok: true,
+          group: await service.renameVendorGroup({ id: Number(input.id), name: input.name }),
+        })),
+    },
+
+    'vendors.groups.setMembers': {
+      permission: 'vendors.update',
+      summary: 'Make a vendor group hold exactly these vendors. Only their group changes.',
+      input: {
+        fields: {
+          id,
+          vendorIds: { type: 'array', required: true, items: { type: 'integer' } },
+        },
+      },
+      output: {
+        fields: {
+          group: { ...object, required: true },
+          added: { type: 'integer', required: true },
+          removed: { type: 'integer', required: true },
+        },
+      },
+      run: (input) =>
+        refusing(async () => ({
+          ok: true,
+          ...(await service.setVendorGroupMembers({ id: Number(input.id), vendorIds: input.vendorIds })),
+        })),
+    },
+
+    'vendors.groups.delete': {
+      permission: 'vendors.delete',
+      summary: 'Delete a vendor group. Its vendors stay, in no group.',
+      input: { fields: { id } },
+      output: { fields: { group: { ...object, required: true }, released: { type: 'integer', required: true } } },
+      run: (input) =>
+        refusing(async () => ({ ok: true, ...(await service.deleteVendorGroup({ id: Number(input.id) })) })),
     },
 
     'vendors.rows.remove': {

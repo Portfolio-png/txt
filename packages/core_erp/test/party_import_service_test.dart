@@ -330,4 +330,23 @@ void main() {
       expect(result.isUsable, isFalse);
     });
   });
+
+  // Employees of one department (owner, 2026-12-02).
+  test('an employee sheet reads the statutory and bank columns, and leaves the department to the button', () {
+    final bytes = sheetWith(PartyKind.employee, [
+      ['Ravi Kumar', 'Fitter', '+91 98200 12345', 'ravi@x.in', 'freelancer', '2026-11-15',
+        '1234 5678 9012', 'ABCDE1234F', '100123456789', '3100012345', 'Ravi Kumar', 'SBI',
+        '12345678901', 'sbin0001234', '12 Shanti Niwas, Pune'],
+    ]);
+    final result = PartyImportService.parse(bytes, PartyKind.employee, existingNames: const []);
+    expect(result.headerProblems, isEmpty);
+    expect(result.rows, hasLength(1));
+    final row = result.rows.single.values;
+    expect(row['name'], 'Ravi Kumar');
+    expect(row['employmentType'], 'freelancer');
+    expect(row['joiningDate'], '2026-11-15');
+    expect(row['uanNumber'], '100123456789');
+    expect(row['bankIfsc'], 'sbin0001234');
+    expect(row.containsKey('departmentId'), isFalse);
+  });
 }

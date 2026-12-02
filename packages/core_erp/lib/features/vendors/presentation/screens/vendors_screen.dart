@@ -23,9 +23,16 @@ import '../../../../core/widgets/confirm_dialog.dart';
 import '../../../../core/widgets/erp_form_dialog.dart';
 import '../../../../core/widgets/soft_master_data.dart';
 import '../../../../core/widgets/soft_primitives.dart';
+import '../../../../core/theme/soft_erp_theme.dart';
+import '../../../../core/widgets/searchable_select.dart';
+import '../../../die_makers/domain/die_maker.dart';
+import '../../../die_makers/presentation/providers/die_makers_provider.dart';
+import '../../../die_makers/presentation/screens/die_maker_editor.dart';
 import '../../domain/vendor_definition.dart';
+import '../../domain/vendor_group.dart';
 import '../../domain/vendor_inputs.dart';
 import '../providers/vendors_provider.dart';
+import '../widgets/vendor_group_dialog.dart';
 
 class VendorsScreen extends StatefulWidget {
   const VendorsScreen({super.key});
@@ -59,10 +66,24 @@ class _VendorsScreenState extends State<VendorsScreen> {
   static const _prefsKey = 'vendors_grid_view';
   bool _isGridView = false;
 
+  /// The die makers, shown here as vendors (owner, 2026-12-02: "die made by
+  /// from onboarding will be a vendor. so once that entry is made, show that
+  /// entry as vendor in vendors tab"). Null for a host without the master.
+  DieMakersProvider? _dieMakers;
+
   @override
   void initState() {
     super.initState();
     _restoreGridView();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      try {
+        _dieMakers = Provider.of<DieMakersProvider>(context, listen: false);
+      } on ProviderNotFoundException {
+        _dieMakers = null;
+      }
+      _dieMakers?.ensureLoaded();
+    });
   }
 
   Future<void> _restoreGridView() async {
@@ -127,6 +148,16 @@ class _VendorsScreenState extends State<VendorsScreen> {
                   variant: AppButtonVariant.secondary,
                   onPressed: () => _openImport(context),
                 ),
+                if (vendors.supportsGroups) ...[
+                  const SizedBox(width: 10),
+                  AppButton(
+                    key: const ValueKey<String>('vendors-new-group'),
+                    label: 'New Group',
+                    icon: Icons.create_new_folder_outlined,
+                    variant: AppButtonVariant.secondary,
+                    onPressed: () => VendorGroupDialog.open(context),
+                  ),
+                ],
                 const SizedBox(width: 10),
                 AppButton(
                   label: 'Add Vendor',
@@ -144,19 +175,42 @@ class _VendorsScreenState extends State<VendorsScreen> {
               if (vendors.errorMessage != null)
                 _MessageBanner(message: vendors.errorMessage!, isError: true),
             ],
-            body: vendors.filteredVendors.isEmpty
-                ? const AppEmptyState(
-                    title: 'No vendors found',
-                    message:
-                        'Add your first vendor so reception challans can point to a real inbound source.',
-                    icon: Icons.local_shipping_outlined,
-                  )
-                : _isGridView
-                ? _VendorsCardGrid(vendors: vendors.filteredVendors)
-                : _VendorsTable(vendors: vendors.filteredVendors),
+            body: _dieMakers == null
+                ? _sections(vendors, const [])
+                : ChangeNotifierProvider<DieMakersProvider>.value(
+                    value: _dieMakers!,
+                    child: Consumer<DieMakersProvider>(
+                      builder: (context, makers, _) =>
+                          _sections(vendors, makers.dieMakers),
+                    ),
+                  ),
           ),
         );
       },
+    );
+  }
+
+  Widget _sections(VendorsProvider vendors, List<DieMaker> dieMakers) {
+    final query = vendors.searchQuery.trim().toLowerCase();
+    final makers = [
+      for (final m in dieMakers)
+        if (!m.isArchived &&
+            (query.isEmpty || m.searchText.toLowerCase().contains(query)))
+          m,
+    ];
+    if (vendors.filteredVendors.isEmpty && makers.isEmpty) {
+      return const AppEmptyState(
+        title: 'No vendors found',
+        message:
+            'Add your first vendor so reception challans can point to a real inbound source.',
+        icon: Icons.local_shipping_outlined,
+      );
+    }
+    return _VendorSections(
+      vendors: vendors.filteredVendors,
+      groups: vendors.groups,
+      dieMakers: makers,
+      isGridView: _isGridView,
     );
   }
 
@@ -218,80 +272,364 @@ class _VendorsToolbar extends StatelessWidget {
   }
 }
 
-class _VendorsCardGrid extends StatelessWidget {
-  const _VendorsCardGrid({required this.vendors});
+/// The Vendors page as the Units page is: a band per group, foldable, with
+/// the rows (or cards) under it. Two bands are derived, not groups: DIE
+/// MAKERS (the die_makers master) and RAW MATERIAL (vendors ticked as such
+/// that are in no group). Then the shop's own groups, then UNGROUPED.
+class _VendorSections extends StatefulWidget {
+  const _VendorSections({
+    required this.vendors,
+    required this.groups,
+    required this.dieMakers,
+    required this.isGridView,
+  });
 
   final List<VendorDefinition> vendors;
+  final List<VendorGroup> groups;
+  final List<DieMaker> dieMakers;
+  final bool isGridView;
 
   @override
-  Widget build(BuildContext context) {
-    return SoftEntityCardGrid(
-      itemCount: vendors.length,
-      itemBuilder: (context, index) {
-        final vendor = vendors[index];
-        return SoftEntityCard(
-          title: vendor.name,
-          subtitle: vendor.alias.trim().isEmpty
-              ? vendor.contactName
-              : vendor.alias,
-          photoUrl: vendor.photoUrl.isNotEmpty
-              ? vendor.photoUrl
-              : vendor.logoUrl,
-          fallbackIcon: Icons.local_shipping_outlined,
-          onTap: () => VendorsScreen.openEditor(context, vendor: vendor),
-          details: [
-            SoftEntityDetail(
-              icon: Icons.badge_outlined,
-              label: 'GST',
-              value: vendor.gstNumber,
-            ),
-            SoftEntityDetail(
-              icon: Icons.person_outline,
-              label: 'Contact',
-              value: vendor.contactName,
-            ),
-            SoftEntityDetail(
-              icon: Icons.call_outlined,
-              label: 'Phone',
-              value: vendor.phone,
-            ),
-            SoftEntityDetail(
-              icon: Icons.mail_outline,
-              label: 'Email',
-              value: vendor.email,
-            ),
-            SoftEntityDetail(
-              icon: Icons.place_outlined,
-              label: 'Address',
-              value: vendor.address,
-            ),
-          ],
-        );
-      },
-    );
-  }
+  State<_VendorSections> createState() => _VendorSectionsState();
 }
 
-class _VendorsTable extends StatelessWidget {
-  const _VendorsTable({required this.vendors});
-
-  final List<VendorDefinition> vendors;
+class _VendorSectionsState extends State<_VendorSections> {
+  final Set<String> _collapsed = {};
 
   @override
   Widget build(BuildContext context) {
-    return SoftMasterTable(
-      minWidth: 1320,
-      columns: const [
-        SoftTableColumn('Vendor', flex: 2),
-        SoftTableColumn('Contact', flex: 2),
-        SoftTableColumn('GST / Phone', flex: 2),
-        SoftTableColumn('Email', flex: 2),
-        SoftTableColumn('Address', flex: 3),
-        SoftTableColumn('Status', flex: 1),
-        SoftTableColumn('Actions', flex: 2),
+    final sections = <_Section>[];
+    if (widget.dieMakers.isNotEmpty) {
+      sections.add(_Section(
+        key: 'die-makers',
+        title: 'Die makers',
+        count: widget.dieMakers.length,
+        rows: [for (final m in widget.dieMakers) _DieMakerRow(maker: m)],
+        cards: [for (final m in widget.dieMakers) _dieMakerCard(context, m)],
+      ));
+    }
+    final raw = [
+      for (final v in widget.vendors)
+        if (v.vendorGroupId == null && v.suppliesRawMaterial) v,
+    ];
+    if (raw.isNotEmpty) {
+      sections.add(_vendorSection('raw-material', 'Raw material vendors', raw));
+    }
+    for (final group in widget.groups) {
+      final members = [
+        for (final v in widget.vendors)
+          if (v.vendorGroupId == group.id) v,
+      ];
+      sections.add(_vendorSection('group-${group.id}', group.name, members, group: group));
+    }
+    final rest = [
+      for (final v in widget.vendors)
+        if (v.vendorGroupId == null && !v.suppliesRawMaterial) v,
+    ];
+    if (rest.isNotEmpty || sections.isEmpty) {
+      sections.add(_vendorSection('ungrouped', 'Ungrouped', rest));
+    }
+
+    return ListView(
+      children: [
+        for (final section in sections)
+          _SectionBand(
+            section: section,
+            collapsed: _collapsed.contains(section.key),
+            isGridView: widget.isGridView,
+            onToggle: () => setState(() {
+              if (!_collapsed.remove(section.key)) _collapsed.add(section.key);
+            }),
+          ),
       ],
-      itemCount: vendors.length,
-      rowBuilder: (context, index) => _VendorRow(vendor: vendors[index]),
+    );
+  }
+
+  _Section _vendorSection(
+    String key,
+    String title,
+    List<VendorDefinition> members, {
+    VendorGroup? group,
+  }) => _Section(
+    key: key,
+    title: title,
+    count: members.length,
+    group: group,
+    rows: [for (final v in members) _VendorRow(vendor: v)],
+    cards: [for (final v in members) _vendorCard(context, v)],
+  );
+
+  static Widget _vendorCard(BuildContext context, VendorDefinition vendor) =>
+      SoftEntityCard(
+        title: vendor.name,
+        subtitle: vendor.alias.trim().isEmpty ? vendor.contactName : vendor.alias,
+        photoUrl: vendor.photoUrl.isNotEmpty ? vendor.photoUrl : vendor.logoUrl,
+        fallbackIcon: Icons.local_shipping_outlined,
+        onTap: () => VendorsScreen.openEditor(context, vendor: vendor),
+        details: [
+          SoftEntityDetail(icon: Icons.badge_outlined, label: 'GST', value: vendor.gstNumber),
+          SoftEntityDetail(icon: Icons.person_outline, label: 'Contact', value: vendor.contactName),
+          SoftEntityDetail(icon: Icons.call_outlined, label: 'Phone', value: vendor.phone),
+          SoftEntityDetail(icon: Icons.mail_outline, label: 'Email', value: vendor.email),
+          SoftEntityDetail(icon: Icons.place_outlined, label: 'Address', value: vendor.address),
+        ],
+      );
+
+  static Widget _dieMakerCard(BuildContext context, DieMaker maker) =>
+      SoftEntityCard(
+        title: maker.name,
+        subtitle: maker.alias.trim().isEmpty ? maker.contactName : maker.alias,
+        photoUrl: maker.photoUrl.isNotEmpty ? maker.photoUrl : maker.logoUrl,
+        fallbackIcon: Icons.handyman_outlined,
+        onTap: () => DieMakerEditor.open(context, dieMaker: maker),
+        details: [
+          SoftEntityDetail(icon: Icons.badge_outlined, label: 'GST', value: maker.gstNumber),
+          SoftEntityDetail(icon: Icons.person_outline, label: 'Contact', value: maker.contactName),
+          SoftEntityDetail(icon: Icons.call_outlined, label: 'Phone', value: maker.phone),
+          SoftEntityDetail(icon: Icons.mail_outline, label: 'Email', value: maker.email),
+          SoftEntityDetail(icon: Icons.place_outlined, label: 'Address', value: maker.address),
+        ],
+      );
+}
+
+class _Section {
+  const _Section({
+    required this.key,
+    required this.title,
+    required this.count,
+    required this.rows,
+    required this.cards,
+    this.group,
+  });
+
+  final String key;
+  final String title;
+  final int count;
+  final List<Widget> rows;
+  final List<Widget> cards;
+
+  /// Set for one of the shop's own groups: it can be edited and deleted.
+  final VendorGroup? group;
+}
+
+class _SectionBand extends StatelessWidget {
+  const _SectionBand({
+    required this.section,
+    required this.collapsed,
+    required this.isGridView,
+    required this.onToggle,
+  });
+
+  final _Section section;
+  final bool collapsed;
+  final bool isGridView;
+  final VoidCallback onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final group = section.group;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: GestureDetector(
+              key: ValueKey<String>('vendor-section-${section.key}'),
+              onTap: onToggle,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                decoration: BoxDecoration(
+                  color: SoftErpTheme.accentSurface.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      collapsed ? Icons.folder_rounded : Icons.folder_open_rounded,
+                      size: 18,
+                      color: SoftErpTheme.accent,
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      section.title,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        color: SoftErpTheme.textPrimary,
+                        fontSize: 14,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                      ),
+                      child: Text(
+                        '${section.count} vendor${section.count == 1 ? '' : 's'}',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: SoftErpTheme.textSecondary,
+                        ),
+                      ),
+                    ),
+                    const Spacer(),
+                    if (group != null) ...[
+                      IconButton(
+                        key: ValueKey<String>('vendor-group-edit-${group.id}'),
+                        tooltip: 'Edit group',
+                        visualDensity: VisualDensity.compact,
+                        icon: const Icon(Icons.edit_outlined, size: 18),
+                        onPressed: () => VendorGroupDialog.open(context, group: group),
+                      ),
+                      IconButton(
+                        key: ValueKey<String>('vendor-group-delete-${group.id}'),
+                        tooltip: 'Delete group (its vendors stay)',
+                        visualDensity: VisualDensity.compact,
+                        icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                        onPressed: () async {
+                          final ok = await showConfirmDialog(
+                            context,
+                            title: 'Delete group "${group.name}"?',
+                            message:
+                                'The ${section.count} vendor${section.count == 1 ? '' : 's'} in it stay, ungrouped.',
+                          );
+                          if (!ok || !context.mounted) return;
+                          final error = await context.read<VendorsProvider>().deleteGroup(group.id);
+                          if (error != null) showGlobalToast(error, kind: AppToastKind.error);
+                        },
+                      ),
+                    ],
+                    Icon(
+                      collapsed
+                          ? Icons.keyboard_arrow_down_rounded
+                          : Icons.keyboard_arrow_up_rounded,
+                      size: 20,
+                      color: SoftErpTheme.textSecondary,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 250),
+            curve: Curves.easeInOut,
+            alignment: Alignment.topCenter,
+            child: collapsed
+                ? const SizedBox(width: double.infinity, height: 0)
+                : Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: section.rows.isEmpty
+                        ? const Padding(
+                            padding: EdgeInsets.symmetric(horizontal: 14),
+                            child: Text(
+                              'No vendors in this group yet — edit it to add some.',
+                              style: TextStyle(fontSize: 14, color: SoftErpTheme.textSecondary),
+                            ),
+                          )
+                        : isGridView
+                        ? Wrap(
+                            spacing: 12,
+                            runSpacing: 12,
+                            children: [
+                              for (final card in section.cards)
+                                SizedBox(width: 260, height: 252, child: card),
+                            ],
+                          )
+                        : _rowsTable(section.rows),
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static Widget _rowsTable(List<Widget> rows) => LayoutBuilder(
+    builder: (context, constraints) {
+      const minWidth = 1320.0;
+      final width = constraints.maxWidth < minWidth ? minWidth : constraints.maxWidth;
+      return SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        physics: constraints.maxWidth < minWidth
+            ? const ClampingScrollPhysics()
+            : const NeverScrollableScrollPhysics(),
+        child: SizedBox(
+          width: width,
+          child: Column(
+            children: [
+              const SoftMasterHeaderStrip(columns: _vendorColumns),
+              const SizedBox(height: 10),
+              for (var i = 0; i < rows.length; i += 1) ...[
+                rows[i],
+                if (i < rows.length - 1) const SizedBox(height: 10),
+              ],
+            ],
+          ),
+        ),
+      );
+    },
+  );
+}
+
+const _vendorColumns = [
+  SoftTableColumn('Vendor', flex: 2),
+  SoftTableColumn('Contact', flex: 2),
+  SoftTableColumn('GST / Phone', flex: 2),
+  SoftTableColumn('Email', flex: 2),
+  SoftTableColumn('Address', flex: 3),
+  SoftTableColumn('Status', flex: 1),
+  SoftTableColumn('Actions', flex: 2),
+];
+
+/// A die maker on the Vendors page: the same columns, opened in its own
+/// editor, since it is a die_makers record and not a vendors one.
+class _DieMakerRow extends StatelessWidget {
+  const _DieMakerRow({required this.maker});
+
+  final DieMaker maker;
+
+  @override
+  Widget build(BuildContext context) {
+    final gstPhone = [
+      if (maker.gstNumber.isNotEmpty) maker.gstNumber,
+      if (maker.phone.isNotEmpty) maker.phone,
+    ];
+    return SoftMasterRow(
+      key: ValueKey<String>('vendor-die-maker-${maker.id}'),
+      children: [
+        Expanded(flex: 2, child: SoftInlineText(maker.displayLabel, weight: FontWeight.w700)),
+        Expanded(flex: 2, child: SoftInlineText(maker.contactName.isEmpty ? '—' : maker.contactName)),
+        Expanded(flex: 2, child: SoftInlineText(gstPhone.isEmpty ? '—' : gstPhone.join(' • '))),
+        Expanded(flex: 2, child: SoftInlineText(maker.email.isEmpty ? '—' : maker.email)),
+        Expanded(flex: 3, child: SoftInlineText(maker.address.isEmpty ? '—' : maker.address, maxLines: 2)),
+        Expanded(
+          flex: 1,
+          child: SoftStatusPill(
+            label: 'Die maker',
+            background: SoftErpTheme.infoBg,
+            textColor: SoftErpTheme.infoText,
+            borderColor: SoftErpTheme.borderStrong,
+          ),
+        ),
+        Expanded(
+          flex: 2,
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              SoftActionLink(
+                label: 'Edit',
+                onTap: () => DieMakerEditor.open(context, dieMaker: maker),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -416,6 +754,9 @@ class _VendorEditorSheetState extends State<_VendorEditorSheet> {
   late bool _rawMaterial;
   late bool _outsourcing;
 
+  /// The vendor group it is filed under (2026-12-02); null for none.
+  int? _groupId;
+
   /// Enter through the fields (Enter keeps, Enter again goes on); past the
   /// last, one more Enter saves.
   final GlobalKey<EnterChainScopeState> _chainKey = GlobalKey();
@@ -445,6 +786,7 @@ class _VendorEditorSheetState extends State<_VendorEditorSheet> {
     );
     _rawMaterial = vendor?.suppliesRawMaterial ?? false;
     _outsourcing = vendor?.doesOutsourcing ?? false;
+    _groupId = vendor?.vendorGroupId;
     _nameController = TextEditingController(text: vendor?.name ?? '');
     _aliasController = TextEditingController(text: vendor?.alias ?? '');
     _gstController = TextEditingController(text: vendor?.gstNumber ?? '');
@@ -574,6 +916,10 @@ class _VendorEditorSheetState extends State<_VendorEditorSheet> {
                 value: _outsourcing,
                 onChanged: (v) => setState(() => _outsourcing = v),
               ),
+              // On the same line as the ticks: another row would push the
+              // Contact card under the Save button on a 768-tall laptop.
+              if (provider.supportsGroups)
+                SizedBox(width: 280, child: _groupField(provider)),
             ],
           ),
           _VendorWarningText(warning: duplicate.warning),
@@ -744,6 +1090,44 @@ class _VendorEditorSheetState extends State<_VendorEditorSheet> {
     );
   }
 
+  /// Which group it is filed under. Typing a new name makes the group.
+  Widget _groupField(VendorsProvider provider) {
+    final groups = provider.groups;
+    return SearchableSelectField<int>(
+      key: const ValueKey<String>('vendor-group-field'),
+      value: groups.any((g) => g.id == _groupId) ? _groupId : 0,
+      fieldEnabled: !_isSaving,
+      dialogTitle: 'Vendor group',
+      searchHintText: 'Search or add a group',
+      emptyText: 'No groups yet — type a name to make one',
+      options: [
+        // 0 = none: the select has no clear of its own.
+        const SearchableSelectOption<int>(value: 0, label: 'None'),
+        for (final g in groups)
+          SearchableSelectOption<int>(value: g.id, label: g.name),
+      ],
+      decoration: InputDecoration(
+        isDense: true,
+        labelText: 'Group',
+        hintText: 'None',
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(SoftErpTheme.radiusControl),
+        ),
+      ),
+      canCreateOption: (query, options) =>
+          query.trim().isNotEmpty &&
+          !options.any((o) => o.label.toLowerCase() == query.trim().toLowerCase()),
+      createOptionLabelBuilder: (query) => 'New group "${query.trim()}"',
+      onCreateOption: (query) async {
+        final made = await provider.createGroup(query);
+        if (made == null) return null;
+        if (mounted) setState(() => _groupId = made.id);
+        return SearchableSelectOption<int>(value: made.id, label: made.name);
+      },
+      onChanged: (id) => setState(() => _groupId = id == 0 ? null : id),
+    );
+  }
+
   /// A tick and its words, the words clickable too.
   Widget _kindTick({
     required Key key,
@@ -814,6 +1198,7 @@ class _VendorEditorSheetState extends State<_VendorEditorSheet> {
                 photoUrl: _photoUrlController.text,
                 suppliesRawMaterial: _rawMaterial,
                 doesOutsourcing: _outsourcing,
+                vendorGroupId: _groupId,
               ),
             )
           : await provider.updateVendor(
@@ -831,6 +1216,8 @@ class _VendorEditorSheetState extends State<_VendorEditorSheet> {
                 photoUrl: _photoUrlController.text,
                 suppliesRawMaterial: _rawMaterial,
                 doesOutsourcing: _outsourcing,
+                vendorGroupId: _groupId,
+                sendsGroup: true,
               ),
             );
       if (saved != null && mounted && provider.errorMessage == null) {

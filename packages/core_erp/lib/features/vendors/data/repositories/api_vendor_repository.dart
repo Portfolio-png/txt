@@ -4,10 +4,11 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../../domain/vendor_definition.dart';
+import '../../domain/vendor_group.dart';
 import '../../domain/vendor_inputs.dart';
 import 'vendor_repository.dart';
 
-class ApiVendorRepository implements VendorRepository {
+class ApiVendorRepository implements VendorRepository, VendorGroupRepository {
   ApiVendorRepository({
     required http.Client client,
     required this.baseUrl,
@@ -18,6 +19,13 @@ class ApiVendorRepository implements VendorRepository {
   final String baseUrl;
   final bool useMockResponses;
   static final List<VendorDefinition> _mockVendors = <VendorDefinition>[];
+  static final List<VendorGroup> _mockGroups = <VendorGroup>[];
+
+  /// Empties the mock store, which is static and so outlives a test.
+  static void debugResetMockStore() {
+    _mockVendors.clear();
+    _mockGroups.clear();
+  }
 
   @override
   Future<void> init() async {}
@@ -74,6 +82,7 @@ class ApiVendorRepository implements VendorRepository {
         photoUrl: input.photoUrl,
         suppliesRawMaterial: input.suppliesRawMaterial,
         doesOutsourcing: input.doesOutsourcing,
+        vendorGroupId: input.vendorGroupId,
       );
       _mockVendors.add(created);
       return created;
@@ -95,6 +104,7 @@ class ApiVendorRepository implements VendorRepository {
         'photoUrl': input.photoUrl,
         'suppliesRawMaterial': input.suppliesRawMaterial,
         'doesOutsourcing': input.doesOutsourcing,
+        if (input.vendorGroupId != null) 'vendorGroupId': input.vendorGroupId,
       },
     );
     return _vendorFromJson(payload['vendor'] as Map<String, dynamic>);
@@ -124,6 +134,9 @@ class ApiVendorRepository implements VendorRepository {
         suppliesRawMaterial:
             input.suppliesRawMaterial ?? current.suppliesRawMaterial,
         doesOutsourcing: input.doesOutsourcing ?? current.doesOutsourcing,
+        vendorGroupId: input.sendsGroup
+            ? input.vendorGroupId
+            : current.vendorGroupId,
       );
       _mockVendors[index] = updated;
       return updated;
@@ -147,6 +160,7 @@ class ApiVendorRepository implements VendorRepository {
           'suppliesRawMaterial': input.suppliesRawMaterial,
         if (input.doesOutsourcing != null)
           'doesOutsourcing': input.doesOutsourcing,
+        if (input.sendsGroup) 'vendorGroupId': input.vendorGroupId,
       },
     );
     return _vendorFromJson(payload['vendor'] as Map<String, dynamic>);
@@ -159,6 +173,129 @@ class ApiVendorRepository implements VendorRepository {
       return;
     }
     await _request('DELETE', '/api/vendors/$id');
+  }
+
+  @override
+  Future<List<VendorGroup>> getVendorGroups() async {
+    if (useMockResponses) return List<VendorGroup>.from(_mockGroups);
+    final payload = await _groupRequest('GET', '/api/vendors/groups');
+    return [
+      for (final row in payload['groups'] as List<dynamic>? ?? const [])
+        VendorGroup.fromJson(row as Map<String, dynamic>),
+    ];
+  }
+
+  @override
+  Future<VendorGroup> createVendorGroup(String name) async {
+    if (useMockResponses) {
+      final made = VendorGroup(id: _mockGroups.length + 1, name: name.trim());
+      _mockGroups.add(made);
+      return made;
+    }
+    final payload = await _groupRequest(
+      'POST',
+      '/api/vendors/groups',
+      body: {'name': name},
+    );
+    return VendorGroup.fromJson(payload['group'] as Map<String, dynamic>);
+  }
+
+  @override
+  Future<VendorGroup> renameVendorGroup(int id, String name) async {
+    if (useMockResponses) {
+      final index = _mockGroups.indexWhere((g) => g.id == id);
+      return _mockGroups[index] = VendorGroup(id: id, name: name.trim());
+    }
+    final payload = await _groupRequest(
+      'PATCH',
+      '/api/vendors/groups/$id',
+      body: {'name': name},
+    );
+    return VendorGroup.fromJson(payload['group'] as Map<String, dynamic>);
+  }
+
+  @override
+  Future<void> setVendorGroupMembers(int id, List<int> vendorIds) async {
+    if (useMockResponses) {
+      for (var i = 0; i < _mockVendors.length; i += 1) {
+        final v = _mockVendors[i];
+        final inIt = vendorIds.contains(v.id);
+        if (inIt == (v.vendorGroupId == id)) continue;
+        _mockVendors[i] = VendorDefinition.fromJson({
+          ..._mockJson(v),
+          'vendorGroupId': inIt ? id : null,
+        });
+      }
+      return;
+    }
+    await _groupRequest(
+      'PUT',
+      '/api/vendors/groups/$id/members',
+      body: {'vendorIds': vendorIds},
+    );
+  }
+
+  static Map<String, dynamic> _mockJson(VendorDefinition v) => {
+    'id': v.id,
+    'name': v.name,
+    'alias': v.alias,
+    'gstNumber': v.gstNumber,
+    'address': v.address,
+    'contactName': v.contactName,
+    'phone': v.phone,
+    'email': v.email,
+    'logoUrl': v.logoUrl,
+    'photoUrl': v.photoUrl,
+    'isArchived': v.isArchived,
+    'suppliesRawMaterial': v.suppliesRawMaterial,
+    'doesOutsourcing': v.doesOutsourcing,
+    'usageCount': v.usageCount,
+    'createdAt': v.createdAt.toIso8601String(),
+    'updatedAt': v.updatedAt.toIso8601String(),
+  };
+
+  @override
+  Future<void> deleteVendorGroup(int id) async {
+    if (useMockResponses) {
+      // Its vendors stay, in no group — as the server does it.
+      await setVendorGroupMembers(id, const []);
+      _mockGroups.removeWhere((g) => g.id == id);
+      return;
+    }
+    await _groupRequest('DELETE', '/api/vendors/groups/$id');
+  }
+
+  Future<Map<String, dynamic>> _groupRequest(
+    String method,
+    String path, {
+    Map<String, dynamic>? body,
+  }) async {
+    final uri = Uri.parse('$baseUrl$path');
+    const headers = {'Content-Type': 'application/json'};
+    final encoded = body == null ? null : jsonEncode(body);
+    final response = switch (method) {
+      'GET' => await _client.get(uri),
+      'POST' => await _client.post(uri, headers: headers, body: encoded),
+      'PATCH' => await _client.patch(uri, headers: headers, body: encoded),
+      'PUT' => await _client.put(uri, headers: headers, body: encoded),
+      'DELETE' => await _client.delete(uri),
+      _ => throw UnsupportedError('Unsupported method $method'),
+    };
+    Map<String, dynamic> payload;
+    try {
+      payload = jsonDecode(response.body) as Map<String, dynamic>;
+    } catch (_) {
+      payload = const {};
+    }
+    if (response.statusCode < 200 ||
+        response.statusCode >= 300 ||
+        payload['success'] == false) {
+      throw VendorGroupException(
+        payload['error'] as String? ?? 'That did not save.',
+        code: payload['code'] as String?,
+      );
+    }
+    return payload;
   }
 
   Future<Map<String, dynamic>> _request(
@@ -230,6 +367,7 @@ class ApiVendorRepository implements VendorRepository {
           json['supplies_raw_material'] == 1,
       doesOutsourcing:
           json['doesOutsourcing'] as bool? ?? json['does_outsourcing'] == 1,
+      vendorGroupId: VendorDefinition.groupIdOf(json),
       usageCount:
           json['usageCount'] as int? ?? json['usage_count'] as int? ?? 0,
       createdAt:

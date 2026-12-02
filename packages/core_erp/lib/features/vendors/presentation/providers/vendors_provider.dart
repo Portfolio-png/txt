@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/repositories/vendor_repository.dart';
 import '../../domain/vendor_definition.dart';
+import '../../domain/vendor_group.dart';
 import '../../domain/vendor_inputs.dart';
 import '../../../../core/services/socket_service.dart';
 
@@ -18,10 +19,138 @@ class VendorDuplicateCheck {
 }
 
 class VendorsProvider extends ChangeNotifier {
-  VendorsProvider({required VendorRepository repository})
-    : _repository = repository;
+  VendorsProvider({
+    required VendorRepository repository,
+    VendorGroupRepository? groupRepository,
+  }) : _repository = repository,
+       _groupRepository =
+           groupRepository ??
+           (repository is VendorGroupRepository
+               ? repository as VendorGroupRepository
+               : null);
 
   final VendorRepository _repository;
+  final VendorGroupRepository? _groupRepository;
+
+  List<VendorGroup> _groups = const [];
+
+  /// The vendor groups, by name. Empty for a host without them.
+  List<VendorGroup> get groups => _groups;
+
+  /// Whether vendor groups can be made here.
+  bool get supportsGroups => _groupRepository != null;
+
+  VendorGroup? groupById(int? id) {
+    if (id == null) return null;
+    for (final group in _groups) {
+      if (group.id == id) return group;
+    }
+    return null;
+  }
+
+  Future<void> refreshGroups() async {
+    final repo = _groupRepository;
+    if (repo == null) return;
+    try {
+      final groups = await repo.getVendorGroups();
+      groups.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+      _groups = groups;
+    } catch (error) {
+      _errorMessage = error.toString();
+    }
+    notifyListeners();
+  }
+
+  /// Makes a group and returns it, or null with [errorMessage] set. A name
+  /// already taken answers with the group that holds it.
+  Future<VendorGroup?> createGroup(String name) async {
+    final repo = _groupRepository;
+    if (repo == null) return null;
+    final existing = _groupNamed(name);
+    if (existing != null) return existing;
+    _errorMessage = null;
+    try {
+      final made = await repo.createVendorGroup(name.trim());
+      await refreshGroups();
+      return groupById(made.id) ?? made;
+    } on VendorGroupException catch (error) {
+      if (error.isDuplicate) {
+        await refreshGroups();
+        final holder = _groupNamed(name);
+        if (holder != null) return holder;
+      }
+      _errorMessage = error.message;
+      notifyListeners();
+      return null;
+    } catch (error) {
+      _errorMessage = error.toString();
+      notifyListeners();
+      return null;
+    }
+  }
+
+  /// Answers the error, or null when renamed.
+  Future<String?> renameGroup(int id, String name) async {
+    final repo = _groupRepository;
+    if (repo == null) return 'Vendor groups are not available here.';
+    try {
+      await repo.renameVendorGroup(id, name.trim());
+      await refreshGroups();
+      return null;
+    } catch (error) {
+      return error.toString();
+    }
+  }
+
+  /// Saves the group dialog: a new group (when [id] is null) or a rename, then
+  /// exactly [vendorIds] in it. Answers the error, or null when saved.
+  Future<String?> saveGroup({
+    int? id,
+    required String name,
+    required List<int> vendorIds,
+  }) async {
+    final repo = _groupRepository;
+    if (repo == null) return 'Vendor groups are not available here.';
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) return 'A vendor group needs a name.';
+    try {
+      var groupId = id;
+      if (groupId == null) {
+        groupId = (await repo.createVendorGroup(trimmed)).id;
+      } else if (groupById(groupId)?.name != trimmed) {
+        await repo.renameVendorGroup(groupId, trimmed);
+      }
+      await repo.setVendorGroupMembers(groupId, vendorIds);
+      await Future.wait([refreshGroups(), refresh()]);
+      return null;
+    } catch (error) {
+      await refreshGroups();
+      return error.toString();
+    }
+  }
+
+  /// Answers the error, or null when deleted. Its vendors stay, in no group.
+  Future<String?> deleteGroup(int id) async {
+    final repo = _groupRepository;
+    if (repo == null) return 'Vendor groups are not available here.';
+    try {
+      await repo.deleteVendorGroup(id);
+      await refreshGroups();
+      await refresh();
+      return null;
+    } catch (error) {
+      return error.toString();
+    }
+  }
+
+  VendorGroup? _groupNamed(String name) {
+    final needle = _normalize(name);
+    if (needle.isEmpty) return null;
+    for (final group in _groups) {
+      if (_normalize(group.name) == needle) return group;
+    }
+    return null;
+  }
 
   List<VendorDefinition> _vendors = const [];
   bool _isLoading = false;
@@ -75,7 +204,7 @@ class VendorsProvider extends ChangeNotifier {
     SocketService.instance.on('vendor_updated', (_) => refresh());
     SocketService.instance.on('vendor_deleted', (_) => refresh());
 
-    await refresh();
+    await Future.wait([refresh(), refreshGroups()]);
   }
 
   @override

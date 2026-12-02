@@ -271,3 +271,54 @@ test('people: an employee address is kept in its parts, and the one-line address
   assert.equal(badPin.status, 400);
   assert.match(badPin.body.error, /PIN code/);
 });
+
+test('people: bank, UAN, ESIC and joining date are kept; a freelancer has a temporary address beside the permanent', async (t) => {
+  // Owner, 2026-12-02.
+  const ctx = await boot();
+  t.after(() => closeServer(ctx.server));
+  const dept = await makeDepartment(ctx, 'Bank Dept');
+  const permanent = { line1: '12 Shanti Niwas', line2: '', city: 'Pune', district: 'Pune', state: 'Maharashtra', pincode: '411001' };
+  const temporary = { line1: 'Room 4, Site Hostel', line2: '', city: 'Nashik', district: 'Nashik', state: 'Maharashtra', pincode: '422001' };
+  const made = await api(ctx, 'POST', '/api/employees', {
+    departmentId: dept.id,
+    name: 'Ravi',
+    employmentType: 'freelancer',
+    joiningDate: '2026-11-15',
+    uanNumber: '100123456789',
+    esicNumber: '3100012345',
+    bankAccountHolder: 'Ravi Kumar',
+    bankName: 'SBI',
+    bankAccountNumber: '12345678901',
+    bankIfsc: 'sbin0001234',
+    bankBranch: 'Camp',
+    addressParts: permanent,
+    temporaryAddressParts: temporary,
+  });
+  assert.equal(made.status, 201, JSON.stringify(made.body));
+  const e = made.body.employee;
+  assert.equal(e.joiningDate, '2026-11-15');
+  assert.equal(e.uanNumber, '100123456789');
+  assert.equal(e.esicNumber, '3100012345');
+  assert.equal(e.bankIfsc, 'SBIN0001234', 'IFSC is upper case');
+  assert.equal(e.bankName, 'SBI');
+  assert.equal(e.address, '12 Shanti Niwas, Pune, Pune, Maharashtra - 411001');
+  assert.equal(e.temporaryAddress, 'Room 4, Site Hostel, Nashik, Nashik, Maharashtra - 422001');
+  assert.deepEqual(e.temporaryAddressParts, temporary);
+
+  const kept = await api(ctx, 'PATCH', `/api/employees/${e.id}`, { role: 'Fitter' });
+  assert.equal(kept.body.employee.bankAccountNumber, '12345678901', 'absent keeps');
+  assert.equal(kept.body.employee.temporaryAddressParts.city, 'Nashik');
+  const cleared = await api(ctx, 'PATCH', `/api/employees/${e.id}`, { joiningDate: '', bankBranch: '' });
+  assert.equal(cleared.body.employee.joiningDate, '');
+  assert.equal(cleared.body.employee.bankBranch, '');
+
+  const bad = await api(ctx, 'PATCH', `/api/employees/${e.id}`, { joiningDate: '15/11/2026' });
+  assert.equal(bad.status, 400);
+  assert.match(bad.body.error, /joining date/);
+  const badTemp = await api(ctx, 'PATCH', `/api/employees/${e.id}`, { temporaryAddressParts: { ...temporary, pincode: '42' } });
+  assert.equal(badTemp.status, 400);
+
+  const listed = await api(ctx, 'GET', '/api/employees');
+  const row = (listed.body.employees || listed.body.data || []).find((x) => x.id === e.id);
+  assert.equal(row.uanNumber, '100123456789', 'the list carries them too');
+});

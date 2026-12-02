@@ -182,10 +182,12 @@ class DepartmentsRepository {
     String email = '',
     String dateOfBirth = '',
     EmployeeAddress? addressParts,
+    EmployeeExtras? extras,
   }) async {
     if (useMockResponses) {
       await Future<void>.delayed(const Duration(milliseconds: 400));
       final newEmp = EmployeeDefinition(
+        extras: (extras ?? EmployeeExtras.none).withTemporaryLine(),
         id: _nextMockEmpId++,
         departmentId: departmentId,
         name: name,
@@ -229,6 +231,7 @@ class DepartmentsRepository {
         'barcodeId': barcodeId,
         'email': email,
         'dateOfBirth': dateOfBirth,
+        if (extras != null) ...extras.toJson(),
       }),
     );
     final payload = _decodeJsonObject(response.body);
@@ -261,12 +264,14 @@ class DepartmentsRepository {
     String? email,
     String? dateOfBirth,
     EmployeeAddress? addressParts,
+    EmployeeExtras? extras,
   }) async {
     if (useMockResponses) {
       await Future<void>.delayed(const Duration(milliseconds: 400));
       final idx = _mockEmployees.indexWhere((e) => e.id == id);
       if (idx < 0) throw const DepartmentsApiException('Employee not found');
       final updated = _mockEmployees[idx].copyWith(
+        extras: extras?.withTemporaryLine(),
         departmentId: departmentId,
         name: name,
         role: role,
@@ -308,6 +313,7 @@ class DepartmentsRepository {
         'barcodeId': barcodeId,
         if (email != null) 'email': email,
         if (dateOfBirth != null) 'dateOfBirth': dateOfBirth,
+        if (extras != null) ...extras.toJson(),
       }),
     );
     final payload = _decodeJsonObject(response.body);

@@ -237,6 +237,20 @@ class _AppSidebarState extends State<AppSidebar> {
       // Named Alloys (owner, 2026-12-01); the key stays as it was.
       'Alloys',
       Icons.layers_outlined,
+      // Rivets and Springs nest under Alloys as Item Groups and Item Sets do
+      // under Items (owner, 2026-12-02).
+      children: <_SidebarItemData>[
+        _SidebarItemData(
+          'configurator_rivets',
+          'Rivets',
+          Icons.hardware_outlined,
+        ),
+        _SidebarItemData(
+          'configurator_springs',
+          'Springs',
+          Icons.waves_outlined,
+        ),
+      ],
     ),
     _SidebarItemData(
       'configurator_machines',

@@ -65,6 +65,21 @@ async function createSchema({ run, all }) {
   // The address in the parts a form asks for (owner, 2026-12-01); `address`
   // stays, written from them as one line (kernel/address-parts.js).
   await ensureAddressColumns({ run, all }, 'employees');
+
+  // Owner, 2026-12-02: bank account for transfers, PF (UAN) and ESIC
+  // numbers, the joining date, and for a freelancer a temporary address
+  // beside the permanent one (`address` is the permanent one).
+  for (const column of [
+    'joining_date', 'uan_number', 'esic_number',
+    'bank_account_holder', 'bank_name', 'bank_account_number', 'bank_ifsc', 'bank_branch',
+    'temp_address',
+  ]) {
+    await ensureColumnExists('employees', column, "TEXT NOT NULL DEFAULT ''");
+  }
+  await ensureAddressColumns({ run, all }, 'employees', TEMP_ADDRESS);
 }
 
-module.exports = { createSchema };
+/// Where a freelancer's temporary address keeps its parts.
+const TEMP_ADDRESS = { prefix: 'temp_address_', lineColumn: 'temp_address' };
+
+module.exports = { createSchema, TEMP_ADDRESS };

@@ -40,6 +40,89 @@ class EmployeeLogin {
 /// An employee's address in its parts — the app-wide [AddressParts].
 typedef EmployeeAddress = AddressParts;
 
+/// Bank account for transfers, PF (UAN) and ESIC numbers, the joining date,
+/// and for a freelancer the temporary address beside the permanent one
+/// (owner, 2026-12-02). One value so the long employee save signatures stay
+/// as they are.
+class EmployeeExtras {
+  const EmployeeExtras({
+    this.joiningDate = '',
+    this.uanNumber = '',
+    this.esicNumber = '',
+    this.bankAccountHolder = '',
+    this.bankName = '',
+    this.bankAccountNumber = '',
+    this.bankIfsc = '',
+    this.bankBranch = '',
+    this.temporaryAddress = '',
+    this.temporaryAddressParts = AddressParts.empty,
+  });
+
+  static const EmployeeExtras none = EmployeeExtras();
+
+  /// YYYY-MM-DD, or empty.
+  final String joiningDate;
+  final String uanNumber;
+  final String esicNumber;
+  final String bankAccountHolder;
+  final String bankName;
+  final String bankAccountNumber;
+  final String bankIfsc;
+  final String bankBranch;
+
+  /// A freelancer's temporary address; the record's `address` is permanent.
+  final String temporaryAddress;
+  final AddressParts temporaryAddressParts;
+
+  bool get hasBank =>
+      bankAccountHolder.isNotEmpty ||
+      bankName.isNotEmpty ||
+      bankAccountNumber.isNotEmpty ||
+      bankIfsc.isNotEmpty ||
+      bankBranch.isNotEmpty;
+
+  factory EmployeeExtras.fromJson(Map<String, dynamic> json) => EmployeeExtras(
+    joiningDate: json['joiningDate'] as String? ?? '',
+    uanNumber: json['uanNumber'] as String? ?? '',
+    esicNumber: json['esicNumber'] as String? ?? '',
+    bankAccountHolder: json['bankAccountHolder'] as String? ?? '',
+    bankName: json['bankName'] as String? ?? '',
+    bankAccountNumber: json['bankAccountNumber'] as String? ?? '',
+    bankIfsc: json['bankIfsc'] as String? ?? '',
+    bankBranch: json['bankBranch'] as String? ?? '',
+    temporaryAddress: json['temporaryAddress'] as String? ?? '',
+    temporaryAddressParts: json['temporaryAddressParts'] is Map<String, dynamic>
+        ? AddressParts.fromJson(json['temporaryAddressParts'] as Map<String, dynamic>)
+        : AddressParts.empty,
+  );
+
+  /// What a save sends. The temporary address goes as its parts.
+  Map<String, dynamic> toJson() => {
+    'joiningDate': joiningDate,
+    'uanNumber': uanNumber,
+    'esicNumber': esicNumber,
+    'bankAccountHolder': bankAccountHolder,
+    'bankName': bankName,
+    'bankAccountNumber': bankAccountNumber,
+    'bankIfsc': bankIfsc,
+    'bankBranch': bankBranch,
+    'temporaryAddressParts': temporaryAddressParts.toJson(),
+  };
+
+  EmployeeExtras withTemporaryLine() => EmployeeExtras(
+    joiningDate: joiningDate,
+    uanNumber: uanNumber,
+    esicNumber: esicNumber,
+    bankAccountHolder: bankAccountHolder,
+    bankName: bankName,
+    bankAccountNumber: bankAccountNumber,
+    bankIfsc: bankIfsc,
+    bankBranch: bankBranch,
+    temporaryAddress: temporaryAddressParts.oneLine,
+    temporaryAddressParts: temporaryAddressParts,
+  );
+}
+
 class EmployeeDefinition {
   final int id;
   final int departmentId;
@@ -60,6 +143,9 @@ class EmployeeDefinition {
   final String barcodeId;
   final String email;
   final String dateOfBirth;
+
+  /// Bank, UAN, ESIC, joining date, temporary address (2026-12-02).
+  final EmployeeExtras extras;
   final int? userId;
   final EmployeeLogin? login;
   final bool isArchived;
@@ -90,6 +176,7 @@ class EmployeeDefinition {
     this.barcodeId = '',
     this.email = '',
     this.dateOfBirth = '',
+    this.extras = EmployeeExtras.none,
     this.userId,
     this.login,
     this.isArchived = false,
@@ -120,6 +207,7 @@ class EmployeeDefinition {
       barcodeId: json['barcodeId'] as String? ?? '',
       email: json['email'] as String? ?? '',
       dateOfBirth: json['dateOfBirth'] as String? ?? '',
+      extras: EmployeeExtras.fromJson(json),
       userId: json['userId'] as int?,
       login: json['login'] is Map<String, dynamic>
           ? EmployeeLogin.fromJson(json['login'] as Map<String, dynamic>)
@@ -149,6 +237,8 @@ class EmployeeDefinition {
       'barcodeId': barcodeId,
       'email': email,
       'dateOfBirth': dateOfBirth,
+      ...extras.toJson(),
+      'temporaryAddress': extras.temporaryAddress,
       'isArchived': isArchived,
       'createdAt': createdAt,
       'updatedAt': updatedAt,
@@ -173,6 +263,7 @@ class EmployeeDefinition {
     String? barcodeId,
     String? email,
     String? dateOfBirth,
+    EmployeeExtras? extras,
     int? userId,
     EmployeeLogin? login,
     bool? isArchived,
@@ -197,6 +288,7 @@ class EmployeeDefinition {
       barcodeId: barcodeId ?? this.barcodeId,
       email: email ?? this.email,
       dateOfBirth: dateOfBirth ?? this.dateOfBirth,
+      extras: extras ?? this.extras,
       userId: userId ?? this.userId,
       login: login ?? this.login,
       isArchived: isArchived ?? this.isArchived,

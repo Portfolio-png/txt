@@ -50,6 +50,21 @@ async function createSchema({ run, all, get }) {
 
   // The address in its parts (2026-12-01).
   await ensureAddressColumns({ run, all }, 'vendors');
+
+  // Vendor groups (owner, 2026-12-02: "give a way to make vendor group.
+  // vendor group will have name"). A group is a name the shop files vendors
+  // under; a vendor is in one or in none. Die makers and raw-material vendors
+  // are sections the Vendors screen derives, not rows here.
+  await run(`
+    CREATE TABLE IF NOT EXISTS vendor_groups (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )
+  `);
+  await run('CREATE UNIQUE INDEX IF NOT EXISTS idx_vendor_groups_name ON vendor_groups(name COLLATE NOCASE)');
+  await ensureColumnExists('vendors', 'vendor_group_id', 'INTEGER');
 }
 
 module.exports = { createSchema };

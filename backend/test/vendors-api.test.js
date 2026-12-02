@@ -242,3 +242,87 @@ test('vendors: raw material and outsourcing are ticks; an update without them ke
   const wrong = await api(ctx, 'POST', '/api/vendors', { name: 'Odd Co', doesOutsourcing: 'yes' });
   assert.equal(wrong.status, 400, 'a tick is true or false');
 });
+
+// Vendor groups (owner, 2026-12-02: "give a way to make vendor group. vendor
+// group will have name").
+test('vendor groups: made by name, vendors filed under one, a delete keeps the vendors', async (t) => {
+  const ctx = await boot();
+  t.after(() => closeServer(ctx.server));
+
+  const made = await api(ctx, 'POST', '/api/vendors/groups', { name: '  Packaging  ' });
+  assert.equal(made.status, 201);
+  assert.equal(made.body.group.name, 'Packaging');
+  const groupId = made.body.group.id;
+
+  const again = await api(ctx, 'POST', '/api/vendors/groups', { name: 'packaging' });
+  assert.equal(again.status, 409, 'a name is one group, ignoring case');
+  assert.equal(again.body.code, 'vendor_group_exists');
+  assert.equal((await api(ctx, 'POST', '/api/vendors/groups', { name: ' ' })).status, 400);
+
+  const vendor = await api(ctx, 'POST', '/api/vendors', { name: 'Box Co', vendorGroupId: groupId });
+  assert.equal(vendor.status, 201);
+  assert.equal(vendor.body.vendor.vendorGroupId, groupId);
+  const id = vendor.body.vendor.id;
+
+  const kept = await api(ctx, 'PATCH', `/api/vendors/${id}`, { name: 'Box Co Pvt' });
+  assert.equal(kept.body.vendor.vendorGroupId, groupId, 'absent keeps the group');
+
+  const unknown = await api(ctx, 'PATCH', `/api/vendors/${id}`, { name: 'Box Co Pvt', vendorGroupId: 9999 });
+  assert.equal(unknown.status, 400);
+
+  const listed = await api(ctx, 'GET', '/api/vendors/groups');
+  assert.equal(listed.status, 200);
+  assert.deepEqual(
+    listed.body.groups.map((g) => [g.name, g.vendorCount]),
+    [['Packaging', 1]],
+  );
+
+  const renamed = await api(ctx, 'PATCH', `/api/vendors/groups/${groupId}`, { name: 'Cartons' });
+  assert.equal(renamed.body.group.name, 'Cartons');
+
+  const removed = await api(ctx, 'DELETE', `/api/vendors/groups/${groupId}`);
+  assert.equal(removed.status, 200);
+  assert.equal(removed.body.released, 1);
+  const after = await api(ctx, 'GET', `/api/vendors/${id}`);
+  assert.equal(after.body.vendor.vendorGroupId, null, 'the vendor stays, in no group');
+  assert.deepEqual((await api(ctx, 'GET', '/api/vendors/groups')).body.groups, []);
+
+  const regroup = await api(ctx, 'POST', '/api/vendors/groups', { name: 'Steel' });
+  await api(ctx, 'PATCH', `/api/vendors/${id}`, { name: 'Box Co Pvt', vendorGroupId: regroup.body.group.id });
+  const out = await api(ctx, 'PATCH', `/api/vendors/${id}`, { name: 'Box Co Pvt', vendorGroupId: null });
+  assert.equal(out.body.vendor.vendorGroupId, null, 'null takes it out of its group');
+});
+
+// The group dialog's lists (owner, 2026-12-02: "give a list option to add
+// vendors available or ungrouped to new group with +, X").
+test('vendor groups: members are set as a list, and only their group changes', async (t) => {
+  const ctx = await boot();
+  t.after(() => closeServer(ctx.server));
+  const make = async (name, extra = {}) =>
+    (await api(ctx, 'POST', '/api/vendors', { name, ...extra })).body.vendor.id;
+  const a = await make('Alpha Steel', { photoUrl: '/api/assets/view/alpha', suppliesRawMaterial: true });
+  const b = await make('Beta Boxes');
+  const c = await make('Gamma Paints');
+  const tools = (await api(ctx, 'POST', '/api/vendors/groups', { name: 'Tools' })).body.group.id;
+  const paints = (await api(ctx, 'POST', '/api/vendors/groups', { name: 'Paints' })).body.group.id;
+  await api(ctx, 'PUT', `/api/vendors/groups/${paints}/members`, { vendorIds: [c] });
+
+  const set = await api(ctx, 'PUT', `/api/vendors/groups/${tools}/members`, { vendorIds: [a, b, c] });
+  assert.equal(set.status, 200);
+  assert.equal(set.body.added, 3);
+  assert.equal(set.body.group.vendorCount, 3);
+  const alpha = (await api(ctx, 'GET', `/api/vendors/${a}`)).body.vendor;
+  assert.equal(alpha.vendorGroupId, tools);
+  assert.equal(alpha.photoUrl, '/api/assets/view/alpha', 'the rest of the vendor is untouched');
+  assert.equal(alpha.suppliesRawMaterial, true);
+  assert.equal((await api(ctx, 'GET', `/api/vendors/${c}`)).body.vendor.vendorGroupId, tools,
+    'added here, it leaves the group it was in');
+
+  const trimmed = await api(ctx, 'PUT', `/api/vendors/groups/${tools}/members`, { vendorIds: [a] });
+  assert.equal(trimmed.body.removed, 2);
+  assert.equal((await api(ctx, 'GET', `/api/vendors/${b}`)).body.vendor.vendorGroupId, null);
+
+  assert.equal((await api(ctx, 'PUT', `/api/vendors/groups/${tools}/members`, { vendorIds: [a, 9999] })).status, 400);
+  assert.equal((await api(ctx, 'PUT', `/api/vendors/groups/${tools}/members`, {})).status, 400);
+  assert.equal((await api(ctx, 'PUT', '/api/vendors/groups/777/members', { vendorIds: [] })).status, 404);
+});
