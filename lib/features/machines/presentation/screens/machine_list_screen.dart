@@ -19,6 +19,8 @@ import 'package:core_erp/core/navigation/app_navigation.dart';
 import 'package:core_erp/features/groups/presentation/screens/groups_screen.dart';
 import '../../domain/machine.dart';
 import '../../domain/machine_status_view.dart';
+import '../../../production_pipelines/data/repositories/pipeline_run_repository.dart';
+import 'package:core_erp/features/process_routes/data/process_route_service.dart';
 import 'package:core_erp/features/items/domain/item_definition.dart';
 import 'package:core_erp/features/items/presentation/providers/items_provider.dart';
 import '../providers/machine_provider.dart';
@@ -91,7 +93,52 @@ class _MachinesScreenState extends State<MachinesScreen> {
       } catch (_) {
         // No parts here (a test, a host without them): nothing is stalled.
       }
+      unawaited(_checkPipelines());
     });
+  }
+
+  /// The machines the pipelines use — named on a step, or through their
+  /// group — from the pipeline templates and the parts' routes (what the
+  /// Pipelines screen lists). Null until known: nothing is stalled before.
+  PipelineMachines? _inPipelines;
+
+  Future<void> _checkPipelines() async {
+    PipelineRunRepository? templates;
+    ProcessRouteService? routes;
+    try {
+      templates = context.read<PipelineRunRepository>();
+    } catch (_) {}
+    try {
+      routes = context.read<ProcessRouteService>();
+    } catch (_) {}
+    if (templates == null && routes == null) return;
+    final ids = <String>{};
+    final groupIds = <int>{};
+    var answered = false;
+    try {
+      if (templates != null) {
+        for (final template in await templates.getTemplates()) {
+          for (final node in template.nodes) {
+            if (node.machine.trim().isNotEmpty) ids.add(node.machine.trim());
+            if (node.machineGroupId case final group?) groupIds.add(group);
+          }
+        }
+        answered = true;
+      }
+    } catch (_) {}
+    try {
+      if (routes != null) {
+        for (final route in await routes.standingRoutes()) {
+          for (final step in route.steps) {
+            if (step.machineId case final id?) ids.add('$id');
+          }
+        }
+        answered = true;
+      }
+    } catch (_) {}
+    if (mounted && answered) {
+      setState(() => _inPipelines = PipelineMachines(ids: ids, groupIds: groupIds));
+    }
   }
 
   List<ItemDefinition>? _countedItems;
@@ -188,8 +235,17 @@ class _MachinesScreenState extends State<MachinesScreen> {
                   icon: Icons.precision_manufacturing_outlined,
                 )
               : _isGridView
-              ? _MachinesGrid(machines: machines, scale: _cardScale, parts: parts)
-              : _MachinesTable(machines: machines, parts: parts),
+              ? _MachinesGrid(
+                  machines: machines,
+                  scale: _cardScale,
+                  parts: parts,
+                  inPipelines: _inPipelines,
+                )
+              : _MachinesTable(
+                  machines: machines,
+                  parts: parts,
+                  inPipelines: _inPipelines,
+                ),
         );
       },
     );
@@ -299,7 +355,15 @@ class _CardScaleControl extends StatelessWidget {
 // ─── Grid ──────────────────────────────────────────────────────────────────────
 
 class _MachinesGrid extends StatelessWidget {
-  const _MachinesGrid({required this.machines, required this.scale, this.parts});
+  const _MachinesGrid({
+    required this.machines,
+    required this.scale,
+    this.parts,
+    this.inPipelines,
+  });
+
+  /// The machines the pipelines use; null until known.
+  final PipelineMachines? inPipelines;
 
   final List<Machine> machines;
   final double scale;
@@ -329,6 +393,7 @@ class _MachinesGrid extends StatelessWidget {
                 machine: machines[index],
                 scale: scale,
                 partsAssigned: parts == null ? null : (parts![machines[index].id] ?? 0),
+                inPipeline: inPipelines?.uses(machines[index]),
               ),
         );
       },
@@ -337,7 +402,15 @@ class _MachinesGrid extends StatelessWidget {
 }
 
 class _MachineCard extends StatefulWidget {
-  const _MachineCard({required this.machine, this.scale = 1.0, this.partsAssigned});
+  const _MachineCard({
+    required this.machine,
+    this.scale = 1.0,
+    this.partsAssigned,
+    this.inPipeline,
+  });
+
+  /// Whether a pipeline uses this machine; null until known.
+  final bool? inPipeline;
   final Machine machine;
 
   /// Parts this machine is assigned to; null while the parts are not loaded.
@@ -377,6 +450,7 @@ class _MachineCardState extends State<_MachineCard> {
     final statusView = machineStatusView(
       machine,
       partsAssigned: widget.partsAssigned,
+      inPipeline: widget.inPipeline,
     );
     // Same rule the barcode chip uses to decide whether it renders at all.
     final hasBarcodeRow =
@@ -647,14 +721,30 @@ class MachineStatusPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = _statusColors(view.status);
     final hours = showHours ? view.totalHours : null;
-    final full = hours == null ? view.label : '${view.label} · ${formatHours(hours)}';
-    final compact = hours == null
-        ? view.label
-        : '${view.label} · ${compactRunningTime(hours)}';
+    String join(String? time) =>
+        [view.label, ?time].where((part) => part.isNotEmpty).join(' · ');
+    final full = join(hours == null ? null : formatHours(hours));
+    final compact = join(hours == null ? null : compactRunningTime(hours));
     final reason = hours == null
         ? view.reason
         : '${view.reason}\n${formatHours(hours)} ≈ ${compactRunningTime(hours)} '
               '(years of 365 days, months of 30).';
+    // Nothing to write (stalled, no hours): the colour alone, as a dot.
+    if (full.isEmpty) {
+      return Tooltip(
+        message: reason,
+        child: Container(
+          key: const ValueKey<String>('machine-status-pill'),
+          width: 18,
+          height: 18,
+          decoration: BoxDecoration(
+            color: colors.$1,
+            shape: BoxShape.circle,
+            border: Border.all(color: colors.$2, width: 2),
+          ),
+        ),
+      );
+    }
     return Tooltip(
       message: reason,
       child: LayoutBuilder(
@@ -1219,7 +1309,10 @@ class _MenuEntry extends StatelessWidget {
 // ─── Table ─────────────────────────────────────────────────────────────────────
 
 class _MachinesTable extends StatelessWidget {
-  const _MachinesTable({required this.machines, this.parts});
+  const _MachinesTable({required this.machines, this.parts, this.inPipelines});
+
+  /// The machines the pipelines use; null until known.
+  final PipelineMachines? inPipelines;
   final List<Machine> machines;
 
   /// Parts per machine id; null while the parts are not loaded.
@@ -1245,15 +1338,17 @@ class _MachinesTable extends StatelessWidget {
       rowBuilder: (context, index) => _MachineRow(
         machine: machines[index],
         partsAssigned: parts == null ? null : (parts![machines[index].id] ?? 0),
+        inPipeline: inPipelines?.uses(machines[index]),
       ),
     );
   }
 }
 
 class _MachineRow extends StatelessWidget {
-  const _MachineRow({required this.machine, this.partsAssigned});
+  const _MachineRow({required this.machine, this.partsAssigned, this.inPipeline});
   final Machine machine;
   final int? partsAssigned;
+  final bool? inPipeline;
 
   static String _or(String text) => text.trim().isEmpty ? '—' : text.trim();
 
@@ -1324,7 +1419,11 @@ class _MachineRow extends StatelessWidget {
           child: Align(
             alignment: Alignment.centerLeft,
             child: MachineStatusPill(
-              view: machineStatusView(machine, partsAssigned: partsAssigned),
+              view: machineStatusView(
+                machine,
+                partsAssigned: partsAssigned,
+                inPipeline: inPipeline,
+              ),
             ),
           ),
         ),

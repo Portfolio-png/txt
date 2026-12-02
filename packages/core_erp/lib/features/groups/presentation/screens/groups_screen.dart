@@ -849,13 +849,25 @@ class _GroupRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 10),
-              _GroupCountPill(
-                count: group.itemCount,
-                label: group.itemCount == 1 ? 'item' : 'items',
-                color: SoftErpTheme.entityItem,
-                background: SoftErpTheme.entityItemBg,
-                border: SoftErpTheme.entityItemBorder,
-              ),
+              // A machine group holds machines: those are its count
+              // (2026-12-02 — every machine group read "0 items").
+              if (group.groupType == 'machine')
+                _GroupCountPill(
+                  key: const ValueKey<String>('group-machine-count'),
+                  count: group.machineCount,
+                  label: group.machineCount == 1 ? 'machine' : 'machines',
+                  color: SoftErpTheme.entityItem,
+                  background: SoftErpTheme.entityItemBg,
+                  border: SoftErpTheme.entityItemBorder,
+                )
+              else
+                _GroupCountPill(
+                  count: group.itemCount,
+                  label: group.itemCount == 1 ? 'item' : 'items',
+                  color: SoftErpTheme.entityItem,
+                  background: SoftErpTheme.entityItemBg,
+                  border: SoftErpTheme.entityItemBorder,
+                ),
               if (childCount > 0) ...[
                 const SizedBox(width: 8),
                 _GroupCountPill(
@@ -869,7 +881,10 @@ class _GroupRow extends StatelessWidget {
               const SizedBox(width: 12),
               Text(
                 !canOpen
-                    ? 'Empty'
+                    // Its machines are on the Machines screen, not in here.
+                    ? (group.groupType == 'machine' && group.machineCount > 0
+                          ? ''
+                          : 'Empty')
                     : (expanded ? 'Click to collapse' : 'Click to open'),
                 style: const TextStyle(
                   color: SoftErpTheme.textSecondary,
@@ -992,6 +1007,7 @@ const String _systemGroupReason =
 /// items list uses for its own group headers, so the two read as one screen.
 class _GroupCountPill extends StatelessWidget {
   const _GroupCountPill({
+    super.key,
     required this.count,
     required this.label,
     required this.color,

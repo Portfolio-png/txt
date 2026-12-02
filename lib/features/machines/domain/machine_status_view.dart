@@ -1,5 +1,18 @@
 import 'machine.dart';
 
+/// The machines the pipelines use: by id (a step names the machine) and by
+/// group (a step names a machine group, so any machine of it).
+class PipelineMachines {
+  const PipelineMachines({this.ids = const {}, this.groupIds = const {}});
+
+  final Set<String> ids;
+  final Set<int> groupIds;
+
+  bool uses(Machine machine) =>
+      ids.contains(machine.id) ||
+      (machine.groupId != null && groupIds.contains(machine.groupId));
+}
+
 /// How a machine's status is shown (owner, 2026-12-02): green ACTIVE, camel
 /// yellow STALLED, orange MAINTENANCE, red DECOMMISSIONED.
 enum ShownMachineStatus { active, stalled, maintenance, decommissioned }
@@ -22,7 +35,11 @@ class MachineStatusView {
   /// yesterday. Null when either is not known.
   final int? totalHours;
 
-  String get label => status.name.toUpperCase();
+  /// The word on the pill. Stalled has none: its colour says it, and the
+  /// hover says why (owner, 2026-12-02: "don't write stalled, the color itself
+  /// signifies").
+  String get label =>
+      status == ShownMachineStatus.stalled ? '' : status.name.toUpperCase();
 }
 
 /// Running hours a day × the days from the date of manufacture till
@@ -70,12 +87,20 @@ String compactRunningTime(int hours) {
   return out.isEmpty ? '0D' : out.toString();
 }
 
-/// The status to show. An active machine that no part is assigned to is
-/// STALLED — it is ready and nothing runs on it. [partsAssigned] is null while
-/// the parts are not loaded: then nothing is called stalled on a guess.
+/// The status to show. A machine is STALLED only when a pipeline uses it —
+/// a step names it, or names its group — and no part is assigned to it
+/// (owner, 2026-12-02: "at least one pipeline and machine is assigned to
+/// pipeline, then only it makes sense to show that machine as stalled"). A
+/// machine no pipeline uses — every machine, before there are pipelines — is
+/// ACTIVE: nothing is waiting on it. A die's machine sits on its part on the
+/// Onboarding sheet, so the part links cover machines assigned through dies.
+///
+/// [partsAssigned] and [inPipeline] are null while not loaded: then nothing
+/// is called stalled on a guess.
 MachineStatusView machineStatusView(
   Machine machine, {
   required int? partsAssigned,
+  bool? inPipeline = true,
   DateTime? today,
 }) {
   final total = totalRunningHours(machine, today: today);
@@ -100,18 +125,20 @@ MachineStatusView machineStatusView(
         totalHours: total,
       );
     case MachineStatus.active:
-      if (partsAssigned == 0) {
+      if (partsAssigned == 0 && inPipeline == true) {
         return MachineStatusView(
           status: ShownMachineStatus.stalled,
-          reason: withHours('Stalled — no part assigned to it.'),
+          reason: withHours('Stalled — in a pipeline, but no part assigned to it.'),
           totalHours: total,
         );
       }
       return MachineStatusView(
         status: ShownMachineStatus.active,
         reason: withHours(
-          partsAssigned == null
-              ? 'Active.'
+          partsAssigned == null || partsAssigned == 0
+              ? (inPipeline == false
+                    ? 'Active — not in any pipeline yet.'
+                    : 'Active.')
               : 'Active — $partsAssigned part${partsAssigned == 1 ? '' : 's'} assigned.',
         ),
         totalHours: total,

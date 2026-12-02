@@ -250,6 +250,7 @@ class ApiGroupRepository implements GroupRepository {
         isArchived: archived,
         usageCount: current.usageCount,
         itemCount: current.itemCount,
+        machineCount: current.machineCount,
         coverItems: current.coverItems,
         coverBasis: current.coverBasis,
         createdAt: current.createdAt,

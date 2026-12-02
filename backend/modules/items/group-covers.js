@@ -84,6 +84,19 @@ async function itemCountsByGroup({ all } = {}) {
   return out;
 }
 
+/// How many machines each group holds — a machine group's count. Same shape
+/// as [itemCountsByGroup]; a machine with no group is in none.
+async function machineCountsByGroup({ all } = {}) {
+  const rows = await all(
+    `SELECT group_id, COUNT(*) AS machine_count FROM machines
+      WHERE group_id IS NOT NULL GROUP BY group_id`,
+    [],
+  );
+  const out = new Map();
+  for (const row of rows) out.set(Number(row.group_id), Number(row.machine_count));
+  return out;
+}
+
 function coverToDto(row) {
   const name = String(row.display_name || row.name || '').trim();
   return {
@@ -120,6 +133,7 @@ function coverBasis(covers) {
 module.exports = {
   coversByGroup,
   itemCountsByGroup,
+  machineCountsByGroup,
   coverBasis,
   COVER_LIMIT,
   COVER_SQL,

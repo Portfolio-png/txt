@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paper/features/machines/domain/machine.dart';
@@ -57,8 +58,8 @@ void main() {
     expect(active.reason, contains('3 parts assigned'));
     final stalled = machineStatusView(_machine(hoursPerDay: 8, madeOn: '2025-12-01'), partsAssigned: 0, today: today);
     expect(stalled.status, ShownMachineStatus.stalled);
-    expect(stalled.label, 'STALLED');
-    expect(stalled.reason, startsWith('Stalled — no part assigned'));
+    expect(stalled.label, '', reason: 'the colour says it; the hover says why');
+    expect(stalled.reason, startsWith('Stalled — in a pipeline, but no part assigned'));
     expect(stalled.totalHours, 2928, reason: 'hours on every status');
   });
 
@@ -110,5 +111,62 @@ void main() {
     await at(60);
     expect(find.text('ACTIVE · 3Y2M1D'), findsOneWidget, reason: 'shrunk, never cut');
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('stalled: no word on the pill — the hours alone, or a dot; the '
+      'hover says why', (tester) async {
+    Future<void> pill(MachineStatusView view) => tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(child: SizedBox(width: 300, child: MachineStatusPill(view: view))),
+        ),
+      ),
+    );
+    await pill(const MachineStatusView(
+      status: ShownMachineStatus.stalled,
+      reason: 'Stalled — no part assigned to it.',
+      totalHours: 2928,
+    ));
+    expect(find.text('2,928 h'), findsOneWidget);
+    expect(find.textContaining('STALLED'), findsNothing);
+
+    await pill(const MachineStatusView(
+      status: ShownMachineStatus.stalled,
+      reason: 'Stalled — no part assigned to it.',
+    ));
+    expect(find.byKey(const ValueKey('machine-status-pill')), findsOneWidget, reason: 'a dot');
+    expect(find.byType(Text), findsNothing);
+    final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await gesture.addPointer(location: Offset.zero);
+    addTearDown(gesture.removePointer);
+    await gesture.moveTo(tester.getCenter(find.byKey(const ValueKey('machine-status-pill'))));
+    await tester.pumpAndSettle();
+    expect(find.text('Stalled — no part assigned to it.'), findsOneWidget, reason: 'the hover bubble');
+  });
+
+  test('stalled only when a pipeline uses the machine; otherwise active', () {
+    // Owner, 2026-12-02: "at least one pipeline and machine is assigned to
+    // pipeline, then only it makes sense to show that machine as stalled".
+    final notInOne = machineStatusView(_machine(), partsAssigned: 0, inPipeline: false, today: today);
+    expect(notInOne.status, ShownMachineStatus.active);
+    expect(notInOne.reason, contains('not in any pipeline'));
+    expect(
+      machineStatusView(_machine(), partsAssigned: 0, inPipeline: null, today: today).status,
+      ShownMachineStatus.active,
+      reason: 'pipelines not read yet: no guess',
+    );
+    expect(
+      machineStatusView(_machine(), partsAssigned: 0, inPipeline: true, today: today).status,
+      ShownMachineStatus.stalled,
+    );
+  });
+
+  test('a pipeline uses a machine it names, or any machine of a group it names', () {
+    const use = PipelineMachines(ids: {'1'}, groupIds: {7});
+    expect(use.uses(_machine()), isTrue, reason: 'named: id 1');
+    final other = _machine().copyWith(id: '9', groupId: 7);
+    expect(use.uses(other), isTrue, reason: 'its group is on a step');
+    expect(use.uses(_machine().copyWith(id: '9', groupId: 8)), isFalse);
+    expect(const PipelineMachines().uses(_machine()), isFalse, reason: 'no pipelines');
   });
 }

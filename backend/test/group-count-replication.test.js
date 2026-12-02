@@ -75,3 +75,51 @@ test('a changelog trigger missing from an existing database comes back at boot',
     1,
   );
 });
+
+test('a machine group counts its machines, and a machine added, moved or deleted announces the group', async () => {
+  // Owner, 2026-12-02: Machine Groups read "0 items" for every group — the
+  // count was of items, and machine groups hold machines.
+  const backend = await boot();
+  const feeders = await backend.get("SELECT id FROM groups WHERE system_key = 'machines.feeders'");
+  const now = new Date().toISOString();
+  const { lastID: press } = await backend.run(
+    `INSERT INTO groups (name, group_type, group_structure, parent_group_id, created_at, updated_at)
+     VALUES ('Power Press', 'machine', 'hierarchical', NULL, ?, ?)`,
+    [now, now],
+  );
+
+  let mark = await lastChangelogId(backend);
+  const { lastID: machineId } = await backend.run(
+    `INSERT INTO machines (name, asset_id, primary_photo_url, group_id, make_model, serial_number, status, custom_properties, created_at, updated_at)
+     VALUES ('PP-1', 'PP-1', '', ?, '', '', 'active', '[]', ?, ?)`,
+    [press, now, now],
+  );
+  assert.deepEqual(await groupAnnouncements(backend, mark), [press], 'added: its group');
+
+  mark = await lastChangelogId(backend);
+  await backend.run('UPDATE machines SET group_id = ? WHERE id = ?', [feeders.id, machineId]);
+  assert.deepEqual((await groupAnnouncements(backend, mark)).sort(), [press, feeders.id].sort(), 'moved: both');
+
+  mark = await lastChangelogId(backend);
+  await backend.run("UPDATE machines SET name = 'renamed' WHERE id = ?", [machineId]);
+  assert.deepEqual(await groupAnnouncements(backend, mark), [], 'a rename does not touch the count');
+
+  // A machine with no group announces nothing — and is not refused.
+  mark = await lastChangelogId(backend);
+  await backend.run(
+    `INSERT INTO machines (name, asset_id, primary_photo_url, group_id, make_model, serial_number, status, custom_properties, created_at, updated_at)
+     VALUES ('Loose', 'L-1', '', NULL, '', '', 'active', '[]', ?, ?)`,
+    [now, now],
+  );
+  assert.deepEqual(await groupAnnouncements(backend, mark), []);
+
+  // The list says how many machines each group holds.
+  const { machineCountsByGroup } = require('../modules/items/group-covers');
+  const counts = await machineCountsByGroup({ all: backend.all });
+  assert.equal(counts.get(Number(feeders.id)), 1);
+  assert.equal(counts.get(Number(press)) || 0, 0);
+
+  mark = await lastChangelogId(backend);
+  await backend.run('DELETE FROM machines WHERE id = ?', [machineId]);
+  assert.deepEqual(await groupAnnouncements(backend, mark), [feeders.id], 'deleted: its group');
+});

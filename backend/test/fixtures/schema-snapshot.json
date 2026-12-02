@@ -2336,6 +2336,24 @@
     },
     {
       "type": "trigger",
+      "name": "trg_derived_machines_groups_ad",
+      "table": "machines",
+      "sql": "CREATE TRIGGER trg_derived_machines_groups_ad AFTER DELETE ON machines BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) SELECT 'groups', OLD.group_id, 'UPDATE', datetime('now') WHERE OLD.group_id IS NOT NULL; END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_derived_machines_groups_ai",
+      "table": "machines",
+      "sql": "CREATE TRIGGER trg_derived_machines_groups_ai AFTER INSERT ON machines BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) SELECT 'groups', NEW.group_id, 'UPDATE', datetime('now') WHERE NEW.group_id IS NOT NULL; END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_derived_machines_groups_au",
+      "table": "machines",
+      "sql": "CREATE TRIGGER trg_derived_machines_groups_au AFTER UPDATE OF group_id ON machines WHEN OLD.group_id IS NOT NEW.group_id BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) SELECT 'groups', NEW.group_id, 'UPDATE', datetime('now') WHERE NEW.group_id IS NOT NULL; INSERT INTO changelog (table_name, record_id, event_type, timestamp) SELECT 'groups', OLD.group_id, 'UPDATE', datetime('now') WHERE OLD.group_id IS NOT NULL; END"
+    },
+    {
+      "type": "trigger",
       "name": "trg_derived_machines_items_au",
       "table": "machines",
       "sql": "CREATE TRIGGER trg_derived_machines_items_au AFTER UPDATE ON machines BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) SELECT 'items', item_id, 'UPDATE', datetime('now') FROM item_machines WHERE machine_id = NEW.id; END"
@@ -4111,6 +4129,24 @@
       "name": "trg_derived_items_groups_au",
       "table": "items",
       "sql": "CREATE TRIGGER trg_derived_items_groups_au AFTER UPDATE OF group_id, is_archived ON items WHEN OLD.group_id IS NOT NEW.group_id OR OLD.is_archived IS NOT NEW.is_archived BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('groups', NEW.group_id, 'UPDATE', datetime('now')); INSERT INTO changelog (table_name, record_id, event_type, timestamp) SELECT 'groups', OLD.group_id, 'UPDATE', datetime('now') WHERE OLD.group_id IS NOT NEW.group_id; END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_derived_machines_groups_ad",
+      "table": "machines",
+      "sql": "CREATE TRIGGER trg_derived_machines_groups_ad AFTER DELETE ON machines BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) SELECT 'groups', OLD.group_id, 'UPDATE', datetime('now') WHERE OLD.group_id IS NOT NULL; END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_derived_machines_groups_ai",
+      "table": "machines",
+      "sql": "CREATE TRIGGER trg_derived_machines_groups_ai AFTER INSERT ON machines BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) SELECT 'groups', NEW.group_id, 'UPDATE', datetime('now') WHERE NEW.group_id IS NOT NULL; END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_derived_machines_groups_au",
+      "table": "machines",
+      "sql": "CREATE TRIGGER trg_derived_machines_groups_au AFTER UPDATE OF group_id ON machines WHEN OLD.group_id IS NOT NEW.group_id BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) SELECT 'groups', NEW.group_id, 'UPDATE', datetime('now') WHERE NEW.group_id IS NOT NULL; INSERT INTO changelog (table_name, record_id, event_type, timestamp) SELECT 'groups', OLD.group_id, 'UPDATE', datetime('now') WHERE OLD.group_id IS NOT NULL; END"
     },
     {
       "type": "trigger",

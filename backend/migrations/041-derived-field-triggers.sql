@@ -275,3 +275,35 @@ BEGIN
   INSERT INTO changelog (table_name, record_id, event_type, timestamp)
   VALUES ('groups', OLD.group_id, 'UPDATE', datetime('now'));
 END;
+
+-- A machine group's machineCount ships in the group list (2026-12-02), so a
+-- machine added to, moved between or removed from a group announces the
+-- group — or every replica shows the count it had. A machine may have no
+-- group: then there is no group to announce (changelog.record_id is NOT NULL).
+CREATE TRIGGER IF NOT EXISTS trg_derived_machines_groups_ai
+  AFTER INSERT ON machines
+BEGIN
+  INSERT INTO changelog (table_name, record_id, event_type, timestamp)
+  SELECT 'groups', NEW.group_id, 'UPDATE', datetime('now')
+  WHERE NEW.group_id IS NOT NULL;
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_derived_machines_groups_au
+  AFTER UPDATE OF group_id ON machines
+  WHEN OLD.group_id IS NOT NEW.group_id
+BEGIN
+  INSERT INTO changelog (table_name, record_id, event_type, timestamp)
+  SELECT 'groups', NEW.group_id, 'UPDATE', datetime('now')
+  WHERE NEW.group_id IS NOT NULL;
+  INSERT INTO changelog (table_name, record_id, event_type, timestamp)
+  SELECT 'groups', OLD.group_id, 'UPDATE', datetime('now')
+  WHERE OLD.group_id IS NOT NULL;
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_derived_machines_groups_ad
+  AFTER DELETE ON machines
+BEGIN
+  INSERT INTO changelog (table_name, record_id, event_type, timestamp)
+  SELECT 'groups', OLD.group_id, 'UPDATE', datetime('now')
+  WHERE OLD.group_id IS NOT NULL;
+END;

@@ -52,11 +52,15 @@ GroupDefinition _group(
   bool isArchived = false,
   int itemCount = 0,
   String? systemKey,
+  String groupType = 'item',
+  int machineCount = 0,
 }) {
   return GroupDefinition(
     id: id,
     name: name,
     systemKey: systemKey,
+    groupType: groupType,
+    machineCount: machineCount,
     groupStructure: 'hierarchical',
     parentGroupId: parentGroupId,
     unitId: 1,
@@ -176,6 +180,7 @@ class _FakeInventoryRepository implements InventoryRepository {
 Future<_ArchivingGroupRepository> _openGroups(
   WidgetTester tester, {
   List<GroupDefinition>? groups,
+  String mode = 'items',
 }) async {
   tester.view.physicalSize = const Size(1700, 1300);
   tester.view.devicePixelRatio = 1;
@@ -200,7 +205,7 @@ Future<_ArchivingGroupRepository> _openGroups(
               InventoryProvider(repository: _FakeInventoryRepository()),
         ),
       ],
-      child: const MaterialApp(home: GroupsScreen()),
+      child: MaterialApp(home: GroupsScreen(mode: mode)),
     ),
   );
   await tester.pumpAndSettle();
@@ -372,5 +377,22 @@ void main() {
       expect(repository.archived, isEmpty);
       expect(find.textContaining('Archive "Raw Materials"?'), findsNothing);
     });
+  });
+
+  testWidgets('a machine group counts its machines, not items', (tester) async {
+    // Owner, 2026-12-02: Machine Groups read "0 items" for every group though
+    // Power Press held nine machines.
+    await _openGroups(
+      tester,
+      mode: 'machines',
+      groups: [
+        _group(10, 'Power Press', groupType: 'machine', machineCount: 9),
+        _group(11, 'Feeders', groupType: 'machine', systemKey: 'machines.feeders'),
+      ],
+    );
+    expect(find.text('9 machines'), findsOneWidget);
+    expect(find.text('0 machines'), findsOneWidget);
+    expect(find.textContaining('items'), findsNothing);
+    expect(find.text('Empty'), findsOneWidget, reason: 'only the group with none');
   });
 }

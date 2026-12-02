@@ -29,6 +29,7 @@ const { validateSectionTree, reconcileSectionLinks } = require('./section-tree')
 const {
   coversByGroup,
   itemCountsByGroup,
+  machineCountsByGroup,
   coverBasis,
 } = require('./group-covers');
 
@@ -173,6 +174,12 @@ function createItemsWork({
       const counts = await itemCountsByGroup({ all });
       for (const group of groups) {
         group.itemCount = counts.get(Number(group.id)) || 0;
+      }
+      // A machine group holds machines, not items: its count is those
+      // (owner, 2026-12-02 — every machine group read "0 items").
+      const machineCounts = await machineCountsByGroup({ all });
+      for (const group of groups) {
+        group.machineCount = machineCounts.get(Number(group.id)) || 0;
       }
       // The cover mosaic is a different matter: it reads real item rows per
       // group, so it stays asked-for rather than always paid for.

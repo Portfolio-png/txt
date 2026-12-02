@@ -21,6 +21,7 @@ class GroupDefinition {
     required this.updatedAt,
     this.coverItems = const <GroupCoverItem>[],
     this.itemCount = 0,
+    this.machineCount = 0,
     this.coverBasis = GroupCoverBasis.empty,
   });
 
@@ -73,6 +74,10 @@ class GroupDefinition {
   /// Live items in this group. Distinct from [usageCount], which also counts
   /// child groups and linked materials.
   final int itemCount;
+
+  /// Machines in this group — a machine group's count (2026-12-02: machine
+  /// groups read "0 items" because they hold machines, not items).
+  final int machineCount;
   final DateTime createdAt;
   final DateTime updatedAt;
 

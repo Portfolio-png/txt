@@ -20,6 +20,7 @@ class GroupDto {
     required this.updatedAt,
     this.coverItems = const <GroupCoverItem>[],
     this.itemCount = 0,
+    this.machineCount = 0,
     this.coverBasis = GroupCoverBasis.empty,
   });
 
@@ -36,6 +37,7 @@ class GroupDto {
   final int usageCount;
   final List<GroupCoverItem> coverItems;
   final int itemCount;
+  final int machineCount;
   final GroupCoverBasis coverBasis;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -63,6 +65,7 @@ class GroupDto {
           .toList(growable: false),
       coverBasis: GroupCoverBasis.parse(json['coverBasis']?.toString()),
       itemCount: (json['itemCount'] as num?)?.toInt() ?? 0,
+      machineCount: (json['machineCount'] as num?)?.toInt() ?? 0,
       createdAt:
           DateTime.tryParse(json['createdAt'] as String? ?? '') ??
           DateTime.now(),
@@ -88,6 +91,7 @@ class GroupDto {
       coverItems: coverItems,
       coverBasis: coverBasis,
       itemCount: itemCount,
+      machineCount: machineCount,
       createdAt: createdAt,
       updatedAt: updatedAt,
     );
