@@ -71,6 +71,8 @@ class Machine {
     this.machineContactEmail = '',
     this.machineContactAddress = '',
     this.machineContactAddressParts = AddressParts.empty,
+    this.feedWidthNm,
+    this.feedWidthUnit = 'mm',
     this.machineContactPhones,
     this.machineContactEmails,
     this.machineContactAddresses,
@@ -156,6 +158,14 @@ class Machine {
   /// [machineContactAddress] in its parts (2026-12-01).
   final AddressParts machineContactAddressParts;
 
+  /// A feeder's capacity: the width it feeds, in whole nanometres (owner,
+  /// 2026-12-02: "when feeder is chosen … change unit of capacity to mm").
+  /// Null for a machine whose capacity is a force ([capacityKgf]).
+  final int? feedWidthNm;
+
+  /// The unit [feedWidthNm] was typed in, for showing it again.
+  final String feedWidthUnit;
+
   /// Every number, email and address the contact has (owner, 2026-12-02:
   /// "there can be multiple"), the single ones above first. Null says nothing
   /// — not sent, so a save that never showed them (the item sheet) cannot
@@ -234,6 +244,8 @@ class Machine {
     String? machineContactEmail,
     String? machineContactAddress,
     AddressParts? machineContactAddressParts,
+    Object? feedWidthNm = _keepFeedWidth,
+    String? feedWidthUnit,
     List<String>? machineContactPhones,
     List<String>? machineContactEmails,
     List<AddressParts>? machineContactAddresses,
@@ -299,6 +311,10 @@ class Machine {
           machineContactAddress ?? this.machineContactAddress,
       machineContactAddressParts:
           machineContactAddressParts ?? this.machineContactAddressParts,
+      feedWidthNm: identical(feedWidthNm, _keepFeedWidth)
+          ? this.feedWidthNm
+          : feedWidthNm as int?,
+      feedWidthUnit: feedWidthUnit ?? this.feedWidthUnit,
       machineContactPhones: machineContactPhones ?? this.machineContactPhones,
       machineContactEmails: machineContactEmails ?? this.machineContactEmails,
       machineContactAddresses:
@@ -429,3 +445,6 @@ class MachineSaveException implements Exception {
   @override
   String toString() => message;
 }
+
+/// copyWith's "leave feedWidthNm as it is" — null clears it.
+const Object _keepFeedWidth = Object();

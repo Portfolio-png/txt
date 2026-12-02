@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'package:core_erp/core/widgets/length_unit_field.dart'
+    show formatLengthFromNanometres;
 import 'package:core_erp/core/widgets/force_capacity_field.dart'
     show formatCapacityFromKgf;
 import 'package:barcode_widget/barcode_widget.dart';
@@ -1474,8 +1476,14 @@ class _MachineRow extends StatelessWidget {
   }
 }
 
-/// A machine's capacity as the screen writes it: "60 Ton", "Free hand", or ''.
+/// A machine's capacity as the screen writes it: "60 Ton", "Free hand", a
+/// feeder's "300 mm", or ''.
 String machineCapacityText(Machine machine) {
+  final width = machine.feedWidthNm;
+  if (width != null && width > 0) {
+    final unit = machine.feedWidthUnit.isEmpty ? 'mm' : machine.feedWidthUnit;
+    return '${formatLengthFromNanometres(width, unit)} $unit';
+  }
   if (machine.capacityKind == 'free_hand') return 'Free hand';
   final kgf = machine.capacityKgf;
   if (kgf == null || kgf <= 0) return '';

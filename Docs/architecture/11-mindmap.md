@@ -33,6 +33,7 @@ is what a person reads first, the registry is what the server reads.
 mindmap
   root((Paper backend))
     Latest change
+      c204["⟳ Change 204 (backend + app): a feeder's capacity is a width in mm — machines.feed_width_nm (whole nanometres, units contract) + feed_width_unit; picking the Feeders group turns the dialog's Capacity into \"Capacity (mm)\" (other feeders' widths offered); only the capacity that applies is saved (a feeder keeps no tonnage, a press no width); list/cards read \"300 mm\"; the sheet's save carries the width"]
       c203["⟳ Change 203 (backend + app): × in every pick-or-type dropdown hides a wrong entry from its list for everyone — dropdown_hidden_values (kernel table) + GET/POST/DELETE /api/lists/hidden (hide = config.write); DropdownHiddenValues store attached at sign-in (desktop + phone), reloads on reconnect; list = the field's key; asks first; the record's own value can't be hidden; records keep the value"]
       c202["⟳ Change 202 (app): every write carries X-Idempotency-Key (AuthenticatedHttpClient) and is resent with the same key on no connection / 502 / 504 / 503-or-409 with Retry-After — 1,2,3,5,8,13 s; reads, uploads and outbox writes untouched; the server applies a key once"]
       c201["⟳ Change 201 (backend): graceful stop — kernel/graceful-stop.js on SIGINT/SIGTERM: no new connections, a request still arriving gets 503 server_restarting (Retry-After), running requests finish (≤10 s), then streams + DB close; starting server's 503 now has Retry-After; release.sh pm2 --kill-timeout 12000"]

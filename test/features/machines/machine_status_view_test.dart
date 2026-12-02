@@ -169,4 +169,11 @@ void main() {
     expect(use.uses(_machine().copyWith(id: '9', groupId: 8)), isFalse);
     expect(const PipelineMachines().uses(_machine()), isFalse, reason: 'no pipelines');
   });
+
+  test('a feeder\'s capacity reads as its width; a press\'s as tons', () {
+    final feeder = _machine().copyWith(feedWidthNm: 300 * 1000000);
+    expect(machineCapacityText(feeder), '300 mm');
+    final press = _machine().copyWith(capacityKind: 'rated', capacityKgf: 35000);
+    expect(machineCapacityText(press), '35 Ton');
+  });
 }

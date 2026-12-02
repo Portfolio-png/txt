@@ -2,6 +2,8 @@ import 'dart:math' as math;
 import '../widgets/machine_folder_route.dart';
 import 'package:flutter/services.dart';
 import 'dart:async';
+import 'package:core_erp/core/widgets/length_unit_field.dart'
+    show formatLengthFromNanometres, parseLengthToNanometres;
 import 'package:core_erp/core/widgets/pick_or_type_field.dart';
 import 'package:core_erp/core/widgets/enter_chain_scope.dart';
 import 'package:core_erp/core/widgets/address_parts_fields.dart';
@@ -140,6 +142,9 @@ class _MachineEditorSheetState extends State<MachineEditorSheet> {
   late final TextEditingController _runningHoursController;
   late final TextEditingController _strokesPerMinuteController;
   late final TextEditingController _capacityController;
+
+  /// A feeder's capacity: the width it feeds, in mm (owner, 2026-12-02).
+  late final TextEditingController _feedWidthController;
   late final TextEditingController _dieFeedTypeController;
 
   // Weight and motor (owner, 2026-11-30), kept as typed.
@@ -302,6 +307,9 @@ class _MachineEditorSheetState extends State<MachineEditorSheet> {
       text: widget.machine?.strokesPerMinute?.toString() ?? '',
     );
     _capacityKind = CapacityKind.fromWire(widget.machine?.capacityKind);
+    _feedWidthController = TextEditingController(
+      text: formatLengthFromNanometres(widget.machine?.feedWidthNm, 'mm'),
+    );
     _capacityController = TextEditingController(
       text: formatCapacityFromKgf(widget.machine?.capacityKgf, _capacityUnit),
     );
@@ -422,6 +430,7 @@ class _MachineEditorSheetState extends State<MachineEditorSheet> {
     _runningHoursController.dispose();
     _strokesPerMinuteController.dispose();
     _capacityController.dispose();
+    _feedWidthController.dispose();
     _dieFeedTypeController.dispose();
     _weightController.dispose();
     _contact.dispose();
@@ -478,9 +487,20 @@ class _MachineEditorSheetState extends State<MachineEditorSheet> {
         return '${entry.key} takes a number.';
       }
     }
-    if (_capacityError != null) return 'Capacity: $_capacityError';
+    if (_isFeeder) {
+      final width = parseLengthToNanometres(_feedWidthController.text, 'mm');
+      if (width.isFailure) return 'Capacity: ${width.error}';
+    } else if (_capacityError != null) {
+      return 'Capacity: $_capacityError';
+    }
     return null;
   }
+
+  /// Whether the group picked is the default Feeders group: its capacity is a
+  /// width in mm, not a force.
+  bool get _isFeeder =>
+      _groupId != null &&
+      (context.read<GroupsProvider>().findById(_groupId)?.isFeeders ?? false);
 
   /// True while a save is in flight, so a second click does not post twice.
   bool _isSaving = false;
@@ -708,7 +728,28 @@ class _MachineEditorSheetState extends State<MachineEditorSheet> {
           ArrangeableField(
             id: 'capacity',
             label: 'Capacity',
-            child: ForceCapacityField(
+            child: _isFeeder
+                // A feeder feeds a strip this wide (owner, 2026-12-02).
+                ? PickOrTypeField(
+                    fieldKey: const ValueKey<String>('machine-feed-width-field'),
+                    controller: _feedWidthController,
+                    label: 'Capacity (mm)',
+                    options: [
+                      for (final m in context.read<MachinesProvider>().machines)
+                        if ((m.feedWidthNm ?? 0) > 0)
+                          formatLengthFromNanometres(m.feedWidthNm, 'mm'),
+                    ].toSet().toList(),
+                    searchKeyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    errorText: parseLengthToNanometres(
+                      _feedWidthController.text,
+                      'mm',
+                    ).error,
+                    decoration: const InputDecoration(isDense: true),
+                    onChanged: () => setState(() {}),
+                  )
+                : ForceCapacityField(
               fieldKey: const ValueKey<String>('machine-capacity-field'),
               controller: _capacityController,
               unitSymbol: _capacityUnit,
@@ -1167,15 +1208,24 @@ class _MachineEditorSheetState extends State<MachineEditorSheet> {
       feederMake: _feederMakeController.text.trim(),
       runningHours: _optionalInt(_runningHoursController),
       strokesPerMinute: _optionalInt(_strokesPerMinuteController),
-      capacityKind: _capacityKind == CapacityKind.freeHand
+      // A feeder's capacity is its width; anything else's a force. Only
+      // the one that applies is kept, so a group changed does not leave the
+      // other behind.
+      capacityKind: _isFeeder
+          ? ''
+          : _capacityKind == CapacityKind.freeHand
           ? CapacityKind.freeHand.wire
           : (parseCapacityToKgf(_capacityController.text, _capacityUnit).kgf ==
                     null
                 ? ''
                 : CapacityKind.rated.wire),
-      capacityKgf: _capacityKind == CapacityKind.freeHand
+      capacityKgf: _isFeeder || _capacityKind == CapacityKind.freeHand
           ? null
           : parseCapacityToKgf(_capacityController.text, _capacityUnit).kgf,
+      feedWidthNm: _isFeeder
+          ? parseLengthToNanometres(_feedWidthController.text, 'mm').nanometres
+          : null,
+      feedWidthUnit: 'mm',
       dieFeedType: _dieFeedTypeController.text.trim(),
       manufacturedOn: _builtOn,
       machineWeight: _weightController.text.trim(),

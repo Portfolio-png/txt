@@ -45,6 +45,11 @@ async function createSchema({ run, all, get }) {
   await ensureColumnExists('machines', 'manufactured_on', 'TEXT');
   // The motor's own date of manufacture (owner, 2026-12-01), the same shape.
   await ensureColumnExists('machines', 'motor_made_on', 'TEXT');
+  // A feeder's capacity is the width it feeds, not a force (owner, 2026-12-02:
+  // "when feeder is chosen as group … change unit of capacity to mm"). A
+  // length: whole nanometres, with the unit it was typed in (units contract).
+  await ensureColumnExists('machines', 'feed_width_nm', 'INTEGER');
+  await ensureColumnExists('machines', 'feed_width_unit', "TEXT NOT NULL DEFAULT 'mm'");
 
   await ensureColumnExists('machines', 'report_output_per_hour', 'REAL');
   await ensureColumnExists('machines', 'setup_minutes', 'REAL');

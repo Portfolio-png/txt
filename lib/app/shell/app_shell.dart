@@ -870,6 +870,9 @@ void _registerAppFlowHooks() {
         motorPhase: existing?.motorPhase ?? '',
         motorRpm: existing?.motorRpm ?? '',
         pulleySize: existing?.pulleySize ?? '',
+        // A feeder's width: the sheet has none, so it is carried too.
+        feedWidthNm: existing?.feedWidthNm,
+        feedWidthUnit: existing?.feedWidthUnit ?? 'mm',
         customProperties: existing?.customProperties ?? const <CustomProperty>[],
         capabilities: existing?.capabilities ?? const <MachineCapability>[],
         status: existing?.status ?? MachineStatus.active,

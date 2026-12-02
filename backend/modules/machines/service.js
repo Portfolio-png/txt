@@ -85,6 +85,10 @@ function createMachineService({ get, all, run, parseJson, desk }) {
       manufacturedOn: r.manufactured_on || null,
       // The motor's date of manufacture ('YYYY-MM-DD'), or null.
       motorMadeOn: r.motor_made_on || null,
+      // A feeder's capacity: the width it feeds, in whole nanometres, and the
+      // unit it was typed in. Null for anything not measured so.
+      feedWidthNm: r.feed_width_nm == null ? null : Number(r.feed_width_nm),
+      feedWidthUnit: r.feed_width_unit || 'mm',
       feederMake: r.feeder_make || '',
       runningHours: r.running_hours == null ? null : Number(r.running_hours),
       strokesPerMinute:
@@ -386,6 +390,23 @@ function createMachineService({ get, all, run, parseJson, desk }) {
         };
       }
       await run('UPDATE machines SET motor_made_on = ? WHERE id = ?', [day || null, Number(resultId)]);
+    }
+
+    // A feeder's width: absent keeps, null clears, a whole number of
+    // nanometres sets it — never a fraction (the units contract refuses one).
+    const feedWidthNm = (body || {}).feedWidthNm;
+    if (feedWidthNm !== undefined) {
+      const value = feedWidthNm == null || feedWidthNm === '' ? null : Number(feedWidthNm);
+      if (value != null && (!Number.isSafeInteger(value) || value < 0)) {
+        return {
+          refusal: {
+            status: 400,
+            body: { success: false, machine: null, error: 'Feed width must be a whole number of nanometres.' },
+          },
+        };
+      }
+      const unit = String((body || {}).feedWidthUnit || 'mm').trim().slice(0, 12) || 'mm';
+      await run('UPDATE machines SET feed_width_nm = ?, feed_width_unit = ? WHERE id = ?', [value, unit, Number(resultId)]);
     }
 
     // Weight and motor: absent keeps, null or '' clears, text sets.

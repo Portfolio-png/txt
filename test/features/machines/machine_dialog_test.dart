@@ -38,6 +38,20 @@ class _Groups implements GroupRepository {
       createdAt: DateTime(2026),
       updatedAt: DateTime(2026),
     ),
+    // The default machine group the app ships (2026-12-02).
+    GroupDefinition(
+      id: 61,
+      name: 'Feeders',
+      groupType: 'machine',
+      groupStructure: 'hierarchical',
+      parentGroupId: null,
+      unitId: 1,
+      isArchived: false,
+      usageCount: 0,
+      systemKey: 'machines.feeders',
+      createdAt: DateTime(2026),
+      updatedAt: DateTime(2026),
+    ),
   ];
 
   @override
@@ -529,6 +543,28 @@ void main() {
     expect(made.machineContactEmails, ['ramesh@mayank.in', 'service@mayank.in']);
     expect(made.machineContactAddresses!.map((a) => a.city), ['Pune', 'Nashik']);
     expect(made.machineContactAddressParts.city, 'Pune');
+  });
+
+  testWidgets('a feeder\'s capacity is a width in mm; any other machine\'s a force', (tester) async {
+    // Owner, 2026-12-02: "when feeder is chosen as group in machine creation
+    // dialog, change unit of capacity to mm".
+    final opened = await _open(tester);
+    expect(find.byKey(const ValueKey('machine-capacity-field')), findsOneWidget, reason: 'no group: a force');
+    await tester.tap(find.byKey(const ValueKey('machine-group-field')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Feeders').last);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('machine-capacity-field')), findsNothing);
+    expect(find.byKey(const ValueKey('machine-feed-width-field')), findsOneWidget);
+    expect(find.text('Capacity (mm)'), findsWidgets);
+    await _pickOrType(tester, 'machine-feed-width-field', '300');
+
+    await tester.tap(find.byKey(const ValueKey('machine-dialog-save')));
+    await tester.pumpAndSettle();
+    final made = opened.repo.saved.last;
+    expect(made.feedWidthNm, 300 * 1000000, reason: 'whole nanometres');
+    expect(made.feedWidthUnit, 'mm');
+    expect(made.capacityKgf, isNull, reason: 'a feeder keeps no tonnage');
   });
 
   testWidgets('an empty list does not trap Enter: Capacity and Machine Code '

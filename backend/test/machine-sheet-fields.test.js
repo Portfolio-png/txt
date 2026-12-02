@@ -521,3 +521,24 @@ test('a contact has several numbers, emails and addresses; the first is the sing
     await closeServer(ctx.server);
   }
 });
+
+test('a feeder keeps its capacity as a width: whole nanometres and the unit typed', async () => {
+  // Owner, 2026-12-02: a feeder's capacity is in mm.
+  const ctx = await boot('paper-machine-feed-width-', 'machine-feed-width@paper.local');
+  try {
+    const made = await saveMachine(ctx, {
+      name: 'F-1', assetId: 'F-1', status: 'active', feedWidthNm: 300 * 1000000, feedWidthUnit: 'mm',
+    });
+    assert.equal(made.status, 200, JSON.stringify(made.body));
+    assert.equal(made.body.machine.feedWidthNm, 300000000);
+    assert.equal(made.body.machine.feedWidthUnit, 'mm');
+    const kept = await saveMachine(ctx, { id: made.body.machine.id, name: 'F-1', assetId: 'F-1', status: 'active' });
+    assert.equal(kept.body.machine.feedWidthNm, 300000000, 'absent keeps');
+    const half = await saveMachine(ctx, { id: made.body.machine.id, name: 'F-1', assetId: 'F-1', status: 'active', feedWidthNm: 1.5 });
+    assert.equal(half.status, 400, 'a fraction of a nanometre is refused');
+    const cleared = await saveMachine(ctx, { id: made.body.machine.id, name: 'F-1', assetId: 'F-1', status: 'active', feedWidthNm: null });
+    assert.equal(cleared.body.machine.feedWidthNm, null);
+  } finally {
+    await closeServer(ctx.server);
+  }
+});
