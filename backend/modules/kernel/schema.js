@@ -55,7 +55,7 @@ async function createSchema({ run, all, get }) {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       table_name TEXT NOT NULL,
       record_id INTEGER NOT NULL,
-      event_type TEXT NOT NULL,
+      event_type TEXT NOT NULL CHECK(event_type IN ('INSERT','UPDATE','DELETE')),
       timestamp DATETIME DEFAULT CURRENT_TIMESTAMP
     )
   `);

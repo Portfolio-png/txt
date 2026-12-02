@@ -616,6 +616,11 @@ async function writeWorkspaceResetMarker() {
   const seq = await get("SELECT seq FROM sqlite_sequence WHERE name = 'changelog'").catch(() => null);
   const max = await get('SELECT MAX(id) AS head FROM changelog').catch(() => null);
   const last = Math.max(Number(seq?.seq || 0), Number(max?.head || 0));
+  // event_type must be INSERT, UPDATE or DELETE: migration 012 CHECKs it on
+  // every real database. 'RESET' passed the tests (their changelog came from
+  // kernel/schema.js, without the CHECK) and failed every real wipe
+  // (2026-12-02). The workspace's records WERE deleted; the client keys on the
+  // table name and the hole, not the event.
   const markerId = last + 2;
   // Anything the wipe's own deletes logged (Factory Reset leaves the triggers
   // on) describes a workspace that no longer exists, and would sit below the
@@ -623,7 +628,7 @@ async function writeWorkspaceResetMarker() {
   await run('DELETE FROM changelog');
   await run(
     `INSERT INTO changelog (id, table_name, record_id, event_type, timestamp)
-     VALUES (?, 'workspace', 0, 'RESET', datetime('now'))`,
+     VALUES (?, 'workspace', 0, 'DELETE', datetime('now'))`,
     [markerId],
   );
   return markerId;

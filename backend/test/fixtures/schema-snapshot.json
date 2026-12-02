@@ -2976,7 +2976,7 @@
       "type": "table",
       "name": "changelog",
       "table": "changelog",
-      "sql": "CREATE TABLE changelog ( id INTEGER PRIMARY KEY AUTOINCREMENT, table_name TEXT NOT NULL, record_id INTEGER NOT NULL, event_type TEXT NOT NULL, timestamp DATETIME DEFAULT CURRENT_TIMESTAMP )"
+      "sql": "CREATE TABLE changelog ( id INTEGER PRIMARY KEY AUTOINCREMENT, table_name TEXT NOT NULL, record_id INTEGER NOT NULL, event_type TEXT NOT NULL CHECK(event_type IN ('INSERT','UPDATE','DELETE')), timestamp DATETIME DEFAULT CURRENT_TIMESTAMP )"
     },
     {
       "type": "table",

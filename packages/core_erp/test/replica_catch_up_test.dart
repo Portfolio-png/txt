@@ -208,7 +208,7 @@ void main() {
       ..lists['vendors'] = <Map<String, dynamic>>[]
       ..log.clear()
       ..log.addAll(<TableChange>[
-        const TableChange(table: 'workspace', recordId: 0, action: 'RESET', changelogId: 43),
+        const TableChange(table: 'workspace', recordId: 0, action: 'DELETE', changelogId: 43),
         const TableChange(table: 'groups', recordId: 1, action: 'INSERT', changelogId: 44),
       ]);
     server.calls.clear();

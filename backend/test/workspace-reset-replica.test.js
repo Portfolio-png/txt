@@ -119,7 +119,7 @@ test('Clear Data leaves a hole every replica takes a fresh copy from, and tells 
   const page = (await api(ctx, 'GET', `/api/changes?since=${cursor}`)).body;
   assert.ok(page.oldestAvailable > cursor + 1, JSON.stringify(page));
   assert.equal(page.changes[0].table_name, 'workspace');
-  assert.equal(page.changes[0].event_type, 'RESET');
+  assert.equal(page.changes[0].event_type, 'DELETE');
 
   // And the fresh copy has no die, no machine.
   const bootstrap = (await api(ctx, 'GET', '/api/replica/bootstrap')).body;
