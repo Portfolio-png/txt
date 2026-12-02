@@ -23,6 +23,7 @@ import 'package:core_erp/core/widgets/searchable_select.dart';
 import 'package:core_erp/sheet/sheet_engine.dart';
 import 'package:core_erp/features/groups/presentation/screens/groups_screen.dart';
 import '../../domain/machine.dart';
+import '../../domain/machine_group_order.dart';
 import '../../domain/machine_capability.dart';
 import '../providers/machine_provider.dart';
 import '../widgets/arrangeable_field_grid.dart';
@@ -519,6 +520,28 @@ class _MachineEditorSheetState extends State<MachineEditorSheet> {
     ];
   }
 
+  /// The contacts other machines already have, newest first, each name once —
+  /// one person often looks after several machines (owner, 2026-12-02: "there
+  /// can be same contact for many machines, so name will be a dropdown").
+  List<MachineContact> _knownContacts() {
+    final machines = [...context.read<MachinesProvider>().machines]
+      ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+    final seen = <String>{};
+    return [
+      for (final m in machines)
+        if (m.id != _current?.id &&
+            m.machineContact.trim().isNotEmpty &&
+            seen.add(m.machineContact.trim().toLowerCase()))
+          MachineContact(
+            name: m.machineContact.trim(),
+            phone: m.machineContactPhone.trim(),
+            email: m.machineContactEmail.trim(),
+            address: m.machineContactAddressParts,
+            addressLine: m.machineContactAddress,
+          ),
+    ];
+  }
+
   /// The next free machine code for the group picked: "PP-3".
   String _suggestedCode() {
     final groups = context.read<GroupsProvider>();
@@ -578,11 +601,11 @@ class _MachineEditorSheetState extends State<MachineEditorSheet> {
     // Just "Machine" (owner, 2026-11-30); a saved one says it is an edit.
     final title = _isNew ? 'Machine' : 'Edit Machine';
     final isLoading = context.watch<MachinesProvider>().isLoading;
-    final groups = context
-        .watch<GroupsProvider>()
-        .machineGroups
-        .where((g) => !g.isArchived)
-        .toList(growable: false);
+    // Recently used first, not the default Feeders by the alphabet.
+    final groups = machineGroupsByRecentUse(
+      context.watch<GroupsProvider>().machineGroups.where((g) => !g.isArchived),
+      context.read<MachinesProvider>().machines,
+    );
 
     final identity = _MachineSection(
       title: 'Machine Profile',
@@ -683,6 +706,7 @@ class _MachineEditorSheetState extends State<MachineEditorSheet> {
               phone: _contactPhoneController,
               email: _contactEmailController,
               address: _contactAddress,
+              contacts: _knownContacts(),
               onChanged: () => setState(() {}),
             ),
           ),
@@ -1369,6 +1393,7 @@ class _ContactButton extends StatefulWidget {
     required this.email,
     required this.address,
     required this.onChanged,
+    this.contacts = const <MachineContact>[],
   });
 
   final Key fieldKey;
@@ -1378,8 +1403,30 @@ class _ContactButton extends StatefulWidget {
   final AddressPartsControllers address;
   final VoidCallback onChanged;
 
+  /// Contacts other machines already have, for the Name list.
+  final List<MachineContact> contacts;
+
   @override
   State<_ContactButton> createState() => _ContactButtonState();
+}
+
+/// A machine's contact as another machine already has it.
+class MachineContact {
+  const MachineContact({
+    required this.name,
+    this.phone = '',
+    this.email = '',
+    this.address = AddressParts.empty,
+    this.addressLine = '',
+  });
+
+  final String name;
+  final String phone;
+  final String email;
+  final AddressParts address;
+
+  /// The one-line address a machine saved before there were parts.
+  final String addressLine;
 }
 
 /// An email's shape, as the server checks it.
@@ -1412,6 +1459,7 @@ class _ContactButtonState extends State<_ContactButton> {
         phone: widget.phone,
         email: widget.email,
         address: widget.address,
+        contacts: widget.contacts,
       ),
       transitionBuilder: (context, animation, _, child) {
         final eased = CurvedAnimation(
@@ -1509,6 +1557,7 @@ class _ContactDropDown extends StatefulWidget {
     required this.phone,
     required this.email,
     required this.address,
+    this.contacts = const <MachineContact>[],
   });
 
   final Rect anchor;
@@ -1516,6 +1565,7 @@ class _ContactDropDown extends StatefulWidget {
   final TextEditingController phone;
   final TextEditingController email;
   final AddressPartsControllers address;
+  final List<MachineContact> contacts;
 
   @override
   State<_ContactDropDown> createState() => _ContactDropDownState();
@@ -1534,6 +1584,31 @@ class _ContactDropDownState extends State<_ContactDropDown> {
     ...AddressPartsControllers.chainKeys('machine-contact'),
   ];
 
+  @override
+  void initState() {
+    super.initState();
+    // The cursor in Name as the drop-down opens — a list now, so it is put
+    // there rather than autofocused.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _chain.currentState?.focusFirst();
+    });
+  }
+
+  /// Name picked or typed: a contact another machine has fills in the rest —
+  /// the same person, the same number, email and address.
+  void _named() {
+    final typed = widget.name.text.trim().toLowerCase();
+    final known = widget.contacts
+        .where((c) => c.name.toLowerCase() == typed)
+        .firstOrNull;
+    setState(() {
+      if (known == null) return;
+      widget.phone.text = known.phone;
+      widget.email.text = known.email;
+      widget.address.load(known.address, legacy: known.addressLine);
+    });
+  }
+
   Widget _box(
     String id,
     String label,
@@ -1545,7 +1620,6 @@ class _ContactDropDownState extends State<_ContactDropDown> {
     return TextField(
       key: ValueKey<String>('machine-contact-$id'),
       controller: controller,
-      autofocus: id == 'name',
       keyboardType: keyboard,
       onChanged: (_) => setState(() {}),
       style: const TextStyle(fontSize: 15),
@@ -1595,11 +1669,21 @@ class _ContactDropDownState extends State<_ContactDropDown> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _box(
-                      'name',
-                      'Name',
-                      Icons.person_outline_rounded,
-                      widget.name,
+                    // A list of the contacts other machines have; a new name
+                    // is typed.
+                    PickOrTypeField(
+                      fieldKey: const ValueKey<String>('machine-contact-name'),
+                      controller: widget.name,
+                      label: 'Name',
+                      options: [for (final c in widget.contacts) c.name],
+                      decoration: const InputDecoration(
+                        isDense: true,
+                        prefixIcon: Icon(
+                          Icons.person_outline_rounded,
+                          size: 20,
+                        ),
+                      ),
+                      onChanged: _named,
                     ),
                     const SizedBox(height: 10),
                     Row(

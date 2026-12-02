@@ -33,6 +33,8 @@ is what a person reads first, the registry is what the server reads.
 mindmap
   root((Paper backend))
     Latest change
+      c193["⟳ Change 193 (app): machine dialog Group list = recently used first (latest machine change per group, read off the machines — every computer agrees), then unused groups: the shop's own A–Z, the app's default Feeders last (machineGroupsByRecentUse)"]
+      c192["⟳ Change 192 (app): Machine Contact Name is a list of the contacts other machines already have (newest first, each once; a new name typed) — picking one fills its number, email and address, since one person looks after many machines"]
       c191["⟳ Change 191 (app): Enter no longer stuck in an empty dropdown — with nothing to pick and nothing typed (a fresh workspace's Capacity, Machine Code before a group) Enter closes the list keeping the value, the next Enter goes on (searchable_select onSearchKey + onSubmitted); was a no-op"]
       c190["⟳ Change 190 (backend): go-live purge — scripts/purge-test-files.js empties the store (S3 bucket, every version, or the local uploads folder) and the backups after Clear Data; dry run by default, --yes to delete, refuses while the database still names a file, S3 needs --confirm-bucket <name> (staging shares the bucket)"]
       c189["⟳ Change 189 (backend): Clear Data / Factory Reset failed on every real database — the wipe marker wrote event_type RESET, which migration 012's CHECK refuses (INSERT/UPDATE/DELETE only); tests passed because kernel/schema.js built changelog without the CHECK. Marker is now DELETE; kernel schema carries the same CHECK so tests match production; verified on copies of the real DB"]

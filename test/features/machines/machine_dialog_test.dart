@@ -1,3 +1,4 @@
+import 'package:core_erp/core/domain/address_parts.dart';
 import 'package:flutter/gestures.dart';
 import 'package:core_erp/core/services/entity_photos.dart';
 import 'package:core_erp/features/groups/data/repositories/group_repository.dart';
@@ -347,8 +348,9 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('machine-contact-field')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('machine-contact-dropdown')), findsOneWidget);
+    // Name is a list of the contacts other machines have; a new one typed.
+    await _pickOrType(tester, 'machine-contact-name', 'Ramesh');
     for (final (id, value) in [
-      ('name', 'Ramesh'),
       ('phone', '+91 98220 11223'),
       ('email', 'ramesh@mayank.in'),
       ('address-line1', 'Plot 14'),
@@ -415,6 +417,58 @@ void main() {
     expect(find.byKey(const ValueKey('machine-enter-saves')), findsNothing);
     expect(opened.repo.saved.length, 1);
   }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+  testWidgets('one contact for many machines: Name lists the contacts other '
+      'machines have, and picking one fills its number, email and address', (
+    tester,
+  ) async {
+    // Owner, 2026-12-02: "there can be same contact for many machines, so
+    // name will be a dropdown to select from".
+    final known = _machine('1', 'PP-1').copyWith(
+      machineContact: 'Ramesh',
+      machineContactPhone: '+91 98220 11223',
+      machineContactEmail: 'ramesh@mayank.in',
+      machineContactAddress: 'Plot 14, MIDC Bhosari, Pune - 411026',
+      machineContactAddressParts: const AddressParts(
+        line1: 'Plot 14',
+        line2: 'MIDC Bhosari',
+        city: 'Pune',
+        pincode: '411026',
+      ),
+    );
+    final opened = await _open(tester, machines: [known]);
+    await tester.tap(find.byKey(const ValueKey('machine-group-field')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Power Press').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('machine-contact-field')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('machine-contact-name')));
+    await tester.pumpAndSettle();
+    expect(find.text('Ramesh'), findsWidgets, reason: 'offered');
+    await tester.tap(find.text('Ramesh').last);
+    await tester.pumpAndSettle();
+    String box(String id) => tester
+        .widget<EditableText>(
+          find.descendant(
+            of: find.byKey(ValueKey('machine-contact-$id')),
+            matching: find.byType(EditableText),
+          ),
+        )
+        .controller
+        .text;
+    expect(box('phone'), '+91 98220 11223');
+    expect(box('email'), 'ramesh@mayank.in');
+    expect(box('address-city'), 'Pune');
+    await tester.tap(find.byKey(const ValueKey('machine-contact-done')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('machine-dialog-save')));
+    await tester.pumpAndSettle();
+    final made = opened.repo.saved.last;
+    expect(made.machineContact, 'Ramesh');
+    expect(made.machineContactPhone, '+91 98220 11223');
+    expect(made.machineContactAddressParts.pincode, '411026');
+  });
 
   testWidgets('an empty list does not trap Enter: Capacity and Machine Code '
       'on a workspace with no machines', (tester) async {
