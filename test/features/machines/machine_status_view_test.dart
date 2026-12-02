@@ -188,4 +188,9 @@ void main() {
     final press = _machine().copyWith(capacityKind: 'rated', capacityKgf: 35000);
     expect(machineCapacityText(press), '35 Ton');
   });
+
+  test('a compressor\'s capacity reads as delivery, pressure and tank', () {
+    final c = _machine().copyWith(airDelivery: '27.2', workingPressure: '8', tankCapacity: '500');
+    expect(machineCapacityText(c), '27.2 CFM · 8 bar · 500 L');
+  });
 }

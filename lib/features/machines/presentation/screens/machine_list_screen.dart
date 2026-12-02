@@ -1498,6 +1498,14 @@ String machineCapacityText(Machine machine) {
       if (breadth.isNotEmpty) 'B $breadth',
     ].join(' · ') + ' $unit';
   }
+  // A compressor: what it delivers, at what pressure, into what tank.
+  final compressor = [
+    if (machine.airDelivery.trim().isNotEmpty) '${machine.airDelivery.trim()} CFM',
+    if (machine.workingPressure.trim().isNotEmpty)
+      '${machine.workingPressure.trim()} bar',
+    if (machine.tankCapacity.trim().isNotEmpty) '${machine.tankCapacity.trim()} L',
+  ];
+  if (compressor.isNotEmpty) return compressor.join(' · ');
   if (machine.capacityKind == 'free_hand') return 'Free hand';
   final kgf = machine.capacityKgf;
   if (kgf == null || kgf <= 0) return '';

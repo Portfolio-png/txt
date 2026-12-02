@@ -872,6 +872,16 @@ void _registerAppFlowHooks() {
         pulleySize: existing?.pulleySize ?? '',
         // A feeder's size: the sheet has none, so it is carried too.
         feederSize: existing?.feederSize ?? FeederSize.none,
+        // A compressor's spec sheet: carried, the sheet has none of it.
+        compressorType: existing?.compressorType ?? '',
+        compressorStages: existing?.compressorStages ?? '',
+        compressorLubrication: existing?.compressorLubrication ?? '',
+        compressorDrive: existing?.compressorDrive ?? '',
+        workingPressure: existing?.workingPressure ?? '',
+        maxPressure: existing?.maxPressure ?? '',
+        airDelivery: existing?.airDelivery ?? '',
+        tankCapacity: existing?.tankCapacity ?? '',
+        noiseLevel: existing?.noiseLevel ?? '',
         customProperties: existing?.customProperties ?? const <CustomProperty>[],
         capabilities: existing?.capabilities ?? const <MachineCapability>[],
         status: existing?.status ?? MachineStatus.active,

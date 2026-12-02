@@ -4,6 +4,9 @@ import 'group_cover.dart';
 /// The default Feeders machine group's key (backend modules/items/system-groups.js).
 const String feedersGroupSystemKey = 'machines.feeders';
 
+/// The default Compressors machine group's key (2026-12-02).
+const String compressorsGroupSystemKey = 'machines.compressors';
+
 class GroupDefinition {
   const GroupDefinition({
     required this.id,
@@ -61,6 +64,10 @@ class GroupDefinition {
   /// The default Feeders machine group. Its machines feed a coil or roll into
   /// the press, and are offered only there (owner, 2026-12-02).
   bool get isFeeders => systemKey == feedersGroupSystemKey;
+
+  /// The default Compressors machine group: its machines carry a
+  /// compressor's spec sheet.
+  bool get isCompressors => systemKey == compressorsGroupSystemKey;
 
   final int usageCount;
 

@@ -71,13 +71,14 @@ test('default raw-material groups: seeded, guarded, and back after Clear Data', 
   assert.deepEqual(
     seeded.map(({ key, name, type, parentKey, unit, archived }) => ({ key, name, type, parentKey, unit, archived })),
     [
+      { key: 'machines.compressors', name: 'Compressors', type: 'machine', parentKey: null, unit: 'Primary Unit', archived: 0 },
       { key: 'machines.feeders', name: 'Feeders', type: 'machine', parentKey: null, unit: 'Primary Unit', archived: 0 },
       { key: 'raw_materials', name: 'Raw Materials', type: 'item', parentKey: null, unit: 'Primary Unit', archived: 0 },
       { key: 'raw_materials.rivets', name: 'Rivets', type: 'item', parentKey: 'raw_materials', unit: 'Piece', archived: 0 },
       { key: 'raw_materials.springs', name: 'Springs', type: 'item', parentKey: 'raw_materials', unit: 'Piece', archived: 0 },
     ],
   );
-  const [, raw, rivets] = seeded;
+  const [, , raw, rivets] = seeded;
 
   // The API says which groups are defaults.
   const listed = await api(ctx, 'GET', '/api/groups');
@@ -128,6 +129,7 @@ test('default raw-material groups: seeded, guarded, and back after Clear Data', 
   assert.equal(cleared.status, 200);
   const after = await systemGroups(backend);
   assert.deepEqual(after.map((g) => [g.key, g.name, g.unit]), [
+    ['machines.compressors', 'Compressors', 'Primary Unit'],
     ['machines.feeders', 'Feeders', 'Primary Unit'],
     ['raw_materials', 'Raw Materials', 'Primary Unit'],
     ['raw_materials.rivets', 'Rivets', 'Piece'],

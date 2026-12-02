@@ -6,6 +6,7 @@
 //   ├── Rivets               raw_materials.rivets
 //   └── Springs              raw_materials.springs
 //   Feeders                  machines.feeders      (a MACHINE group)
+//   Compressors              machines.compressors  (a MACHINE group)
 //
 // Feeders (owner, 2026-12-02: "a feeders machine group which will be by
 // default like we have primary groups") is a machine group: the machines in
@@ -56,6 +57,16 @@ const SYSTEM_GROUPS = [
     parentKey: null,
     groupType: 'machine',
     knownNames: ['feeders', 'feeder'],
+    unit: 'primary',
+  },
+  {
+    // Owner, 2026-12-02: "like feeder, we need to add compressor". Its
+    // machines carry a compressor's spec sheet (machines/schema.js).
+    key: 'machines.compressors',
+    name: 'Compressors',
+    parentKey: null,
+    groupType: 'machine',
+    knownNames: ['compressors', 'compressor', 'air compressors', 'air compressor'],
     unit: 'primary',
   },
 ];

@@ -519,6 +519,7 @@ test('clear-data preserves auth state and reset-demo-data rebuilds seeded worksp
     );
     assert.deepEqual(systemGroups, [
       // The default machine group (2026-12-02).
+      { key: 'machines.compressors', name: 'Compressors', parent_key: null, unit: 'Primary Unit' },
       { key: 'machines.feeders', name: 'Feeders', parent_key: null, unit: 'Primary Unit' },
       { key: 'raw_materials', name: 'Raw Materials', parent_key: null, unit: 'Primary Unit' },
       { key: 'raw_materials.rivets', name: 'Rivets', parent_key: 'raw_materials', unit: 'Piece' },

@@ -112,6 +112,20 @@ const MACHINE_TEXT_FIELDS = [
   ['motorPhase', 'motor_phase'],
   ['motorRpm', 'motor_rpm'],
   ['pulleySize', 'pulley_size'],
+  // A compressor's spec sheet (owner, 2026-12-02: "fetch from online stores
+  // details added for compressors"): the columns makers' catalogues list —
+  // type, stages, lubrication, drive, working and maximum pressure (bar),
+  // free air delivery (CFM), tank (litres), noise (dB). Kept as typed, like
+  // the motor's figures above; each field's label carries its unit.
+  ['compressorType', 'compressor_type'],
+  ['compressorStages', 'compressor_stages'],
+  ['compressorLubrication', 'compressor_lubrication'],
+  ['compressorDrive', 'compressor_drive'],
+  ['workingPressure', 'working_pressure'],
+  ['maxPressure', 'max_pressure'],
+  ['airDelivery', 'air_delivery'],
+  ['tankCapacity', 'tank_capacity'],
+  ['noiseLevel', 'noise_level'],
 ];
 
 module.exports = { createSchema, MACHINE_TEXT_FIELDS, MACHINE_CONTACT_LIST_COLUMNS, FEEDER_SIZE };

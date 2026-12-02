@@ -52,6 +52,19 @@ class _Groups implements GroupRepository {
       createdAt: DateTime(2026),
       updatedAt: DateTime(2026),
     ),
+    GroupDefinition(
+      id: 62,
+      name: 'Compressors',
+      groupType: 'machine',
+      groupStructure: 'hierarchical',
+      parentGroupId: null,
+      unitId: 1,
+      isArchived: false,
+      usageCount: 0,
+      systemKey: 'machines.compressors',
+      createdAt: DateTime(2026),
+      updatedAt: DateTime(2026),
+    ),
   ];
 
   @override
@@ -585,6 +598,48 @@ void main() {
         [100 * mm, 300 * mm, 20 * mm, 150 * mm]);
     expect(opened.repo.saved.last.capacityKgf, isNull, reason: 'a feeder keeps no tonnage');
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a compressor: its spec sheet in place of capacity, RPM and strokes; '
+      'the motor stays; the catalogue\'s answers are offered', (tester) async {
+    // Owner, 2026-12-02: "like feeder, we need to add compressor … fill those
+    // fields in when compressor group is chosen".
+    final opened = await _open(tester);
+    await tester.tap(find.byKey(const ValueKey('machine-group-field')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Compressors').last);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('machine-capacity-field')), findsNothing);
+    expect(find.byKey(const ValueKey('machine-machine-rpm-field')), findsNothing);
+    expect(find.byKey(const ValueKey('machine-strokes-field')), findsNothing);
+    expect(find.text('What drives it'), findsOneWidget, reason: 'a compressor has a motor');
+    for (final id in ['compressorType', 'compressorStages', 'compressorLubrication', 'compressorDrive',
+        'workingPressure', 'maxPressure', 'airDelivery', 'tankCapacity', 'noiseLevel']) {
+      expect(find.byKey(ValueKey('machine-$id-field')), findsOneWidget, reason: id);
+    }
+
+    // The catalogue's answers are offered.
+    await tester.tap(find.byKey(const ValueKey('machine-compressorType-field')));
+    await tester.pumpAndSettle();
+    expect(find.text('Screw'), findsOneWidget);
+    await tester.tap(find.text('Reciprocating').last);
+    await tester.pumpAndSettle();
+    await _pickOrType(tester, 'machine-compressorStages-field', 'Two stage');
+    await _pickOrType(tester, 'machine-workingPressure-field', '8');
+    await _pickOrType(tester, 'machine-airDelivery-field', '27.2');
+    await _pickOrType(tester, 'machine-tankCapacity-field', '500');
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.byKey(const ValueKey('machine-dialog-save')));
+    await tester.pumpAndSettle();
+    final made = opened.repo.saved.last;
+    expect(made.compressorType, 'Reciprocating');
+    expect(made.compressorStages, 'Two stage');
+    expect(made.workingPressure, '8');
+    expect(made.airDelivery, '27.2');
+    expect(made.tankCapacity, '500');
+    expect(made.capacityKgf, isNull, reason: 'no tonnage');
   });
 
   testWidgets('Enter through a feeder\'s length and breadth: min, then max', (tester) async {

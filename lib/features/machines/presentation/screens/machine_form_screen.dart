@@ -439,6 +439,9 @@ class _MachineEditorSheetState extends State<MachineEditorSheet> {
     _runningHoursController.dispose();
     _strokesPerMinuteController.dispose();
     _capacityController.dispose();
+    for (final controller in _compressor.values) {
+      controller.dispose();
+    }
     _feedLengthMin.dispose();
     _feedLengthMax.dispose();
     _feedBreadthMin.dispose();
@@ -541,6 +544,50 @@ class _MachineEditorSheetState extends State<MachineEditorSheet> {
     );
   }
 
+  /// A compressor's spec sheet (owner, 2026-12-02: "fetch from online stores
+  /// details added for compressors"): the columns makers' catalogues list,
+  /// with the answers they offer. [id, label, the answers to offer first].
+  static const List<(String, String, List<String>)> _compressorFields = [
+    ('compressorType', 'Compressor Type',
+        ['Reciprocating', 'Screw', 'Rotary vane', 'Scroll']),
+    ('compressorStages', 'Stages', ['Single stage', 'Two stage']),
+    ('compressorLubrication', 'Lubrication', ['Oil-lubricated', 'Oil-free']),
+    ('compressorDrive', 'Drive', ['Belt', 'Direct']),
+    ('workingPressure', 'Working Pressure (bar)', []),
+    ('maxPressure', 'Max Pressure (bar)', []),
+    ('airDelivery', 'Air Delivery FAD (CFM)', []),
+    ('tankCapacity', 'Tank (litres)', []),
+    ('noiseLevel', 'Noise (dB)', []),
+  ];
+
+  /// The boxes for [_compressorFields], by id.
+  late final Map<String, TextEditingController> _compressor = {
+    for (final (id, _, _) in _compressorFields)
+      id: TextEditingController(text: _compressorValue(widget.machine, id)),
+  };
+
+  static String _compressorValue(Machine? m, String id) => switch (id) {
+    'compressorType' => m?.compressorType,
+    'compressorStages' => m?.compressorStages,
+    'compressorLubrication' => m?.compressorLubrication,
+    'compressorDrive' => m?.compressorDrive,
+    'workingPressure' => m?.workingPressure,
+    'maxPressure' => m?.maxPressure,
+    'airDelivery' => m?.airDelivery,
+    'tankCapacity' => m?.tankCapacity,
+    'noiseLevel' => m?.noiseLevel,
+    _ => null,
+  } ?? '';
+
+  String _compressorText(String id) => _compressor[id]!.text.trim();
+
+  /// Whether the group picked is the default Compressors group: its machines
+  /// carry a compressor's spec sheet in place of capacity, RPM and strokes.
+  bool get _isCompressor =>
+      _groupId != null &&
+      (context.read<GroupsProvider>().findById(_groupId)?.isCompressors ??
+          false);
+
   /// Whether the group picked is the default Feeders group: its capacity is a
   /// strip's size in mm, not a force; it has no motor, RPM or strokes.
   bool get _isFeeder =>
@@ -642,6 +689,13 @@ class _MachineEditorSheetState extends State<MachineEditorSheet> {
       (_cards[0], ['group', 'name', 'make', 'dom', 'weight', 'contact']),
       if (_isFeeder)
         (_cards[1], ['length', 'breadth', 'code', 'status', 'hours'])
+      else if (_isCompressor)
+        (_cards[1], [
+          for (final (id, _, _) in _compressorFields) id,
+          'code',
+          'status',
+          'hours',
+        ])
       else
         (_cards[1], ['capacity', 'code', 'status', 'rpm', 'strokes', 'hours']),
       // A feeder has no motor card.
@@ -826,6 +880,24 @@ class _MachineEditorSheetState extends State<MachineEditorSheet> {
                 onChanged: () => setState(() {}),
               ),
             ),
+          ] else if (_isCompressor) ...[
+            // A compressor's spec sheet in place of capacity, RPM and
+            // strokes; each a dropdown of the catalogue's answers and what
+            // other machines have, or typed.
+            for (final (id, label, offered) in _compressorFields)
+              ArrangeableField(
+                id: id,
+                label: label,
+                child: _pick(
+                  id,
+                  label,
+                  _compressor[id]!,
+                  {
+                    ...offered,
+                    ..._used((m) => _compressorValue(m, id)),
+                  }.toList(),
+                ),
+              ),
           ] else
             ArrangeableField(
               id: 'capacity',
@@ -893,8 +965,9 @@ class _MachineEditorSheetState extends State<MachineEditorSheet> {
             ),
           ),
           // The machine's own RPM (owner, 2026-11-30) — the motor's is in
-          // the Motor card. A feeder has neither RPM nor strokes.
-          if (!_isFeeder)
+          // the Motor card. A feeder or a compressor has neither RPM nor
+          // strokes.
+          if (!_isFeeder && !_isCompressor)
             ArrangeableField(
               id: 'rpm',
               label: 'RPM',
@@ -905,7 +978,7 @@ class _MachineEditorSheetState extends State<MachineEditorSheet> {
                 _used((m) => m.machineRpm),
               ),
             ),
-          if (!_isFeeder)
+          if (!_isFeeder && !_isCompressor)
             ArrangeableField(
               id: 'strokes',
               label: 'Stroke / Min',
@@ -1306,6 +1379,17 @@ class _MachineEditorSheetState extends State<MachineEditorSheet> {
           ? null
           : parseCapacityToKgf(_capacityController.text, _capacityUnit).kgf,
       feederSize: _feederSize,
+      // A compressor's spec sheet — kept whatever the group, like the
+      // motor's, so a machine moved between groups loses nothing.
+      compressorType: _compressorText('compressorType'),
+      compressorStages: _compressorText('compressorStages'),
+      compressorLubrication: _compressorText('compressorLubrication'),
+      compressorDrive: _compressorText('compressorDrive'),
+      workingPressure: _compressorText('workingPressure'),
+      maxPressure: _compressorText('maxPressure'),
+      airDelivery: _compressorText('airDelivery'),
+      tankCapacity: _compressorText('tankCapacity'),
+      noiseLevel: _compressorText('noiseLevel'),
       dieFeedType: _dieFeedTypeController.text.trim(),
       manufacturedOn: _builtOn,
       machineWeight: _weightController.text.trim(),

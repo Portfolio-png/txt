@@ -430,6 +430,15 @@ class ApiMachineRepository implements MachineRepository {
         prefix: 'machine_contact_address_',
       ),
       feederSize: FeederSize.fromJson(json),
+      compressorType: json['compressorType'] as String? ?? '',
+      compressorStages: json['compressorStages'] as String? ?? '',
+      compressorLubrication: json['compressorLubrication'] as String? ?? '',
+      compressorDrive: json['compressorDrive'] as String? ?? '',
+      workingPressure: json['workingPressure'] as String? ?? '',
+      maxPressure: json['maxPressure'] as String? ?? '',
+      airDelivery: json['airDelivery'] as String? ?? '',
+      tankCapacity: json['tankCapacity'] as String? ?? '',
+      noiseLevel: json['noiseLevel'] as String? ?? '',
       // Lists from a server that has them (2026-12-02); null from an older
       // one, and the single fields stand in.
       machineContactPhones: (json['machineContactPhones'] as List?)
@@ -510,6 +519,16 @@ class ApiMachineRepository implements MachineRepository {
       // A feeder's size; null clears a part (every save starts from the
       // machine, so what it has is sent back).
       ...m.feederSize.toJson(),
+      // A compressor's spec sheet, as typed.
+      'compressorType': m.compressorType,
+      'compressorStages': m.compressorStages,
+      'compressorLubrication': m.compressorLubrication,
+      'compressorDrive': m.compressorDrive,
+      'workingPressure': m.workingPressure,
+      'maxPressure': m.maxPressure,
+      'airDelivery': m.airDelivery,
+      'tankCapacity': m.tankCapacity,
+      'noiseLevel': m.noiseLevel,
       // The whole lists, only when the editor showed them (null says
       // nothing; [] clears).
       if (m.machineContactPhones != null)

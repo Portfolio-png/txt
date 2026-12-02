@@ -72,6 +72,15 @@ class Machine {
     this.machineContactAddress = '',
     this.machineContactAddressParts = AddressParts.empty,
     this.feederSize = FeederSize.none,
+    this.compressorType = '',
+    this.compressorStages = '',
+    this.compressorLubrication = '',
+    this.compressorDrive = '',
+    this.workingPressure = '',
+    this.maxPressure = '',
+    this.airDelivery = '',
+    this.tankCapacity = '',
+    this.noiseLevel = '',
     this.machineContactPhones,
     this.machineContactEmails,
     this.machineContactAddresses,
@@ -161,6 +170,18 @@ class Machine {
   /// Empty for a machine whose capacity is a force ([capacityKgf]).
   final FeederSize feederSize;
 
+  /// A compressor's spec sheet (owner, 2026-12-02), the columns makers'
+  /// catalogues list; kept as typed, each label carrying its unit.
+  final String compressorType; // Compressor type
+  final String compressorStages; // Stages
+  final String compressorLubrication; // Lubrication
+  final String compressorDrive; // Drive
+  final String workingPressure; // Working pressure, bar
+  final String maxPressure; // Maximum pressure, bar
+  final String airDelivery; // Free air delivery, CFM
+  final String tankCapacity; // Tank, litres
+  final String noiseLevel; // Noise, dB
+
   /// Every number, email and address the contact has (owner, 2026-12-02:
   /// "there can be multiple"), the single ones above first. Null says nothing
   /// — not sent, so a save that never showed them (the item sheet) cannot
@@ -240,6 +261,15 @@ class Machine {
     String? machineContactAddress,
     AddressParts? machineContactAddressParts,
     FeederSize? feederSize,
+    String? compressorType,
+    String? compressorStages,
+    String? compressorLubrication,
+    String? compressorDrive,
+    String? workingPressure,
+    String? maxPressure,
+    String? airDelivery,
+    String? tankCapacity,
+    String? noiseLevel,
     List<String>? machineContactPhones,
     List<String>? machineContactEmails,
     List<AddressParts>? machineContactAddresses,
@@ -306,6 +336,15 @@ class Machine {
       machineContactAddressParts:
           machineContactAddressParts ?? this.machineContactAddressParts,
       feederSize: feederSize ?? this.feederSize,
+      compressorType: compressorType ?? this.compressorType,
+      compressorStages: compressorStages ?? this.compressorStages,
+      compressorLubrication: compressorLubrication ?? this.compressorLubrication,
+      compressorDrive: compressorDrive ?? this.compressorDrive,
+      workingPressure: workingPressure ?? this.workingPressure,
+      maxPressure: maxPressure ?? this.maxPressure,
+      airDelivery: airDelivery ?? this.airDelivery,
+      tankCapacity: tankCapacity ?? this.tankCapacity,
+      noiseLevel: noiseLevel ?? this.noiseLevel,
       machineContactPhones: machineContactPhones ?? this.machineContactPhones,
       machineContactEmails: machineContactEmails ?? this.machineContactEmails,
       machineContactAddresses:

@@ -584,3 +584,25 @@ test('the old single feed width goes when its feeder is edited, and its columns 
     await closeServer(ctx.server);
   }
 });
+
+test('a compressor keeps its spec sheet as typed', async () => {
+  // Owner, 2026-12-02: a default Compressors group, its machines carrying the
+  // fields makers' catalogues list.
+  const ctx = await boot('paper-machine-compressor-', 'machine-compressor@paper.local');
+  try {
+    const group = await ctx.backend.get("SELECT id, group_type FROM groups WHERE system_key = 'machines.compressors'");
+    assert.equal(group.group_type, 'machine');
+    const spec = {
+      compressorType: 'Reciprocating', compressorStages: 'Two stage', compressorLubrication: 'Oil-lubricated',
+      compressorDrive: 'Belt', workingPressure: '8', maxPressure: '10', airDelivery: '27.2', tankCapacity: '500',
+      noiseLevel: '78',
+    };
+    const made = await saveMachine(ctx, { name: 'C-1', assetId: 'C-1', status: 'active', groupId: group.id, ...spec });
+    assert.equal(made.status, 200, JSON.stringify(made.body));
+    for (const [k, v] of Object.entries(spec)) assert.equal(made.body.machine[k], v, k);
+    const kept = await saveMachine(ctx, { id: made.body.machine.id, name: 'C-1', assetId: 'C-1', status: 'active' });
+    assert.equal(kept.body.machine.airDelivery, '27.2', 'absent keeps');
+  } finally {
+    await closeServer(ctx.server);
+  }
+});
