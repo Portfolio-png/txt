@@ -71,7 +71,7 @@ function createPeopleService({ get, all, run, auth, desk }) {
     if (!row) return null;
     return {
       id: row.id,
-      departmentId: row.department_id,
+      departmentId: row.department_id != null ? Number(row.department_id) : null,
       name: row.name,
       role: row.role || '',
       phone: row.phone || '',
@@ -208,10 +208,11 @@ function createPeopleService({ get, all, run, auth, desk }) {
   }
 
   async function createEmployee(body) {
-    const { departmentId, name, role = '', phone = '', aadharNumber = '', aadharPhotoUrl = '', panNumber = '', panPhotoUrl = '', address = '', employeePhotoUrl = '', employmentType = 'in-house', status = 'active', barcodeId = '', email = '', dateOfBirth = '' } = body;
-    if (!name || !departmentId) {
-      return { refusal: { status: 400, body: { success: false, error: 'Name and departmentId are required' } } };
+    const { departmentId = null, name, role = '', phone = '', aadharNumber = '', aadharPhotoUrl = '', panNumber = '', panPhotoUrl = '', address = '', employeePhotoUrl = '', employmentType = 'in-house', status = 'active', barcodeId = '', email = '', dateOfBirth = '' } = body;
+    if (!name || !String(name).trim()) {
+      return { refusal: { status: 400, body: { success: false, error: 'Name is required' } } };
     }
+    const resolvedDeptId = departmentId === null || departmentId === undefined || departmentId === '' ? null : Number(departmentId);
     const read = readAddressParts(body.addressParts);
     if (read.refusal) {
       return { refusal: { status: 400, body: { success: false, error: read.refusal } } };
@@ -226,7 +227,7 @@ function createPeopleService({ get, all, run, auth, desk }) {
         + EXTRA_TEXT_FIELDS.map(([, column]) => column).join(', ')
         + ', created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '
         + EXTRA_TEXT_FIELDS.map(() => '?').join(', ') + ', ?, ?)',
-      [departmentId, name.trim(), role.trim(), phone.trim(), aadharNumber.trim(), aadharPhotoUrl, panNumber.trim(), panPhotoUrl, address.trim(), employeePhotoUrl, employmentType, status, barcodeId.trim(), String(email || '').trim(), String(dateOfBirth || '').trim(), ...extraValues(extras.values), now, now],
+      [resolvedDeptId, name.trim(), role.trim(), phone.trim(), aadharNumber.trim(), aadharPhotoUrl, panNumber.trim(), panPhotoUrl, address.trim(), employeePhotoUrl, employmentType, status, barcodeId.trim(), String(email || '').trim(), String(dateOfBirth || '').trim(), ...extraValues(extras.values), now, now],
     );
     if (read.parts) await writeAddressParts(result.lastID, read.parts);
     if (extras.tempParts) await writeTempAddressParts(result.lastID, extras.tempParts);
@@ -261,7 +262,9 @@ function createPeopleService({ get, all, run, auth, desk }) {
     const newEmployeePhoto = employeePhotoUrl !== undefined ? employeePhotoUrl : existing.employee_photo_url;
     const newEmpType = employmentType !== undefined ? employmentType : existing.employment_type;
     const newStatus = status !== undefined ? status : existing.status;
-    const newDep = departmentId !== undefined ? departmentId : existing.department_id;
+    const newDep = departmentId !== undefined
+      ? (departmentId === null || departmentId === '' ? null : Number(departmentId))
+      : existing.department_id;
     const newBarcodeId = barcodeId !== undefined ? barcodeId.trim() : existing.barcode_id;
 
     await run(

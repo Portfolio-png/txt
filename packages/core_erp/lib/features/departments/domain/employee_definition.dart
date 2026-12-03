@@ -123,9 +123,11 @@ class EmployeeExtras {
   );
 }
 
+const Object _unset = Object();
+
 class EmployeeDefinition {
   final int id;
-  final int departmentId;
+  final int? departmentId;
   final String name;
   final String role;
   final String phone;
@@ -160,7 +162,7 @@ class EmployeeDefinition {
 
   const EmployeeDefinition({
     required this.id,
-    required this.departmentId,
+    this.departmentId,
     required this.name,
     this.role = '',
     this.phone = '',
@@ -187,7 +189,7 @@ class EmployeeDefinition {
   factory EmployeeDefinition.fromJson(Map<String, dynamic> json) {
     return EmployeeDefinition(
       id: json['id'] as int,
-      departmentId: json['departmentId'] as int,
+      departmentId: json['departmentId'] as int?,
       name: json['name'] as String? ?? '',
       role: json['role'] as String? ?? '',
       phone: json['phone'] as String? ?? '',
@@ -247,7 +249,7 @@ class EmployeeDefinition {
 
   EmployeeDefinition copyWith({
     int? id,
-    int? departmentId,
+    Object? departmentId = _unset,
     String? name,
     String? role,
     String? phone,
@@ -272,7 +274,9 @@ class EmployeeDefinition {
   }) {
     return EmployeeDefinition(
       id: id ?? this.id,
-      departmentId: departmentId ?? this.departmentId,
+      departmentId: identical(departmentId, _unset)
+          ? this.departmentId
+          : departmentId as int?,
       name: name ?? this.name,
       role: role ?? this.role,
       phone: phone ?? this.phone,

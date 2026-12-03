@@ -25,12 +25,12 @@ import 'employee_account_panel.dart';
 class EmployeeEditorDialog extends StatelessWidget {
   const EmployeeEditorDialog({
     super.key,
-    required this.departmentId,
+    this.departmentId,
     this.employee,
     this.openAccount = false,
   });
 
-  final int departmentId;
+  final int? departmentId;
   final EmployeeDefinition? employee;
 
   /// Open straight on the Account & Access pane (used when deep-linking from
@@ -39,7 +39,7 @@ class EmployeeEditorDialog extends StatelessWidget {
 
   static Future<void> open(
     BuildContext context, {
-    required int departmentId,
+    int? departmentId,
     EmployeeDefinition? employee,
     bool openAccount = false,
   }) {
@@ -150,14 +150,14 @@ class _EmbeddedEmployeeEditorState extends State<_EmbeddedEmployeeEditor> {
 
 class _EmployeeEditorSheet extends StatefulWidget {
   const _EmployeeEditorSheet({
-    required this.departmentId,
+    this.departmentId,
     this.employee,
     this.openAccount = false,
     this.onSaved,
     this.onCancel,
   });
 
-  final int departmentId;
+  final int? departmentId;
   final EmployeeDefinition? employee;
   final bool openAccount;
 
@@ -198,6 +198,7 @@ class _EmployeeEditorSheetState extends State<_EmployeeEditorSheet> {
   final _emailController = TextEditingController();
   String _employmentType = 'in-house';
   String _dateOfBirth = '';
+  int? _departmentId;
 
   // Owner, 2026-12-02: joining date, PF (UAN) and ESIC numbers, the bank
   // account for transfers, and a freelancer's temporary address (the one
@@ -282,6 +283,7 @@ class _EmployeeEditorSheetState extends State<_EmployeeEditorSheet> {
       if (_pane == 0) _chainKey.currentState?.focusFirst();
     });
     final emp = widget.employee;
+    _departmentId = emp?.departmentId ?? widget.departmentId;
     if (emp != null) {
       _savedEmployeeId = emp.id;
       if (widget.openAccount && emp.isInHouse) {
@@ -589,7 +591,7 @@ class _EmployeeEditorSheetState extends State<_EmployeeEditorSheet> {
     final bool success;
     if (existingId == null) {
       success = await provider.createEmployee(
-        widget.departmentId,
+        _departmentId,
         name,
         _roleController.text.trim(),
         _phoneController.text.trim(),
@@ -610,7 +612,7 @@ class _EmployeeEditorSheetState extends State<_EmployeeEditorSheet> {
     } else {
       success = await provider.updateEmployee(
         existingId,
-        widget.departmentId,
+        _departmentId,
         name,
         _roleController.text.trim(),
         _phoneController.text.trim(),
@@ -811,6 +813,35 @@ class _EmployeeEditorSheetState extends State<_EmployeeEditorSheet> {
                                   ),
                                   controller: _nameController,
                                   label: 'Employee Name',
+                                ),
+                                const SizedBox(height: 14),
+                                DropdownButtonFormField<int?>(
+                                  key: const ValueKey<String>(
+                                    'employee-department-field',
+                                  ),
+                                  isExpanded: true,
+                                  initialValue:
+                                      provider.departments.any(
+                                        (d) => d.id == _departmentId,
+                                      )
+                                      ? _departmentId
+                                      : null,
+                                  decoration: _decoration(
+                                    'Department (optional)',
+                                  ),
+                                  items: [
+                                    const DropdownMenuItem<int?>(
+                                      value: null,
+                                      child: Text('No department (Unassigned)'),
+                                    ),
+                                    for (final dept in provider.departments)
+                                      DropdownMenuItem<int?>(
+                                        value: dept.id,
+                                        child: Text(dept.name),
+                                      ),
+                                  ],
+                                  onChanged: (value) =>
+                                      setState(() => _departmentId = value),
                                 ),
                                 const SizedBox(height: 14),
                                 Row(

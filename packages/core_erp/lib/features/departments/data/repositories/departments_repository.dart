@@ -167,7 +167,7 @@ class DepartmentsRepository {
   }
 
   Future<EmployeeDefinition> createEmployee(
-    int departmentId,
+    int? departmentId,
     String name,
     String role,
     String phone,
@@ -249,7 +249,7 @@ class DepartmentsRepository {
 
   Future<EmployeeDefinition> updateEmployee(
     int id,
-    int departmentId,
+    int? departmentId,
     String name,
     String role,
     String phone,
@@ -322,6 +322,42 @@ class DepartmentsRepository {
         payload['success'] != true) {
       throw DepartmentsApiException(
         payload['error'] as String? ?? 'Failed to update employee.',
+      );
+    }
+    return EmployeeDefinition.fromJson(
+      payload['employee'] as Map<String, dynamic>,
+    );
+  }
+
+  /// Moves/assigns an existing employee to [departmentId] (or unassigns when
+  /// null) without creating a duplicate record.
+  Future<EmployeeDefinition> assignEmployeeDepartment(
+    int employeeId,
+    int? departmentId,
+  ) async {
+    if (useMockResponses) {
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      final idx = _mockEmployees.indexWhere((e) => e.id == employeeId);
+      if (idx < 0) throw const DepartmentsApiException('Employee not found');
+      final updated = _mockEmployees[idx].copyWith(
+        departmentId: departmentId,
+        updatedAt: DateTime.now().toIso8601String(),
+      );
+      _mockEmployees[idx] = updated;
+      return updated;
+    }
+    final uri = Uri.parse('$baseUrl/api/employees/$employeeId');
+    final response = await _client.patch(
+      uri,
+      headers: const {'Content-Type': 'application/json'},
+      body: jsonEncode({'departmentId': departmentId}),
+    );
+    final payload = _decodeJsonObject(response.body);
+    if (response.statusCode < 200 ||
+        response.statusCode >= 300 ||
+        payload['success'] != true) {
+      throw DepartmentsApiException(
+        payload['error'] as String? ?? 'Failed to assign employee.',
       );
     }
     return EmployeeDefinition.fromJson(

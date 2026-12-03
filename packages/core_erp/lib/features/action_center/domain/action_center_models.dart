@@ -1,3 +1,5 @@
+import '../../departments/domain/employee_definition.dart';
+
 /// A dangling foreign-key reference surfaced by the Action Center scanner.
 ///
 /// `ownerTable`/`ownerId` identify the record that still holds the reference
@@ -72,4 +74,60 @@ class TrashedRecord {
       label: (json['label'] as String?) ?? '',
     );
   }
+}
+
+/// Missing-data alert for a record in the Employees Master.
+class EmployeeMasterAlert {
+  const EmployeeMasterAlert({
+    required this.employee,
+    required this.missingFields,
+    required this.missingLogin,
+  });
+
+  final EmployeeDefinition employee;
+  final List<String> missingFields;
+  final bool missingLogin;
+
+  bool get onlyMissingLogin => missingLogin && missingFields.length == 1;
+}
+
+/// Scans [employees] for missing required/master details (such as a missing
+/// login account, department, role, phone, email, DOB, Aadhar, PAN, or bank
+/// account).
+List<EmployeeMasterAlert> employeeMasterAlerts(
+  List<EmployeeDefinition> employees,
+) {
+  final alerts = <EmployeeMasterAlert>[];
+  for (final emp in employees) {
+    if (emp.isArchived) continue;
+    final missingLogin = emp.isInHouse && !emp.hasLogin;
+    final missing = <String>[
+      if (missingLogin) 'Login',
+      if (emp.departmentId == null) 'Department',
+      if (emp.role.trim().isEmpty) 'Role',
+      if (emp.phone.trim().isEmpty) 'Phone',
+      if (emp.email.trim().isEmpty) 'Email',
+      if (emp.dateOfBirth.trim().isEmpty) 'Date of birth',
+      if (emp.aadharNumber.trim().isEmpty) 'Aadhar',
+      if (emp.panNumber.trim().isEmpty) 'PAN',
+      if (emp.extras.bankAccountNumber.trim().isEmpty) 'Bank account',
+    ];
+    if (missing.isEmpty) continue;
+    alerts.add(
+      EmployeeMasterAlert(
+        employee: emp,
+        missingFields: missing,
+        missingLogin: missingLogin,
+      ),
+    );
+  }
+  alerts.sort((a, b) {
+    if (a.missingLogin != b.missingLogin) return a.missingLogin ? -1 : 1;
+    final byCount = b.missingFields.length.compareTo(a.missingFields.length);
+    if (byCount != 0) return byCount;
+    return a.employee.name.toLowerCase().compareTo(
+      b.employee.name.toLowerCase(),
+    );
+  });
+  return alerts;
 }

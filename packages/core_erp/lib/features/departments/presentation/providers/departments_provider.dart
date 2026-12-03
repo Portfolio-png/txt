@@ -34,6 +34,9 @@ class DepartmentsProvider extends ChangeNotifier {
   DepartmentDefinition? _selectedDepartment;
   DepartmentDefinition? get selectedDepartment => _selectedDepartment;
 
+  bool _unassignedSelected = false;
+  bool get unassignedSelected => _unassignedSelected;
+
   /// The employee produced by the most recent create/update. Lets the editor's
   /// avatar → account flow grab the freshly-saved record (and its new id)
   /// without re-querying after a create.
@@ -71,6 +74,13 @@ class DepartmentsProvider extends ChangeNotifier {
 
   void selectDepartment(DepartmentDefinition? dept) {
     _selectedDepartment = dept;
+    _unassignedSelected = false;
+    notifyListeners();
+  }
+
+  void selectUnassigned() {
+    _selectedDepartment = null;
+    _unassignedSelected = true;
     notifyListeners();
   }
 
@@ -91,7 +101,10 @@ class DepartmentsProvider extends ChangeNotifier {
         .toList();
   }
 
-  List<EmployeeDefinition> employeesForDepartment(int departmentId) {
+  List<EmployeeDefinition> get unassignedEmployees =>
+      employeesForDepartment(null);
+
+  List<EmployeeDefinition> employeesForDepartment(int? departmentId) {
     var emps = _employees.where((e) => e.departmentId == departmentId).toList();
     if (_employmentFilter != 'all') {
       emps = emps.where((e) => e.employmentType == _employmentFilter).toList();
@@ -191,7 +204,7 @@ class DepartmentsProvider extends ChangeNotifier {
   }
 
   Future<bool> createEmployee(
-    int departmentId,
+    int? departmentId,
     String name,
     String role,
     String phone,
@@ -243,7 +256,7 @@ class DepartmentsProvider extends ChangeNotifier {
 
   Future<bool> updateEmployee(
     int id,
-    int departmentId,
+    int? departmentId,
     String name,
     String role,
     String phone,
@@ -318,6 +331,30 @@ class DepartmentsProvider extends ChangeNotifier {
     if (index >= 0) {
       _employees[index] = emp;
       notifyListeners();
+    }
+  }
+
+  /// Assigns an existing employee to [departmentId] (or unassigns when null)
+  /// without creating a duplicate record.
+  Future<bool> assignEmployeeDepartment(
+    int employeeId,
+    int? departmentId,
+  ) async {
+    _setSaving(true);
+    _clearError();
+    try {
+      final emp = await _repository.assignEmployeeDepartment(
+        employeeId,
+        departmentId,
+      );
+      _lastUpsertedEmployee = emp;
+      _replaceEmployee(emp);
+      return true;
+    } catch (e) {
+      _setError(e.toString());
+      return false;
+    } finally {
+      _setSaving(false);
     }
   }
 

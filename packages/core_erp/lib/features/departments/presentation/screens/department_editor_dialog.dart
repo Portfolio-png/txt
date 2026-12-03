@@ -6,10 +6,12 @@ import 'package:http/http.dart' as http;
 import 'package:mime/mime.dart';
 
 import '../../../../core/services/generic_asset_service.dart';
+import '../../../../core/theme/soft_erp_theme.dart';
 import '../../../../core/widgets/app_toast.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/erp_form_dialog.dart';
 import '../../domain/department_definition.dart';
+import '../../domain/employee_definition.dart';
 import '../providers/departments_provider.dart';
 
 class DepartmentEditorDialog extends StatelessWidget {
@@ -23,8 +25,8 @@ class DepartmentEditorDialog extends StatelessWidget {
   }) {
     return showErpFormDialog(
       context,
-      maxWidth: 560,
-      maxHeight: 620,
+      maxWidth: 640,
+      maxHeight: 740,
       child: DepartmentEditorDialog(department: department),
     );
   }
@@ -60,6 +62,10 @@ class _DepartmentEditorSheetState extends State<_DepartmentEditorSheet> {
   final _nameController = TextEditingController();
   final _descController = TextEditingController();
   final _photoController = TextEditingController();
+  final _employeeSearchController = TextEditingController();
+  final Set<int> _selectedEmployeeIds = <int>{};
+  late final Set<int> _initialEmployeeIds;
+  String _employeeQuery = '';
 
   @override
   void initState() {
@@ -70,6 +76,21 @@ class _DepartmentEditorSheetState extends State<_DepartmentEditorSheet> {
       _descController.text = dept.description;
       _photoController.text = dept.photoUrl;
     }
+    final provider = context.read<DepartmentsProvider>();
+    if (dept != null) {
+      for (final emp in provider.employees) {
+        if (emp.departmentId == dept.id) {
+          _selectedEmployeeIds.add(emp.id);
+        }
+      }
+    }
+    _initialEmployeeIds = Set<int>.of(_selectedEmployeeIds);
+    _employeeSearchController.addListener(() {
+      if (!mounted) return;
+      setState(() {
+        _employeeQuery = _employeeSearchController.text.trim().toLowerCase();
+      });
+    });
   }
 
   @override
@@ -77,6 +98,7 @@ class _DepartmentEditorSheetState extends State<_DepartmentEditorSheet> {
     _nameController.dispose();
     _descController.dispose();
     _photoController.dispose();
+    _employeeSearchController.dispose();
     super.dispose();
   }
 
@@ -85,7 +107,8 @@ class _DepartmentEditorSheetState extends State<_DepartmentEditorSheet> {
     if (name.isEmpty) return;
 
     final provider = context.read<DepartmentsProvider>();
-    final success = widget.department == null
+    final creating = widget.department == null;
+    final success = creating
         ? await provider.createDepartment(
             name,
             _descController.text,
@@ -99,12 +122,40 @@ class _DepartmentEditorSheetState extends State<_DepartmentEditorSheet> {
           );
 
     if (!success || !mounted) return;
+    final savedDept = creating
+        ? provider.lastCreatedDepartment
+        : widget.department!;
+    if (savedDept != null) {
+      // Assign selected existing employees in-place (never duplicate rows).
+      for (final empId in _selectedEmployeeIds) {
+        final emp = provider.employeeById(empId);
+        if (emp != null && emp.departmentId != savedDept.id) {
+          final ok = await provider.assignEmployeeDepartment(
+            empId,
+            savedDept.id,
+          );
+          if (!ok || !mounted) return;
+        }
+      }
+      // On edit, any member unchecked from this department becomes unassigned
+      // rather than being deleted or duplicated.
+      if (!creating) {
+        for (final empId in _initialEmployeeIds) {
+          if (!_selectedEmployeeIds.contains(empId)) {
+            final ok = await provider.assignEmployeeDepartment(empId, null);
+            if (!ok || !mounted) return;
+          }
+        }
+      } else if (widget.onSaved == null) {
+        provider.selectDepartment(savedDept);
+      }
+    }
+    if (!mounted) return;
     final onSaved = widget.onSaved;
-    final created = provider.lastCreatedDepartment;
     if (onSaved == null) {
       Navigator.of(context).pop();
-    } else if (created != null) {
-      onSaved(created);
+    } else if (savedDept != null) {
+      onSaved(savedDept);
     }
   }
 
@@ -134,6 +185,22 @@ class _DepartmentEditorSheetState extends State<_DepartmentEditorSheet> {
                 ),
               ],
             ),
+          ),
+          const SizedBox(height: 16),
+          _DepartmentEmployeesPicker(
+            department: widget.department,
+            searchController: _employeeSearchController,
+            query: _employeeQuery,
+            selectedIds: _selectedEmployeeIds,
+            onToggle: (id) {
+              setState(() {
+                if (_selectedEmployeeIds.contains(id)) {
+                  _selectedEmployeeIds.remove(id);
+                } else {
+                  _selectedEmployeeIds.add(id);
+                }
+              });
+            },
           ),
           const SizedBox(height: 16),
           ErpDialogSectionCard(
@@ -178,6 +245,177 @@ InputDecoration _decoration(String label, {Widget? suffix}) {
       borderSide: const BorderSide(color: Color(0xFFD7DBE7)),
     ),
   );
+}
+
+class _DepartmentEmployeesPicker extends StatelessWidget {
+  const _DepartmentEmployeesPicker({
+    required this.department,
+    required this.searchController,
+    required this.query,
+    required this.selectedIds,
+    required this.onToggle,
+  });
+
+  final DepartmentDefinition? department;
+  final TextEditingController searchController;
+  final String query;
+  final Set<int> selectedIds;
+  final ValueChanged<int> onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = context.watch<DepartmentsProvider>();
+    final deptNames = <int, String>{
+      for (final d in provider.departments) d.id: d.name,
+    };
+
+    // Deduplicate by employee id just in case, and sort unassigned / selected
+    // first so people added regardless of department are right on top.
+    final seenIds = <int>{};
+    final all = <EmployeeDefinition>[];
+    for (final emp in provider.employees) {
+      if (seenIds.add(emp.id)) all.add(emp);
+    }
+    all.sort((a, b) {
+      final aSel = selectedIds.contains(a.id) ? 0 : 1;
+      final bSel = selectedIds.contains(b.id) ? 0 : 1;
+      if (aSel != bSel) return aSel.compareTo(bSel);
+      final aUnassigned = a.departmentId == null ? 0 : 1;
+      final bUnassigned = b.departmentId == null ? 0 : 1;
+      if (aUnassigned != bUnassigned) return aUnassigned.compareTo(bUnassigned);
+      return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+    });
+
+    final matches = query.isEmpty
+        ? all
+        : all
+              .where(
+                (e) =>
+                    e.name.toLowerCase().contains(query) ||
+                    e.role.toLowerCase().contains(query) ||
+                    e.phone.toLowerCase().contains(query) ||
+                    e.barcodeId.toLowerCase().contains(query),
+              )
+              .toList(growable: false);
+
+    final selectedEmployees = all
+        .where((e) => selectedIds.contains(e.id))
+        .toList(growable: false);
+
+    return ErpDialogSectionCard(
+      title: 'Employees (${selectedIds.length} selected)',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'Add existing employees on the go — moves them into this department without creating duplicates.',
+            style: TextStyle(
+              color: SoftErpTheme.textSecondary,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            key: const ValueKey<String>('dept-employee-search'),
+            controller: searchController,
+            decoration: _decoration(
+              'Search existing employees',
+              suffix: query.isEmpty
+                  ? const Icon(Icons.search, size: 18)
+                  : IconButton(
+                      icon: const Icon(Icons.close, size: 18),
+                      onPressed: searchController.clear,
+                    ),
+            ),
+          ),
+          if (selectedEmployees.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final emp in selectedEmployees)
+                  InputChip(
+                    key: ValueKey<String>('dept-selected-emp-${emp.id}'),
+                    label: Text(emp.name),
+                    onDeleted: () => onToggle(emp.id),
+                    visualDensity: VisualDensity.compact,
+                  ),
+              ],
+            ),
+          ],
+          const SizedBox(height: 10),
+          if (all.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: Text(
+                'No existing employees yet. You can add employees first or after creating this department.',
+                style: TextStyle(
+                  color: SoftErpTheme.textSecondary,
+                  fontSize: 13,
+                ),
+              ),
+            )
+          else if (matches.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: Text(
+                'No employees match that search.',
+                style: TextStyle(
+                  color: SoftErpTheme.textSecondary,
+                  fontSize: 13,
+                ),
+              ),
+            )
+          else
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 200),
+              child: ListView.separated(
+                shrinkWrap: true,
+                itemCount: matches.length,
+                separatorBuilder: (_, _) => const Divider(height: 1),
+                itemBuilder: (context, index) {
+                  final emp = matches[index];
+                  final checked = selectedIds.contains(emp.id);
+                  final currentDeptName = emp.departmentId == null
+                      ? 'Unassigned'
+                      : (department != null && emp.departmentId == department!.id
+                            ? 'In this department'
+                            : 'Currently in ${deptNames[emp.departmentId] ?? 'another department'}');
+                  final subtitle = [
+                    if (emp.role.trim().isNotEmpty) emp.role.trim(),
+                    currentDeptName,
+                  ].join(' • ');
+                  return CheckboxListTile(
+                    key: ValueKey<String>('dept-emp-option-${emp.id}'),
+                    dense: true,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                    controlAffinity: ListTileControlAffinity.leading,
+                    value: checked,
+                    onChanged: (_) => onToggle(emp.id),
+                    title: Text(
+                      emp.name,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    subtitle: Text(
+                      subtitle,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: SoftErpTheme.textSecondary,
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 class _Field extends StatelessWidget {

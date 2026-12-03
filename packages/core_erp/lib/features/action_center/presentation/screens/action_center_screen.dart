@@ -9,10 +9,12 @@ import '../../../../core/widgets/app_toast.dart';
 import '../../../../core/widgets/soft_master_data.dart';
 import '../../../auth/domain/auth_user.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../departments/presentation/providers/departments_provider.dart';
+import '../../../departments/presentation/screens/employee_editor_dialog.dart';
 import '../../domain/action_center_models.dart';
 import '../providers/action_center_provider.dart';
 
-enum _AcView { requests, issues, trash }
+enum _AcView { alerts, requests, issues, trash }
 
 /// Maps the table that owns a broken reference to the sidebar nav key of the
 /// screen where the user can fix it (the "Resolve" action). Tables with no
@@ -33,7 +35,7 @@ class ActionCenterScreen extends StatefulWidget {
 }
 
 class _ActionCenterScreenState extends State<ActionCenterScreen> {
-  _AcView _view = _AcView.issues;
+  _AcView _view = _AcView.alerts;
 
   @override
   void initState() {
@@ -44,29 +46,32 @@ class _ActionCenterScreenState extends State<ActionCenterScreen> {
       context.read<ActionCenterProvider>().refresh();
       // Pending delete requests live on AuthProvider; pull just that queue.
       context.read<AuthProvider>().refreshDeleteRequests();
+      context.read<DepartmentsProvider>().load();
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    return Consumer2<ActionCenterProvider, AuthProvider>(
-      builder: (context, provider, auth, _) {
+    return Consumer3<ActionCenterProvider, AuthProvider, DepartmentsProvider>(
+      builder: (context, provider, auth, departments, _) {
         final canReview = auth.can('delete_requests.review');
         // Non-reviewers never see the Requests segment; keep them on a valid tab.
         if (!canReview && _view == _AcView.requests) {
-          _view = _AcView.issues;
+          _view = _AcView.alerts;
         }
+        final alerts = employeeMasterAlerts(departments.employees);
         return SoftMasterDataPage(
           title: 'Action Center',
           subtitle:
-              'Review pending delete requests, recover deleted records from the trash, and resolve broken references left behind by hard deletes.',
+              'Complete missing employee master details, review pending delete requests, recover deleted records, and resolve broken references.',
           action: AppButton(
             label: 'Refresh',
             icon: Icons.refresh,
-            isLoading: provider.isLoading,
+            isLoading: provider.isLoading || departments.isLoading,
             onPressed: () {
               provider.refresh();
               auth.refreshDeleteRequests();
+              departments.load();
             },
           ),
           toolbar: SoftMasterToolbar(
@@ -75,6 +80,11 @@ class _ActionCenterScreenState extends State<ActionCenterScreen> {
                 selected: _view,
                 onChanged: (value) => setState(() => _view = value),
                 options: [
+                  SoftSegmentOption(
+                    value: _AcView.alerts,
+                    label: 'Alerts',
+                    count: alerts.length,
+                  ),
                   if (canReview)
                     SoftSegmentOption(
                       value: _AcView.requests,
@@ -106,7 +116,7 @@ class _ActionCenterScreenState extends State<ActionCenterScreen> {
             if (auth.errorMessage != null && _view == _AcView.requests)
               _Banner(message: auth.errorMessage!),
           ],
-          body: _buildBody(context, provider, auth),
+          body: _buildBody(context, provider, auth, departments, alerts),
         );
       },
     );
@@ -116,11 +126,15 @@ class _ActionCenterScreenState extends State<ActionCenterScreen> {
     BuildContext context,
     ActionCenterProvider provider,
     AuthProvider auth,
+    DepartmentsProvider departments,
+    List<EmployeeMasterAlert> alerts,
   ) {
-    if (provider.isLoading && !provider.hasLoaded) {
+    if (provider.isLoading && !provider.hasLoaded && _view != _AcView.alerts) {
       return const Center(child: CircularProgressIndicator());
     }
     switch (_view) {
+      case _AcView.alerts:
+        return _buildAlerts(context, departments, alerts);
       case _AcView.requests:
         return _buildRequests(context, auth);
       case _AcView.issues:
@@ -128,6 +142,48 @@ class _ActionCenterScreenState extends State<ActionCenterScreen> {
       case _AcView.trash:
         return _buildTrash(context, provider);
     }
+  }
+
+  Widget _buildAlerts(
+    BuildContext context,
+    DepartmentsProvider departments,
+    List<EmployeeMasterAlert> alerts,
+  ) {
+    if (departments.isLoading && departments.employees.isEmpty) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (alerts.isEmpty) {
+      return const AppEmptyState(
+        icon: Icons.verified_user_outlined,
+        title: 'All employee records are complete',
+        message:
+            'Every employee in Employees Master has their login and required details filled in.',
+      );
+    }
+    final deptNames = <int, String>{
+      for (final d in departments.departments) d.id: d.name,
+    };
+    return ListView.separated(
+      itemCount: alerts.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 10),
+      itemBuilder: (context, index) {
+        final alert = alerts[index];
+        final emp = alert.employee;
+        final deptName = emp.departmentId == null
+            ? 'Unassigned'
+            : (deptNames[emp.departmentId] ?? 'Department #${emp.departmentId}');
+        return _EmployeeAlertCard(
+          alert: alert,
+          departmentLabel: deptName,
+          onTap: () => EmployeeEditorDialog.open(
+            context,
+            departmentId: emp.departmentId,
+            employee: emp,
+            openAccount: alert.onlyMissingLogin,
+          ),
+        );
+      },
+    );
   }
 
   Widget _buildRequests(BuildContext context, AuthProvider auth) {
@@ -552,6 +608,147 @@ class _Banner extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _EmployeeAlertCard extends StatelessWidget {
+  const _EmployeeAlertCard({
+    required this.alert,
+    required this.departmentLabel,
+    required this.onTap,
+  });
+
+  final EmployeeMasterAlert alert;
+  final String departmentLabel;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final emp = alert.employee;
+    return Container(
+      decoration: BoxDecoration(
+        color: SoftErpTheme.cardSurface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: alert.missingLogin
+              ? const Color(0xFFFDE68A)
+              : SoftErpTheme.border,
+        ),
+        boxShadow: SoftErpTheme.raisedShadow,
+      ),
+      child: InkWell(
+        key: ValueKey<String>('action-center-employee-alert-${emp.id}'),
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              CircleAvatar(
+                radius: 20,
+                backgroundColor: SoftErpTheme.accentSoft,
+                child: Text(
+                  emp.name.isNotEmpty ? emp.name[0].toUpperCase() : '?',
+                  style: const TextStyle(
+                    color: SoftErpTheme.accentDark,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            emp.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              color: SoftErpTheme.textPrimary,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: SoftErpTheme.cardSurfaceAlt,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            departmentLabel,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: SoftErpTheme.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final field in alert.missingFields)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 9,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: field == 'Login'
+                                  ? const Color(0xFFFEF3C7)
+                                  : SoftErpTheme.cardSurfaceAlt,
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(
+                                color: field == 'Login'
+                                    ? const Color(0xFFF59E0B)
+                                    : SoftErpTheme.border,
+                              ),
+                            ),
+                            child: Text(
+                              'Missing $field',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                color: field == 'Login'
+                                    ? const Color(0xFF92400E)
+                                    : SoftErpTheme.textSecondary,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              AppButton(
+                label: alert.onlyMissingLogin ? 'Create Login' : 'Complete',
+                icon: alert.onlyMissingLogin
+                    ? Icons.manage_accounts_outlined
+                    : Icons.edit_outlined,
+                variant: AppButtonVariant.secondary,
+                dense: true,
+                onPressed: onTap,
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

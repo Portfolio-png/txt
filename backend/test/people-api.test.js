@@ -88,13 +88,20 @@ test('people: departments are created, listed without the archived, renamed and 
   assert.ok(!after.body.departments.some((d) => d.id === dept.id), 'archived departments are not listed');
 });
 
-test('people: employees need a name and a department, keep what a patch leaves out, and read back joined to their login', async (t) => {
+test('people: employees need a name, can be created without a department, keep what a patch leaves out, and read back joined to their login', async (t) => {
   const ctx = await boot();
   t.after(() => closeServer(ctx.server));
   const dept = await makeDepartment(ctx);
 
-  assert.equal((await api(ctx, 'POST', '/api/employees', { name: 'Asha' })).status, 400);
   assert.equal((await api(ctx, 'POST', '/api/employees', { departmentId: dept.id })).status, 400);
+
+  const unassigned = await api(ctx, 'POST', '/api/employees', { name: 'Unassigned Worker' });
+  assert.equal(unassigned.status, 201);
+  assert.equal(unassigned.body.employee.departmentId, null);
+
+  const assigned = await api(ctx, 'PATCH', `/api/employees/${unassigned.body.employee.id}`, { departmentId: dept.id });
+  assert.equal(assigned.status, 200);
+  assert.equal(assigned.body.employee.departmentId, dept.id);
 
   const made = await api(ctx, 'POST', '/api/employees', {
     departmentId: dept.id,

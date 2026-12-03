@@ -40,13 +40,40 @@ class _DepartmentsScreenState extends State<DepartmentsScreen> {
           title: 'Employees Master',
           subtitle:
               'Manage departments, in-house staff, and freelancer barcode identities for outsourced work.',
-          // Always Add Department: an employee belongs to a department, so it
-          // is added from inside that department's panel on the right, never
-          // from a page-level button that has to guess which one you meant.
-          action: AppButton(
-            label: 'Add Department',
-            icon: Icons.add,
-            onPressed: () => DepartmentEditorDialog.open(context),
+          // Employees can be added or imported regardless of department, or
+          // inside a selected department.
+          action: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AppButton(
+                key: const ValueKey<String>('import-employees-global'),
+                label: 'Import from Excel',
+                icon: Icons.table_view_outlined,
+                variant: AppButtonVariant.secondary,
+                onPressed: () => _EmployeePanel._importEmployees(
+                  context,
+                  provider.selectedDepartment?.id,
+                ),
+              ),
+              const SizedBox(width: 10),
+              AppButton(
+                key: const ValueKey<String>('add-employee-global'),
+                label: 'Add Employee',
+                icon: Icons.person_add_alt_1,
+                variant: AppButtonVariant.secondary,
+                onPressed: () => EmployeeEditorDialog.open(
+                  context,
+                  departmentId: provider.selectedDepartment?.id,
+                ),
+              ),
+              const SizedBox(width: 10),
+              AppButton(
+                key: const ValueKey<String>('add-department-global'),
+                label: 'Add Department',
+                icon: Icons.add,
+                onPressed: () => DepartmentEditorDialog.open(context),
+              ),
+            ],
           ),
           toolbar: const _Toolbar(),
           messages: [
@@ -300,11 +327,16 @@ class _DepartmentList extends StatelessWidget {
   Widget build(BuildContext context) {
     final provider = context.watch<DepartmentsProvider>();
     final depts = provider.filteredDepartments;
+    final unassignedAll = provider.employees
+        .where((e) => e.departmentId == null)
+        .toList(growable: false);
+    final showUnassigned =
+        unassignedAll.isNotEmpty || provider.unassignedSelected;
 
-    if (depts.isEmpty) {
+    if (depts.isEmpty && !showUnassigned) {
       return AppEmptyState(
         title: 'No departments',
-        message: 'Create a department to get started.',
+        message: 'Create a department or add an employee to get started.',
         icon: Icons.business_outlined,
         action: AppButton(
           label: 'Add Department',
@@ -315,11 +347,64 @@ class _DepartmentList extends StatelessWidget {
       );
     }
 
+    final totalRows = (showUnassigned ? 1 : 0) + depts.length;
     return ListView.separated(
-      itemCount: depts.length,
+      itemCount: totalRows,
       separatorBuilder: (_, _) => const SizedBox(height: 10),
       itemBuilder: (context, index) {
-        final dept = depts[index];
+        if (showUnassigned && index == 0) {
+          final visibleUnassigned = provider.unassignedEmployees.length;
+          return SoftRowCard(
+            key: const ValueKey<String>('unassigned-department-card'),
+            isSelected: provider.unassignedSelected,
+            onTap: () => provider.unassignedSelected
+                ? provider.selectDepartment(null)
+                : provider.selectUnassigned(),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              child: Row(
+                children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: SoftErpTheme.cardSurfaceAlt,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: SoftErpTheme.border),
+                    ),
+                    child: const Icon(
+                      Icons.person_outline_rounded,
+                      color: SoftErpTheme.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SoftInlineText('Unassigned', weight: FontWeight.w700),
+                        SizedBox(height: 4),
+                        SoftInlineText(
+                          'Employees without a department',
+                          color: SoftErpTheme.textSecondary,
+                          weight: FontWeight.w500,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  SoftStatusPill(
+                    label: '$visibleUnassigned',
+                    background: SoftErpTheme.warningBg,
+                    textColor: SoftErpTheme.warningText,
+                    borderColor: SoftErpTheme.warningBg,
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+        final dept = depts[showUnassigned ? index - 1 : index];
         final isSelected = provider.selectedDepartment?.id == dept.id;
         final allEmployees = provider.employees
             .where((employee) => employee.departmentId == dept.id)
@@ -380,19 +465,28 @@ class _DepartmentList extends StatelessWidget {
 class _EmployeePanel extends StatelessWidget {
   const _EmployeePanel();
 
-  /// Bulk-create employees of [departmentId] from the Excel template. Rows go
-  /// through the same provider call as the form.
-  static Future<void> _importEmployees(BuildContext context, int departmentId) async {
+  /// Bulk-create employees (optionally under [departmentId]) from an Excel
+  /// spreadsheet (`.xlsx`, `.xls`, or `.csv`). Rows go through the same
+  /// provider call as the form.
+  static Future<void> _importEmployees(
+    BuildContext context,
+    int? departmentId,
+  ) async {
     final provider = context.read<DepartmentsProvider>();
     await PartyImportDialog.open(
       context,
       kind: PartyKind.employee,
-      existingNames: provider
-          .employeesForDepartment(departmentId)
+      existingNames: provider.employees
           .map((e) => e.name)
           .toList(growable: false),
       onImportRow: (values) async {
         final type = (values['employmentType'] ?? '').trim().toLowerCase();
+        final addressParts = EmployeeAddress(
+          line1: values['addressLine1'] ?? '',
+          line2: values['addressLine2'] ?? '',
+          city: values['addressCity'] ?? '',
+          state: values['addressState'] ?? '',
+        );
         final ok = await provider.createEmployee(
           departmentId,
           values['name'] ?? '',
@@ -407,6 +501,8 @@ class _EmployeePanel extends StatelessWidget {
           type.isEmpty ? 'in-house' : type,
           '',
           email: values['email'] ?? '',
+          dateOfBirth: values['dateOfBirth'] ?? '',
+          addressParts: addressParts.isEmpty ? null : addressParts,
           extras: EmployeeExtras(
             joiningDate: values['joiningDate'] ?? '',
             uanNumber: values['uanNumber'] ?? '',
@@ -415,6 +511,7 @@ class _EmployeePanel extends StatelessWidget {
             bankName: values['bankName'] ?? '',
             bankAccountNumber: values['bankAccountNumber'] ?? '',
             bankIfsc: (values['bankIfsc'] ?? '').toUpperCase(),
+            bankBranch: values['bankBranch'] ?? '',
           ),
         );
         return ok ? null : (provider.errorMessage ?? 'Could not be saved.');
@@ -426,22 +523,26 @@ class _EmployeePanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final provider = context.watch<DepartmentsProvider>();
     final selectedDept = provider.selectedDepartment;
+    final isUnassigned = provider.unassignedSelected;
 
-    if (selectedDept == null) {
+    if (selectedDept == null && !isUnassigned) {
       final rosterMatches = _filteredRoster(provider);
       final hasActiveRosterFilter =
           provider.searchQuery.isNotEmpty || provider.employmentFilter != 'all';
       if (!hasActiveRosterFilter) {
         return const AppEmptyState(
           title: 'Select a department',
-          message: 'Pick a department on the left to view its employees.',
+          message:
+              'Pick a department on the left to view its employees, or click Add Employee above.',
           icon: Icons.people_outline,
         );
       }
       return _RosterSearchPanel(employees: rosterMatches);
     }
 
-    final emps = provider.employeesForDepartment(selectedDept.id);
+    final emps = isUnassigned
+        ? provider.unassignedEmployees
+        : provider.employeesForDepartment(selectedDept!.id);
     final freelancers = emps
         .where((employee) => employee.employmentType == 'freelancer')
         .toList(growable: false);
@@ -457,21 +558,45 @@ class _EmployeePanel extends StatelessWidget {
         children: [
           Row(
             children: [
-              _DeptAvatar(url: selectedDept.photoUrl, size: 48),
+              if (isUnassigned)
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: SoftErpTheme.cardSurfaceAlt,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: SoftErpTheme.border),
+                  ),
+                  child: const Icon(
+                    Icons.person_outline_rounded,
+                    color: SoftErpTheme.textSecondary,
+                  ),
+                )
+              else
+                _DeptAvatar(url: selectedDept!.photoUrl, size: 48),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      selectedDept.name,
+                      isUnassigned ? 'Unassigned' : selectedDept!.name,
                       style: const TextStyle(
                         color: SoftErpTheme.textPrimary,
                         fontSize: 18,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    if (selectedDept.description.isNotEmpty) ...[
+                    if (isUnassigned) ...[
+                      const SizedBox(height: 3),
+                      const Text(
+                        'Employees not yet assigned to a department.',
+                        style: TextStyle(
+                          color: SoftErpTheme.textSecondary,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ] else if (selectedDept!.description.isNotEmpty) ...[
                       const SizedBox(height: 3),
                       Text(
                         selectedDept.description,
@@ -484,22 +609,24 @@ class _EmployeePanel extends StatelessWidget {
                   ],
                 ),
               ),
-              // Owner, 2026-12-02: a button for employee import per
-              // department — the rows land in this one.
-              AppButton(
-                key: ValueKey<String>('import-employees-${selectedDept.id}'),
-                label: 'Import from Excel',
-                icon: Icons.table_view_outlined,
-                variant: AppButtonVariant.secondary,
-                onPressed: () => _importEmployees(context, selectedDept.id),
-              ),
-              const SizedBox(width: 10),
+              if (!isUnassigned) ...[
+                // Owner, 2026-12-02: a button for employee import per
+                // department — the rows land in this one.
+                AppButton(
+                  key: ValueKey<String>('import-employees-${selectedDept!.id}'),
+                  label: 'Import from Excel',
+                  icon: Icons.table_view_outlined,
+                  variant: AppButtonVariant.secondary,
+                  onPressed: () => _importEmployees(context, selectedDept.id),
+                ),
+                const SizedBox(width: 10),
+              ],
               AppButton(
                 label: 'Add Employee',
                 icon: Icons.person_add_alt_1,
                 onPressed: () => EmployeeEditorDialog.open(
                   context,
-                  departmentId: selectedDept.id,
+                  departmentId: isUnassigned ? null : selectedDept!.id,
                 ),
               ),
             ],
@@ -537,14 +664,16 @@ class _EmployeePanel extends StatelessWidget {
             Expanded(
               child: AppEmptyState(
                 title: 'No employees yet',
-                message: 'Add the first employee to ${selectedDept.name}.',
+                message: isUnassigned
+                    ? 'No unassigned employees.'
+                    : 'Add the first employee to ${selectedDept!.name}.',
                 icon: Icons.person_add_alt,
                 action: AppButton(
                   label: 'Add Employee',
                   icon: Icons.person_add_alt_1,
                   onPressed: () => EmployeeEditorDialog.open(
                     context,
-                    departmentId: selectedDept.id,
+                    departmentId: isUnassigned ? null : selectedDept!.id,
                   ),
                 ),
               ),
@@ -556,7 +685,7 @@ class _EmployeePanel extends StatelessWidget {
                 separatorBuilder: (_, _) => const SizedBox(height: 10),
                 itemBuilder: (context, index) => _EmployeeRow(
                   emp: emps[index],
-                  departmentId: selectedDept.id,
+                  departmentId: isUnassigned ? null : selectedDept!.id,
                 ),
               ),
             ),
@@ -728,7 +857,7 @@ class _EmployeeRow extends StatelessWidget {
   const _EmployeeRow({required this.emp, required this.departmentId});
 
   final EmployeeDefinition emp;
-  final int departmentId;
+  final int? departmentId;
 
   @override
   Widget build(BuildContext context) {

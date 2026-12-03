@@ -30,7 +30,7 @@ async function createSchema({ run, all }) {
   await run(`
     CREATE TABLE IF NOT EXISTS employees (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
-      department_id INTEGER NOT NULL,
+      department_id INTEGER,
       name TEXT NOT NULL,
       role TEXT DEFAULT '',
       phone TEXT DEFAULT '',
@@ -49,6 +49,45 @@ async function createSchema({ run, all }) {
       FOREIGN KEY (department_id) REFERENCES departments (id) ON DELETE CASCADE
     )
   `);
+
+  // Existing databases may still have `department_id INTEGER NOT NULL`. Rebuild
+  // once so employees can be created regardless of department (owner, 2026-12-04).
+  const empCols = await all('PRAGMA table_info(employees)');
+  const deptIdCol = empCols.find((c) => c.name === 'department_id');
+  if (deptIdCol && deptIdCol.notnull === 1) {
+    const colDefs = empCols.map((c) => {
+      if (c.name === 'id') return 'id INTEGER PRIMARY KEY AUTOINCREMENT';
+      if (c.name === 'department_id') return 'department_id INTEGER';
+      const parts = [c.name, c.type || 'TEXT'];
+      if (c.notnull === 1) parts.push('NOT NULL');
+      if (c.dflt_value !== null && c.dflt_value !== undefined) {
+        parts.push(`DEFAULT ${c.dflt_value}`);
+      }
+      return parts.join(' ');
+    });
+    const colNames = empCols.map((c) => c.name).join(', ');
+    await run('PRAGMA foreign_keys = OFF');
+    await run('PRAGMA legacy_alter_table = ON');
+    try {
+      await run('BEGIN TRANSACTION');
+      await run('ALTER TABLE employees RENAME TO employees_old_migration');
+      await run(`
+        CREATE TABLE employees (
+          ${colDefs.join(', ')},
+          FOREIGN KEY (department_id) REFERENCES departments (id) ON DELETE CASCADE
+        )
+      `);
+      await run(`INSERT INTO employees (${colNames}) SELECT ${colNames} FROM employees_old_migration`);
+      await run('DROP TABLE employees_old_migration');
+      await run('COMMIT');
+    } catch (err) {
+      await run('ROLLBACK').catch(() => {});
+      throw err;
+    } finally {
+      await run('PRAGMA legacy_alter_table = OFF').catch(() => {});
+      await run('PRAGMA foreign_keys = ON');
+    }
+  }
 
   // Columns an older file may lack (moved from initDb 2026-11-19).
   try {

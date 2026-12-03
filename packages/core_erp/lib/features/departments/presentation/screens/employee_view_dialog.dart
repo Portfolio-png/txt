@@ -11,16 +11,16 @@ import 'employee_editor_dialog.dart';
 class EmployeeViewDialog extends StatelessWidget {
   const EmployeeViewDialog({
     super.key,
-    required this.departmentId,
+    this.departmentId,
     required this.employee,
   });
 
-  final int departmentId;
+  final int? departmentId;
   final EmployeeDefinition employee;
 
   static Future<void> open(
     BuildContext context, {
-    required int departmentId,
+    int? departmentId,
     required EmployeeDefinition employee,
   }) {
     return showDialog(

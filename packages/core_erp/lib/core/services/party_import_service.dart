@@ -3,6 +3,8 @@ import 'dart:typed_data';
 
 import 'package:excel/excel.dart';
 
+import 'xls_workbook_reader.dart';
+
 /// Which master an import targets. Clients and vendors share the flow and
 /// differ only in their columns.
 enum PartyKind { client, vendor, employee }
@@ -233,6 +235,12 @@ class PartyImportService {
       example: '2026-11-15',
     ),
     PartyColumn(
+      header: 'Date of Birth',
+      field: 'dateOfBirth',
+      hint: 'Optional. YYYY-MM-DD.',
+      example: '1990-03-15',
+    ),
+    PartyColumn(
       header: 'Aadhar Number',
       field: 'aadharNumber',
       hint: 'Optional.',
@@ -267,6 +275,12 @@ class PartyImportService {
       field: 'bankName',
       hint: 'Optional.',
       example: 'SBI',
+    ),
+    PartyColumn(
+      header: 'Branch',
+      field: 'bankBranch',
+      hint: 'Optional.',
+      example: 'Goregaon West',
     ),
     PartyColumn(
       header: 'Account Number',
@@ -368,6 +382,7 @@ class PartyImportService {
   /// explanation. Choosing one produces instructions instead of silence.
   static const List<String> acceptedExtensions = <String>[
     'xlsx',
+    'xls',
     'csv',
     'numbers',
   ];
@@ -395,11 +410,39 @@ class PartyImportService {
       );
     }
 
+    if (lower.endsWith('.xls')) {
+      return parseXls(bytes, kind, existingNames: existingNames);
+    }
+
     if (lower.endsWith('.csv')) {
       return parseCsv(bytes, kind, existingNames: existingNames);
     }
 
     return parse(bytes, kind, existingNames: existingNames);
+  }
+
+  /// Reads a legacy binary `.xls` (BIFF8) workbook.
+  static PartyImportResult parseXls(
+    Uint8List bytes,
+    PartyKind kind, {
+    required Iterable<String> existingNames,
+  }) {
+    final Map<String, List<List<String>>> grids;
+    try {
+      grids = XlsWorkbookReader.read(bytes);
+    } catch (_) {
+      return const PartyImportResult(
+        rows: [],
+        headerProblems: ['This .xls file could not be read as a spreadsheet.'],
+      );
+    }
+    if (grids.isEmpty) {
+      return const PartyImportResult(
+        rows: [],
+        headerProblems: ['The file has no sheets.'],
+      );
+    }
+    return _resultFromGrids(grids, kind, existingNames: existingNames);
   }
 
   /// Reads a CSV export. Numbers, Excel and Sheets all produce these, so it is
@@ -561,12 +604,85 @@ class PartyImportService {
         .trim()
         .toLowerCase();
 
+    // Header aliases for real-world HR/PF sheets such as EMPLOYEE DETAIL.xls.
+    const employeeHeaderAliases = <String, String>{
+      'employees name': 'name',
+      'employee name': 'name',
+      'emp name': 'name',
+      'joining date': 'joining date',
+      'doj': 'joining date',
+      'b o d': 'date of birth',
+      'bod': 'date of birth',
+      'dob': 'date of birth',
+      'd o b': 'date of birth',
+      'aaadhar no': 'aadhar number',
+      'aadhar no': 'aadhar number',
+      'aadhaar no': 'aadhar number',
+      'pan no': 'pan number',
+      'p.f no': 'pf (uan) number',
+      'pf no': 'pf (uan) number',
+      'uan no': 'pf (uan) number',
+      'uan': 'pf (uan) number',
+      'esic no': 'esic number',
+      'esi no': 'esic number',
+      'ifsc code': 'ifsc',
+      'account no': 'account number',
+      'e mail -id': 'email',
+      'e-mail -id': 'email',
+      'email id': 'email',
+      'e mail id': 'email',
+      'contact no.': 'phone',
+      'contact no': 'phone',
+      'mobile no': 'phone',
+    };
+
+    void recordHeader(Map<String, int> found, String raw, int colIndex) {
+      final norm = normalizeHeader(raw);
+      if (norm.isEmpty) return;
+      found.putIfAbsent(norm, () => colIndex);
+      if (kind == PartyKind.employee) {
+        final alias = employeeHeaderAliases[norm];
+        if (alias != null) {
+          found.putIfAbsent(alias, () => colIndex);
+        }
+      }
+    }
+
     String cellAt(List<String> row, int index) =>
         (index < 0 || index >= row.length) ? '' : row[index].trim();
+
+    String formatDateCell(String raw) {
+      final t = raw.trim();
+      if (t.isEmpty) return '';
+      if (RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(t)) return t;
+      // Excel 1900 date serial (e.g. 43132 -> 2018-02-01, 24990 -> 1968-06-01).
+      final serial = int.tryParse(t);
+      if (serial != null && serial >= 1000 && serial <= 100000) {
+        final d = DateTime.utc(1899, 12, 30).add(Duration(days: serial));
+        final y = d.year.toString().padLeft(4, '0');
+        final m = d.month.toString().padLeft(2, '0');
+        final day = d.day.toString().padLeft(2, '0');
+        return '$y-$m-$day';
+      }
+      return t;
+    }
+
+    String normalizeEmailCell(String raw) {
+      final t = raw.trim();
+      final at = t.indexOf('@');
+      if (at > 0) {
+        final domain = t.substring(at + 1);
+        if (!domain.contains('.') && domain.contains(',')) {
+          return '${t.substring(0, at + 1)}${domain.replaceAll(',', '.')}';
+        }
+      }
+      return t;
+    }
 
     List<List<String>>? bestGrid;
     var bestSheetName = '';
     var bestHeaderRow = -1;
+    var bestHeaderRowsSpan = 1;
     var bestHeaderIndex = <String, int>{};
     var bestScore = -1;
 
@@ -574,25 +690,44 @@ class PartyImportService {
       final grid = entry.value;
       final scanLimit = grid.length < 10 ? grid.length : 10;
       for (var r = 0; r < scanLimit; r++) {
-        final found = <String, int>{};
+        final singleFound = <String, int>{};
         for (var i = 0; i < grid[r].length; i++) {
-          final text = normalizeHeader(grid[r][i]);
-          if (text.isNotEmpty) found.putIfAbsent(text, () => i);
+          recordHeader(singleFound, grid[r][i], i);
         }
-        if (!found.containsKey('name')) {
-          continue; // without the required column this row is not a header
+        if (singleFound.containsKey('name')) {
+          final matched = columns
+              .where((c) => singleFound.containsKey(c.header.toLowerCase()))
+              .length;
+          final score = matched * 1000 + (grid.length - r - 1);
+          if (score > bestScore) {
+            bestScore = score;
+            bestGrid = grid;
+            bestSheetName = entry.key;
+            bestHeaderRow = r;
+            bestHeaderRowsSpan = 1;
+            bestHeaderIndex = singleFound;
+          }
         }
-        final matched = columns
-            .where((c) => found.containsKey(c.header.toLowerCase()))
-            .length;
-        // Prefer more matched columns, then more rows underneath to import.
-        final score = matched * 1000 + (grid.length - r - 1);
-        if (score > bestScore) {
-          bestScore = score;
-          bestGrid = grid;
-          bestSheetName = entry.key;
-          bestHeaderRow = r;
-          bestHeaderIndex = found;
+        // Two-row merged headers (e.g. EMPLOYEE DETAIL.xls: Row 3 + Row 4).
+        if (r + 1 < scanLimit) {
+          final pairFound = <String, int>{...singleFound};
+          for (var i = 0; i < grid[r + 1].length; i++) {
+            recordHeader(pairFound, grid[r + 1][i], i);
+          }
+          if (pairFound.containsKey('name')) {
+            final matched = columns
+                .where((c) => pairFound.containsKey(c.header.toLowerCase()))
+                .length;
+            final score = matched * 1000 + (grid.length - r - 2);
+            if (score > bestScore) {
+              bestScore = score;
+              bestGrid = grid;
+              bestSheetName = entry.key;
+              bestHeaderRow = r;
+              bestHeaderRowsSpan = 2;
+              bestHeaderIndex = pairFound;
+            }
+          }
         }
       }
     }
@@ -621,7 +756,7 @@ class PartyImportService {
         .where((name) => name.isNotEmpty)
         .toSet();
 
-    for (var r = bestHeaderRow + 1; r < grid.length; r++) {
+    for (var r = bestHeaderRow + bestHeaderRowsSpan; r < grid.length; r++) {
       final row = grid[r];
       final values = <String, String>{
         for (final column in columns)
@@ -630,6 +765,45 @@ class PartyImportService {
             headerIndex[column.header.toLowerCase()] ?? -1,
           ),
       };
+
+      if (kind == PartyKind.employee) {
+        if ((values['joiningDate'] ?? '').isNotEmpty) {
+          values['joiningDate'] = formatDateCell(values['joiningDate']!);
+        }
+        final dobRaw = cellAt(row, headerIndex['date of birth'] ?? -1);
+        if (dobRaw.isNotEmpty) {
+          values['dateOfBirth'] = formatDateCell(dobRaw);
+        }
+        if ((values['email'] ?? '').isNotEmpty) {
+          values['email'] = normalizeEmailCell(values['email']!);
+        }
+        // Assemble split address columns (ROOM NO, BLUG/CHAWL NAME, ROAD,
+        // LAND MARK, AREA, CITY, VILLAGE, STATE) when present.
+        final room = cellAt(row, headerIndex['room no'] ?? -1);
+        final bldg = cellAt(row, headerIndex['blug/chawl name'] ?? -1);
+        final road = cellAt(row, headerIndex['road'] ?? -1);
+        final landmark = cellAt(row, headerIndex['land mark'] ?? -1);
+        final area = cellAt(row, headerIndex['area'] ?? -1);
+        final city = cellAt(row, headerIndex['city'] ?? -1);
+        final village = cellAt(row, headerIndex['village'] ?? -1);
+        final state = cellAt(row, headerIndex['state'] ?? -1);
+        final line1 = [room, bldg, road].where((s) => s.isNotEmpty).join(', ');
+        final line2 = [landmark, area].where((s) => s.isNotEmpty).join(', ');
+        if (line1.isNotEmpty) values['addressLine1'] = line1;
+        if (line2.isNotEmpty) values['addressLine2'] = line2;
+        if (city.isNotEmpty) values['addressCity'] = city;
+        if (state.isNotEmpty) values['addressState'] = state;
+        if ((values['address'] ?? '').isEmpty) {
+          final assembled = [
+            line1,
+            line2,
+            city,
+            state,
+            if (village.isNotEmpty && village != line1) village,
+          ].where((s) => s.isNotEmpty).join(', ');
+          if (assembled.isNotEmpty) values['address'] = assembled;
+        }
+      }
 
       dataRowsSeen++;
       if (values.values.every((value) => value.isEmpty)) {

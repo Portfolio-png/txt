@@ -335,8 +335,8 @@ void main() {
   test('an employee sheet reads the statutory and bank columns, and leaves the department to the button', () {
     final bytes = sheetWith(PartyKind.employee, [
       ['Ravi Kumar', 'Fitter', '+91 98200 12345', 'ravi@x.in', 'freelancer', '2026-11-15',
-        '1234 5678 9012', 'ABCDE1234F', '100123456789', '3100012345', 'Ravi Kumar', 'SBI',
-        '12345678901', 'sbin0001234', '12 Shanti Niwas, Pune'],
+        '1990-03-15', '1234 5678 9012', 'ABCDE1234F', '100123456789', '3100012345', 'Ravi Kumar', 'SBI',
+        'Goregaon West', '12345678901', 'sbin0001234', '12 Shanti Niwas, Pune'],
     ]);
     final result = PartyImportService.parse(bytes, PartyKind.employee, existingNames: const []);
     expect(result.headerProblems, isEmpty);
