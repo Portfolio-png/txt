@@ -34,7 +34,6 @@ import 'package:core_erp/features/items/presentation/widgets/existing_part_confl
 import 'package:core_erp/core/widgets/pick_or_type_field.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:core_erp/core/widgets/searchable_select.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
@@ -313,6 +312,29 @@ String _pickText(WidgetTester tester, String fieldKey) => tester
 
 /// Types [value] into a pick-or-type field the way a person does: open it,
 /// type in its search, take "Use".
+/// Links dies as the server does: the part read back lists them.
+class _DieLinkingRepository extends _FakeItemRepository {
+  _DieLinkingRepository(super.items);
+
+  @override
+  Future<ItemDefinition> updateItem(UpdateItemInput input) async {
+    await super.updateItem(input);
+    final at = stored.indexWhere((i) => i.id == input.id);
+    final current = stored[at];
+    final linked = _item(
+      id: current.id,
+      name: current.name,
+      groupId: current.groupId,
+      dies: [
+        for (final id in input.dieIds)
+          ItemDieLink(id: id, toolCode: 'CD-$id', dieType: 'cutting'),
+      ],
+    );
+    stored[at] = linked;
+    return linked;
+  }
+}
+
 Future<void> _pickOrType(
   WidgetTester tester,
   String fieldKey,
@@ -1756,6 +1778,130 @@ void main() {
         await tester.pump();
         expect(_dieTab('NEW'), findsOneWidget);
         expect(_sectionFolded(tester, 'machine_master'), isFalse);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'Save Die keeps that die open — its raw material stays on screen',
+      (tester) async {
+        // Owner, 2026-12-04 (production, part #300): "I just saved raw
+        // material data, but when I come back … data is wiped out". The plan
+        // was saved (three PUTs, all in the database); Save Die closed the
+        // die's tab, so the raw panel fell back to the part's own, empty
+        // plan.
+        final patti = _item(
+          id: 500,
+          name: 'Patti',
+          groupId: 11,
+          dies: const [
+            ItemDieLink(
+              id: '52',
+              toolCode: 'CDADPB23G1SFH2-3',
+              dieType: 'cutting',
+              linerSizeNm: 59500000,
+            ),
+          ],
+        );
+        final repo = _FakeItemRepository([patti]);
+        repo.diePlans[500] = {
+          52: PenPaperBaseline.blank().copyWith(
+            materialGrade: '2nd',
+            formChosen: true,
+          ),
+        };
+        final sent = <DieSheetDraft>[];
+        AppFlowHooks.createDieFromSheet = (context, draft) async {
+          sent.add(draft);
+          return const DieCreateOutcome.created(
+            CreatedRecord(id: '52', title: 'CDADPB23G1SFH2-3'),
+          );
+        };
+        addTearDown(() => AppFlowHooks.createDieFromSheet = null);
+        await _pumpScreen(
+          tester,
+          initialItems: [patti],
+          repository: repo,
+          size: const Size(1700, 3200),
+        );
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
+        await tester.pump();
+        await tester.pump();
+        MasterDataPanel panel() =>
+            tester.widget<MasterDataPanel>(find.byType(MasterDataPanel));
+        // The only die opened by itself, and its raw material with it.
+        expect(_rawTitle(tester), 'Raw material · CDADPB23G1SFH2-3');
+        expect(panel().baseline.materialGrade, '2nd');
+
+        // A die field corrected, then Save Die.
+        FocusManager.instance.primaryFocus?.unfocus();
+        await tester.pump();
+        final save = find.text('Save Die');
+        await tester.ensureVisible(save);
+        await tester.tap(save);
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
+        for (var i = 0; i < 4; i++) {
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        expect(sent.single.dieId, '52', reason: 'saved as the same die');
+        expect(
+          _rawTitle(tester),
+          'Raw material · CDADPB23G1SFH2-3',
+          reason: 'the die just saved is still the open one',
+        );
+        expect(panel().baseline.materialGrade, '2nd');
+        expect(panel().readOnly, isFalse);
+        expect(_dieTab('CDADPB23G1SFH2-3'), findsOneWidget);
+        expect(find.text('Die CDADPB23G1SFH2-3 is saved.'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'a NEW die saved on the item sheet opens, with its raw material',
+      (tester) async {
+        AppFlowHooks.createDieFromSheet = (context, draft) async =>
+            const DieCreateOutcome.created(CreatedRecord(id: '31', title: 'D'));
+        addTearDown(() => AppFlowHooks.createDieFromSheet = null);
+        final patti = _item(id: 500, name: 'Patti', groupId: 11);
+        final repo = _DieLinkingRepository([patti]);
+        await _pumpScreen(
+          tester,
+          initialItems: [patti],
+          repository: repo,
+          size: const Size(1700, 3200),
+        );
+        await tester.pump(const Duration(milliseconds: 50));
+        MasterDataPanel panel() =>
+            tester.widget<MasterDataPanel>(find.byType(MasterDataPanel));
+        expect(panel().readOnly, isTrue, reason: 'no die yet');
+
+        await tester.tap(
+          find
+              .descendant(
+                of: find.byType(PartDieSection),
+                matching: find.text('Cutting'),
+              )
+              .first,
+        );
+        await tester.pump();
+        await tester.runAsync(() async {
+          await tester.tap(find.byKey(const ValueKey('quick-entry-add-die')));
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+        });
+        for (var i = 0; i < 4; i++) {
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        expect(
+          panel().readOnly,
+          isFalse,
+          reason: 'the new die is the open one; its raw material is typed',
+        );
+        expect(_rawTitle(tester), startsWith('Raw material · '));
         expect(tester.takeException(), isNull);
       },
     );
@@ -4299,7 +4445,6 @@ void main() {
       return found;
     }
 
-    bool focusInRaw() => focusIn(const ValueKey('raw_step'));
     bool focusInRouting() => focusIn(const ValueKey('routing_step'));
 
     String? focusedField() {

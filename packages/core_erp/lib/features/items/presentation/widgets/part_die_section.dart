@@ -296,6 +296,7 @@ class _PartDieSectionState extends State<PartDieSection> {
     // belonged to the part being left behind.
     if (oldWidget.part?.id != widget.part?.id) {
       _corrected.clear();
+      _openWhenListed = null;
       _stashes.clear();
       // The part being typed was just saved: what is typed here is for it, so
       // it stays. Only moving to another part clears the sheet.
@@ -318,6 +319,18 @@ class _PartDieSectionState extends State<PartDieSection> {
       return;
     }
     _forgetCaughtUp();
+    final waiting = _openWhenListed;
+    if (waiting != null &&
+        _editingDieId == null &&
+        _editingStagedIndex == null &&
+        _dies.any((d) => d.id == waiting)) {
+      final notice = _notice;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _openWhenListed == waiting && _editingDieId == null) {
+          _keepOpen(waiting, notice: notice);
+        }
+      });
+    }
     // The part's code is still being typed, and the die's is built from it.
     if (oldWidget.partCode != widget.partCode && _editingDieId == null) {
       _rederiveCode();
@@ -905,8 +918,33 @@ class _PartDieSectionState extends State<PartDieSection> {
     });
     // A new die typed earlier and left for this one comes back.
     _restoreForm();
+    // Where the raw material follows the open die (the item sheet), the die
+    // just saved stays open: closing it dropped the raw panel to the part's
+    // own, empty plan, which read as the die's raw material wiped (owner,
+    // 2026-12-04, part #300 — the plan was saved all along).
+    if (widget.onOpenDie != null) _keepOpen(dieId, notice: _notice);
     // What was just typed is now an answer used before, and its code is taken.
     unawaited(_loadSuggestions());
+  }
+
+  /// A die saved here that is not on the part's list yet (a new one: the
+  /// part is re-read after the link). Opened once it is listed.
+  String? _openWhenListed;
+
+  /// Opens the saved die's tab again, keeping whatever another tab holds.
+  void _keepOpen(String dieId, {String? notice}) {
+    ItemDieLink? die;
+    for (final d in _dies) {
+      if (d.id == dieId) die = d;
+    }
+    if (die == null) {
+      _openWhenListed = dieId;
+      return;
+    }
+    _openWhenListed = null;
+    final open = die;
+    _switchTab(() => _editDie(open));
+    if (notice != null) setState(() => _notice = notice);
   }
 
   Future<void> _unlink(ItemDieLink die) async {
