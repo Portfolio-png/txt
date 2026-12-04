@@ -313,6 +313,13 @@ class _PartyImportDialogState extends State<PartyImportDialog> {
                     : '${parsed.importable.length} ready to import.',
                 bold: true,
               ),
+              if (parsed.extraAddressRowsSkipped > 0)
+                _line(
+                  '${parsed.extraAddressRowsSkipped} extra address row(s) '
+                  '(Factory, Works, Shipping Address…) left out — they are '
+                  'another address of the party above them, not a '
+                  '${widget.kind.label.toLowerCase()}.',
+                ),
               // When nothing can be imported, say what the file actually
               // contained rather than leaving a bare zero.
               if (parsed.importable.isEmpty && !_finished) ...[
@@ -386,7 +393,7 @@ class _PartyImportDialogState extends State<PartyImportDialog> {
     child: Text(
       text,
       style: TextStyle(
-        fontSize: 12.5,
+        fontSize: 14,
         height: 1.4,
         fontWeight: bold ? FontWeight.w700 : FontWeight.w400,
         color: SoftErpTheme.textPrimary,

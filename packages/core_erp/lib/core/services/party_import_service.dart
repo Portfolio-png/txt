@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:excel/excel.dart';
 
+import 'spreadsheet_text_reader.dart';
 import 'xls_workbook_reader.dart';
 
 /// Which master an import targets. Clients and vendors share the flow and
@@ -76,6 +77,7 @@ class PartyImportResult {
     this.dataRowsSeen = 0,
     this.blankRowsSkipped = 0,
     this.exampleRowsSkipped = 0,
+    this.extraAddressRowsSkipped = 0,
   });
 
   final List<PartyImportRow> rows;
@@ -89,6 +91,10 @@ class PartyImportResult {
   final int blankRowsSkipped;
   final int exampleRowsSkipped;
 
+  /// Unnumbered rows under a party in a Tally ledger export ("Factory",
+  /// "Shipping Address"): that party's other addresses, not parties.
+  final int extraAddressRowsSkipped;
+
   /// Plain-language account of what the parser saw. Shown when a file yields
   /// no importable rows.
   String get diagnostics {
@@ -99,6 +105,8 @@ class PartyImportResult {
       '$dataRowsSeen row(s) below the header.',
       if (blankRowsSkipped > 0) '$blankRowsSkipped blank row(s) skipped.',
       if (exampleRowsSkipped > 0) '$exampleRowsSkipped example row(s) skipped.',
+      if (extraAddressRowsSkipped > 0)
+        '$extraAddressRowsSkipped extra address row(s) under a party skipped.',
     ];
     return parts.join(' ');
   }
@@ -225,7 +233,8 @@ class PartyImportService {
     PartyColumn(
       header: 'Employment Type',
       field: 'employmentType',
-      hint: 'Optional. in-house, contract, part_time or freelancer. Blank = in-house.',
+      hint:
+          'Optional. in-house, contract, part_time or freelancer. Blank = in-house.',
       example: 'in-house',
     ),
     PartyColumn(
@@ -387,7 +396,12 @@ class PartyImportService {
     'numbers',
   ];
 
-  /// Reads a filled-in template, dispatching on the file's format.
+  /// Reads a filled-in template, dispatching on what the file really is.
+  ///
+  /// The name is not trusted: Tally, bank and government portals save `.xlsx`
+  /// workbooks, HTML pages, Excel 2003 XML and tab-separated text all under
+  /// a `.xls` name (owner, 2026-12-04: Tally's "Purchase Creditors.xls" is an
+  /// `.xlsx` inside and was refused as an unreadable .xls).
   static PartyImportResult parseFile({
     required String fileName,
     required Uint8List bytes,
@@ -410,15 +424,115 @@ class PartyImportService {
       );
     }
 
-    if (lower.endsWith('.xls')) {
+    if (bytes.isEmpty) {
+      return const PartyImportResult(
+        rows: [],
+        headerProblems: ['The file is empty.'],
+      );
+    }
+
+    // An .xlsx (a zip) whatever it is called.
+    if (bytes.length >= 4 && bytes[0] == 0x50 && bytes[1] == 0x4B) {
+      return parse(bytes, kind, existingNames: existingNames);
+    }
+
+    // A binary Excel 97–2003 workbook (or a password-protected .xlsx, which
+    // is stored the same way).
+    if (XlsWorkbookReader.looksLikeXls(bytes)) {
       return parseXls(bytes, kind, existingNames: existingNames);
     }
 
-    if (lower.endsWith('.csv')) {
-      return parseCsv(bytes, kind, existingNames: existingNames);
+    final text = _decodeText(bytes);
+    if (text == null) {
+      return PartyImportResult(
+        rows: const [],
+        headerProblems: [
+          '"$fileName" is not a spreadsheet Paper can read.',
+          'Open it in Excel and save it as Excel Workbook (.xlsx) or CSV, then '
+              'import that file.',
+        ],
+      );
     }
+    final head = text.length > 4000 ? text.substring(0, 4000) : text;
+    final headLower = head.toLowerCase();
+    if (headLower.contains('urn:schemas-microsoft-com:office:spreadsheet') ||
+        headLower.contains('<ss:workbook') ||
+        RegExp(r'<workbook[\s>]').hasMatch(headLower)) {
+      return _resultOrEmpty(
+        SpreadsheetTextReader.spreadsheetMl(text),
+        kind,
+        existingNames: existingNames,
+      );
+    }
+    if (headLower.contains('<table') || headLower.contains('<html')) {
+      return _resultOrEmpty(
+        SpreadsheetTextReader.htmlTables(text),
+        kind,
+        existingNames: existingNames,
+      );
+    }
+    final grid = SpreadsheetTextReader.delimited(text);
+    if (grid.isEmpty) {
+      return const PartyImportResult(
+        rows: [],
+        headerProblems: ['The file has no rows.'],
+      );
+    }
+    return _resultFromGrids(
+      {'Sheet1': grid},
+      kind,
+      existingNames: existingNames,
+    );
+  }
 
-    return parse(bytes, kind, existingNames: existingNames);
+  /// Text of a file that is not a binary workbook, or null when it is binary
+  /// (an image, a PDF, a Word file renamed .xls).
+  static String? _decodeText(Uint8List bytes) {
+    // Excel's "Unicode Text" export is UTF-16 with a byte-order mark.
+    if (bytes.length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE) {
+      final units = <int>[
+        for (var i = 2; i + 1 < bytes.length; i += 2)
+          bytes[i] | (bytes[i + 1] << 8),
+      ];
+      return String.fromCharCodes(units);
+    }
+    if (bytes.length >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF) {
+      final units = <int>[
+        for (var i = 2; i + 1 < bytes.length; i += 2)
+          (bytes[i] << 8) | bytes[i + 1],
+      ];
+      return String.fromCharCodes(units);
+    }
+    final sample = bytes.length > 4096 ? bytes.sublist(0, 4096) : bytes;
+    // NUL bytes or control characters other than tab/CR/LF mean binary.
+    var control = 0;
+    for (final b in sample) {
+      if (b == 0) return null;
+      if (b < 0x09 || (b > 0x0D && b < 0x20)) control += 1;
+    }
+    if (control > sample.length ~/ 20) return null;
+    var text = utf8.decode(bytes, allowMalformed: true);
+    if (text.contains('\uFFFD')) {
+      // Not UTF-8: Windows exports are usually code page 1252, which latin-1
+      // reads closely enough for names and addresses.
+      text = latin1.decode(bytes);
+    }
+    if (text.startsWith('\uFEFF')) text = text.substring(1);
+    return text;
+  }
+
+  static PartyImportResult _resultOrEmpty(
+    Map<String, List<List<String>>> grids,
+    PartyKind kind, {
+    required Iterable<String> existingNames,
+  }) {
+    if (grids.isEmpty || grids.values.every((g) => g.isEmpty)) {
+      return const PartyImportResult(
+        rows: [],
+        headerProblems: ['No table was found in the file.'],
+      );
+    }
+    return _resultFromGrids(grids, kind, existingNames: existingNames);
   }
 
   /// Reads a legacy binary `.xls` (BIFF8) workbook.
@@ -430,10 +544,23 @@ class PartyImportService {
     final Map<String, List<List<String>>> grids;
     try {
       grids = XlsWorkbookReader.read(bytes);
+    } on XlsPasswordProtected {
+      return const PartyImportResult(
+        rows: [],
+        headerProblems: [
+          'The workbook is password-protected.',
+          'Open it in Excel, remove the password (File → Info → Protect '
+              'Workbook), save, then import it again.',
+        ],
+      );
     } catch (_) {
       return const PartyImportResult(
         rows: [],
-        headerProblems: ['This .xls file could not be read as a spreadsheet.'],
+        headerProblems: [
+          'This .xls file could not be read as a spreadsheet.',
+          'Open it in Excel and save it as Excel Workbook (.xlsx), then '
+              'import that file.',
+        ],
       );
     }
     if (grids.isEmpty) {
@@ -467,7 +594,7 @@ class PartyImportService {
       );
     }
 
-    final grid = _parseCsvGrid(text);
+    final grid = SpreadsheetTextReader.delimited(text);
     if (grid.isEmpty) {
       return const PartyImportResult(
         rows: [],
@@ -475,54 +602,6 @@ class PartyImportService {
       );
     }
     return _resultFromGrids({'CSV': grid}, kind, existingNames: existingNames);
-  }
-
-  /// RFC 4180-ish reader: honours quoted fields, escaped quotes and newlines
-  /// inside quotes, which matter because addresses routinely contain commas.
-  static List<List<String>> _parseCsvGrid(String text) {
-    final rows = <List<String>>[];
-    var row = <String>[];
-    final field = StringBuffer();
-    var inQuotes = false;
-
-    for (var i = 0; i < text.length; i++) {
-      final char = text[i];
-      if (inQuotes) {
-        if (char == '"') {
-          if (i + 1 < text.length && text[i + 1] == '"') {
-            field.write('"');
-            i++;
-          } else {
-            inQuotes = false;
-          }
-        } else {
-          field.write(char);
-        }
-        continue;
-      }
-      if (char == '"') {
-        inQuotes = true;
-      } else if (char == ',') {
-        row.add(field.toString());
-        field.clear();
-      } else if (char == '\n' || char == '\r') {
-        // Swallow the \n of a \r\n pair.
-        if (char == '\r' && i + 1 < text.length && text[i + 1] == '\n') {
-          i++;
-        }
-        row.add(field.toString());
-        field.clear();
-        rows.add(row);
-        row = <String>[];
-      } else {
-        field.write(char);
-      }
-    }
-    if (field.isNotEmpty || row.isNotEmpty) {
-      row.add(field.toString());
-      rows.add(row);
-    }
-    return rows;
   }
 
   /// Reads a filled-in template.
@@ -636,15 +715,59 @@ class PartyImportService {
       'mobile no': 'phone',
     };
 
+    // Header names accounting software uses for a party list — Tally's
+    // ledger export says Particulars and GSTIN/UIN (owner, 2026-12-04:
+    // "Purchase Creditors.xls", Sundry Creditors from Tally).
+    const partyHeaderAliases = <String, String>{
+      'particulars': 'name',
+      'party name': 'name',
+      'name of party': 'name',
+      'ledger name': 'name',
+      'ledger': 'name',
+      'account name': 'name',
+      'company name': 'name',
+      'firm name': 'name',
+      'supplier name': 'name',
+      'supplier': 'name',
+      'vendor name': 'name',
+      'vendor': 'name',
+      'client name': 'name',
+      'client': 'name',
+      'customer name': 'name',
+      'customer': 'name',
+      'gstin/uin': 'gst number',
+      'gstin': 'gst number',
+      'gstin no': 'gst number',
+      'gstin no.': 'gst number',
+      'gst no': 'gst number',
+      'gst no.': 'gst number',
+      'gst': 'gst number',
+      'gst in': 'gst number',
+      'billing address': 'address',
+      'address 1': 'address',
+      'contact person': 'contact name',
+      'contact': 'contact name',
+      'mobile no': 'phone',
+      'mobile no.': 'phone',
+      'mobile': 'phone',
+      'phone no': 'phone',
+      'phone no.': 'phone',
+      'contact no': 'phone',
+      'contact no.': 'phone',
+      'e-mail': 'email',
+      'email id': 'email',
+      'e-mail id': 'email',
+    };
+
     void recordHeader(Map<String, int> found, String raw, int colIndex) {
       final norm = normalizeHeader(raw);
       if (norm.isEmpty) return;
       found.putIfAbsent(norm, () => colIndex);
-      if (kind == PartyKind.employee) {
-        final alias = employeeHeaderAliases[norm];
-        if (alias != null) {
-          found.putIfAbsent(alias, () => colIndex);
-        }
+      final alias = kind == PartyKind.employee
+          ? employeeHeaderAliases[norm]
+          : partyHeaderAliases[norm];
+      if (alias != null) {
+        found.putIfAbsent(alias, () => colIndex);
       }
     }
 
@@ -688,7 +811,9 @@ class PartyImportService {
 
     for (final entry in grids.entries) {
       final grid = entry.value;
-      final scanLimit = grid.length < 10 ? grid.length : 10;
+      // Exports put a letterhead above the header — Tally's company name,
+      // address, report title and period take the first ten rows.
+      final scanLimit = grid.length < 40 ? grid.length : 40;
       for (var r = 0; r < scanLimit; r++) {
         final singleFound = <String, int>{};
         for (var i = 0; i < grid[r].length; i++) {
@@ -750,6 +875,43 @@ class PartyImportService {
     var dataRowsSeen = 0;
     var blankRowsSkipped = 0;
     var exampleRowsSkipped = 0;
+    var extraAddressRowsSkipped = 0;
+    // A numbered list (Tally's "Sl No.") puts a party's other addresses on
+    // unnumbered rows under it — "Factory", "Shipping Address" — which are
+    // not parties of their own.
+    const serialHeaders = {
+      'sl no.',
+      'sl no',
+      'sl. no.',
+      's.no.',
+      's.no',
+      's no',
+      'sno',
+      'sr no',
+      'sr no.',
+      'sr. no.',
+      'sr.no.',
+      'sr.no',
+      'serial no',
+      'serial no.',
+      '#',
+    };
+    final serialCol = kind == PartyKind.employee
+        ? -1
+        : headerIndex.entries
+              .firstWhere(
+                (e) => serialHeaders.contains(e.key),
+                orElse: () => const MapEntry('', -1),
+              )
+              .value;
+    final listIsNumbered =
+        serialCol >= 0 &&
+        grid
+            .skip(bestHeaderRow + bestHeaderRowsSpan)
+            .any((row) => cellAt(row, serialCol).isNotEmpty);
+    final stateCol = kind == PartyKind.employee
+        ? -1
+        : headerIndex['state'] ?? -1;
     final seenNames = <String>{};
     final existing = existingNames
         .map((name) => name.trim().toLowerCase())
@@ -793,7 +955,12 @@ class PartyImportService {
         if (line2.isNotEmpty) values['addressLine2'] = line2;
         if (city.isNotEmpty) values['addressCity'] = city;
         if (state.isNotEmpty) values['addressState'] = state;
-        if ((values['address'] ?? '').isEmpty) {
+        // A two-row header (ADDRESS over ROOM NO | BLUG/CHAWL NAME | …)
+        // pins "address" on the room number's column; the parts are the
+        // address then, not the room number alone ("4").
+        final addressIsRoom =
+            room.isNotEmpty && values['address'] == room && line1 != room;
+        if ((values['address'] ?? '').isEmpty || addressIsRoom) {
           final assembled = [
             line1,
             line2,
@@ -805,10 +972,27 @@ class PartyImportService {
         }
       }
 
+      if (stateCol >= 0) {
+        // Tally keeps the state out of the address; put it back unless the
+        // address already ends with it.
+        final state = cellAt(row, stateCol);
+        final address = values['address'] ?? '';
+        if (state.isNotEmpty &&
+            address.isNotEmpty &&
+            !address.toLowerCase().contains(state.toLowerCase())) {
+          values['address'] =
+              '${address.replaceAll(RegExp(r'[\s,.\-]+$'), '')}, $state';
+        }
+      }
+
       dataRowsSeen++;
       if (values.values.every((value) => value.isEmpty)) {
         blankRowsSkipped++;
         continue; // blank spacer row
+      }
+      if (listIsNumbered && cellAt(row, serialCol).isEmpty) {
+        extraAddressRowsSkipped++;
+        continue;
       }
       final name = values['name'] ?? '';
       if (name == _exampleMarker || name.startsWith('↑ example')) {
@@ -865,6 +1049,7 @@ class PartyImportService {
       dataRowsSeen: dataRowsSeen,
       blankRowsSkipped: blankRowsSkipped,
       exampleRowsSkipped: exampleRowsSkipped,
+      extraAddressRowsSkipped: extraAddressRowsSkipped,
     );
   }
 }
