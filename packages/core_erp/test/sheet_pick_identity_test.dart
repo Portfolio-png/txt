@@ -2,10 +2,10 @@ import 'package:core_erp/sheet/sheet.dart';
 import 'package:core_erp/sheet/sheet_engine.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-// Picking an existing Part Name on a row being entered (B): the name alone no
-// longer says which part — two Pattis differ in alloy or thickness — so the
-// pick is the NAME, and a part is opened only when the row's alloy and
-// thickness are that part's too.
+// Picking an existing Part Name on a row being entered (B): the pick is the
+// NAME, never the part. Owner, 2026-12-04: the sheet makes parts; a saved part
+// is edited from the Item Master, so nothing here opens one — not the pick, and
+// not alloy and thickness filled in to match it.
 //
 // The report: with a Patti on row 1, picking "Patti" on a new row to make a
 // second one moved the cursor to row 1 and left the new row with no name;
@@ -99,7 +99,7 @@ void main() {
     expect(s.writer.written.single.entityId, isNull, reason: 'saved as a new part');
   });
 
-  test('the same alloy and thickness IS that part: the cursor goes to the row it is on', () {
+  test('the same alloy and thickness still names a new part: the cursor stays', () {
     final s = _sheet();
     addTearDown(s.ctrl.dispose);
     final sheet = s.ctrl.groupItemController;
@@ -108,11 +108,13 @@ void main() {
     sheet.selectRow(1);
 
     sheet.setOption(s.nameColumn, s.nameOption, row: 1);
-    expect(sheet.row, 0);
-    expect(s.ctrl.statusBarMessage, contains('already on row 1'));
+    expect(sheet.row, 1);
+    expect(sheet.rowCount, 2);
+    expect(sheet.draftAt(1).entityId, isNull);
+    expect(SheetEngine.cellLabel(sheet.draftAt(1), s.nameColumn), s.nameOption.label);
   });
 
-  test('picked with no alloy or thickness yet: just the name; filling them in to match opens the part', () {
+  test('picked with no alloy or thickness yet: just the name; filling them in to match does not open the part', () {
     final s = _sheet();
     addTearDown(s.ctrl.dispose);
     final sheet = s.ctrl.groupItemController;
@@ -124,8 +126,7 @@ void main() {
     sheet.updateValue(_alloy, const CellValue(columnId: _alloy, textValue: 'MS'), row: 0);
     expect(sheet.draftAt(0).entityId, isNull, reason: 'thickness still open');
     sheet.updateValue(_thickness, const CellValue(columnId: _thickness, textValue: '1.2'), row: 0);
-    expect(sheet.draftAt(0).entityId, s.nameOption.id, reason: 'group, type, name, alloy and thickness all match: that part');
-    expect(s.ctrl.statusBarMessage, contains('edits save to it'));
+    expect(sheet.draftAt(0).entityId, isNull, reason: 'a match is a new part (a duplicate, told on save), not the saved one');
   });
 
   test('another thickness filled in instead: it stays a new part', () {

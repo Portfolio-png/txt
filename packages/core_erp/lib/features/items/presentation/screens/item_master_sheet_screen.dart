@@ -16,6 +16,7 @@ import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/confirm_dialog.dart';
 import '../../../../core/services/entity_photos.dart';
 import '../../../../core/widgets/mini_photo.dart';
+import '../../../../core/widgets/searchable_select.dart';
 import '../../../../sheet/sheet.dart';
 import '../../../../sheet/widgets/sheet_save_button.dart';
 import '../../../clients/presentation/providers/clients_provider.dart';
@@ -158,9 +159,14 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
   bool get _treeDirty => !mapEquals(_parentOf, _savedTree);
 
   /// The raw sheet & strips panel on the right: open (null = decide from the
-  /// window width), being edited, and a counter that resets it on Cancel.
+  /// window width), and a counter that resets it on Cancel.
   bool? _rawPanelOpen;
-  bool _rawEditing = false;
+
+  /// Raw material is typed into once a die is picked — there is no Edit
+  /// (owner, 2026-12-04: "select a die first before adding raw material
+  /// data"). With no die the panel shows what is on file, read only, under a
+  /// banner saying to pick one.
+  bool get _rawEditing => _livePart != null && _rawDieId != null;
 
   /// The editing raw sheet holds changes its own Save has not written.
   bool _rawDirty = false;
@@ -227,11 +233,6 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
   /// up) rather than big on the part's line.
   bool get _photosInColumn => _photosOn && _rawPanelShown && _rawRolled;
 
-  /// The part whose raw sheet opens in edit mode once the panel is drawn for
-  /// it — set by that part's Save. Without it the panel's own part-change
-  /// reset would close edit mode again on the very next build.
-  int? _rawEditFor;
-
   /// The raw panel's Next: Tab past a page's last field turns the page.
   bool Function()? _rawNextPage;
 
@@ -239,6 +240,7 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
   /// sheet: the route after the machines, raw material last of all.
   static const Object _routeStep = 'routing';
   static const Object _rawStep = 'raw_material';
+  static const Object _rawDieStep = 'raw_material_die';
 
   /// The part's authored route, which IS its pipeline — Author route is only
   /// the way a pipeline is drawn. Read for the raw sheet panel, so its stages
@@ -1391,8 +1393,6 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
           (_) => unawaited(_loadDiePlans(opened)),
         );
       }
-      _rawEditing = part != null && part.id == _rawEditFor;
-      if (_rawEditing) _rawEditFor = null;
       _rawDirty = false;
     }
     if (part?.id != _routeForPartId) {
@@ -1407,6 +1407,7 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
     }
     final route = _route;
     final dieId = _rawDieId;
+    final rawDie = dieId == null ? null : _savedDie(dieId);
     final baseline = dieId == null
         ? part?.penPaperBaseline ?? PenPaperBaseline.blank()
         // A die with no plan yet starts empty — and asks for its form.
@@ -1459,10 +1460,16 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
           ? null
           : _cellNow(SheetBindsTo.variation('Thickness')),
       onThicknessChanged: _setThickness,
-      saving: _rawSaving,
-      onEdit: part != null && !_rawEditing
-          ? () => setState(() => _rawEditing = true)
+      // The die's liner cuts the sheet into strips; the rest is edge trim.
+      dieLabel: rawDie == null
+          ? null
+          : rawDie.toolCode.trim().isEmpty
+          ? '(no code)'
+          : rawDie.toolCode.trim(),
+      linerSizeMm: (rawDie?.linerSizeNm ?? 0) > 0
+          ? rawDie!.linerSizeNm! / 1e6
           : null,
+      saving: _rawSaving,
       onDirtyChanged: (dirty) {
         if (mounted && dirty != _rawDirty) setState(() => _rawDirty = dirty);
       },
@@ -1481,9 +1488,9 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
         }
       },
       onSave: (saved) => unawaited(_saveRawSheet(saved)),
-      onCancel: _rawEditing
+      // Only with something to throw away: there is no edit mode to leave.
+      onCancel: _rawEditing && _rawDirty
           ? () => setState(() {
-              _rawEditing = false;
               _rawDirty = false;
               _rawEpoch += 1;
             })
@@ -1560,60 +1567,68 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Headings are clicked; Tab goes through what is typed.
-          SheetStep.noTab(
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                SheetStyle.cardPadding,
-                10,
-                8,
-                6,
-              ),
-              child: Row(
-                children: [
-                  SheetStyle.iconTile(Icons.grid_on_rounded),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      // Which die it is for is on the selector beside it.
-                      'Raw material',
-                      key: const ValueKey<String>('raw_title'),
-                      overflow: TextOverflow.ellipsis,
-                      style: SheetStyle.sectionTitle,
-                    ),
+          // Headings are clicked; Tab goes through what is typed — here only
+          // the die, which is a step of its own.
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              SheetStyle.cardPadding,
+              10,
+              8,
+              6,
+            ),
+            child: Row(
+              children: [
+                SheetStep.noTab(SheetStyle.iconTile(Icons.grid_on_rounded)),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    // Which die it is for is on the selector beside it.
+                    'Raw material',
+                    key: const ValueKey<String>('raw_title'),
+                    overflow: TextOverflow.ellipsis,
+                    style: SheetStyle.sectionTitle,
                   ),
-                  _rawDieMenu(part),
-                  if (_rawEditing && _rawDirty) ...[
-                    Tooltip(
-                      message:
-                          'Not saved yet — Save raw sheet at the bottom '
-                          'writes it. Save part does not.',
-                      child: SheetStyle.unsavedPill(
-                        key: const ValueKey<String>('raw_unsaved'),
+                ),
+                _rawDieMenu(part),
+                const SizedBox(width: 6),
+                SheetStep.noTab(
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (_rawEditing && _rawDirty) ...[
+                        Tooltip(
+                          message:
+                              'Not saved yet — Save raw sheet at the bottom '
+                              'writes it. Save part does not.',
+                          child: SheetStyle.unsavedPill(
+                            key: const ValueKey<String>('raw_unsaved'),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                      ],
+                      _rollButton(
+                        key: 'raw_roll',
+                        what: 'raw material',
+                        rolled: _rawRolled,
+                        onPressed: () =>
+                            setState(() => _rawRolled = !_rawRolled),
                       ),
-                    ),
-                    const SizedBox(width: 6),
-                  ],
-                  _rollButton(
-                    key: 'raw_roll',
-                    what: 'raw material',
-                    rolled: _rawRolled,
-                    onPressed: () => setState(() => _rawRolled = !_rawRolled),
+                      IconButton(
+                        key: const ValueKey<String>('raw_panel_close'),
+                        tooltip: 'Fold the raw sheet panel',
+                        onPressed: () => setState(() => _rawPanelOpen = false),
+                        icon: const Icon(
+                          Icons.keyboard_double_arrow_right_rounded,
+                        ),
+                      ),
+                      if (_altPressed) ...[
+                        const SizedBox(width: 4),
+                        const KeyTipBadge(label: 'Alt+M'),
+                      ],
+                    ],
                   ),
-                  // Its Edit is the panel's own, at the foot where Save will be —
-                  // the way a part line's Save becomes its Edit in one place.
-                  IconButton(
-                    key: const ValueKey<String>('raw_panel_close'),
-                    tooltip: 'Fold the raw sheet panel',
-                    onPressed: () => setState(() => _rawPanelOpen = false),
-                    icon: const Icon(Icons.keyboard_double_arrow_right_rounded),
-                  ),
-                  if (_altPressed) ...[
-                    const SizedBox(width: 4),
-                    const KeyTipBadge(label: 'Alt+M'),
-                  ],
-                ],
-              ),
+                ),
+              ],
             ),
           ),
           if (part == null)
@@ -1629,6 +1644,7 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
                 style: SheetStyle.hint,
               ),
             ),
+          if (part != null && _rawDieId == null) _rawPickDieBanner(part),
           const Divider(height: 1),
           // Rolled up, it keeps its place and its state — Offstage, at a
           // sliver of the room — so rolling is never a way to lose an edit.
@@ -1727,16 +1743,17 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
       final read = _rawDraft;
       if (read == null) return true;
       await _saveRawSheet(read());
-      return mounted && !_rawEditing;
+      return mounted && !_rawDirty;
     },
     discard: () => setState(() {
-      _rawEditing = false;
       _rawDirty = false;
       _rawEpoch += 1;
     }),
     isLocked: () => !_rawEditing,
+    // Enter on it: a die is what opens it.
     unlock: () {
-      if (_livePart != null) setState(() => _rawEditing = true);
+      if (_livePart != null)
+        _toast(_rawPickDieReason(_livePart), isError: true);
     },
     nextPage: () => _rawNextPage?.call() ?? false,
   );
@@ -1851,7 +1868,6 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
       // an empty raw sheet, to be filled for itself.
       setState(() {
         _rawSaving = false;
-        _rawEditing = false;
         _rawDirty = false;
       });
       _toast(
@@ -1869,7 +1885,6 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
         _rawSaving = false;
         if (plan != null) {
           _diePlans = {...?_diePlans, dieId: plan};
-          _rawEditing = false;
           _rawDirty = false;
         }
       });
@@ -1887,7 +1902,6 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
       _rawSaving = false;
       // A failed save stays in edit mode, so what was typed is not lost.
       if (saved != null) {
-        _rawEditing = false;
         _rawDirty = false;
       }
     });
@@ -3157,7 +3171,16 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
   /// Shows another die's plan (null = the part's own). Edits not saved are
   /// asked about first, never dropped quietly.
   Future<void> _pickRawDie(int? dieId) async {
-    if (dieId == _rawDieId) return;
+    // The field shows the die whose raw sheet is on screen — not a pick that
+    // was called off, nor "Part — no die" over the Select die it means.
+    void match() {
+      final field = _rawDieFieldKey.currentState;
+      if (field != null && field.value != _rawDieId) {
+        field.didChange(_rawDieId);
+      }
+    }
+
+    if (dieId == _rawDieId) return match();
     if (_rawEditing && _rawDirty) {
       final sure = await showConfirmDialog(
         context,
@@ -3167,89 +3190,108 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
             'it, or leave it to drop it.',
         confirmLabel: 'Leave it',
       );
-      if (!sure || !mounted) return;
+      if (!mounted) return;
+      if (!sure) return match();
     }
     setState(() {
       _rawDieId = dieId;
-      _rawEditing = false;
       _rawDirty = false;
       _rawEpoch++;
     });
+    match();
   }
 
-  /// What the die selector shows: "Select die ⌄" while the plan is the
-  /// part's own, the die's code once one is picked — filled, so it is plain
-  /// whose raw sheet is being typed into. Drawn greyed when there is no die.
-  Widget _rawDieChip(bool none) {
-    final dieId = _rawDieId;
-    final code = dieId == null ? '' : _savedDie(dieId)?.toolCode.trim() ?? '';
-    final picked = dieId != null;
-    final label = !picked
-        ? 'Select die'
-        : code.isEmpty
-        ? 'Die (no code)'
-        : code;
-    final fg = none
-        ? SoftErpTheme.textMuted
-        : picked
-        ? Colors.white
-        : SoftErpTheme.accentDeeper;
+  /// The die field: it keeps a pick as its own value, so a pick then called
+  /// off (Stay, on an unsaved raw sheet) is put back through this.
+  final GlobalKey<FormFieldState<int>> _rawDieFieldKey =
+      GlobalKey<FormFieldState<int>>();
+
+  /// Why raw material cannot be typed yet: no die picked. Says what to do
+  /// from where the part is — dies saved, a die still held, or none.
+  String _rawPickDieReason(ItemDefinition? part) {
+    final saved = (part?.dies ?? const <ItemDieLink>[]).any(
+      (die) => int.tryParse(die.id.trim()) != null,
+    );
+    if (saved) {
+      return 'Raw material is kept per die. Pick the die this plan is for '
+          'from Select die above, then fill it in.';
+    }
+    if (_stagedDies.isNotEmpty) {
+      return 'The die is not saved yet. Save the part to write it, then '
+          'select it from Select die above.';
+    }
+    return 'This part has no die yet. Add one under Die Process Master and '
+        'save it, then select it from Select die above.';
+  }
+
+  /// The warning over the raw panel while no die is picked.
+  Widget _rawPickDieBanner(ItemDefinition part) {
     return Container(
-      key: const ValueKey<String>('raw_die_chip'),
-      constraints: const BoxConstraints(maxWidth: 190),
-      padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
+      key: const ValueKey<String>('raw_pick_die_banner'),
+      margin: const EdgeInsets.fromLTRB(
+        SheetStyle.cardPadding,
+        0,
+        SheetStyle.cardPadding,
+        10,
+      ),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
       decoration: BoxDecoration(
-        color: none
-            ? SoftErpTheme.sectionSurface
-            : picked
-            ? SoftErpTheme.accent
-            : SoftErpTheme.accentSoft,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(
-          color: none
-              ? SoftErpTheme.border
-              : picked
-              ? SoftErpTheme.accent
-              : SoftErpTheme.accentSoft,
-        ),
+        color: SoftErpTheme.warningBg,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: SoftErpTheme.warningBorder),
       ),
       child: Row(
-        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (picked) ...[
-            Icon(Icons.precision_manufacturing_outlined, size: 16, color: fg),
-            const SizedBox(width: 6),
-          ],
-          Flexible(
-            child: Text(
-              label,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-                color: fg,
-              ),
+          const Icon(
+            Icons.warning_amber_rounded,
+            color: SoftErpTheme.warningText,
+            size: 22,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Select a die first',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: SoftErpTheme.warningText,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  _rawPickDieReason(part),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    height: 1.4,
+                    color: SoftErpTheme.warningText,
+                  ),
+                ),
+              ],
             ),
           ),
-          const SizedBox(width: 2),
-          Icon(Icons.keyboard_arrow_down_rounded, size: 20, color: fg),
         ],
       ),
     );
   }
 
-  /// The die selector beside "Raw material": the part's own plan, then one per die the
-  /// part is made on — every die cuts its own raw material (owner,
-  /// 2026-11-25). A die still held, not saved, is shown but not pickable.
+  /// The die selector beside "Raw material" — the sheet's own dropdown, a
+  /// keyboard step of its own between Author route and the raw sheet: Tab
+  /// lands here and opens the list, type to filter, ↑ ↓ and Enter pick, Tab
+  /// keeps it and goes on into the raw sheet (owner, 2026-12-04). One row per
+  /// saved die — every die cuts its own raw material (owner, 2026-11-25) —
+  /// then the part's own plan, view only. Dies still held are not pickable:
+  /// they have no id until Save part writes them.
   Widget _rawDieMenu(ItemDefinition? part) {
     final saved = [
       for (final die in part?.dies ?? const <ItemDieLink>[])
         if (int.tryParse(die.id.trim()) != null) die,
     ];
-    final held = part == null
-        ? const <ItemDieLink>[]
-        : [for (final draft in _stagedDies) heldDieLink(draft)];
-    final none = part == null || (saved.isEmpty && held.isEmpty);
+    final held = part == null ? 0 : _stagedDies.length;
+    final none = part == null || saved.isEmpty;
     final plans = _diePlans;
     String liner(ItemDieLink die) {
       final nm = die.linerSizeNm;
@@ -3258,103 +3300,75 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
           '${die.linerSizeUnit}';
     }
 
-    PopupMenuItem<int> row({
-      required int value,
-      required String title,
-      required String note,
-      bool chosen = false,
-      bool enabled = true,
-    }) {
-      return PopupMenuItem<int>(
-        key: ValueKey<String>('raw_die_option_$value'),
-        value: value,
-        enabled: enabled,
-        child: Row(
-          children: [
-            SizedBox(
-              width: 24,
-              child: chosen ? const Icon(Icons.check_rounded, size: 18) : null,
-            ),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  Text(
-                    note,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      color: SoftErpTheme.textSecondary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      );
-    }
+    final options = <SearchableSelectOption<int>>[
+      for (final die in saved)
+        () {
+          final id = int.parse(die.id.trim());
+          final code = die.toolCode.trim();
+          final planned = plans?.containsKey(id) ?? false;
+          return SearchableSelectOption<int>(
+            value: id,
+            label: code.isEmpty ? 'Die (no code)' : code,
+            subtitle:
+                '${liner(die)} · '
+                '${plans == null
+                    ? 'reading…'
+                    : planned
+                    ? 'planned'
+                    : 'not planned yet'}',
+          );
+        }(),
+      const SearchableSelectOption<int>(
+        value: 0,
+        label: 'Part — no die',
+        subtitle: 'View only — pick a die to add data',
+      ),
+    ];
 
-    return PopupMenuButton<int>(
-      key: const ValueKey<String>('raw_die_menu'),
-      enabled: !none,
-      tooltip: none
-          ? (part == null
-                ? 'Save the part, then add its dies: each die gets its own '
-                      'raw sheet here.'
-                : 'Add a die to the part: each die gets its own raw sheet '
-                      'here.')
-          : 'Raw sheet per die',
-      constraints: const BoxConstraints(minWidth: 280, maxWidth: 360),
-      child: _rawDieChip(none),
-      onSelected: (value) => unawaited(_pickRawDie(value == 0 ? null : value)),
-      itemBuilder: (_) => [
-        row(
-          value: 0,
-          title: 'Part — no die',
-          note: 'The plan production reads',
-          chosen: _rawDieId == null,
-        ),
-        const PopupMenuDivider(),
-        for (final die in saved)
-          () {
-            final id = int.parse(die.id.trim());
-            final code = die.toolCode.trim();
-            final planned = plans?.containsKey(id) ?? false;
-            return row(
-              value: id,
-              title: code.isEmpty ? 'Die (no code)' : code,
-              note:
-                  '${liner(die)} · '
-                  '${plans == null
-                      ? 'reading…'
-                      : planned
-                      ? 'planned'
-                      : 'not planned yet'}',
-              chosen: _rawDieId == id,
-            );
-          }(),
-        for (final (i, die) in held.indexed)
-          row(
-            // Negative, so it never meets a die id.
-            value: -1 - i,
-            title: die.toolCode.trim().isEmpty
-                ? 'Die being added'
-                : die.toolCode.trim(),
-            note: 'Save the die first',
-            enabled: false,
+    final tip = part == null
+        ? 'Save the part, then add its dies: each die gets its own raw sheet '
+              'here.'
+        : held > 0 && saved.isEmpty
+        ? 'Save the part to write its die, then select it here.'
+        : saved.isEmpty
+        ? 'Add a die to the part: each die gets its own raw sheet here.'
+        : 'Raw sheet per die';
+
+    return SheetStep(
+      key: const ValueKey<String>('raw_die_step'),
+      // Disabled, it has nothing to focus, and Tab passes it by.
+      flow: part == null ? null : _flow,
+      id: _rawDieStep,
+      actions: SheetStepActions(
+        title: () => 'Raw material die',
+        isDirty: () => false,
+        save: () async => true,
+        discard: () {},
+      ),
+      child: Tooltip(
+        message: tip,
+        child: KeyedSubtree(
+          key: const ValueKey<String>('raw_die_menu'),
+          child: SizedBox(
+            width: 210,
+            child: SearchableSelectField<int>(
+              key: _rawDieFieldKey,
+              tapTargetKey: const ValueKey<String>('raw_die_chip'),
+              value: _rawDieId,
+              fieldEnabled: !none,
+              dialogTitle: 'Select die',
+              searchHintText: 'Search dies',
+              emptyText: 'No die matches',
+              options: options,
+              decoration: SheetStyle.field(
+                hint: none ? 'No die yet' : 'Select die',
+              ),
+              onChanged: (value) =>
+                  unawaited(_pickRawDie(value == 0 ? null : value)),
+            ),
           ),
-      ],
+        ),
+      ),
     );
   }
 
@@ -3668,6 +3682,10 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
     onEnd: () => _toast('End of the sheet — Ctrl+S saves everything.'),
   );
 
+  /// The keyboard's order of steps, by id — for tests.
+  @visibleForTesting
+  List<Object> get keyboardStepIds => [for (final p in _stepOrder()) p.id];
+
   List<SheetStepPlace> _stepOrder() {
     final out = <SheetStepPlace>[];
     void visit(String id) {
@@ -3702,6 +3720,8 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
     }
 
     visit('group_item');
+    // The die first: raw material is typed for a die (owner, 2026-12-04).
+    out.add((id: _rawDieStep, section: 'raw'));
     out.add((id: _rawStep, section: 'raw'));
     return out;
   }
@@ -3720,10 +3740,10 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
           !sheet.draftAt(i).isDirtySinceSave;
     }
 
-    Future<bool> save({bool openRaw = true}) async {
+    Future<bool> save() async {
       final i = at();
       if (i < 0) return false;
-      await _saveRow(i, openRaw: openRaw);
+      await _saveRow(i);
       return saved();
     }
 
@@ -3750,7 +3770,7 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
       },
       saveAndAddAnother: () async {
         // Straight on to the next part: raw material waits.
-        if (!await save(openRaw: false)) return;
+        if (!await save()) return;
         sheet.addRow();
         final first = PartRowsForm.lineColumns(sheet.sheetDef).firstOrNull;
         if (first != null) sheet.focusCell(first.id, row: sheet.rowCount - 1);
@@ -4368,10 +4388,7 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
   /// part but never retire one, and "Remove row" only took it off the screen.
   /// One row's Save: write it, carry the held dies and machines and the
   /// nesting with it, then close it until its Edit.
-  /// [openRaw]: once saved, its raw material is set to editing, ready for
-  /// when the keyboard gets there — last, after the client, dies, machines
-  /// and route. The keyboard itself goes on to the client.
-  Future<void> _saveRow(int row, {bool openRaw = true}) async {
+  Future<void> _saveRow(int row) async {
     final sheet = _controller.groupItemController;
     if (row < 0 || row >= sheet.rowCount) return;
     final before = sheet.draftAt(row);
@@ -4409,18 +4426,7 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
         _controller.savedRows.contains(at) &&
         !sheet.draftAt(at).isDirtySinceSave;
     if (savedNow) sheet.setRowLocked(at, true);
-    final rawFor = openRaw && savedNow && at == sheet.row
-        ? sheet.draftAt(at).entityId
-        : null;
-    setState(() {
-      if (rawFor != null) {
-        if (_rawPartId == rawFor) {
-          _rawEditing = true;
-        } else {
-          _rawEditFor = rawFor;
-        }
-      }
-    });
+    setState(() {});
     if (error != null) _openRefusingSections();
     _toast(error ?? _controller.statusBarMessage, isError: error != null);
   }

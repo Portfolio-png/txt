@@ -9,6 +9,7 @@ import 'package:core_erp/features/items/domain/item_definition.dart';
 import 'package:core_erp/features/items/domain/item_inputs.dart';
 import 'package:core_erp/features/items/presentation/providers/items_provider.dart';
 import 'package:core_erp/sheet/sheet.dart';
+import 'package:core_erp/sheet/sheet_engine.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 // Opening an existing part on the sheet, and saving it back.
@@ -663,38 +664,39 @@ void main() {
       expect(repo.updated.single.id, id);
     });
 
-    // --- picking an existing part ------------------------------------------
-
-    ColumnOption nameOption(ItemMasterController c, int id) {
-      final column = c.groupItemController.sheetDef.columnBoundTo(
-        SheetBindsTo.name,
-      )!;
-      return c.groupItemController.options.firstWhere(
-        (o) => o.columnId == column.id && o.id == id,
-      );
-    }
+    // --- picking an existing name -------------------------------------------
+    //
+    // The sheet makes parts. A Part Name picked is a NAME, never the saved part
+    // that carries it (owner, 2026-12-04: picking "Patti" loaded a saved Patti
+    // when a differently numbered one was being entered). A saved part is
+    // edited from the Item Master.
 
     int nameColumn(ItemMasterController c) =>
         c.groupItemController.sheetDef.columnBoundTo(SheetBindsTo.name)!.id;
 
-    test('picking an existing part loads it into the row, as an edit', () async {
+    List<ColumnOption> nameOptions(ItemMasterController c) => c
+        .groupItemController
+        .options
+        .where((o) => o.columnId == nameColumn(c))
+        .toList();
+
+    test('picking an existing name names a new part; the saved one is not loaded', () async {
       final patti = _item(id: 500, name: 'Patti', groupId: 10);
       final c = await sheetWith(stored: [patti]);
       final sheet = c.groupItemController;
+      fill(c, 0, name: 'typed first'); // the group the pick sits under
 
-      sheet.setOption(nameColumn(c), nameOption(c, 500), row: 0);
-      expect(sheet.draftAt(0).entityId, 500, reason: 'that part, not a new one');
-      expect(sheet.isRowLocked(0), isFalse, reason: 'open to edit right away');
-      expect(c.savedItemId, 500, reason: 'the sections below follow it');
-      expect(sheet.validateRow(0), isTrue, reason: 'not "already exists"');
+      sheet.setOption(nameColumn(c), nameOptions(c).single, row: 0);
+      expect(sheet.draftAt(0).entityId, isNull, reason: 'a new part');
+      expect(SheetEngine.cellLabel(sheet.draftAt(0), nameColumn(c)), 'Patti');
+      expect(c.savedItemId, isNull);
 
-      fill(c, 0, name: 'Patti Mk2');
-      expect(await c.commitRow(0), isTrue);
-      expect(repo.created, isEmpty);
-      expect(repo.updated.single.id, 500);
+      expect(await c.commitRow(0), isTrue, reason: c.statusBarMessage);
+      expect(repo.created.single.name, 'Patti');
+      expect(repo.updated, isEmpty, reason: 'the Patti on file is untouched');
     });
 
-    test('a part already on another row is gone to, not loaded twice', () async {
+    test('a name already on another row is picked on this one; nothing moves', () async {
       final patti = _item(id: 500, name: 'Patti', groupId: 10);
       final c = await sheetWith(stored: [patti]);
       final sheet = c.groupItemController;
@@ -702,26 +704,23 @@ void main() {
       sheet.addRow();
       expect(sheet.row, 1);
 
-      sheet.setOption(nameColumn(c), nameOption(c, 500), row: 1);
-      expect(sheet.row, 0);
-      expect(sheet.rowCount, 1, reason: 'the row that only held the pick goes');
+      sheet.setOption(nameColumn(c), nameOptions(c).single, row: 1);
+      expect(sheet.row, 1);
+      expect(sheet.rowCount, 2);
+      expect(sheet.draftAt(1).entityId, isNull);
     });
 
-    test('two parts with one name are both offered, told apart by code', () async {
+    test('two parts with one name are offered once, as Type lists a Type once', () async {
       final c = await sheetWith(
         stored: [
           _item(id: 500, name: 'Patti', groupId: 10, partCode: 'SADP48'),
           _item(id: 501, name: 'Patti', groupId: 10, partCode: 'SADP49'),
+          _item(id: 502, name: 'patti ', groupId: 10, partCode: 'SADP50'),
         ],
       );
-      final offered = c.groupItemController.options
-          .where((o) => o.columnId == nameColumn(c))
-          .toList();
-      expect(offered.map((o) => o.id), [500, 501]);
-      expect(offered.map((o) => o.detail), ['SADP48', 'SADP49']);
-
-      c.groupItemController.setOption(nameColumn(c), offered[1], row: 0);
-      expect(c.groupItemController.draftAt(0).entityId, 501);
+      final offered = nameOptions(c);
+      expect(offered.map((o) => o.label), ['Patti']);
+      expect(offered.single.detail, isEmpty, reason: 'no saved part under it');
     });
 
     test('a blank row is not a failure and is not written', () async {

@@ -102,6 +102,8 @@ void main() {
     String? thickness,
     ValueChanged<String>? onThicknessChanged,
     VendorsProvider? vendors,
+    String? dieLabel,
+    double? linerSizeMm,
   }) async {
     tester.view.physicalSize = const Size(1400, 900);
     tester.view.devicePixelRatio = 1;
@@ -127,6 +129,8 @@ void main() {
                     grade: grade,
                     thickness: thickness,
                     onThicknessChanged: onThicknessChanged,
+                    dieLabel: dieLabel,
+                    linerSizeMm: linerSizeMm,
                     // These tests are about a plan whose form was picked (the pick itself is
                     // tested on its own: 'no form is the form until one is picked').
                     baseline: baseline.copyWith(formChosen: true),
@@ -318,9 +322,7 @@ void main() {
   });
 
   testWidgets('Material data: input beside output, weight over qty, boxes a '
-      'number wide; the three losses under both', (
-    tester,
-  ) async {
+      'number wide; the three losses under both', (tester) async {
     await mount(tester, baseline: following);
     await openStep(tester, 'Material data');
 
@@ -340,23 +342,39 @@ void main() {
       expect(w.width, lessThanOrEqualTo(150.5), reason: 'a number\'s width');
       expect(q.width, lessThanOrEqualTo(150.5));
     }
-    final inKg = tester.getRect(find.byKey(const ValueKey<String>('material-input-kg')));
-    final outKg = tester.getRect(find.byKey(const ValueKey<String>('material-output-kg')));
+    final inKg = tester.getRect(
+      find.byKey(const ValueKey<String>('material-input-kg')),
+    );
+    final outKg = tester.getRect(
+      find.byKey(const ValueKey<String>('material-output-kg')),
+    );
     expect(outKg.left, greaterThan(inKg.right), reason: 'output beside input');
     expect(outKg.top, closeTo(inKg.top, 30), reason: 'level with it');
-    final lastQty = tester.getRect(find.byKey(const ValueKey<String>('material-output-pieces')));
+    final lastQty = tester.getRect(
+      find.byKey(const ValueKey<String>('material-output-pieces')),
+    );
 
     final scrap = tester.getRect(find.text('Scrap'));
     final rejection = tester.getRect(find.text('Rejection'));
     final loss = tester.getRect(find.text('Weight loss'));
     expect(rejection.top, closeTo(scrap.top, 1));
     expect(loss.top, closeTo(scrap.top, 1));
-    expect(scrap.top, greaterThan(lastQty.bottom), reason: 'the losses under both');
-    expect(scrap.left, lessThan(outKg.left), reason: 'across the width, from the left');
+    expect(
+      scrap.top,
+      greaterThan(lastQty.bottom),
+      reason: 'the losses under both',
+    );
+    expect(
+      scrap.left,
+      lessThan(outKg.left),
+      reason: 'across the width, from the left',
+    );
     expect(rejection.left, greaterThan(scrap.right));
     expect(loss.left, greaterThan(rejection.right));
     // Each box under its own name.
-    final scrapBox = tester.getRect(find.byKey(const ValueKey<String>('material-scrap-kg')));
+    final scrapBox = tester.getRect(
+      find.byKey(const ValueKey<String>('material-scrap-kg')),
+    );
     expect(scrapBox.top, greaterThan(scrap.bottom));
     expect(scrapBox.left, lessThan(rejection.left));
     expect(tester.takeException(), isNull);
@@ -516,7 +534,10 @@ void main() {
             ),
           ],
         )
-        .withForm(RawForm.coil, const RawStockForm(widthNm: 45800000, grade: '3rd'));
+        .withForm(
+          RawForm.coil,
+          const RawStockForm(widthNm: 45800000, grade: '3rd'),
+        );
     final sections = rawSheetReviewSections(
       baseline: coil,
       partName: 'Dolly Patti',
@@ -529,31 +550,49 @@ void main() {
     expect(titles, contains('Coil'));
     final lines = [for (final s in sections) ...s.rows];
     final labels = lines.map((r) => r.$1).toList();
-    expect(labels, isNot(contains('In')), reason: 'no count typed: no "0 × sheet"');
-    expect(labels, isNot(contains('Out')), reason: 'no pieces typed: no "0 Pc"');
+    expect(
+      labels,
+      isNot(contains('In')),
+      reason: 'no count typed: no "0 × sheet"',
+    );
+    expect(
+      labels,
+      isNot(contains('Out')),
+      reason: 'no pieces typed: no "0 Pc"',
+    );
     expect(lines.map((r) => r.$2), isNot(contains('Not set')));
-    expect(labels, containsAll(['Width', 'Alloy', 'Grade', 'Weight in', 'Weight out']));
+    expect(
+      labels,
+      containsAll(['Width', 'Alloy', 'Grade', 'Weight in', 'Weight out']),
+    );
   });
 
-  test('a part with no raw sheet starts blank, and sample notes are not shown', () {
-    final blank = PenPaperBaseline.blank();
-    expect(blank.notes, isEmpty);
-    expect(blank.stageReconciliations.single.inputKg, 0);
-    final titles = rawSheetReviewSections(
-      baseline: blank,
-      partName: 'Dolly Patti',
-      sheetLabel: '',
-    ).map((s) => s.title).toList();
-    expect(titles, isNot(contains('Material in and out')), reason: 'nothing typed');
-    // A record saved from the old sample still carries its note: not shown.
-    final old = PenPaperBaseline.createDefault();
-    final oldTitles = rawSheetReviewSections(
-      baseline: old,
-      partName: 'Dolly Patti',
-      sheetLabel: '',
-    ).map((s) => s.title);
-    expect(oldTitles, isNot(contains('Notes')));
-  });
+  test(
+    'a part with no raw sheet starts blank, and sample notes are not shown',
+    () {
+      final blank = PenPaperBaseline.blank();
+      expect(blank.notes, isEmpty);
+      expect(blank.stageReconciliations.single.inputKg, 0);
+      final titles = rawSheetReviewSections(
+        baseline: blank,
+        partName: 'Dolly Patti',
+        sheetLabel: '',
+      ).map((s) => s.title).toList();
+      expect(
+        titles,
+        isNot(contains('Material in and out')),
+        reason: 'nothing typed',
+      );
+      // A record saved from the old sample still carries its note: not shown.
+      final old = PenPaperBaseline.createDefault();
+      final oldTitles = rawSheetReviewSections(
+        baseline: old,
+        partName: 'Dolly Patti',
+        sheetLabel: '',
+      ).map((s) => s.title);
+      expect(oldTitles, isNot(contains('Notes')));
+    },
+  );
 
   test('a sheet with pieces planned calls it the shearing plan', () {
     final sections = rawSheetReviewSections(
@@ -675,17 +714,28 @@ void main() {
   });
 
   group('the four forms', () {
-    testWidgets('Sheet, Strip, Coil and Roll sit side by side, the sheet dotted',
-        (tester) async {
-      await mount(tester);
-      for (final form in RawForm.values) {
-        expect(find.byKey(ValueKey<String>('raw-form-${form.name}')), findsOneWidget);
-      }
-      // The plan above has a sheet and nothing else.
-      expect(find.byKey(const ValueKey<String>('raw-form-dot-sheet')), findsOneWidget);
-      expect(find.byKey(const ValueKey<String>('raw-form-dot-coil')), findsNothing);
-      expect(find.text('Sheet planning'), findsOneWidget);
-    });
+    testWidgets(
+      'Sheet, Strip, Coil and Roll sit side by side, the sheet dotted',
+      (tester) async {
+        await mount(tester);
+        for (final form in RawForm.values) {
+          expect(
+            find.byKey(ValueKey<String>('raw-form-${form.name}')),
+            findsOneWidget,
+          );
+        }
+        // The plan above has a sheet and nothing else.
+        expect(
+          find.byKey(const ValueKey<String>('raw-form-dot-sheet')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey<String>('raw-form-dot-coil')),
+          findsNothing,
+        );
+        expect(find.text('Sheet planning'), findsOneWidget);
+      },
+    );
 
     testWidgets('the sheet is quoted Width, then Length — and has no pitch', (
       tester,
@@ -718,10 +768,16 @@ void main() {
         expect(find.textContaining('From the sheet'), findsNothing);
         expect(find.byType(SheetDimensionFigure), findsNothing);
       }
-      await tester.tap(find.byKey(const ValueKey<String>('band-animation-replay')));
+      await tester.tap(
+        find.byKey(const ValueKey<String>('band-animation-replay')),
+      );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
-      expect(tester.hasRunningAnimations, isTrue, reason: 'replay plays it again');
+      expect(
+        tester.hasRunningAnimations,
+        isTrue,
+        reason: 'replay plays it again',
+      );
       await tester.pumpAndSettle();
     });
 
@@ -744,10 +800,24 @@ void main() {
     // "show machines from the feeder [group] and let the user select it
     // there"). The press is a machine too, and is not a feeder.
     const feeders = [
-      MachineSheetDraft(machineId: '7', assetId: 'F-1', name: 'Servo feeder', machineMake: 'Kaiser'),
-      MachineSheetDraft(machineId: '8', assetId: 'F-2', name: 'Air feeder', machineMake: 'Vasant'),
+      MachineSheetDraft(
+        machineId: '7',
+        assetId: 'F-1',
+        name: 'Servo feeder',
+        machineMake: 'Kaiser',
+      ),
+      MachineSheetDraft(
+        machineId: '8',
+        assetId: 'F-2',
+        name: 'Air feeder',
+        machineMake: 'Vasant',
+      ),
     ];
-    const press = MachineSheetDraft(machineId: '1', assetId: 'PP-1', name: 'Power press');
+    const press = MachineSheetDraft(
+      machineId: '1',
+      assetId: 'PP-1',
+      name: 'Power press',
+    );
 
     testWidgets('a coil or roll picks its FEEDER from the Feeders group; a '
         'sheet or strip has none', (tester) async {
@@ -775,14 +845,20 @@ void main() {
       await reveal(tester, 'coil-pitch');
       expect(
         tester.getTopLeft(find.byKey(const ValueKey('coil-feeder'))).dy,
-        lessThan(tester.getTopLeft(find.byKey(const ValueKey('coil-pitch'))).dy),
+        lessThan(
+          tester.getTopLeft(find.byKey(const ValueKey('coil-pitch'))).dy,
+        ),
       );
 
       // The Feeders group's machines are offered — and only those.
       await tester.tap(find.byKey(const ValueKey('coil-feeder')));
       await tester.pumpAndSettle();
       expect(find.text('F-2 · Air feeder (Vasant)'), findsWidgets);
-      expect(find.textContaining('PP-1'), findsNothing, reason: 'a press is not a feeder');
+      expect(
+        find.textContaining('PP-1'),
+        findsNothing,
+        reason: 'a press is not a feeder',
+      );
       await tester.tap(find.text('F-1 · Servo feeder (Kaiser)').last);
       await tester.pumpAndSettle();
 
@@ -794,13 +870,17 @@ void main() {
       expect(coil.feederMake, 'Kaiser', reason: "the feeder's own make");
       expect(saved!.formOf(RawForm.roll).feederMachineId, isNull);
       // Kept through the record.
-      final back = PenPaperBaseline.fromJson(saved!.toJson()).formOf(RawForm.coil);
+      final back = PenPaperBaseline.fromJson(
+        saved!.toJson(),
+      ).formOf(RawForm.coil);
       expect(back.feederMachineId, '7');
       expect(back.feederName, 'F-1 · Servo feeder');
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('no feeders yet, or read only: drawn, and saying why', (tester) async {
+    testWidgets('no feeders yet, or read only: drawn, and saying why', (
+      tester,
+    ) async {
       AppFlowHooks.machineSheetSuggestions = (context) async =>
           const MachineSheetSuggestions(machines: [press]);
       addTearDown(() => AppFlowHooks.machineSheetSuggestions = null);
@@ -867,19 +947,31 @@ void main() {
       expect(find.text('Coil planning'), findsOneWidget);
 
       await reveal(tester, 'coil-width');
-      expect(find.byKey(const ValueKey<String>('coil-length-undefined')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey<String>('coil-length-undefined')),
+        findsOneWidget,
+      );
       expect(find.text('Undefined'), findsOneWidget);
-      expect(find.byKey(const ValueKey<String>('raw-thickness')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey<String>('raw-thickness')),
+        findsOneWidget,
+      );
       // No edge trim and no parts across on a band.
       expect(find.text('EDGE TRIM'), findsNothing);
       expect(find.text('ACROSS'), findsNothing);
       expect(find.byKey(const ValueKey<String>('coil-trim')), findsNothing);
       expect(find.byKey(const ValueKey<String>('coil-lanes')), findsNothing);
 
-      await tester.enterText(find.byKey(const ValueKey<String>('coil-width')), '250');
+      await tester.enterText(
+        find.byKey(const ValueKey<String>('coil-width')),
+        '250',
+      );
       await reveal(tester, 'coil-pitch');
       expect(find.text('OPERATION'), findsOneWidget);
-      await tester.enterText(find.byKey(const ValueKey<String>('coil-pitch')), '3');
+      await tester.enterText(
+        find.byKey(const ValueKey<String>('coil-pitch')),
+        '3',
+      );
       await reveal(tester, 'coil-yield');
       expect(find.text('One part every 3 mm of coil.'), findsOneWidget);
 
@@ -917,19 +1009,30 @@ void main() {
       PenPaperBaseline? saved;
       await mount(
         tester,
-        baseline: planned.withForm(
-          RawForm.strip,
-          const RawStockForm(widthNm: 40 * 1000000, lengthNm: 900 * 1000000),
-        ).copyWith(lastForm: RawForm.strip),
+        baseline: planned
+            .withForm(
+              RawForm.strip,
+              const RawStockForm(
+                widthNm: 40 * 1000000,
+                lengthNm: 900 * 1000000,
+              ),
+            )
+            .copyWith(lastForm: RawForm.strip),
         onSave: (b) => saved = b,
       );
       await reveal(tester, 'strip-length');
-      expect(find.byKey(const ValueKey<String>('strip-length-value')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey<String>('strip-length-value')),
+        findsOneWidget,
+      );
       await tester.tap(find.byKey(const ValueKey<String>('strip-length')));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Undefined').last);
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey<String>('strip-length-undefined')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey<String>('strip-length-undefined')),
+        findsOneWidget,
+      );
       await tester.tap(find.text('Save Raw Sheet'));
       await tester.pump();
       expect(saved!.formOf(RawForm.strip).lengthNm, isNull);
@@ -939,28 +1042,37 @@ void main() {
       await mount(
         tester,
         thickness: '1.6 mm',
-        baseline: planned.withForm(
-          RawForm.coil,
-          const RawStockForm(widthNm: 250 * 1000000, pitchNm: 45 * 1000000),
-        ).copyWith(lastForm: RawForm.coil),
+        baseline: planned
+            .withForm(
+              RawForm.coil,
+              const RawStockForm(widthNm: 250 * 1000000, pitchNm: 45 * 1000000),
+            )
+            .copyWith(lastForm: RawForm.coil),
       );
-      BandFormPainter painter() => tester
-          .widget<CustomPaint>(
-            find
-                .descendant(
-                  of: find.byKey(const ValueKey<String>('band-animation-coil')),
-                  matching: find.byType(CustomPaint),
-                )
-                .last,
-          )
-          .painter! as BandFormPainter;
+      BandFormPainter painter() =>
+          tester
+                  .widget<CustomPaint>(
+                    find
+                        .descendant(
+                          of: find.byKey(
+                            const ValueKey<String>('band-animation-coil'),
+                          ),
+                          matching: find.byType(CustomPaint),
+                        )
+                        .last,
+                  )
+                  .painter!
+              as BandFormPainter;
       expect(painter().widthLabel, '250 mm');
       expect(painter().thicknessLabel, '1.6 mm');
       expect(painter().pitchLabel, '45 mm');
       expect(painter().lengthMm, isNull, reason: 'undefined');
 
       await reveal(tester, 'coil-width');
-      await tester.enterText(find.byKey(const ValueKey<String>('coil-width')), '300');
+      await tester.enterText(
+        find.byKey(const ValueKey<String>('coil-width')),
+        '300',
+      );
       await tester.pump();
       expect(painter().widthLabel, '300 mm', reason: 'follows the typing');
       expect(painter().t, 1, reason: 'without playing again');
@@ -984,7 +1096,10 @@ void main() {
         await tester.pumpAndSettle();
         await reveal(tester, 'part-grade');
         expect(find.text('OPERATION'), findsOneWidget, reason: form.label);
-        expect(find.byKey(const ValueKey<String>('sheet-part')), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey<String>('sheet-part')),
+          findsOneWidget,
+        );
         expect(
           find.descendant(
             of: find.byKey(const ValueKey<String>('sheet-alloy')),
@@ -1000,7 +1115,10 @@ void main() {
           findsOneWidget,
         );
         // Read-only: no grade picker of the panel's own.
-        expect(find.byKey(ValueKey<String>('${form.name}-grade')), findsNothing);
+        expect(
+          find.byKey(ValueKey<String>('${form.name}-grade')),
+          findsNothing,
+        );
       }
       await tester.tap(find.text('Save Raw Sheet'));
       await tester.pump();
@@ -1008,10 +1126,15 @@ void main() {
       expect(saved!.formOf(RawForm.roll).grade, 'A');
     });
 
-    testWidgets('a part with no grade says where to give it one', (tester) async {
+    testWidgets('a part with no grade says where to give it one', (
+      tester,
+    ) async {
       await mount(tester, alloy: 'Brass', grade: '');
       await reveal(tester, 'part-grade');
-      expect(find.text('Not set — add a Grade column in Properties'), findsOneWidget);
+      expect(
+        find.text('Not set — add a Grade column in Properties'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('the thickness is the part’s: it opens on it, follows it, '
@@ -1048,22 +1171,150 @@ void main() {
       );
     });
 
-    testWidgets('the Width is typed on every form — a die no longer fills it', (tester) async {
+    group('strip cut at the die\'s liner (owner, 2026-12-04)', () {
+      Future<void> typeWidth(WidgetTester tester, String mm) async {
+        await tester.enterText(
+          find.descendant(
+            of: find.byKey(const ValueKey<String>('sheet-width')),
+            matching: find.byType(TextField),
+          ),
+          mm,
+        );
+        await tester.pump();
+      }
+
+      String text(String key) => tester_text(find.byKey(ValueKey<String>(key)));
+
+      testWidgets(
+        '1000 mm ÷ 120 mm liner: 8 strips, 40 mm edge trim, 20 a side',
+        (tester) async {
+          await mount(
+            tester,
+            baseline: planned.copyWith(faceUnit: 'mm', sheetWidthInches: 0),
+            dieLabel: 'D1',
+            linerSizeMm: 120,
+          );
+          await tester.tap(find.byKey(const ValueKey('raw-form-sheet')));
+          await tester.pumpAndSettle();
+          await typeWidth(tester, '1000');
+
+          expect(find.byKey(const ValueKey('strip-cut')), findsOneWidget);
+          expect(
+            text('strip-cut-sum'),
+            '1000 mm ÷ 120 mm liner (die D1) = 8.33',
+          );
+          expect(text('strip-cut-strips'), '8');
+          expect(text('strip-cut-trim'), '40 mm');
+          expect(text('strip-cut-side'), '20 mm');
+          expect(find.textContaining('4.0% of the sheet'), findsOneWidget);
+
+          // The edge trim is the liner's, not typed: 20 a side, left & right.
+          final trim = tester.widget<TextField>(
+            find.byKey(const ValueKey<String>('sheet-trim')),
+          );
+          expect(trim.readOnly, isTrue);
+          expect(trim.controller!.text, '20');
+
+          // Another width, another cut.
+          await typeWidth(tester, '960');
+          expect(text('strip-cut-strips'), '8');
+          expect(text('strip-cut-trim'), '0 mm');
+        },
+      );
+
+      testWidgets('Material data counts the edge trim as part of the scrap', (
+        tester,
+      ) async {
+        await mount(
+          tester,
+          baseline: planned.copyWith(faceUnit: 'mm', sheetWidthInches: 0),
+          dieLabel: 'D1',
+          linerSizeMm: 120,
+        );
+        await tester.tap(find.byKey(const ValueKey('raw-form-sheet')));
+        await tester.pumpAndSettle();
+        await typeWidth(tester, '1000');
+        await openStep(tester, 'Material data');
+        await tester.enterText(
+          find.descendant(
+            of: find.byKey(const ValueKey<String>('material-input-kg')),
+            matching: find.byType(TextField),
+          ),
+          '50',
+        );
+        await tester.pump();
+        expect(
+          text('material-edge-trim'),
+          startsWith(
+            'Edge trim takes 4.0% of the sheet: ≈ 2.0 kg of the 50.0 kg in, '
+            'part of the scrap',
+          ),
+        );
+      });
+
+      testWidgets('Alloy and Grade sit on one row, the strip cut under them', (
+        tester,
+      ) async {
+        await mount(
+          tester,
+          alloy: 'MS',
+          grade: 'CRCA',
+          dieLabel: 'D1',
+          linerSizeMm: 120,
+        );
+        await tester.tap(find.byKey(const ValueKey('raw-form-sheet')));
+        await tester.pumpAndSettle();
+        final alloy = tester.getRect(find.byKey(const ValueKey('sheet-alloy')));
+        final grade = tester.getRect(find.byKey(const ValueKey('part-grade')));
+        expect(grade.top, alloy.top, reason: 'one row');
+        expect(grade.left, greaterThan(alloy.right));
+        final cut = tester.getRect(find.byKey(const ValueKey('strip-cut')));
+        expect(cut.top, greaterThan(alloy.bottom), reason: 'below them');
+      });
+
+      testWidgets(
+        'a die with no liner size says so; the edge trim stays typed',
+        (tester) async {
+          await mount(tester, dieLabel: 'D1');
+          await tester.tap(find.byKey(const ValueKey('raw-form-sheet')));
+          await tester.pumpAndSettle();
+          expect(
+            find.byKey(const ValueKey('strip-cut-no-liner')),
+            findsOneWidget,
+          );
+          final trim = tester.widget<TextField>(
+            find.byKey(const ValueKey<String>('sheet-trim')),
+          );
+          expect(trim.readOnly, isFalse);
+        },
+      );
+    });
+
+    testWidgets('the Width is typed on every form — a die no longer fills it', (
+      tester,
+    ) async {
       await mount(tester);
       for (final form in RawForm.values) {
         await tester.tap(find.byKey(ValueKey<String>('raw-form-${form.name}')));
         await tester.pumpAndSettle();
         final key = form.isBand ? '${form.name}-width' : 'sheet-width';
-        final field = tester.widget<TextField>(find.descendant(
-          of: find.byKey(ValueKey<String>(key)),
-          matching: find.byType(TextField),
-        ));
+        final field = tester.widget<TextField>(
+          find.descendant(
+            of: find.byKey(ValueKey<String>(key)),
+            matching: find.byType(TextField),
+          ),
+        );
         expect(field.readOnly, isFalse, reason: form.label);
       }
-      expect(find.byKey(const ValueKey<String>('raw-width-from-die')), findsNothing);
+      expect(
+        find.byKey(const ValueKey<String>('raw-width-from-die')),
+        findsNothing,
+      );
     });
 
-    testWidgets('a Thickness cell that is not a measurement says so', (tester) async {
+    testWidgets('a Thickness cell that is not a measurement says so', (
+      tester,
+    ) async {
       await mount(tester, thickness: 'thick');
       expect(
         find.text('“thick” in the Thickness column is not a measurement.'),
@@ -1071,42 +1322,47 @@ void main() {
       );
     });
 
-    testWidgets('a vendor and grade on the coil are the coil\'s, not the sheet\'s',
-        (tester) async {
-      final vendors = VendorsProvider(repository: _Vendors());
-      await vendors.refresh();
-      PenPaperBaseline? saved;
-      await mount(
-        tester,
-        vendors: vendors,
-        baseline: planned.copyWith(materialGrade: 'First'),
-        onSave: (b) => saved = b,
-      );
-      await tester.tap(find.byKey(const ValueKey<String>('raw-form-coil')));
-      await tester.pumpAndSettle();
+    testWidgets(
+      'a vendor and grade on the coil are the coil\'s, not the sheet\'s',
+      (tester) async {
+        final vendors = VendorsProvider(repository: _Vendors());
+        await vendors.refresh();
+        PenPaperBaseline? saved;
+        await mount(
+          tester,
+          vendors: vendors,
+          baseline: planned.copyWith(materialGrade: 'First'),
+          onSave: (b) => saved = b,
+        );
+        await tester.tap(find.byKey(const ValueKey<String>('raw-form-coil')));
+        await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(const ValueKey<String>('coil-vendor')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Tata Steel').last);
-      await tester.pumpAndSettle();
-      // Below the sheet-to-coil picture, so scrolled to first.
-      await tester.ensureVisible(find.byKey(const ValueKey<String>('coil-grade')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey<String>('coil-grade')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Third grade').last);
-      await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey<String>('coil-vendor')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Tata Steel').last);
+        await tester.pumpAndSettle();
+        // Below the sheet-to-coil picture, so scrolled to first.
+        await tester.ensureVisible(
+          find.byKey(const ValueKey<String>('coil-grade')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey<String>('coil-grade')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Third grade').last);
+        await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Save Raw Sheet'));
-      await tester.pump();
-      expect(saved!.formOf(RawForm.coil).vendorName, 'Tata Steel');
-      expect(saved!.formOf(RawForm.coil).grade, 'Third');
-      expect(saved!.vendorId, isNull, reason: 'the sheet has no vendor yet');
-      expect(saved!.materialGrade, 'First');
-    });
+        await tester.tap(find.text('Save Raw Sheet'));
+        await tester.pump();
+        expect(saved!.formOf(RawForm.coil).vendorName, 'Tata Steel');
+        expect(saved!.formOf(RawForm.coil).grade, 'Third');
+        expect(saved!.vendorId, isNull, reason: 'the sheet has no vendor yet');
+        expect(saved!.materialGrade, 'First');
+      },
+    );
 
-    testWidgets('it reopens on the form last worked on, and Review lists it',
-        (tester) async {
+    testWidgets('it reopens on the form last worked on, and Review lists it', (
+      tester,
+    ) async {
       await mount(
         tester,
         baseline: planned
@@ -1125,8 +1381,9 @@ void main() {
       expect(find.text('Second grade'), findsOneWidget);
     });
 
-    testWidgets('material in and out is one record for every form',
-        (tester) async {
+    testWidgets('material in and out is one record for every form', (
+      tester,
+    ) async {
       PenPaperBaseline? saved;
       await mount(tester, onSave: (b) => saved = b);
       await tester.tap(find.byKey(const ValueKey<String>('raw-form-coil')));
@@ -1154,61 +1411,84 @@ void main() {
             matching: find.byType(TextField),
           ),
         );
-        expect(double.parse(field.controller!.text), 120, reason: '$form shows it too');
+        expect(
+          double.parse(field.controller!.text),
+          120,
+          reason: '$form shows it too',
+        );
       }
 
       // Reviewed once, under Material in and out, not per form.
       await tester.tap(find.byKey(const ValueKey<String>('master-data-next')));
       await tester.pumpAndSettle();
       expect(find.text('MATERIAL IN AND OUT'), findsOneWidget);
-      expect(find.text('120.0 kg'), findsWidgets, reason: 'weight in (and the scrap that balances it)');
+      expect(
+        find.text('120.0 kg'),
+        findsWidgets,
+        reason: 'weight in (and the scrap that balances it)',
+      );
 
       await tester.tap(find.text('Save Raw Sheet'));
       await tester.pump();
       expect(saved!.stageReconciliations.first.inputKg, 120);
-      expect(saved!.formOf(RawForm.coil).reconciliation.inputKg, 0,
-          reason: 'no second copy on the coil');
+      expect(
+        saved!.formOf(RawForm.coil).reconciliation.inputKg,
+        0,
+        reason: 'no second copy on the coil',
+      );
     });
 
-    test('a plan saved with its figures on a roll reads them as the one record', () {
-      final legacy = PenPaperBaseline.fromJson({
-        'stageReconciliations': [
-          PenPaperStageReconciliation.empty.toJson(),
-        ],
-        'materialFromPlan': true,
-        'lastForm': 'roll',
-        'forms': {
-          'roll': const RawStockForm(
-            widthNm: 23 * 1000000,
-            reconciliation: PenPaperStageReconciliation(
-              stageId: 'raw',
-              stageName: 'Raw',
-              inputKg: 23,
-              outputKg: 22,
-              scrapKg: 1,
-              recordScrap: true,
-            ),
-          ).toJson(),
-        },
-      });
-      expect(legacy.stageReconciliations.first.inputKg, 23);
-      expect(legacy.stageReconciliations.first.outputKg, 22);
-      expect(legacy.materialFromPlan, isFalse, reason: 'typed figures are not refilled');
-      expect(legacy.formOf(RawForm.roll).reconciliation.inputKg, 0);
-      expect(legacy.formOf(RawForm.roll).widthNm, 23 * 1000000);
-    });
+    test(
+      'a plan saved with its figures on a roll reads them as the one record',
+      () {
+        final legacy = PenPaperBaseline.fromJson({
+          'stageReconciliations': [PenPaperStageReconciliation.empty.toJson()],
+          'materialFromPlan': true,
+          'lastForm': 'roll',
+          'forms': {
+            'roll': const RawStockForm(
+              widthNm: 23 * 1000000,
+              reconciliation: PenPaperStageReconciliation(
+                stageId: 'raw',
+                stageName: 'Raw',
+                inputKg: 23,
+                outputKg: 22,
+                scrapKg: 1,
+                recordScrap: true,
+              ),
+            ).toJson(),
+          },
+        });
+        expect(legacy.stageReconciliations.first.inputKg, 23);
+        expect(legacy.stageReconciliations.first.outputKg, 22);
+        expect(
+          legacy.materialFromPlan,
+          isFalse,
+          reason: 'typed figures are not refilled',
+        );
+        expect(legacy.formOf(RawForm.roll).reconciliation.inputKg, 0);
+        expect(legacy.formOf(RawForm.roll).widthNm, 23 * 1000000);
+      },
+    );
 
     group('an older plan\'s band figures are never thrown away', () {
       const typed = PenPaperStageReconciliation(
-        stageId: 'raw', stageName: 'Raw', inputKg: 50, outputKg: 48,
+        stageId: 'raw',
+        stageName: 'Raw',
+        inputKg: 50,
+        outputKg: 48,
       );
-      Map<String, dynamic> band(double kg) => const RawStockForm(widthNm: 10 * 1000000)
-          .copyWith(
-            reconciliation: PenPaperStageReconciliation(
-              stageId: 'raw', stageName: 'Raw', inputKg: kg, outputKg: kg - 1,
-            ),
-          )
-          .toJson();
+      Map<String, dynamic> band(double kg) =>
+          const RawStockForm(widthNm: 10 * 1000000)
+              .copyWith(
+                reconciliation: PenPaperStageReconciliation(
+                  stageId: 'raw',
+                  stageName: 'Raw',
+                  inputKg: kg,
+                  outputKg: kg - 1,
+                ),
+              )
+              .toJson();
 
       test('the sheet\'s own typed figures stay; the roll keeps its', () {
         final plan = PenPaperBaseline.fromJson({
@@ -1272,6 +1552,7 @@ void main() {
           hit = k.value;
         }
       }
+
       check(context as Element);
       context.visitAncestorElements((e) {
         check(e);
@@ -1286,7 +1567,12 @@ void main() {
       await tester.pump();
     }
 
-    const planning = ['sheet-width', 'sheet-length', 'raw-thickness', 'sheet-trim'];
+    const planning = [
+      'sheet-width',
+      'sheet-length',
+      'raw-thickness',
+      'sheet-trim',
+    ];
     const material = [
       'material-input-kg',
       'material-input-sheets',
@@ -1304,7 +1590,11 @@ void main() {
       await tester.tap(find.byKey(const ValueKey<String>('raw-form-sheet')));
       await tester.pump();
       await tester.pump();
-      expect(focused(planning), 'sheet-width', reason: 'the cursor goes down to Width');
+      expect(
+        focused(planning),
+        'sheet-width',
+        reason: 'the cursor goes down to Width',
+      );
 
       await tester.enterText(
         find.descendant(
@@ -1314,7 +1604,11 @@ void main() {
         '40',
       );
       await enter(tester);
-      expect(focused(planning), 'sheet-width', reason: 'the first Enter keeps it');
+      expect(
+        focused(planning),
+        'sheet-width',
+        reason: 'the first Enter keeps it',
+      );
       await enter(tester);
       expect(focused(planning), 'sheet-length', reason: 'the second goes on');
       await enter(tester);
@@ -1327,7 +1621,11 @@ void main() {
       await enter(tester);
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('Material data'), findsWidgets);
-      expect(focused(material), 'material-input-kg', reason: 'on to Material data');
+      expect(
+        focused(material),
+        'material-input-kg',
+        reason: 'on to Material data',
+      );
 
       // Input weight, qty, output weight, output qty, scrap — rejection and
       // weight loss are not ticked, so not stopped at.
@@ -1344,7 +1642,11 @@ void main() {
       await enter(tester);
       await enter(tester);
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text('AS IT WILL BE RECORDED'), findsOneWidget, reason: 'Review');
+      expect(
+        find.text('AS IT WILL BE RECORDED'),
+        findsOneWidget,
+        reason: 'Review',
+      );
       expect(saved, isNull);
       await enter(tester);
       expect(saved, isNotNull, reason: 'Enter on Review is Save Raw Sheet');
@@ -1369,11 +1671,18 @@ void main() {
     });
 
     testWidgets('a coil: Width, Thickness (Length undefined), Feeder — '
-        'Enter opens its list, a pick and Enter go on — then Pitch', (tester) async {
+        'Enter opens its list, a pick and Enter go on — then Pitch', (
+      tester,
+    ) async {
       AppFlowHooks.machineSheetSuggestions = (context) async =>
           const MachineSheetSuggestions(
             feeders: [
-              MachineSheetDraft(machineId: '7', assetId: 'F-1', name: 'Servo feeder', machineMake: 'Kaiser'),
+              MachineSheetDraft(
+                machineId: '7',
+                assetId: 'F-1',
+                name: 'Servo feeder',
+                machineMake: 'Kaiser',
+              ),
             ],
           );
       addTearDown(() => AppFlowHooks.machineSheetSuggestions = null);
@@ -1381,11 +1690,21 @@ void main() {
       await mount(tester, onSave: (b) => saved = b);
       await tester.tap(find.byKey(const ValueKey<String>('raw-form-coil')));
       await tester.pumpAndSettle();
-      const coil = ['coil-width', 'coil-length-value', 'raw-thickness', 'coil-feeder', 'coil-pitch'];
+      const coil = [
+        'coil-width',
+        'coil-length-value',
+        'raw-thickness',
+        'coil-feeder',
+        'coil-pitch',
+      ];
       expect(focused(coil), 'coil-width');
       await enter(tester);
       await enter(tester);
-      expect(focused(coil), 'raw-thickness', reason: 'an undefined length is passed over');
+      expect(
+        focused(coil),
+        'raw-thickness',
+        reason: 'an undefined length is passed over',
+      );
       await enter(tester);
       await enter(tester);
       expect(focused(coil), 'coil-feeder');
@@ -1426,31 +1745,36 @@ void main() {
   });
 
   group('no form is the form until one is picked', () {
-    Future<List<PenPaperBaseline>> fresh(WidgetTester tester, {PenPaperBaseline baseline = const PenPaperBaseline()}) async {
+    Future<List<PenPaperBaseline>> fresh(
+      WidgetTester tester, {
+      PenPaperBaseline baseline = const PenPaperBaseline(),
+    }) async {
       tester.view.physicalSize = const Size(1400, 900);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       final saved = <PenPaperBaseline>[];
-      await tester.pumpWidget(MaterialApp(
-        home: Scaffold(
-          body: Row(
-            children: [
-              const Expanded(child: SizedBox()),
-              SizedBox(
-                width: 520,
-                child: MasterDataPanel(
-                  // Beside the sheet, as the item sheet mounts it.
-                  embedded: true,
-                  baseline: baseline,
-                  itemName: 'Patti No. 1',
-                  onSave: saved.add,
-                  onCancel: () {},
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Row(
+              children: [
+                const Expanded(child: SizedBox()),
+                SizedBox(
+                  width: 520,
+                  child: MasterDataPanel(
+                    // Beside the sheet, as the item sheet mounts it.
+                    embedded: true,
+                    baseline: baseline,
+                    itemName: 'Patti No. 1',
+                    onSave: saved.add,
+                    onCancel: () {},
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
-      ));
+      );
       await tester.pumpAndSettle();
       return saved;
     }
@@ -1458,14 +1782,23 @@ void main() {
     AppButton button(WidgetTester tester, String key) =>
         tester.widget<AppButton>(find.byKey(ValueKey<String>(key)));
 
-    testWidgets('a new plan: nothing picked, the steps wait, Save and Next are off', (tester) async {
-      final saved = await fresh(tester);
-      expect(find.byKey(const ValueKey<String>('raw-pick-form')), findsOneWidget);
-      expect(button(tester, 'master-data-save').onPressed, isNull);
-      expect(button(tester, 'master-data-next').onPressed, isNull);
-      expect(find.byTooltip('Pick the form first — Sheet, Strip, Coil or Roll'), findsWidgets);
-      expect(saved, isEmpty);
-    });
+    testWidgets(
+      'a new plan: nothing picked, the steps wait, Save and Next are off',
+      (tester) async {
+        final saved = await fresh(tester);
+        expect(
+          find.byKey(const ValueKey<String>('raw-pick-form')),
+          findsOneWidget,
+        );
+        expect(button(tester, 'master-data-save').onPressed, isNull);
+        expect(button(tester, 'master-data-next').onPressed, isNull);
+        expect(
+          find.byTooltip('Pick the form first — Sheet, Strip, Coil or Roll'),
+          findsWidgets,
+        );
+        expect(saved, isEmpty);
+      },
+    );
 
     testWidgets('picking Strip: Strip is what is saved', (tester) async {
       final saved = await fresh(tester);
@@ -1477,10 +1810,16 @@ void main() {
       await tester.pumpAndSettle();
       final record = saved.single;
       expect(record.formChosen, isTrue);
-      expect(record.lastForm, RawForm.strip, reason: 'not the Sheet it opened on');
+      expect(
+        record.lastForm,
+        RawForm.strip,
+        reason: 'not the Sheet it opened on',
+      );
     });
 
-    testWidgets('the Sheet it opened on is picked by a click on it too', (tester) async {
+    testWidgets('the Sheet it opened on is picked by a click on it too', (
+      tester,
+    ) async {
       final saved = await fresh(tester);
       await tester.tap(find.byKey(const ValueKey<String>('raw-form-sheet')));
       await tester.pumpAndSettle();
@@ -1491,15 +1830,33 @@ void main() {
     });
 
     test('a plan saved before the pick was asked for keeps its form', () {
-      expect(PenPaperBaseline.fromJson(const {'lastForm': 'coil'}).formChosen, isTrue);
-      expect(PenPaperBaseline.fromJson(const {'lastForm': 'coil'}).lastForm, RawForm.coil);
-      expect(PenPaperBaseline.fromJson(const <String, dynamic>{}).formChosen, isFalse);
+      expect(
+        PenPaperBaseline.fromJson(const {'lastForm': 'coil'}).formChosen,
+        isTrue,
+      );
+      expect(
+        PenPaperBaseline.fromJson(const {'lastForm': 'coil'}).lastForm,
+        RawForm.coil,
+      );
+      expect(
+        PenPaperBaseline.fromJson(const <String, dynamic>{}).formChosen,
+        isFalse,
+      );
       expect(PenPaperBaseline.blank().formChosen, isFalse);
       final round = PenPaperBaseline.fromJson(
-        const PenPaperBaseline(formChosen: true, lastForm: RawForm.roll).toJson(),
+        const PenPaperBaseline(
+          formChosen: true,
+          lastForm: RawForm.roll,
+        ).toJson(),
       );
       expect(round.formChosen, isTrue);
       expect(round.lastForm, RawForm.roll);
     });
   });
+}
+
+/// The text of the [Text] at [finder].
+String tester_text(Finder finder) {
+  final widget = finder.evaluate().single.widget as Text;
+  return widget.data ?? widget.textSpan?.toPlainText() ?? '';
 }

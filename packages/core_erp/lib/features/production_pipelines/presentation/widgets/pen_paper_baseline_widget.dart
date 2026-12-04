@@ -761,6 +761,32 @@ class _PenPaperBaselineWidgetState extends State<PenPaperBaselineWidget> {
           ),
           child: _buildLossRows(),
         ),
+        if (_edgeTrimScrapText(draft) case final trim?) ...[
+          const SizedBox(height: 8),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(
+                Icons.content_cut_rounded,
+                size: 18,
+                color: SoftErpTheme.textSecondary,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  trim,
+                  key: const ValueKey<String>('material-edge-trim'),
+                  style: const TextStyle(
+                    color: SoftErpTheme.textSecondary,
+                    fontSize: 14,
+                    height: 1.35,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
         const SizedBox(height: 14),
         _BalanceStrip(entry: draft),
         const SizedBox(height: 12),
@@ -771,6 +797,31 @@ class _PenPaperBaselineWidgetState extends State<PenPaperBaselineWidget> {
         ),
       ],
     );
+  }
+
+  /// Edge trim as part of the scrap (owner, 2026-12-04): the share of the
+  /// sheet the trim takes, in kilograms of what went in — no density needed,
+  /// the sheet is one thickness throughout. Null with no trim, or on a strip,
+  /// coil or roll, which have none.
+  String? _edgeTrimScrapText(PenPaperStageReconciliation draft) {
+    final baseline = widget.baseline;
+    if (baseline.lastForm.isBand) return null;
+    final share = baseline.edgeTrimShare;
+    if (share <= 0) return null;
+    final pct = (share * 100).toStringAsFixed(1);
+    if (draft.inputKg <= 0) {
+      return 'Edge trim takes $pct% of the sheet — part of the scrap. Type '
+          'the weight in to see it in kg.';
+    }
+    final trimKg = draft.inputKg * share;
+    final scrap = draft.effectiveScrapKg;
+    final head =
+        'Edge trim takes $pct% of the sheet: ≈ ${_kg(trimKg)} kg of the '
+        '${_kg(draft.inputKg)} kg in, part of the scrap';
+    if (scrap <= 0) return '$head.';
+    return scrap >= trimKg
+        ? '$head; the other ≈ ${_kg(scrap - trimKg)} kg of scrap is the rest.'
+        : '$head — more than the ${_kg(scrap)} kg of scrap recorded.';
   }
 
   /// The counts were typed over the sheet plan's: says so, and offers the
@@ -819,73 +870,79 @@ class _PenPaperBaselineWidgetState extends State<PenPaperBaselineWidget> {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        column(_LossRow(
-          label: 'Scrap',
-          unit: 'kg',
-          enabled: _wholeRecordScrap,
-          controller: _wholeScrapCtrl,
-          fieldKey: const ValueKey<String>('material-scrap-kg'),
-          readOnly: widget.readOnly,
-          // Typed over, the balance is offered beside it rather than lost.
-          aside: _wholeRecordScrap && !_scrapAuto && !widget.readOnly
-              ? Tooltip(
-                  message: 'In − out − rejection − weight loss',
-                  child: TextButton(
-                    key: const ValueKey<String>('material-scrap-use-balance'),
-                    onPressed: _useScrapBalance,
-                    style: TextButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 6),
-                      minimumSize: const Size(0, 32),
-                    ),
-                    child: Text(
-                      'Use ${_kg(_scrapBalanceKg)} kg',
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
+        column(
+          _LossRow(
+            label: 'Scrap',
+            unit: 'kg',
+            enabled: _wholeRecordScrap,
+            controller: _wholeScrapCtrl,
+            fieldKey: const ValueKey<String>('material-scrap-kg'),
+            readOnly: widget.readOnly,
+            // Typed over, the balance is offered beside it rather than lost.
+            aside: _wholeRecordScrap && !_scrapAuto && !widget.readOnly
+                ? Tooltip(
+                    message: 'In − out − rejection − weight loss',
+                    child: TextButton(
+                      key: const ValueKey<String>('material-scrap-use-balance'),
+                      onPressed: _useScrapBalance,
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        minimumSize: const Size(0, 32),
+                      ),
+                      child: Text(
+                        'Use ${_kg(_scrapBalanceKg)} kg',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
-                  ),
-                )
-              : null,
-          onToggle: () {
-            setState(() => _wholeRecordScrap = !_wholeRecordScrap);
-            _weightsChanged();
-          },
-          onChanged: _scrapTyped,
-        )),
+                  )
+                : null,
+            onToggle: () {
+              setState(() => _wholeRecordScrap = !_wholeRecordScrap);
+              _weightsChanged();
+            },
+            onChanged: _scrapTyped,
+          ),
+        ),
         const SizedBox(width: 8),
-        column(_LossRow(
-          label: 'Rejection',
-          unit: '%',
-          enabled: _wholeRecordRejection,
-          controller: _wholeRejectionPctCtrl,
-          fieldKey: const ValueKey<String>('material-rejection-pct'),
-          readOnly: widget.readOnly,
-          // Quoted as a share of input weight, so the kg it resolves to is
-          // shown beside it rather than left to be worked out.
-          resolved: _wholeRecordRejection
-              ? '${_kg(_wholeDraft.rejectionFromPercentKg)} kg'
-              : null,
-          onToggle: () {
-            setState(() => _wholeRecordRejection = !_wholeRecordRejection);
-            _weightsChanged();
-          },
-          onChanged: _weightsChanged,
-        )),
+        column(
+          _LossRow(
+            label: 'Rejection',
+            unit: '%',
+            enabled: _wholeRecordRejection,
+            controller: _wholeRejectionPctCtrl,
+            fieldKey: const ValueKey<String>('material-rejection-pct'),
+            readOnly: widget.readOnly,
+            // Quoted as a share of input weight, so the kg it resolves to is
+            // shown beside it rather than left to be worked out.
+            resolved: _wholeRecordRejection
+                ? '${_kg(_wholeDraft.rejectionFromPercentKg)} kg'
+                : null,
+            onToggle: () {
+              setState(() => _wholeRecordRejection = !_wholeRecordRejection);
+              _weightsChanged();
+            },
+            onChanged: _weightsChanged,
+          ),
+        ),
         const SizedBox(width: 8),
-        column(_LossRow(
-          label: 'Weight loss',
-          unit: 'kg',
-          enabled: _wholeRecordWeightLoss,
-          controller: _wholeLossCtrl,
-          fieldKey: const ValueKey<String>('material-weight-loss-kg'),
-          readOnly: widget.readOnly,
-          onToggle: () {
-            setState(() => _wholeRecordWeightLoss = !_wholeRecordWeightLoss);
-            _weightsChanged();
-          },
-          onChanged: _weightsChanged,
-        )),
+        column(
+          _LossRow(
+            label: 'Weight loss',
+            unit: 'kg',
+            enabled: _wholeRecordWeightLoss,
+            controller: _wholeLossCtrl,
+            fieldKey: const ValueKey<String>('material-weight-loss-kg'),
+            readOnly: widget.readOnly,
+            onToggle: () {
+              setState(() => _wholeRecordWeightLoss = !_wholeRecordWeightLoss);
+              _weightsChanged();
+            },
+            onChanged: _weightsChanged,
+          ),
+        ),
       ],
     );
   }
@@ -935,10 +992,8 @@ class _PenPaperBaselineWidgetState extends State<PenPaperBaselineWidget> {
 
 // --- shared field styling ---------------------------------------------------
 
-Widget _fieldLabel(String text) => Text(
-  text.toUpperCase(),
-  style: SheetStyle.label,
-);
+Widget _fieldLabel(String text) =>
+    Text(text.toUpperCase(), style: SheetStyle.label);
 
 InputDecoration _softDecoration({
   required String label,
@@ -1686,7 +1741,9 @@ class _CellField extends StatelessWidget {
         ),
         contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
         filled: true,
-        fillColor: readOnly ? SoftErpTheme.sectionSurface : SoftErpTheme.cardSurface,
+        fillColor: readOnly
+            ? SoftErpTheme.sectionSurface
+            : SoftErpTheme.cardSurface,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(SoftErpTheme.radiusControl),
           borderSide: const BorderSide(color: SoftErpTheme.borderStrong),
@@ -1733,7 +1790,8 @@ class _LossRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final note = aside ??
+    final note =
+        aside ??
         (resolved == null
             ? null
             : Text(

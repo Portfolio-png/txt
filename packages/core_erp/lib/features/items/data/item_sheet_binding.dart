@@ -549,26 +549,22 @@ class ItemSheetBinding extends SheetBinding<ItemDefinition> {
             );
           }
         case SheetBindsTo.name:
-          // One per PART, scoped to its group: picking one loads that very
-          // part into the row. A name can repeat — in another group, set or
-          // unit — so they are told apart by code rather than folded into one
-          // option that could only ever load the first of them.
-          // Its alloy and thickness ride on the detail too: two Pattis in one
-          // group differ in exactly those (B), and a code alone does not say
-          // which is which.
+          // One per NAME under its group, as Type lists each Type once. A
+          // pick names the row's part — it never opens a saved one (owner,
+          // 2026-12-04: "Patti" listed every saved Patti and picking one
+          // loaded it, when the user was entering a differently numbered
+          // Patti). Saved parts are edited from the Item Master.
+          final seen = <String>{};
           for (final item in live) {
-            final code = item.partCode.trim();
-            final identity = _identityValuesOf(item).where((v) => v.isNotEmpty);
+            final name = item.name.trim();
+            if (name.isEmpty) continue;
+            if (!seen.add('${item.groupId}|${_normalize(name)}')) continue;
             out.add(
               ColumnOption(
                 id: item.id,
                 columnId: column.id,
                 parentOptionId: item.groupId,
-                label: item.name,
-                detail: [
-                  code.isEmpty ? 'Part #${item.id}' : code,
-                  ...identity,
-                ].join(' · '),
+                label: name,
               ),
             );
           }

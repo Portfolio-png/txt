@@ -118,6 +118,8 @@ class MasterDataPanel extends StatefulWidget {
     this.grade,
     this.thickness,
     this.onThicknessChanged,
+    this.dieLabel,
+    this.linerSizeMm,
   });
 
   /// The baseline the panel opens on. Edits are made to a working copy, so the
@@ -205,6 +207,14 @@ class MasterDataPanel extends StatefulWidget {
   final String? thickness;
   final ValueChanged<String>? onThicknessChanged;
 
+  /// The die this raw sheet is for ("D1"), or null when it is not a die's.
+  final String? dieLabel;
+
+  /// That die's liner size in millimetres, or null when it has none. Given,
+  /// the sheet is cut into strips at it (owner, 2026-12-04): width ÷ liner,
+  /// the whole number is the strips, the rest is edge trim — half each side.
+  final double? linerSizeMm;
+
   /// Whether the Sheet form shows its shear plan — Shear into, the region
   /// cuts, the yield. Off for now (owner, 2026-11-27: "we will have this
   /// afterwards"); its tests turn it on, so it is kept working for when it
@@ -277,7 +287,6 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
   final TextEditingController _bandWidthController = TextEditingController();
   final TextEditingController _bandLengthController = TextEditingController();
   final TextEditingController _bandPitchController = TextEditingController();
-
 
   /// The machines in the default Feeders group, for a coil's or roll's
   /// FEEDER. Null until asked.
@@ -400,7 +409,7 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
   @override
   void initState() {
     super.initState();
-    _baseline = _withoutSheetPitch(widget.baseline);
+    _baseline = _withLiner(_withoutSheetPitch(widget.baseline));
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadFeeders());
     widget.onDraftSource?.call(_readDraft, true);
     widget.onPagerSource?.call(_turnPage, true);
@@ -480,6 +489,21 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
     _seedControllers();
     _ensureTrailingBlank(_primaryRegion);
     _adoptPartThickness();
+  }
+
+  /// The die's liner size, when it has one.
+  double? get _linerMm {
+    final liner = widget.linerSizeMm;
+    return liner != null && liner > 0 ? liner : null;
+  }
+
+  /// The plan the die's liner makes of [baseline]: strips one liner wide and
+  /// the rest edge trim. Not while read only — what is on file is shown as
+  /// it was saved.
+  PenPaperBaseline _withLiner(PenPaperBaseline baseline) {
+    final liner = _linerMm;
+    if (liner == null || widget.readOnly) return baseline;
+    return baseline.withLinerCut(liner);
   }
 
   /// The sheet no longer has a pitch: blanks sit edge to edge, and a gap an
@@ -627,6 +651,13 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
           double.tryParse(_thicknessController.text.trim()) ?? 0,
         ),
       );
+      // Another width is another number of strips and another edge trim.
+      if (_linerMm != null && !widget.readOnly) {
+        _baseline = _withLiner(_baseline);
+        _trimController.text = _initial(_baseline.edgeTrimMm);
+        _seedControllers();
+        _ensureTrailingBlank(_primaryRegion);
+      }
     });
   }
 
@@ -1300,7 +1331,9 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
             message: why,
             child: SearchableSelectField<String>(
               key: ValueKey<String>('${_form.name}-feeder'),
-              value: feeders.any((f) => f.machineId == current) ? current : null,
+              value: feeders.any((f) => f.machineId == current)
+                  ? current
+                  : null,
               fieldEnabled: enabled,
               dialogTitle: 'Feeder',
               searchHintText: 'Search feeders',
@@ -1398,8 +1431,10 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
               const SizedBox(height: 6),
               Text(
                 widget.readOnly
-                    ? 'No form has been picked for this part yet. Edit to pick '
-                          'Sheet, Strip, Coil or Roll.'
+                    ? widget.onEdit != null
+                          ? 'No form has been picked for this part yet. Edit '
+                                'to pick Sheet, Strip, Coil or Roll.'
+                          : 'No form has been picked yet.'
                     : 'Pick Sheet, Strip, Coil or Roll above. Nothing is saved '
                           'or reviewed until one is picked.',
                 style: const TextStyle(
@@ -2229,6 +2264,11 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
             _alloyRow(),
             const SizedBox(height: 10),
           ],
+          // Under Alloy and Grade: what the die's liner makes of the sheet.
+          if (!_form.isBand && widget.dieLabel != null) ...[
+            _stripCut(),
+            const SizedBox(height: 10),
+          ],
           // The sheet is sheared into strips and blanks; a strip, coil or
           // roll is fed through the press, one part every pitch.
           if (_form.isBand) ...[
@@ -2457,29 +2497,148 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
                 ? (value) => setState(() => _setGrade(value ?? ''))
                 : null,
           );
-    return Column(
+    // One row, each its name over its box (owner, 2026-12-04), so the strip
+    // cut can sit right under them.
+    Widget labelled(String label, Widget field) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            const SizedBox(
-              width: _labelWidth,
-              child: Text('ALLOY', style: _rowLabel),
-            ),
-            Expanded(child: alloyField),
-          ],
-        ),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            const SizedBox(
-              width: _labelWidth,
-              child: Text('GRADE', style: _rowLabel),
-            ),
-            Expanded(child: gradeField),
-          ],
-        ),
+        Text(label, style: _rowLabel),
+        const SizedBox(height: 4),
+        field,
       ],
     );
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(child: labelled('ALLOY', alloyField)),
+        const SizedBox(width: 10),
+        Expanded(child: labelled('GRADE', gradeField)),
+      ],
+    );
+  }
+
+  /// "40", "20.5", "8.33": up to two places, no trailing zeros.
+  static String _mmText(double value) {
+    final fixed = value.toStringAsFixed(2);
+    return fixed.contains('.')
+        ? fixed.replaceFirst(RegExp(r'\.?0+$'), '')
+        : fixed;
+  }
+
+  /// The strip cut: the sheet's width divided by the die's liner. The whole
+  /// number is the strips the sheet gives; the fraction left is edge trim,
+  /// half off each side — one of the things the scrap is made of.
+  Widget _stripCut() {
+    final liner = _linerMm;
+    final die = widget.dieLabel ?? 'the die';
+    const note = TextStyle(
+      fontSize: 14,
+      height: 1.35,
+      fontWeight: FontWeight.w600,
+      color: SoftErpTheme.textSecondary,
+    );
+    const warn = TextStyle(
+      fontSize: 14,
+      height: 1.35,
+      fontWeight: FontWeight.w700,
+      color: SoftErpTheme.warningText,
+    );
+    Widget box(List<Widget> children) => Container(
+      key: const ValueKey<String>('strip-cut'),
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+      decoration: BoxDecoration(
+        color: SoftErpTheme.cardSurface,
+        borderRadius: BorderRadius.circular(SoftErpTheme.radiusSm),
+        border: Border.all(color: SoftErpTheme.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('STRIP CUT', style: SheetStyle.eyebrow),
+          const SizedBox(height: 6),
+          ...children,
+        ],
+      ),
+    );
+
+    if (liner == null) {
+      return box([
+        Text(
+          'Die $die has no liner size — set it on the die and the strips '
+          'and edge trim are worked out here.',
+          key: const ValueKey<String>('strip-cut-no-liner'),
+          style: warn,
+        ),
+      ]);
+    }
+    final cut = _baseline.linerCut(liner);
+    if (cut == null) {
+      return box([
+        Text(
+          'Type the width: it is cut into strips at the ${_mmText(liner)} mm '
+          'liner of die $die.',
+          style: note,
+        ),
+      ]);
+    }
+    Widget figure(String key, String label, String value) => Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: _rowLabel),
+          const SizedBox(height: 2),
+          Text(
+            value,
+            key: ValueKey<String>(key),
+            style: const TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              color: SoftErpTheme.textPrimary,
+            ),
+          ),
+        ],
+      ),
+    );
+    return box([
+      Text(
+        '${_mmText(cut.widthMm)} mm ÷ ${_mmText(cut.linerMm)} mm liner '
+        '(die $die) = ${_mmText(cut.ratio)}',
+        key: const ValueKey<String>('strip-cut-sum'),
+        style: note,
+      ),
+      const SizedBox(height: 8),
+      if (cut.strips <= 0)
+        Text(
+          'The liner is wider than the sheet — no strips come off it.',
+          style: warn,
+        )
+      else
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            figure('strip-cut-strips', 'STRIPS', '${cut.strips}'),
+            figure(
+              'strip-cut-trim',
+              'EDGE TRIM',
+              '${_mmText(cut.edgeTrimTotalMm)} mm',
+            ),
+            figure(
+              'strip-cut-side',
+              'EACH SIDE',
+              '${_mmText(cut.edgeTrimPerSideMm)} mm',
+            ),
+          ],
+        ),
+      if (cut.strips > 0 && cut.edgeTrimTotalMm > 0) ...[
+        const SizedBox(height: 6),
+        Text(
+          'Edge trim is ${(cut.edgeTrimShare * 100).toStringAsFixed(1)}% of '
+          'the sheet — part of its scrap.',
+          style: note,
+        ),
+      ],
+    ]);
   }
 
   /// Who supplied the sheet, from the Vendors master. A name typed that is
@@ -2597,11 +2756,13 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
               child: Text('EDGE TRIM', style: _rowLabel),
             ),
             Expanded(
+              // Worked out from the die's liner when it has one; typed
+              // otherwise.
               child: _PlainNumberField(
                 fieldKey: const ValueKey<String>('sheet-trim'),
                 controller: _trimController,
                 hint: '0',
-                readOnly: widget.readOnly,
+                readOnly: widget.readOnly || _linerMm != null,
                 onChanged: _onMachineChanged,
               ),
             ),
@@ -2635,7 +2796,8 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
               labelOf: (axis) => axis == SheetCutAxis.columns
                   ? 'left & right'
                   : 'top & bottom',
-              onChanged: widget.readOnly
+              // A liner's strips run across the width: left & right.
+              onChanged: widget.readOnly || _linerMm != null
                   ? null
                   : (axis) => setState(() {
                       _baseline = _baseline.copyWith(edgeTrimAxis: axis);

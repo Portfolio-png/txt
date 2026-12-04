@@ -34,6 +34,7 @@ import 'package:core_erp/features/items/presentation/widgets/existing_part_confl
 import 'package:core_erp/core/widgets/pick_or_type_field.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:core_erp/core/widgets/searchable_select.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
@@ -339,6 +340,18 @@ Future<void> _pickSheetForm(WidgetTester tester) async {
   await tester.pump();
 }
 
+/// Picks [label] in the raw panel's Select die dropdown — the sheet's own
+/// searchable list. Raw material is typed for a die; there is no Edit (owner,
+/// 2026-12-04).
+Future<void> _pickRawDie(WidgetTester tester, String label) async {
+  await tester.tap(find.byKey(const ValueKey('raw_die_chip')));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 300));
+  await tester.tap(find.text(label).last);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 300));
+}
+
 void main() {
   tearDown(SittingScope.reset);
 
@@ -618,7 +631,10 @@ void main() {
       }
 
       // The Item Master grid is on screen; the others are not built at all.
-      expect(find.byKey(const ValueKey('mini_table_add_properties_item')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('mini_table_add_properties_item')),
+        findsOneWidget,
+      );
       expect(find.text('The deal'), findsNothing);
     });
 
@@ -635,11 +651,21 @@ void main() {
       expect(find.text('No dies yet'), findsOneWidget);
       expect(find.text('No machines yet'), findsOneWidget);
       expect(find.text('No route yet'), findsOneWidget);
-      expect(find.text('Quotation (₹)'), findsNothing, reason: 'Developed For folded');
+      expect(
+        find.text('Quotation (₹)'),
+        findsNothing,
+        reason: 'Developed For folded',
+      );
 
-      await tester.tap(find.byKey(const ValueKey('section_toggle_client_vendor')));
+      await tester.tap(
+        find.byKey(const ValueKey('section_toggle_client_vendor')),
+      );
       await tester.pump();
-      expect(find.text('Quotation (₹)'), findsOneWidget, reason: 'one click opens it');
+      expect(
+        find.text('Quotation (₹)'),
+        findsOneWidget,
+        reason: 'one click opens it',
+      );
     });
 
     testWidgets('a part saves with Developed For folded and nobody chosen', (
@@ -652,13 +678,19 @@ void main() {
         size: const Size(1700, 3200),
         foldedOnOpen: ItemMasterSheetScreen.defaultFoldedOnOpen,
       );
-      final sheet = tester.widget<PartRowsForm>(find.byType(PartRowsForm)).sheet;
+      final sheet = tester
+          .widget<PartRowsForm>(find.byType(PartRowsForm))
+          .sheet;
       final def = sheet.sheetDef;
       final group = def.groupColumn!;
       final trunk = sheet.options.firstWhere((o) => o.columnId == group.id);
       sheet.updateValue(
         group.id,
-        CellValue(columnId: group.id, optionId: trunk.id, optionLabel: trunk.label),
+        CellValue(
+          columnId: group.id,
+          optionId: trunk.id,
+          optionLabel: trunk.label,
+        ),
       );
       final type = def.columns.firstWhere((c) => c.parentId == group.id);
       final kind = sheet.options.firstWhere(
@@ -666,7 +698,11 @@ void main() {
       );
       sheet.updateValue(
         type.id,
-        CellValue(columnId: type.id, optionId: kind.id, optionLabel: kind.label),
+        CellValue(
+          columnId: type.id,
+          optionId: kind.id,
+          optionLabel: kind.label,
+        ),
       );
       final name = def.itemColumn!;
       sheet.updateValue(
@@ -691,7 +727,10 @@ void main() {
     ) async {
       await _pumpScreen(tester);
       // All four at once — the rail no longer switches between them.
-      expect(find.byKey(const ValueKey('mini_table_add_properties_item')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('mini_table_add_properties_item')),
+        findsOneWidget,
+      );
       expect(find.text('Quotation (₹)'), findsOneWidget);
       expect(
         find.byKey(const ValueKey('section_toggle_die_master')),
@@ -903,67 +942,82 @@ void main() {
         final screen = find.byType(ItemMasterSheetScreen);
         expect(screen, findsOneWidget);
         expect(tester.state(screen), isNot(same(before)), reason: 'a new one');
-        expect(tester.widget<ItemMasterSheetScreen>(screen).initialItems, isEmpty);
-        expect(find.byKey(const ValueKey('row_save_0')), findsOneWidget,
-            reason: 'one new part, not saved');
+        expect(
+          tester.widget<ItemMasterSheetScreen>(screen).initialItems,
+          isEmpty,
+        );
+        expect(
+          find.byKey(const ValueKey('row_save_0')),
+          findsOneWidget,
+          reason: 'one new part, not saved',
+        );
         expect(find.byKey(const ValueKey('row_save_1')), findsNothing);
         expect(find.byKey(const ValueKey('row_edit_0')), findsNothing);
-        expect(find.text('NEW'), findsNothing, reason: 'Patti\'s die went with it');
+        expect(
+          find.text('NEW'),
+          findsNothing,
+          reason: 'Patti\'s die went with it',
+        );
         expect(tester.takeException(), isNull);
       },
     );
 
-    testWidgets('Refresh with unsaved work asks first, and Keep editing stays', (
-      tester,
-    ) async {
-      await _pumpScreen(tester, size: const Size(1700, 3200));
-      final before = tester.state(find.byType(ItemMasterSheetScreen));
-      tester
-          .widget<PartDieSection>(find.byType(PartDieSection))
-          .onDirtyChanged!(true);
-      await tester.pump();
+    testWidgets(
+      'Refresh with unsaved work asks first, and Keep editing stays',
+      (tester) async {
+        await _pumpScreen(tester, size: const Size(1700, 3200));
+        final before = tester.state(find.byType(ItemMasterSheetScreen));
+        tester
+            .widget<PartDieSection>(find.byType(PartDieSection))
+            .onDirtyChanged!(true);
+        await tester.pump();
 
-      await tester.tap(find.byKey(const ValueKey('sheet_refresh_btn')));
-      await tester.pump();
-      await tester.pump();
-      expect(find.text('Start fresh with unsaved work?'), findsOneWidget);
-      expect(find.textContaining('a die being typed'), findsOneWidget);
-      expect(find.text('Save and start fresh'), findsOneWidget);
-      await tester.tap(find.text('Keep editing'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(
-        tester.state(find.byType(ItemMasterSheetScreen)),
-        same(before),
-        reason: 'nothing thrown away',
-      );
+        await tester.tap(find.byKey(const ValueKey('sheet_refresh_btn')));
+        await tester.pump();
+        await tester.pump();
+        expect(find.text('Start fresh with unsaved work?'), findsOneWidget);
+        expect(find.textContaining('a die being typed'), findsOneWidget);
+        expect(find.text('Save and start fresh'), findsOneWidget);
+        await tester.tap(find.text('Keep editing'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(
+          tester.state(find.byType(ItemMasterSheetScreen)),
+          same(before),
+          reason: 'nothing thrown away',
+        );
 
-      await tester.tap(find.byKey(const ValueKey('sheet_refresh_btn')));
-      await tester.pump();
-      await tester.pump();
-      await tester.tap(find.byKey(const ValueKey('leave_discard')));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(
-        tester.state(find.byType(ItemMasterSheetScreen)),
-        isNot(same(before)),
-        reason: 'Discard: a clear sheet',
-      );
-      expect(find.text('Start fresh with unsaved work?'), findsNothing);
-    });
+        await tester.tap(find.byKey(const ValueKey('sheet_refresh_btn')));
+        await tester.pump();
+        await tester.pump();
+        await tester.tap(find.byKey(const ValueKey('leave_discard')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(
+          tester.state(find.byType(ItemMasterSheetScreen)),
+          isNot(same(before)),
+          reason: 'Discard: a clear sheet',
+        );
+        expect(find.text('Start fresh with unsaved work?'), findsNothing);
+      },
+    );
 
     testWidgets('an edited raw sheet folded away is kept, not thrown out', (
       tester,
     ) async {
-      final patti = _item(id: 500, name: 'Patti', groupId: 11);
+      final patti = _item(
+        id: 500,
+        name: 'Patti',
+        groupId: 11,
+        dies: const [ItemDieLink(id: '31', toolCode: 'D1')],
+      );
       await _pumpScreen(
         tester,
         initialItems: [patti],
         repository: _FakeItemRepository([patti]),
         size: const Size(1700, 3200),
       );
-      await tester.tap(find.byKey(const ValueKey('master-data-edit')));
-      await tester.pump();
+      await _pickRawDie(tester, 'D1');
       await _pickSheetForm(tester);
       final before = tester.state(find.byType(MasterDataPanel));
 
@@ -1266,51 +1320,70 @@ void main() {
       },
     );
 
-    testWidgets(
-      'a saved part: Edit the raw sheet, Save writes it on the part',
-      (tester) async {
-        final patti = _item(id: 500, name: 'Patti', groupId: 11);
-        final repo = _FakeItemRepository([patti]);
-        await _pumpScreen(
-          tester,
-          initialItems: [patti],
-          repository: repo,
-          size: const Size(1700, 3200),
-        );
-        expect(find.byType(MasterDataPanel), findsOneWidget);
-        expect(
-          tester.widget<MasterDataPanel>(find.byType(MasterDataPanel)).readOnly,
-          isTrue,
-        );
+    testWidgets('a saved part: pick a die, Save writes that die\'s raw sheet', (
+      tester,
+    ) async {
+      final patti = _item(
+        id: 500,
+        name: 'Patti',
+        groupId: 11,
+        dies: const [ItemDieLink(id: '31', toolCode: 'D1')],
+      );
+      final repo = _FakeItemRepository([patti]);
+      await _pumpScreen(
+        tester,
+        initialItems: [patti],
+        repository: repo,
+        size: const Size(1700, 3200),
+      );
+      expect(find.byType(MasterDataPanel), findsOneWidget);
+      expect(
+        tester.widget<MasterDataPanel>(find.byType(MasterDataPanel)).readOnly,
+        isTrue,
+        reason: 'no die picked yet',
+      );
+      expect(find.byKey(const ValueKey('raw_pick_die_banner')), findsOneWidget);
+      expect(find.text('Select a die first'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('master-data-edit')),
+        findsNothing,
+        reason: 'no Edit: the die opens it',
+      );
 
-        await tester.tap(find.byKey(const ValueKey('master-data-edit')));
-        await tester.pump();
-        await _pickSheetForm(tester);
-        final panel = tester.widget<MasterDataPanel>(
-          find.byType(MasterDataPanel),
-        );
-        expect(panel.readOnly, isFalse);
+      await _pickRawDie(tester, 'D1');
+      expect(find.byKey(const ValueKey('raw_pick_die_banner')), findsNothing);
+      await _pickSheetForm(tester);
+      final panel = tester.widget<MasterDataPanel>(
+        find.byType(MasterDataPanel),
+      );
+      expect(panel.readOnly, isFalse);
 
-        await tester.runAsync(() async {
-          // The record as Save sends it once a form is picked (2026-11-25).
-          panel.onSave(panel.baseline.copyWith(formChosen: true));
-          await Future<void>.delayed(const Duration(milliseconds: 50));
-        });
-        await tester.pump();
-        expect(
-          repo.updated.single.penPaperBaseline,
-          isNotNull,
-          reason: 'the baseline is written on the part, everything else kept',
-        );
-        expect(repo.updated.single.id, 500);
-      },
-    );
+      await tester.runAsync(() async {
+        // The record as Save sends it once a form is picked (2026-11-25).
+        panel.onSave(panel.baseline.copyWith(formChosen: true));
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pump();
+      expect(
+        repo.savedDiePlans.single.$3,
+        isNotNull,
+        reason: 'the baseline is written for the die picked',
+      );
+      expect(repo.savedDiePlans.single.$1, 500);
+      expect(repo.savedDiePlans.single.$2, 31);
+      expect(repo.updated, isEmpty, reason: 'the part itself is not rewritten');
+    });
 
     testWidgets(
       'beside the sheet too: the form picked puts the cursor in Width, and '
       'Enter twice goes on to Length',
       (tester) async {
-        final patti = _item(id: 500, name: 'Patti', groupId: 11);
+        final patti = _item(
+          id: 500,
+          name: 'Patti',
+          groupId: 11,
+          dies: const [ItemDieLink(id: '31', toolCode: 'D1')],
+        );
         final repo = _FakeItemRepository([patti]);
         await _pumpScreen(
           tester,
@@ -1318,8 +1391,7 @@ void main() {
           repository: repo,
           size: const Size(1700, 3200),
         );
-        await tester.tap(find.byKey(const ValueKey('master-data-edit')));
-        await tester.pump();
+        await _pickRawDie(tester, 'D1');
         await tester.tap(find.byKey(const ValueKey('raw-form-sheet')));
         await tester.pump();
         await tester.pump();
@@ -1350,7 +1422,12 @@ void main() {
     testWidgets('an edited raw sheet says it is unsaved, until its own Save', (
       tester,
     ) async {
-      final patti = _item(id: 500, name: 'Patti', groupId: 11);
+      final patti = _item(
+        id: 500,
+        name: 'Patti',
+        groupId: 11,
+        dies: const [ItemDieLink(id: '31', toolCode: 'D1')],
+      );
       final repo = _FakeItemRepository([patti]);
       await _pumpScreen(
         tester,
@@ -1359,8 +1436,7 @@ void main() {
         size: const Size(1700, 3200),
       );
       expect(find.byKey(const ValueKey('raw_unsaved')), findsNothing);
-      await tester.tap(find.byKey(const ValueKey('master-data-edit')));
-      await tester.pump();
+      await _pickRawDie(tester, 'D1');
       await _pickSheetForm(tester);
       final panel = tester.widget<MasterDataPanel>(
         find.byType(MasterDataPanel),
@@ -1374,7 +1450,7 @@ void main() {
 
       await tester.runAsync(() async {
         // The record as Save sends it once a form is picked (2026-11-25).
-          panel.onSave(panel.baseline.copyWith(formChosen: true));
+        panel.onSave(panel.baseline.copyWith(formChosen: true));
         await Future<void>.delayed(const Duration(milliseconds: 50));
       });
       await tester.pump();
@@ -1432,7 +1508,12 @@ void main() {
       await routes.save(500, const [
         // The mock names stages from its own master: 1 is Die, 2 Shearing.
         RouteStep(stageId: 1, seq: 1, stageCode: 'die', stageName: 'Die'),
-        RouteStep(stageId: 2, seq: 2, stageCode: 'shearing', stageName: 'Shearing'),
+        RouteStep(
+          stageId: 2,
+          seq: 2,
+          stageCode: 'shearing',
+          stageName: 'Shearing',
+        ),
       ]);
       await _pumpScreen(
         tester,
@@ -1448,13 +1529,27 @@ void main() {
 
       final card = find.byKey(const ValueKey<String>('route_card'));
       expect(card, findsOneWidget);
-      expect(find.descendant(of: card, matching: find.text('1  Die')), findsOneWidget);
-      expect(find.descendant(of: card, matching: find.text('2  Shearing')), findsOneWidget);
-      expect(find.descendant(of: card, matching: find.text('v1 · Active')), findsOneWidget);
-      expect(find.text('This part can be routed through the process stages.'), findsNothing);
+      expect(
+        find.descendant(of: card, matching: find.text('1  Die')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: card, matching: find.text('2  Shearing')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: card, matching: find.text('v1 · Active')),
+        findsOneWidget,
+      );
+      expect(
+        find.text('This part can be routed through the process stages.'),
+        findsNothing,
+      );
 
       // Edit route opens the editor; Minimise folds it back to the card.
-      await tester.ensureVisible(find.byKey(const ValueKey<String>('route_card_open')));
+      await tester.ensureVisible(
+        find.byKey(const ValueKey<String>('route_card_open')),
+      );
       await tester.tap(find.byKey(const ValueKey<String>('route_card_open')));
       await tester.pump();
       await tester.runAsync(
@@ -1463,10 +1558,15 @@ void main() {
       await tester.pump();
       expect(find.byType(RouteCreationPanel), findsOneWidget);
       expect(find.byKey(const ValueKey<String>('route_card')), findsNothing);
-      expect(find.byKey(const ValueKey<String>('route_save')), findsOneWidget,
-          reason: 'the sheet\'s Save Route');
+      expect(
+        find.byKey(const ValueKey<String>('route_save')),
+        findsOneWidget,
+        reason: 'the sheet\'s Save Route',
+      );
 
-      await tester.ensureVisible(find.byKey(const ValueKey<String>('route_minimise')));
+      await tester.ensureVisible(
+        find.byKey(const ValueKey<String>('route_minimise')),
+      );
       await tester.tap(find.byKey(const ValueKey<String>('route_minimise')));
       await tester.pump();
       expect(find.byKey(const ValueKey<String>('route_card')), findsOneWidget);
@@ -1503,7 +1603,7 @@ void main() {
     );
 
     testWidgets(
-      'the Select die chevron beside Raw material lists the dies: each die has its own raw sheet',
+      'Select die beside Raw material is a searchable list of the dies: each die has its own raw sheet',
       (tester) async {
         final patti = _item(
           id: 500,
@@ -1530,43 +1630,59 @@ void main() {
         await tester.pump(const Duration(milliseconds: 50));
         MasterDataPanel panel() =>
             tester.widget<MasterDataPanel>(find.byType(MasterDataPanel));
+        Finder chipText(String text) => find.descendant(
+          of: find.byKey(const ValueKey('raw_die_chip')),
+          matching: find.text(text),
+        );
         expect(
           panel().baseline.materialGrade,
           '',
           reason: 'the part\'s own first',
         );
-        expect(find.descendant(of: find.byKey(const ValueKey('raw_die_chip')), matching: find.text('Select die')), findsOneWidget);
+        expect(chipText('Select die'), findsOneWidget);
+        expect(
+          panel().readOnly,
+          isTrue,
+          reason: 'no die: nothing to type into',
+        );
 
-        Future<void> pick(int value) async {
-          await tester.tap(find.byKey(const ValueKey('raw_die_menu')));
-          await tester.pump();
-          await tester.pump(const Duration(milliseconds: 300));
-          await tester.tap(find.byKey(ValueKey('raw_die_option_$value')));
-          await tester.pump();
-          await tester.pump(const Duration(milliseconds: 300));
-        }
-
-        // The menu lists both dies, and which has a plan.
-        await tester.tap(find.byKey(const ValueKey('raw_die_menu')));
+        // The list is the sheet's searchable dropdown: both dies, each saying
+        // whether it has a plan, and the part's own plan last.
+        await tester.tap(find.byKey(const ValueKey('raw_die_chip')));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
+        expect(
+          find.byKey(const ValueKey<String>('searchable_select_search')),
+          findsOneWidget,
+        );
         expect(find.text('OLD'), findsWidgets);
         expect(find.textContaining('not planned yet'), findsOneWidget);
         expect(find.textContaining('planned'), findsNWidgets(2));
-
-        // The new die: its own plan.
-        await tester.tap(find.byKey(const ValueKey('raw_die_option_31')));
+        expect(find.text('Part — no die'), findsOneWidget);
+        // Typed to filter, as every dropdown on the sheet.
+        await tester.enterText(
+          find.byKey(const ValueKey<String>('searchable_select_search')),
+          'new',
+        );
+        await tester.pump();
+        expect(find.text('OLD'), findsNothing);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
+
+        // The new die: its own plan, open to type into.
         expect(panel().baseline.materialGrade, 'D-NEW');
-        expect(find.descendant(of: find.byKey(const ValueKey('raw_die_chip')), matching: find.text('NEW')), findsOneWidget, reason: 'the die being typed for');
+        expect(panel().readOnly, isFalse);
+        expect(
+          chipText('NEW'),
+          findsOneWidget,
+          reason: 'the die being typed for',
+        );
 
         // The old die has no plan yet: a blank one, asking for its form.
-        await pick(30);
+        await _pickRawDie(tester, 'OLD');
         expect(panel().baseline.materialGrade, '');
         expect(panel().baseline.formChosen, isFalse);
-        await tester.tap(find.byKey(const ValueKey('master-data-edit')));
-        await tester.pump();
         await _pickSheetForm(tester);
         await tester.runAsync(() async {
           panel().onSave(
@@ -1584,10 +1700,15 @@ void main() {
           reason: 'the part\'s own plan is left alone',
         );
 
-        // Back to the part's own.
-        await pick(0);
-        expect(find.descendant(of: find.byKey(const ValueKey('raw_die_chip')), matching: find.text('Select die')), findsOneWidget);
+        // Back to the part's own: shown, view only, the banner back.
+        await _pickRawDie(tester, 'Part — no die');
+        expect(chipText('Select die'), findsOneWidget);
         expect(panel().baseline.materialGrade, '');
+        expect(panel().readOnly, isTrue);
+        expect(
+          find.byKey(const ValueKey('raw_pick_die_banner')),
+          findsOneWidget,
+        );
         expect(tester.takeException(), isNull);
       },
     );
@@ -1599,7 +1720,10 @@ void main() {
         id: 500,
         name: 'Patti',
         groupId: 11,
-        dies: const [ItemDieLink(id: '31', toolCode: 'NEW')],
+        dies: const [
+          ItemDieLink(id: '30', toolCode: 'OLD'),
+          ItemDieLink(id: '31', toolCode: 'NEW'),
+        ],
       );
       await _pumpScreen(
         tester,
@@ -1608,23 +1732,17 @@ void main() {
         size: const Size(1700, 3200),
       );
       await tester.pump(const Duration(milliseconds: 50));
-      await tester.tap(find.byKey(const ValueKey('master-data-edit')));
-      await tester.pump();
+      Finder chipText(String text) => find.descendant(
+        of: find.byKey(const ValueKey('raw_die_chip')),
+        matching: find.text(text),
+      );
+      await _pickRawDie(tester, 'OLD');
       tester
           .widget<MasterDataPanel>(find.byType(MasterDataPanel))
           .onDirtyChanged!(true);
       await tester.pump();
 
-      Future<void> pick() async {
-        await tester.tap(find.byKey(const ValueKey('raw_die_menu')));
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 300));
-        await tester.tap(find.byKey(const ValueKey('raw_die_option_31')));
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 300));
-      }
-
-      await pick();
+      await _pickRawDie(tester, 'NEW');
       expect(find.text('Leave this raw sheet unsaved?'), findsOneWidget);
       await tester.tap(
         find.descendant(
@@ -1633,13 +1751,17 @@ void main() {
         ),
       );
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.descendant(of: find.byKey(const ValueKey('raw_die_chip')), matching: find.text('Select die')), findsOneWidget, reason: 'stayed put');
+      expect(chipText('OLD'), findsOneWidget, reason: 'stayed put');
       expect(find.byKey(const ValueKey('raw_unsaved')), findsOneWidget);
 
-      await pick();
+      await _pickRawDie(tester, 'NEW');
       await tester.tap(find.text('Leave it'));
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.descendant(of: find.byKey(const ValueKey('raw_die_chip')), matching: find.text('NEW')), findsOneWidget, reason: 'the die being typed for');
+      expect(
+        chipText('NEW'),
+        findsOneWidget,
+        reason: 'the die being typed for',
+      );
       expect(find.byKey(const ValueKey('raw_unsaved')), findsNothing);
     });
 
@@ -1663,7 +1785,10 @@ void main() {
           RouteStep(stageId: 1, seq: 1, stageCode: 'die', stageName: 'Die'),
         ]);
         final photos = EntityPhotosProvider(
-          repository: EntityPhotoRepository(baseUrl: '', useMockResponses: true),
+          repository: EntityPhotoRepository(
+            baseUrl: '',
+            useMockResponses: true,
+          ),
         );
         addTearDown(photos.dispose);
         final patti = _item(
@@ -1735,7 +1860,10 @@ void main() {
           AppFlowHooks.createMachineFromSheet = null;
         });
         final photos = EntityPhotosProvider(
-          repository: EntityPhotoRepository(baseUrl: '', useMockResponses: true),
+          repository: EntityPhotoRepository(
+            baseUrl: '',
+            useMockResponses: true,
+          ),
         );
         addTearDown(photos.dispose);
         final patti = _item(id: 500, name: 'Patti', groupId: 11);
@@ -1748,9 +1876,7 @@ void main() {
         );
         await tester.pump(const Duration(milliseconds: 50));
         final rows = tester
-            .renderObjectList<RenderTuckedSaveRow>(
-              find.byType(TuckedSaveRow),
-            )
+            .renderObjectList<RenderTuckedSaveRow>(find.byType(TuckedSaveRow))
             .toList();
         expect(rows, hasLength(2));
         // The die's last line (… Ordered, Arrived) leaves room: up beside it.
@@ -1789,7 +1915,11 @@ void main() {
         ]) {
           final a = tester.getRect(find.byKey(ValueKey<String>(save)));
           final b = tester.getRect(find.byKey(ValueKey<String>(last)).first);
-          expect(a.overlaps(b), isFalse, reason: '$save clear of $last, narrow');
+          expect(
+            a.overlaps(b),
+            isFalse,
+            reason: '$save clear of $last, narrow',
+          );
         }
       },
     );
@@ -1804,11 +1934,25 @@ void main() {
         repository: _FakeItemRepository([patti]),
         size: const Size(1700, 3200),
       );
-      final menu = tester.widget<PopupMenuButton<int>>(
-        find.byKey(const ValueKey('raw_die_menu')),
+      final field = tester.widget<SearchableSelectField<int>>(
+        find.descendant(
+          of: find.byKey(const ValueKey('raw_die_menu')),
+          matching: find.byType(SearchableSelectField<int>),
+        ),
       );
-      expect(menu.enabled, isFalse);
-      expect(menu.tooltip, contains('Add a die'));
+      expect(field.fieldEnabled, isFalse);
+      final tip = tester.widget<Tooltip>(
+        find
+            .ancestor(
+              of: find.byKey(const ValueKey('raw_die_menu')),
+              matching: find.byType(Tooltip),
+            )
+            .first,
+      );
+      expect(tip.message, contains('Add a die'));
+      // The banner says the same: no raw material without a die.
+      expect(find.text('Select a die first'), findsOneWidget);
+      expect(find.textContaining('no die yet'), findsOneWidget);
     });
 
     testWidgets(
@@ -1818,7 +1962,12 @@ void main() {
         final routes = ProcessRouteService(baseUrl: '', useMockResponses: true);
         await routes.save(500, const [
           RouteStep(stageId: 1, seq: 1, stageCode: 'die', stageName: 'Die'),
-          RouteStep(stageId: 2, seq: 2, stageCode: 'shearing', stageName: 'Shearing'),
+          RouteStep(
+            stageId: 2,
+            seq: 2,
+            stageCode: 'shearing',
+            stageName: 'Shearing',
+          ),
         ]);
         await _pumpScreen(
           tester,
@@ -1833,10 +1982,17 @@ void main() {
         );
         await tester.pump();
 
-        final line = tester.widget<Text>(find.descendant(
-          of: find.byKey(const ValueKey('section_summary_routing')),
-          matching: find.byType(Text),
-        ).first).textSpan!.toPlainText();
+        final line = tester
+            .widget<Text>(
+              find
+                  .descendant(
+                    of: find.byKey(const ValueKey('section_summary_routing')),
+                    matching: find.byType(Text),
+                  )
+                  .first,
+            )
+            .textSpan!
+            .toPlainText();
         expect(line, contains('Route'));
         expect(line, contains('Version v1'));
         expect(line, contains('2 stages Die → Shearing'));
@@ -1859,10 +2015,12 @@ void main() {
           () => Future<void>.delayed(const Duration(milliseconds: 20)),
         );
         await tester.pump();
-        final author = find.ancestor(
-          of: find.text('Author route'),
-          matching: find.byType(AppButton),
-        ).first;
+        final author = find
+            .ancestor(
+              of: find.text('Author route'),
+              matching: find.byType(AppButton),
+            )
+            .first;
         await tester.ensureVisible(author);
         await tester.tap(author);
         await tester.pump();
@@ -1870,7 +2028,9 @@ void main() {
           () => Future<void>.delayed(const Duration(milliseconds: 20)),
         );
         await tester.pump();
-        await tester.ensureVisible(find.byKey(const ValueKey('route_add_step')));
+        await tester.ensureVisible(
+          find.byKey(const ValueKey('route_add_step')),
+        );
         await tester.tap(find.byKey(const ValueKey('route_add_step')));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
@@ -1881,19 +2041,31 @@ void main() {
 
         await tester.tap(find.byKey(const ValueKey('section_toggle_routing')));
         await tester.pump();
-        final line = tester.widget<Text>(find.descendant(
-          of: find.byKey(const ValueKey('section_summary_routing')),
-          matching: find.byType(Text),
-        ).first).textSpan!.toPlainText();
+        final line = tester
+            .widget<Text>(
+              find
+                  .descendant(
+                    of: find.byKey(const ValueKey('section_summary_routing')),
+                    matching: find.byType(Text),
+                  )
+                  .first,
+            )
+            .textSpan!
+            .toPlainText();
         expect(line, contains('Route not saved yet'));
         expect(line, contains('Stages '));
       },
     );
 
     testWidgets(
-      'the footer Edit, typed pieces, Save: the pieces are on the part',
+      'a die picked, typed pieces, Save: the pieces are in its raw sheet',
       (tester) async {
-        final patti = _item(id: 500, name: 'Patti', groupId: 11);
+        final patti = _item(
+          id: 500,
+          name: 'Patti',
+          groupId: 11,
+          dies: const [ItemDieLink(id: '31', toolCode: 'D1')],
+        );
         final repo = _FakeItemRepository([patti]);
         await _pumpScreen(
           tester,
@@ -1909,8 +2081,7 @@ void main() {
         );
 
         // Read only, the footer offers the way in where the Save would be.
-        await tester.tap(find.byKey(const ValueKey('master-data-edit')));
-        await tester.pump();
+        await _pickRawDie(tester, 'D1');
         await _pickSheetForm(tester);
         expect(
           tester.widget<MasterDataPanel>(find.byType(MasterDataPanel)).readOnly,
@@ -1932,16 +2103,16 @@ void main() {
           await Future<void>.delayed(const Duration(milliseconds: 50));
         });
         await tester.pump();
-        final row =
-            repo.updated.single.penPaperBaseline!.stageReconciliations.single;
+        final row = repo.savedDiePlans.single.$3.stageReconciliations.single;
         expect(row.outputPieces, 2900);
         // The part as the review names it: with its Part No.
         expect(row.outputLabel, 'Patti No. 48');
         expect(
           tester.widget<MasterDataPanel>(find.byType(MasterDataPanel)).readOnly,
-          isTrue,
-          reason: 'a save that landed leaves edit mode',
+          isFalse,
+          reason: 'no edit mode to leave: the die picked keeps it open',
         );
+        expect(find.byKey(const ValueKey('raw_unsaved')), findsNothing);
       },
     );
 
@@ -2011,70 +2182,95 @@ void main() {
     // Owner, 2026-11-25: "Part No 1 is already used within action › dolly ›
     // patti. The last one is 1 — here in this second instance alloy was
     // changed, then also it was hard to save it."
-    testWidgets('another alloy on an opened Patti, "Make a new part": it takes the next Part No and saves', (
-      tester,
-    ) async {
-      final patti = _item(
-        id: 500,
-        name: 'Patti',
-        groupId: 11,
-        variationTree: [
-          ItemVariationNodeDefinition(
-            id: 10,
-            itemId: 500,
-            parentNodeId: null,
-            kind: ItemVariationNodeKind.property,
-            name: 'Alloy',
-            displayName: 'Alloy',
-            inputType: 'Material',
-            position: 0,
-            isArchived: false,
-            createdAt: DateTime(2026),
-            updatedAt: DateTime(2026),
-            children: [
-              ItemVariationNodeDefinition(
-                id: 11,
-                itemId: 500,
-                parentNodeId: 10,
-                kind: ItemVariationNodeKind.value,
-                name: 'Brass',
-                displayName: 'Brass',
-                position: 0,
-                isArchived: false,
-                createdAt: DateTime(2026),
-                updatedAt: DateTime(2026),
-                children: const [],
-              ),
-            ],
+    testWidgets(
+      'another alloy on an opened Patti, "Make a new part": it takes the next Part No and saves',
+      (tester) async {
+        final patti = _item(
+          id: 500,
+          name: 'Patti',
+          groupId: 11,
+          variationTree: [
+            ItemVariationNodeDefinition(
+              id: 10,
+              itemId: 500,
+              parentNodeId: null,
+              kind: ItemVariationNodeKind.property,
+              name: 'Alloy',
+              displayName: 'Alloy',
+              inputType: 'Material',
+              position: 0,
+              isArchived: false,
+              createdAt: DateTime(2026),
+              updatedAt: DateTime(2026),
+              children: [
+                ItemVariationNodeDefinition(
+                  id: 11,
+                  itemId: 500,
+                  parentNodeId: 10,
+                  kind: ItemVariationNodeKind.value,
+                  name: 'Brass',
+                  displayName: 'Brass',
+                  position: 0,
+                  isArchived: false,
+                  createdAt: DateTime(2026),
+                  updatedAt: DateTime(2026),
+                  children: const [],
+                ),
+              ],
+            ),
+          ],
+        );
+        final repo = _FakeItemRepository([patti]);
+        await _pumpScreen(
+          tester,
+          initialItems: [patti],
+          repository: repo,
+          size: const Size(1700, 3200),
+        );
+        final sheet = tester
+            .widget<PartRowsForm>(find.byType(PartRowsForm))
+            .sheet;
+        final alloy = sheet.sheetDef.columnBoundTo(
+          SheetBindsTo.variation('Alloy'),
+        )!;
+        // Opened for editing, as a person does, then another alloy.
+        await tester.ensureVisible(find.byKey(const ValueKey('row_edit_0')));
+        await tester.tap(find.byKey(const ValueKey('row_edit_0')));
+        await tester.pump();
+        sheet.updateValue(
+          alloy.id,
+          CellValue(
+            columnId: alloy.id,
+            optionLabel: 'Steel',
+            textValue: 'Steel',
           ),
-        ],
-      );
-      final repo = _FakeItemRepository([patti]);
-      await _pumpScreen(tester, initialItems: [patti], repository: repo, size: const Size(1700, 3200));
-      final sheet = tester.widget<PartRowsForm>(find.byType(PartRowsForm)).sheet;
-      final alloy = sheet.sheetDef.columnBoundTo(SheetBindsTo.variation('Alloy'))!;
-      // Opened for editing, as a person does, then another alloy.
-      await tester.ensureVisible(find.byKey(const ValueKey('row_edit_0')));
-      await tester.tap(find.byKey(const ValueKey('row_edit_0')));
-      await tester.pump();
-      sheet.updateValue(alloy.id, CellValue(columnId: alloy.id, optionLabel: 'Steel', textValue: 'Steel'));
-      await tester.pump();
+        );
+        await tester.pump();
 
-      await tester.runAsync(() async {
-        await tester.tap(find.byKey(const ValueKey('row_save_0')));
-        await Future<void>.delayed(const Duration(milliseconds: 50));
-      });
-      await tester.pump();
-      expect(find.byKey(const Key('identity_make_new_part')), findsOneWidget);
-      await tester.runAsync(() async {
-        await tester.tap(find.byKey(const Key('identity_make_new_part')));
-        await Future<void>.delayed(const Duration(milliseconds: 80));
-      });
-      await tester.pump();
-      expect(repo.created, hasLength(1), reason: 'the second Patti is saved, first time');
-      expect(repo.created.single.partNo, anyOf(isNull, 49),
-          reason: 'the next number, or none for the server to stamp — never the opened one\'s 48');
-    });
+        await tester.runAsync(() async {
+          await tester.tap(find.byKey(const ValueKey('row_save_0')));
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+        });
+        await tester.pump();
+        expect(find.byKey(const Key('identity_make_new_part')), findsOneWidget);
+        await tester.runAsync(() async {
+          await tester.tap(find.byKey(const Key('identity_make_new_part')));
+          await Future<void>.delayed(const Duration(milliseconds: 80));
+        });
+        await tester.pump();
+        expect(
+          repo.created,
+          hasLength(1),
+          reason: 'the second Patti is saved, first time',
+        );
+        expect(
+          repo.created.single.partNo,
+          anyOf(isNull, 49),
+          reason:
+              'the next number, or none for the server to stamp — never the opened one\'s 48',
+        );
+      },
+    );
 
     testWidgets(
       'a property can be cleared on its line, and the save takes it off',
@@ -2182,6 +2378,7 @@ void main() {
           id: 500,
           name: 'Patti',
           groupId: 11,
+          dies: const [ItemDieLink(id: '31', toolCode: 'D1')],
           variationTree: [
             node(
               10,
@@ -2209,8 +2406,7 @@ void main() {
         expect(panel().thickness, '18 Gauge');
         expect(panel().grade, '', reason: 'no Grade column on this sheet yet');
 
-        await tester.tap(find.byKey(const ValueKey('master-data-edit')));
-        await tester.pump();
+        await _pickRawDie(tester, 'D1');
         await _pickSheetForm(tester);
         // Typed in the panel: the part's cell takes it, in its own words.
         panel().onThicknessChanged!('1.2 mm');
@@ -2244,7 +2440,7 @@ void main() {
             .single
             .name;
         expect(thickness, '20 Gauge');
-        expect(repo.updated.last.penPaperBaseline, isNotNull);
+        expect(repo.savedDiePlans.single.$3, isNotNull);
       },
     );
 
@@ -2277,6 +2473,7 @@ void main() {
           id: 500,
           name: 'Patti',
           groupId: 11,
+          dies: const [ItemDieLink(id: '31', toolCode: 'D1')],
           // The opened part was developed for a client.
           developedFor: DevelopedFor(
             kind: DevelopedForKind.client,
@@ -2285,17 +2482,31 @@ void main() {
             at: DateTime.utc(2026, 11, 3, 9, 15),
           ),
           variationTree: [
-            node(10, 'Thickness', children: [
-              node(11, '18 Gauge', kind: ItemVariationNodeKind.value, parent: 10),
-            ]),
+            node(
+              10,
+              'Thickness',
+              children: [
+                node(
+                  11,
+                  '18 Gauge',
+                  kind: ItemVariationNodeKind.value,
+                  parent: 10,
+                ),
+              ],
+            ),
           ],
         );
         final repo = _FakeItemRepository([patti]);
-        await _pumpScreen(tester, initialItems: [patti], repository: repo, size: const Size(1700, 3200));
-        MasterDataPanel panel() => tester.widget<MasterDataPanel>(find.byType(MasterDataPanel));
+        await _pumpScreen(
+          tester,
+          initialItems: [patti],
+          repository: repo,
+          size: const Size(1700, 3200),
+        );
+        MasterDataPanel panel() =>
+            tester.widget<MasterDataPanel>(find.byType(MasterDataPanel));
 
-        await tester.tap(find.byKey(const ValueKey('master-data-edit')));
-        await tester.pump();
+        await _pickRawDie(tester, 'D1');
         await _pickSheetForm(tester);
         panel().onThicknessChanged!('20 Gauge');
         await tester.pump();
@@ -2315,22 +2526,39 @@ void main() {
         final made = repo.created.single;
         expect(made.name, 'Patti');
         expect(
-          made.variationTree.firstWhere((n) => n.name == 'Thickness').children.single.name,
+          made.variationTree
+              .firstWhere((n) => n.name == 'Thickness')
+              .children
+              .single
+              .name,
           '20 Gauge',
         );
         expect(
           repo.updated.where((u) => u.id == 500),
           isEmpty,
-          reason: 'the 18 Gauge Patti on file is not touched — not its '
+          reason:
+              'the 18 Gauge Patti on file is not touched — not its '
               'thickness, and not the raw plan typed for the new one',
         );
         final kind = made.developedFor?.kind;
-        expect(made.developedFor?.clientId, isNull, reason: 'Gold Medal was the old Patti\'s client');
-        expect(kind == null || kind == DevelopedForKind.none, isTrue,
-            reason: 'a whole new Patti starts with no Developed For (was $kind)');
-        expect(repo.updated, isEmpty,
-            reason: 'no raw plan saved anywhere: the one shown was the old Patti\'s, '
-                'and the old Patti itself is not touched');
+        expect(
+          made.developedFor?.clientId,
+          isNull,
+          reason: 'Gold Medal was the old Patti\'s client',
+        );
+        expect(
+          kind == null || kind == DevelopedForKind.none,
+          isTrue,
+          reason: 'a whole new Patti starts with no Developed For (was $kind)',
+        );
+        expect(
+          repo.updated,
+          isEmpty,
+          reason:
+              'no raw plan saved anywhere: the one shown was the old Patti\'s, '
+              'and the old Patti itself is not touched',
+        );
+        expect(repo.savedDiePlans, isEmpty);
         expect(find.textContaining('Its raw sheet starts empty'), findsWidgets);
       },
     );
@@ -2362,18 +2590,33 @@ void main() {
           id: 500,
           name: 'Patti',
           groupId: 11,
+          dies: const [ItemDieLink(id: '31', toolCode: 'D1')],
           variationTree: [
-            node(10, 'Thickness', children: [
-              node(11, '18 Gauge', kind: ItemVariationNodeKind.value, parent: 10),
-            ]),
+            node(
+              10,
+              'Thickness',
+              children: [
+                node(
+                  11,
+                  '18 Gauge',
+                  kind: ItemVariationNodeKind.value,
+                  parent: 10,
+                ),
+              ],
+            ),
           ],
         );
         final repo = _FakeItemRepository([patti]);
-        await _pumpScreen(tester, initialItems: [patti], repository: repo, size: const Size(1700, 3200));
-        MasterDataPanel panel() => tester.widget<MasterDataPanel>(find.byType(MasterDataPanel));
+        await _pumpScreen(
+          tester,
+          initialItems: [patti],
+          repository: repo,
+          size: const Size(1700, 3200),
+        );
+        MasterDataPanel panel() =>
+            tester.widget<MasterDataPanel>(find.byType(MasterDataPanel));
 
-        await tester.tap(find.byKey(const ValueKey('master-data-edit')));
-        await tester.pump();
+        await _pickRawDie(tester, 'D1');
         await _pickSheetForm(tester);
         panel().onThicknessChanged!('20 Gauge');
         await tester.pump();
@@ -2390,7 +2633,8 @@ void main() {
         await tester.pump();
 
         expect(repo.created, isEmpty);
-        expect(repo.updated, isEmpty, reason: 'not the part, and not its raw plan');
+        expect(repo.updated, isEmpty, reason: 'not the part');
+        expect(repo.savedDiePlans, isEmpty, reason: 'nor the die\'s raw plan');
         expect(find.byType(MasterDataPanel), findsOneWidget);
       },
     );
@@ -2470,100 +2714,131 @@ void main() {
       expect(dies().staged.single.toolCode, 'D1');
     });
 
-    testWidgets('the die\'s type fills the machine\'s Die Type, never over a typed one',
-        (tester) async {
-      AppFlowHooks.createDieFromSheet = (context, draft) async =>
-          const DieCreateOutcome.created(CreatedRecord(id: '31', title: 'D'));
-      AppFlowHooks.createMachineFromSheet = (context, draft) async =>
-          const MachineCreateOutcome.created(CreatedRecord(id: '41', title: 'M'));
-      addTearDown(() {
-        AppFlowHooks.createDieFromSheet = null;
-        AppFlowHooks.createMachineFromSheet = null;
-      });
-      final patti = _item(id: 500, name: 'Patti', groupId: 11);
-      await _pumpScreen(
-        tester,
-        initialItems: [patti],
-        repository: _FakeItemRepository([patti]),
-        size: const Size(1700, 3200),
-      );
-      await tester.pump(const Duration(milliseconds: 50));
-      Finder dieChip(String label) => find.descendant(
-        of: find.byType(PartDieSection),
-        matching: find.text(label),
-      );
-      String machineDieType() =>
-          _pickText(tester, 'quick-entry-machine-feed-field');
+    testWidgets(
+      'the die\'s type fills the machine\'s Die Type, never over a typed one',
+      (tester) async {
+        AppFlowHooks.createDieFromSheet = (context, draft) async =>
+            const DieCreateOutcome.created(CreatedRecord(id: '31', title: 'D'));
+        AppFlowHooks.createMachineFromSheet = (context, draft) async =>
+            const MachineCreateOutcome.created(
+              CreatedRecord(id: '41', title: 'M'),
+            );
+        addTearDown(() {
+          AppFlowHooks.createDieFromSheet = null;
+          AppFlowHooks.createMachineFromSheet = null;
+        });
+        final patti = _item(id: 500, name: 'Patti', groupId: 11);
+        await _pumpScreen(
+          tester,
+          initialItems: [patti],
+          repository: _FakeItemRepository([patti]),
+          size: const Size(1700, 3200),
+        );
+        await tester.pump(const Duration(milliseconds: 50));
+        Finder dieChip(String label) => find.descendant(
+          of: find.byType(PartDieSection),
+          matching: find.text(label),
+        );
+        String machineDieType() =>
+            _pickText(tester, 'quick-entry-machine-feed-field');
 
-      await tester.tap(dieChip('Cutting').first);
-      await tester.pump();
-      await tester.pump();
-      expect(machineDieType(), 'Cutting', reason: 'picked on the die, filled on the machine');
+        await tester.tap(dieChip('Cutting').first);
+        await tester.pump();
+        await tester.pump();
+        expect(
+          machineDieType(),
+          'Cutting',
+          reason: 'picked on the die, filled on the machine',
+        );
 
-      await tester.tap(dieChip('Bending').first);
-      await tester.pump();
-      await tester.pump();
-      expect(machineDieType(), 'Bending', reason: 'and follows it while untouched');
+        await tester.tap(dieChip('Bending').first);
+        await tester.pump();
+        await tester.pump();
+        expect(
+          machineDieType(),
+          'Bending',
+          reason: 'and follows it while untouched',
+        );
 
-      // Typed on the machine: the die no longer writes over it.
-      await _pickOrType(tester, 'quick-entry-machine-feed-field', 'Progressive');
-      expect(machineDieType(), 'Progressive');
-      await tester.tap(dieChip('Riveting').first);
-      await tester.pump();
-      await tester.pump();
-      expect(machineDieType(), 'Progressive');
-      expect(tester.takeException(), isNull);
-    });
+        // Typed on the machine: the die no longer writes over it.
+        await _pickOrType(
+          tester,
+          'quick-entry-machine-feed-field',
+          'Progressive',
+        );
+        expect(machineDieType(), 'Progressive');
+        await tester.tap(dieChip('Riveting').first);
+        await tester.pump();
+        await tester.pump();
+        expect(machineDieType(), 'Progressive');
+        expect(tester.takeException(), isNull);
+      },
+    );
 
-    testWidgets('a typed figure is never cut short in the die and machine forms',
-        (tester) async {
-      AppFlowHooks.createDieFromSheet = (context, draft) async =>
-          const DieCreateOutcome.created(CreatedRecord(id: '31', title: 'D'));
-      AppFlowHooks.createMachineFromSheet = (context, draft) async =>
-          const MachineCreateOutcome.created(CreatedRecord(id: '41', title: 'M'));
-      addTearDown(() {
-        AppFlowHooks.createDieFromSheet = null;
-        AppFlowHooks.createMachineFromSheet = null;
-      });
-      final patti = _item(id: 500, name: 'Patti', groupId: 11);
-      await _pumpScreen(
-        tester,
-        initialItems: [patti],
-        repository: _FakeItemRepository([patti]),
-        size: const Size(1700, 3200),
-      );
-      await tester.pump(const Duration(milliseconds: 50));
-      // User, 2026-11-24: "when type 45.8 then i see … 4…".
-      for (final (field, value) in const [
-        ('quick-entry-die-liner-field', '45.8'),
-        ('quick-entry-die-liner-field', '1250.375'),
-        ('quick-entry-machine-make-field', 'Mayank Engineering'),
-        ('quick-entry-machine-hours-field', '125000'),
-        ('quick-entry-machine-strokes-field', '110'),
-        ('quick-entry-machine-capacity-field', '250.5'),
-      ]) {
-        await _pickOrType(tester, field, value);
-        final cut = <String>[];
-        for (final section in [PartDieSection, PartMachineSection]) {
-          for (final element in find
-              .descendant(of: find.byType(section), matching: find.byType(RichText))
-              .evaluate()) {
-            final paragraph = element.renderObject! as RenderParagraph;
-            if (paragraph.didExceedMaxLines) {
-              cut.add(paragraph.text.toPlainText());
+    testWidgets(
+      'a typed figure is never cut short in the die and machine forms',
+      (tester) async {
+        AppFlowHooks.createDieFromSheet = (context, draft) async =>
+            const DieCreateOutcome.created(CreatedRecord(id: '31', title: 'D'));
+        AppFlowHooks.createMachineFromSheet = (context, draft) async =>
+            const MachineCreateOutcome.created(
+              CreatedRecord(id: '41', title: 'M'),
+            );
+        addTearDown(() {
+          AppFlowHooks.createDieFromSheet = null;
+          AppFlowHooks.createMachineFromSheet = null;
+        });
+        final patti = _item(id: 500, name: 'Patti', groupId: 11);
+        await _pumpScreen(
+          tester,
+          initialItems: [patti],
+          repository: _FakeItemRepository([patti]),
+          size: const Size(1700, 3200),
+        );
+        await tester.pump(const Duration(milliseconds: 50));
+        // User, 2026-11-24: "when type 45.8 then i see … 4…".
+        for (final (field, value) in const [
+          ('quick-entry-die-liner-field', '45.8'),
+          ('quick-entry-die-liner-field', '1250.375'),
+          ('quick-entry-machine-make-field', 'Mayank Engineering'),
+          ('quick-entry-machine-hours-field', '125000'),
+          ('quick-entry-machine-strokes-field', '110'),
+          ('quick-entry-machine-capacity-field', '250.5'),
+        ]) {
+          await _pickOrType(tester, field, value);
+          final cut = <String>[];
+          for (final section in [PartDieSection, PartMachineSection]) {
+            for (final element
+                in find
+                    .descendant(
+                      of: find.byType(section),
+                      matching: find.byType(RichText),
+                    )
+                    .evaluate()) {
+              final paragraph = element.renderObject! as RenderParagraph;
+              if (paragraph.didExceedMaxLines) {
+                cut.add(paragraph.text.toPlainText());
+              }
             }
           }
+          expect(
+            cut,
+            isEmpty,
+            reason: 'after "$value" in $field, nothing is cut short',
+          );
         }
-        expect(cut, isEmpty, reason: 'after "$value" in $field, nothing is cut short');
-      }
-    });
+      },
+    );
 
-    testWidgets('a die\'s Cavity sits beside No. of Sets and is sent with it',
-        (tester) async {
+    testWidgets('a die\'s Cavity sits beside No. of Sets and is sent with it', (
+      tester,
+    ) async {
       DieSheetDraft? sent;
       AppFlowHooks.createDieFromSheet = (context, draft) async {
         sent = draft;
-        return const DieCreateOutcome.created(CreatedRecord(id: '31', title: 'D'));
+        return const DieCreateOutcome.created(
+          CreatedRecord(id: '31', title: 'D'),
+        );
       };
       addTearDown(() => AppFlowHooks.createDieFromSheet = null);
       final patti = _item(id: 500, name: 'Patti', groupId: 11);
@@ -2574,13 +2849,26 @@ void main() {
         size: const Size(1700, 3200),
       );
       await tester.pump(const Duration(milliseconds: 50));
-      final sets = tester.getRect(find.byKey(const ValueKey('quick-entry-die-sets-field')));
-      final cavity = tester.getRect(find.byKey(const ValueKey('quick-entry-die-cavity-field')));
+      final sets = tester.getRect(
+        find.byKey(const ValueKey('quick-entry-die-sets-field')),
+      );
+      final cavity = tester.getRect(
+        find.byKey(const ValueKey('quick-entry-die-cavity-field')),
+      );
       expect(cavity.top, closeTo(sets.top, 1), reason: 'on the same line');
-      expect(cavity.left, greaterThan(sets.right), reason: 'beside it, after it');
+      expect(
+        cavity.left,
+        greaterThan(sets.right),
+        reason: 'beside it, after it',
+      );
 
       await tester.tap(
-        find.descendant(of: find.byType(PartDieSection), matching: find.text('Cutting')).first,
+        find
+            .descendant(
+              of: find.byType(PartDieSection),
+              matching: find.text('Cutting'),
+            )
+            .first,
       );
       await tester.pump();
       await _pickOrType(tester, 'quick-entry-die-sets-field', '2');
@@ -2596,32 +2884,48 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Routing is its own section, nested under Machines, and stays there',
-        (tester) async {
-      await _pumpScreen(tester, size: const Size(1700, 3200));
-      // The cards, not their fold buttons: Routing has no drag handle, so
-      // its button sits further left in its bar.
-      Rect card(String id) => tester.getRect(
-        find
-            .ancestor(
-              of: find.byKey(ValueKey<String>('section_toggle_$id')),
-              matching: find.byWidgetPredicate(
-                (w) => w is Container && w.key is GlobalKey,
-              ),
-            )
-            .first,
-      );
-      final machines = card('machine_master');
-      final routing = card('routing');
-      expect(routing.top, greaterThan(machines.top), reason: 'below the machines');
-      expect(routing.left, greaterThan(machines.left), reason: 'indented under them');
-      expect(find.byKey(const ValueKey('section_drag_routing')), findsNothing,
-          reason: 'not moved about: it is the machines\' own');
-      expect(find.byKey(const ValueKey('section_drag_machine_master')), findsOneWidget);
-      expect(find.text('Routing'), findsWidgets);
-      expect(find.byKey(const ValueKey('routing_step')), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
+    testWidgets(
+      'Routing is its own section, nested under Machines, and stays there',
+      (tester) async {
+        await _pumpScreen(tester, size: const Size(1700, 3200));
+        // The cards, not their fold buttons: Routing has no drag handle, so
+        // its button sits further left in its bar.
+        Rect card(String id) => tester.getRect(
+          find
+              .ancestor(
+                of: find.byKey(ValueKey<String>('section_toggle_$id')),
+                matching: find.byWidgetPredicate(
+                  (w) => w is Container && w.key is GlobalKey,
+                ),
+              )
+              .first,
+        );
+        final machines = card('machine_master');
+        final routing = card('routing');
+        expect(
+          routing.top,
+          greaterThan(machines.top),
+          reason: 'below the machines',
+        );
+        expect(
+          routing.left,
+          greaterThan(machines.left),
+          reason: 'indented under them',
+        );
+        expect(
+          find.byKey(const ValueKey('section_drag_routing')),
+          findsNothing,
+          reason: 'not moved about: it is the machines\' own',
+        );
+        expect(
+          find.byKey(const ValueKey('section_drag_machine_master')),
+          findsOneWidget,
+        );
+        expect(find.text('Routing'), findsWidgets);
+        expect(find.byKey(const ValueKey('routing_step')), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
 
     testWidgets('a held die made but not attached stays held, and says so', (
       tester,
@@ -2789,7 +3093,7 @@ void main() {
     );
 
     testWidgets(
-      'picking a part already on the sheet keeps a line that holds a die',
+      'picking a saved part\'s name on a new line names that line; nothing moves',
       (tester) async {
         AppFlowHooks.createDieFromSheet = (context, draft) async =>
             throw UnimplementedError('not saved in this test');
@@ -2818,15 +3122,12 @@ void main() {
         sheet.setOption(name.id, existing, row: 1);
         await tester.pump();
 
+        expect(sheet.row, 1, reason: 'the cursor stays on the new line');
+        expect(sheet.rowCount, 2, reason: 'the line holding a die stays');
         expect(
-          sheet.row,
-          0,
-          reason: 'the cursor goes to the part already here',
-        );
-        expect(
-          sheet.rowCount,
-          2,
-          reason: 'the line holding a die is not dropped',
+          sheet.draftAt(1).entityId,
+          isNull,
+          reason: 'a new Patti, not the one on file',
         );
       },
     );
@@ -3202,7 +3503,12 @@ void main() {
     testWidgets('raw edits not saved are never rolled away by the part line', (
       tester,
     ) async {
-      final patti = _item(id: 500, name: 'Patti', groupId: 11);
+      final patti = _item(
+        id: 500,
+        name: 'Patti',
+        groupId: 11,
+        dies: const [ItemDieLink(id: '31', toolCode: 'D1')],
+      );
       await _pumpScreen(
         tester,
         initialItems: [patti],
@@ -3210,8 +3516,7 @@ void main() {
         size: const Size(1700, 3200),
       );
       await tester.pump(const Duration(milliseconds: 50));
-      await tester.tap(find.byKey(const ValueKey('master-data-edit')));
-      await tester.pump();
+      await _pickRawDie(tester, 'D1');
       await _pickSheetForm(tester);
       await tester.enterText(
         find.descendant(
@@ -3285,99 +3590,132 @@ void main() {
       },
     );
 
-    testWidgets('a die keeps its own photos: its tile, at the right, opens its gallery', (
-      tester,
-    ) async {
-      AppFlowHooks.createDieFromSheet = (context, draft) async =>
-          throw UnimplementedError();
-      addTearDown(() => AppFlowHooks.createDieFromSheet = null);
-      final photos = EntityPhotosProvider(
-        repository: EntityPhotoRepository(baseUrl: '', useMockResponses: true),
-      );
-      addTearDown(photos.dispose);
-      final patti = _item(
-        id: 500,
-        name: 'Patti',
-        groupId: 11,
-        developedFor: const DevelopedFor(
-          kind: DevelopedForKind.client,
-          clientId: 5,
-          companyName: 'Gold Medal',
-        ),
-        dies: const [ItemDieLink(id: '31', toolCode: 'PGESP1')],
-      );
-      await _pumpScreen(
-        tester,
-        initialItems: [patti],
-        repository: _FakeItemRepository([patti]),
-        size: const Size(1700, 3200),
-        photos: photos,
-      );
-      // A new die has nowhere to keep photos yet: its tile is there, and says so.
-      final unsaved = find.byKey(const ValueKey<String>('die_photos_unsaved'));
-      expect(unsaved, findsOneWidget);
-      expect(find.byTooltip('Save the die, then add its photos'), findsOneWidget);
+    testWidgets(
+      'a die keeps its own photos: its tile, at the right, opens its gallery',
+      (tester) async {
+        AppFlowHooks.createDieFromSheet = (context, draft) async =>
+            throw UnimplementedError();
+        addTearDown(() => AppFlowHooks.createDieFromSheet = null);
+        final photos = EntityPhotosProvider(
+          repository: EntityPhotoRepository(
+            baseUrl: '',
+            useMockResponses: true,
+          ),
+        );
+        addTearDown(photos.dispose);
+        final patti = _item(
+          id: 500,
+          name: 'Patti',
+          groupId: 11,
+          developedFor: const DevelopedFor(
+            kind: DevelopedForKind.client,
+            clientId: 5,
+            companyName: 'Gold Medal',
+          ),
+          dies: const [ItemDieLink(id: '31', toolCode: 'PGESP1')],
+        );
+        await _pumpScreen(
+          tester,
+          initialItems: [patti],
+          repository: _FakeItemRepository([patti]),
+          size: const Size(1700, 3200),
+          photos: photos,
+        );
+        // A new die has nowhere to keep photos yet: its tile is there, and says so.
+        final unsaved = find.byKey(
+          const ValueKey<String>('die_photos_unsaved'),
+        );
+        expect(unsaved, findsOneWidget);
+        expect(
+          find.byTooltip('Save the die, then add its photos'),
+          findsOneWidget,
+        );
 
-      await tester.ensureVisible(find.byKey(const ValueKey<String>('die_tab_31')));
-      await tester.pump();
-      await tester.tap(find.byKey(const ValueKey<String>('die_tab_31')));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-      final tile = find.byKey(const ValueKey<String>('photo-die-31'));
-      expect(tile, findsOneWidget);
-      // In the column at the right of the die's form.
-      final code = find.byKey(const ValueKey<String>('quick-entry-die-code-field'));
-      expect(tester.getRect(tile).left, greaterThan(tester.getRect(code).right));
+        await tester.ensureVisible(
+          find.byKey(const ValueKey<String>('die_tab_31')),
+        );
+        await tester.pump();
+        await tester.tap(find.byKey(const ValueKey<String>('die_tab_31')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        final tile = find.byKey(const ValueKey<String>('photo-die-31'));
+        expect(tile, findsOneWidget);
+        // In the column at the right of the die's form.
+        final code = find.byKey(
+          const ValueKey<String>('quick-entry-die-code-field'),
+        );
+        expect(
+          tester.getRect(tile).left,
+          greaterThan(tester.getRect(code).right),
+        );
 
-      await tester.ensureVisible(tile);
-      await tester.pump();
-      await tester.tap(tile);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(find.byKey(const ValueKey<String>('part_photo_gallery')), findsOneWidget);
-      expect(find.textContaining('Each view of the die'), findsOneWidget);
-      expect(find.text('Photos of PGESP1'), findsOneWidget);
+        await tester.ensureVisible(tile);
+        await tester.pump();
+        await tester.tap(tile);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(
+          find.byKey(const ValueKey<String>('part_photo_gallery')),
+          findsOneWidget,
+        );
+        expect(find.textContaining('Each view of the die'), findsOneWidget);
+        expect(find.text('Photos of PGESP1'), findsOneWidget);
 
-      // The company's photo, likewise, in the column at the right.
-      await tester.tap(find.byTooltip('Close').first, warnIfMissed: false);
-      await tester.pump(const Duration(milliseconds: 300));
-    });
+        // The company's photo, likewise, in the column at the right.
+        await tester.tap(find.byTooltip('Close').first, warnIfMissed: false);
+        await tester.pump(const Duration(milliseconds: 300));
+      },
+    );
 
-    testWidgets('the company photo sits in the column at the right of Developed For', (
-      tester,
-    ) async {
-      final photos = EntityPhotosProvider(
-        repository: EntityPhotoRepository(baseUrl: '', useMockResponses: true),
-      );
-      addTearDown(photos.dispose);
-      final patti = _item(
-        id: 500,
-        name: 'Patti',
-        groupId: 11,
-        developedFor: const DevelopedFor(
-          kind: DevelopedForKind.client,
-          clientId: 5,
-          companyName: 'Gold Medal',
-        ),
-      );
-      await _pumpScreen(
-        tester,
-        initialItems: [patti],
-        repository: _FakeItemRepository([patti]),
-        size: const Size(1700, 3200),
-        photos: photos,
-      );
-      final photo = find.byKey(const ValueKey<String>('photo-client-5'));
-      expect(photo, findsOneWidget);
-      final company = tester.getRect(find.byKey(const ValueKey<String>('deal_company')));
-      final rect = tester.getRect(photo);
-      expect(rect.left, greaterThan(company.right), reason: 'at the right, not before the company');
-      expect(rect.width, greaterThan(100), reason: 'a photo, not a thumbnail');
-      expect(
-        find.descendant(of: photo, matching: find.text('Company photo')),
-        findsOneWidget,
-      );
-    });
+    testWidgets(
+      'the company photo sits in the column at the right of Developed For',
+      (tester) async {
+        final photos = EntityPhotosProvider(
+          repository: EntityPhotoRepository(
+            baseUrl: '',
+            useMockResponses: true,
+          ),
+        );
+        addTearDown(photos.dispose);
+        final patti = _item(
+          id: 500,
+          name: 'Patti',
+          groupId: 11,
+          developedFor: const DevelopedFor(
+            kind: DevelopedForKind.client,
+            clientId: 5,
+            companyName: 'Gold Medal',
+          ),
+        );
+        await _pumpScreen(
+          tester,
+          initialItems: [patti],
+          repository: _FakeItemRepository([patti]),
+          size: const Size(1700, 3200),
+          photos: photos,
+        );
+        final photo = find.byKey(const ValueKey<String>('photo-client-5'));
+        expect(photo, findsOneWidget);
+        final company = tester.getRect(
+          find.byKey(const ValueKey<String>('deal_company')),
+        );
+        final rect = tester.getRect(photo);
+        expect(
+          rect.left,
+          greaterThan(company.right),
+          reason: 'at the right, not before the company',
+        );
+        expect(
+          rect.width,
+          greaterThan(100),
+          reason: 'a photo, not a thumbnail',
+        );
+        expect(
+          find.descendant(of: photo, matching: find.text('Company photo')),
+          findsOneWidget,
+        );
+      },
+    );
 
     testWidgets('each die and machine on the part has its photo', (
       tester,
@@ -3427,7 +3765,10 @@ void main() {
       );
       // A bare camera at the start of the row went unnoticed; the empty slot
       // says what it is for.
-      for (final (key, label) in [('photo-die-31', 'Die photos'), ('photo-machine-41', 'Machine photos')]) {
+      for (final (key, label) in [
+        ('photo-die-31', 'Die photos'),
+        ('photo-machine-41', 'Machine photos'),
+      ]) {
         expect(
           find.descendant(
             of: find.byKey(ValueKey<String>(key)),
@@ -3438,8 +3779,14 @@ void main() {
         );
       }
       // Opened by its tab, as a part is.
-      expect(find.byKey(const ValueKey<String>('die_tab_selected')), findsOneWidget);
-      expect(find.byKey(const ValueKey<String>('machine_tab_selected')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey<String>('die_tab_selected')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey<String>('machine_tab_selected')),
+        findsOneWidget,
+      );
       expect(tester.takeException(), isNull);
     });
 
@@ -3584,17 +3931,35 @@ void main() {
       final tick = tester.getCenter(
         find.byKey(const ValueKey('developed_for_external')),
       );
-      final company = tester.getRect(find.byKey(const ValueKey('deal_company')));
-      final quotation = tester.getRect(find.byKey(const ValueKey('deal_quotation')));
-      final recorded = tester.getRect(find.byKey(const ValueKey('deal_heading_stamp')));
-      final papers = tester.getRect(find.byKey(const ValueKey('deal_documents')));
-      expect(tick.dy, lessThan(company.top), reason: 'the tick in the section heading');
-      expect(recorded.center.dy, lessThan(company.top),
-          reason: 'recorded stamp in the section heading, not under fields');
+      final company = tester.getRect(
+        find.byKey(const ValueKey('deal_company')),
+      );
+      final quotation = tester.getRect(
+        find.byKey(const ValueKey('deal_quotation')),
+      );
+      final recorded = tester.getRect(
+        find.byKey(const ValueKey('deal_heading_stamp')),
+      );
+      final papers = tester.getRect(
+        find.byKey(const ValueKey('deal_documents')),
+      );
+      expect(
+        tick.dy,
+        lessThan(company.top),
+        reason: 'the tick in the section heading',
+      );
+      expect(
+        recorded.center.dy,
+        lessThan(company.top),
+        reason: 'recorded stamp in the section heading, not under fields',
+      );
       final people = tester.getRect(find.text('Add person'));
       expect(people.top, greaterThan(quotation.bottom));
-      expect(papers.top, greaterThan(people.bottom),
-          reason: 'the papers under the people');
+      expect(
+        papers.top,
+        greaterThan(people.bottom),
+        reason: 'the papers under the people',
+      );
       expect(tester.takeException(), isNull);
     });
 
@@ -3610,17 +3975,26 @@ void main() {
       // In the card's title bar, completing "Developed For External party".
       final card = find.byKey(const ValueKey('section_toggle_client_vendor'));
       expect(tester.getCenter(tick).dy, closeTo(tester.getCenter(card).dy, 6));
-      expect(tester.getTopLeft(tick).dx, greaterThan(tester.getTopLeft(card).dx));
+      expect(
+        tester.getTopLeft(tick).dx,
+        greaterThan(tester.getTopLeft(card).dx),
+      );
       expect(find.text('People'), findsOneWidget);
 
       await tester.tap(tick);
       await tester.pump();
 
-      expect(find.text('Developed For'), findsWidgets,
-          reason: 'the card stays, so it can be ticked again');
+      expect(
+        find.text('Developed For'),
+        findsWidgets,
+        reason: 'the card stays, so it can be ticked again',
+      );
       expect(tick, findsOneWidget);
-      expect(find.text('People'), findsNothing,
-          reason: 'an in-house part has no development deal to record');
+      expect(
+        find.text('People'),
+        findsNothing,
+        reason: 'an in-house part has no development deal to record',
+      );
       // Unticked it reads as one statement on one line, the tick on it,
       // and nothing under it (owner, 2026-11-25).
       final title = find.text('Developed For Self');
@@ -3941,24 +4315,53 @@ void main() {
     // has nothing to do with uniqueness"). A second Patti (another alloy) on
     // the number the first one has is saved with that number — no error, no
     // dialog, nothing changed behind the user's back.
-    Future<SheetController> secondPatti(WidgetTester tester, _FakeItemRepository repo) async {
+    Future<SheetController> secondPatti(
+      WidgetTester tester,
+      _FakeItemRepository repo,
+    ) async {
       final sheet = await openNew(tester, repo: repo);
       final def = sheet.sheetDef;
       final group = def.groupColumn!;
       final trunk = sheet.options.firstWhere(
-        (o) => o.columnId == group.id && o.label.toLowerCase().contains('switch'),
+        (o) =>
+            o.columnId == group.id && o.label.toLowerCase().contains('switch'),
       );
-      sheet.updateValue(group.id, CellValue(columnId: group.id, optionId: trunk.id, optionLabel: trunk.label));
+      sheet.updateValue(
+        group.id,
+        CellValue(
+          columnId: group.id,
+          optionId: trunk.id,
+          optionLabel: trunk.label,
+        ),
+      );
       final type = def.columns.firstWhere((c) => c.parentId == group.id);
       final dolly = sheet.options.firstWhere(
-        (o) => o.columnId == type.id && o.parentOptionId == trunk.id && o.label == 'Dolly',
+        (o) =>
+            o.columnId == type.id &&
+            o.parentOptionId == trunk.id &&
+            o.label == 'Dolly',
       );
-      sheet.updateValue(type.id, CellValue(columnId: type.id, optionId: dolly.id, optionLabel: dolly.label));
+      sheet.updateValue(
+        type.id,
+        CellValue(
+          columnId: type.id,
+          optionId: dolly.id,
+          optionLabel: dolly.label,
+        ),
+      );
       final name = def.itemColumn!;
-      final patti = sheet.options.firstWhere((o) => o.columnId == name.id && o.label == 'Patti');
-      sheet.updateValue(name.id, CellValue(columnId: name.id, optionId: patti.id, optionLabel: 'Patti'));
+      final patti = sheet.options.firstWhere(
+        (o) => o.columnId == name.id && o.label == 'Patti',
+      );
+      sheet.updateValue(
+        name.id,
+        CellValue(columnId: name.id, optionId: patti.id, optionLabel: 'Patti'),
+      );
       final alloy = def.columnBoundTo(SheetBindsTo.variation('Alloy'))!;
-      sheet.updateValue(alloy.id, CellValue(columnId: alloy.id, optionLabel: 'Steel', textValue: 'Steel'));
+      sheet.updateValue(
+        alloy.id,
+        CellValue(columnId: alloy.id, optionLabel: 'Steel', textValue: 'Steel'),
+      );
       // The number the first Patti has, in the box as if typed.
       final partNo = def.columnBoundTo(SheetBindsTo.partNo)!;
       sheet.updateTextValue(partNo.id, '48');
@@ -3967,28 +4370,47 @@ void main() {
       return sheet;
     }
 
-    testWidgets('a second Patti on a Part No already used saves with it (Save Part)', (tester) async {
-      final repo = _FakeItemRepository([_item(id: 500, name: 'Patti', groupId: 11)]);
-      await secondPatti(tester, repo);
+    testWidgets(
+      'a second Patti on a Part No already used saves with it (Save Part)',
+      (tester) async {
+        final repo = _FakeItemRepository([
+          _item(id: 500, name: 'Patti', groupId: 11),
+        ]);
+        await secondPatti(tester, repo);
 
-      await tester.runAsync(() async {
-        await tester.tap(find.byKey(const ValueKey('row_save_0')));
-        await Future<void>.delayed(const Duration(milliseconds: 80));
-      });
-      await tester.pump();
+        await tester.runAsync(() async {
+          await tester.tap(find.byKey(const ValueKey('row_save_0')));
+          await Future<void>.delayed(const Duration(milliseconds: 80));
+        });
+        await tester.pump();
 
-      expect(find.byType(ExistingPartConflictDialog), findsNothing, reason: 'a shared Part No is no conflict');
-      expect(repo.created, hasLength(1), reason: 'saved, first time');
-      expect(repo.created.single.partNo, 48, reason: 'the number typed, kept');
-      expect(find.textContaining('already used'), findsNothing);
-    });
+        expect(
+          find.byType(ExistingPartConflictDialog),
+          findsNothing,
+          reason: 'a shared Part No is no conflict',
+        );
+        expect(repo.created, hasLength(1), reason: 'saved, first time');
+        expect(
+          repo.created.single.partNo,
+          48,
+          reason: 'the number typed, kept',
+        );
+        expect(find.textContaining('already used'), findsNothing);
+      },
+    );
 
-    testWidgets('the same through the keyboard\'s save (commitRow)', (tester) async {
-      final repo = _FakeItemRepository([_item(id: 500, name: 'Patti', groupId: 11)]);
+    testWidgets('the same through the keyboard\'s save (commitRow)', (
+      tester,
+    ) async {
+      final repo = _FakeItemRepository([
+        _item(id: 500, name: 'Patti', groupId: 11),
+      ]);
       await secondPatti(tester, repo);
       // The sheet's controller, as the company card holds it.
       final controller = tester
-          .widget<DealPeopleForm>(find.byType(DealPeopleForm, skipOffstage: false))
+          .widget<DealPeopleForm>(
+            find.byType(DealPeopleForm, skipOffstage: false),
+          )
           .controller;
       late bool saved;
       await tester.runAsync(() async {
@@ -4024,7 +4446,11 @@ void main() {
         // Enter again, straight after: on to Type — not this list again.
         await tester.sendKeyEvent(LogicalKeyboardKey.enter);
         await settle();
-        expect(focusedField() == keys[1] || listOpen(), isTrue, reason: 'on, as Tab');
+        expect(
+          focusedField() == keys[1] || listOpen(),
+          isTrue,
+          reason: 'on, as Tab',
+        );
         expect(focusedField(), isNot(keys[0]), reason: 'not the list again');
       },
       variant: desktop,
@@ -4038,7 +4464,9 @@ void main() {
         await tester.pump();
         final keys = lineKeys(sheet);
         // Thickness's figure: a plain text box, its unit picker after it.
-        final code = sheet.sheetDef.columnBoundTo(SheetBindsTo.variation('Thickness'))!;
+        final code = sheet.sheetDef.columnBoundTo(
+          SheetBindsTo.variation('Thickness'),
+        )!;
         final at = keys.indexOf('cell_item_0_${code.id}');
         final field = find.descendant(
           of: find.byKey(ValueKey<String>(keys[at])),
@@ -4049,15 +4477,27 @@ void main() {
         expect(focusedField(), keys[at]);
 
         await press(tester, LogicalKeyboardKey.enter);
-        expect(focusedField(), keys[at], reason: 'the first Enter keeps the place');
+        expect(
+          focusedField(),
+          keys[at],
+          reason: 'the first Enter keeps the place',
+        );
         await press(tester, LogicalKeyboardKey.keyA);
         await press(tester, LogicalKeyboardKey.enter);
-        expect(focusedField(), keys[at], reason: 'a key between: this Enter is a first again');
+        expect(
+          focusedField(),
+          keys[at],
+          reason: 'a key between: this Enter is a first again',
+        );
         await press(tester, LogicalKeyboardKey.enter);
         await tester.pump(const Duration(milliseconds: 300));
         // On, as Tab: onto Alloy, a dropdown, which opens its list as Tab
         // landing there does.
-        expect(focusedField(), isNot(keys[at]), reason: 'the second goes on, as Tab');
+        expect(
+          focusedField(),
+          isNot(keys[at]),
+          reason: 'the second goes on, as Tab',
+        );
       },
       variant: desktop,
     );
@@ -4141,7 +4581,11 @@ void main() {
         );
         await tester.pump();
         final after = cell(SheetBindsTo.name).width;
-        expect(after, greaterThan(before), reason: 'the box grows with its text');
+        expect(
+          after,
+          greaterThan(before),
+          reason: 'the box grows with its text',
+        );
         // ...and shows it whole, not cut with … (the arrow's room was short).
         final shown = tester.renderObject<RenderParagraph>(
           find.descendant(
@@ -4149,8 +4593,16 @@ void main() {
             matching: find.text('Long brass hinge'),
           ),
         );
-        expect(shown.didExceedMaxLines, isFalse, reason: 'the whole name shows');
-        expect(after, lessThanOrEqualTo(360), reason: 'and stops at the widest a field goes');
+        expect(
+          shown.didExceedMaxLines,
+          isFalse,
+          reason: 'the whole name shows',
+        );
+        expect(
+          after,
+          lessThanOrEqualTo(360),
+          reason: 'and stops at the widest a field goes',
+        );
         expect(
           cell(SheetBindsTo.partNo).width,
           lessThan(after),
@@ -4279,7 +4731,7 @@ void main() {
     );
 
     testWidgets(
-      'Tab sequence is item master -> client -> die -> machines -> routing -> raw material',
+      'Tab sequence is item master -> client -> die -> machines -> routing -> select die -> raw material',
       (tester) async {
         AppFlowHooks.createDieFromSheet = (context, draft) async =>
             const DieCreateOutcome.created(
@@ -4369,63 +4821,129 @@ void main() {
           reason: 'Tab reaches routing after machines',
         );
 
-        // 5. Routing -> Raw material
-        for (var i = 0; i < 15 && !focusInRaw(); i += 1) {
+        // 5. Routing -> Select die. No die is saved on this part (the one
+        // typed was never saved), so Select die is drawn disabled and Tab
+        // passes it; the raw material, with no die, has nothing to type.
+        for (var i = 0; i < 15 && focusInRouting(); i += 1) {
           await press(tester, LogicalKeyboardKey.tab);
           await tester.pump(const Duration(milliseconds: 200));
         }
-        expect(
-          focusInRaw(),
-          isTrue,
-          reason: 'Tab reaches raw material after routing',
-        );
+        expect(find.text('Search dies'), findsNothing);
+        expect(find.text('Select a die first'), findsOneWidget);
       },
       variant: desktop,
     );
 
-    testWidgets('from Thickness: Grade, Hardness, then Save — past the unit and '
-        'the Part Code', (tester) async {
-      // Owner, 2026-12-01: "from thickness let the Enter go to grade then
-      // hardness then save in onboarding sheet item master".
-      final sheet = await openNew(tester);
-      sheet.addPropertyColumn('Grade');
-      sheet.addPropertyColumn('Hardness');
-      await tester.pump();
-      fillLine(sheet);
-      int idOf(String label) =>
-          sheet.sheetDef.columns.firstWhere((c) => c.label == label).id;
-      final thickness = idOf('Thickness');
-      sheet.focusCell(thickness, row: 0);
-      await tester.pump();
-      expect(focusedField(), 'cell_item_0_$thickness');
+    testWidgets(
+      'after Routing, Tab opens Select die; Enter picks it; Tab goes into the '
+      'raw material',
+      (tester) async {
+        // Owner, 2026-12-04: "after author route, [tab] is going to sheet, it
+        // should first go to select die and the tab itself should open the
+        // list".
+        final patti = _item(
+          id: 500,
+          name: 'Patti',
+          groupId: 11,
+          dies: const [ItemDieLink(id: '31', toolCode: 'D1')],
+        );
+        await _pumpScreen(
+          tester,
+          initialItems: [patti],
+          repository: _FakeItemRepository([patti]),
+          size: const Size(1700, 3200),
+        );
+        await tester.pump(const Duration(milliseconds: 50));
 
-      // Arriving on a list opens it; Esc closes it back onto its field.
-      Future<void> settle() async {
+        // Tab's order: Routing, then the die, then the raw material.
+        final order =
+            (tester.state(find.byType(ItemMasterSheetScreen)) as dynamic)
+                    .keyboardStepIds
+                as List<Object>;
+        final routing = order.indexOf('routing');
+        expect(routing, greaterThanOrEqualTo(0));
+        expect(order.sublist(routing + 1, routing + 3), [
+          'raw_material_die',
+          'raw_material',
+        ]);
+
+        // Arriving there as Tab does opens the list.
+        bool dieListOpen() => find.text('Search dies').evaluate().isNotEmpty;
+        tester
+            .state<SheetStepState>(find.byKey(const ValueKey('raw_die_step')))
+            .focusEdge(open: true);
+        await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
-        if (listOpen()) {
-          await press(tester, LogicalKeyboardKey.escape);
-          await tester.pump(const Duration(milliseconds: 300));
-        }
-      }
+        expect(dieListOpen(), isTrue, reason: 'Tab lands on Select die, open');
 
-      await press(tester, LogicalKeyboardKey.tab);
-      await settle();
-      expect(
-        focusedField(),
-        'cell_item_0_${idOf('Grade')}',
-        reason: 'not the thickness unit',
-      );
-      await press(tester, LogicalKeyboardKey.tab);
-      await settle();
-      expect(focusedField(), 'cell_item_0_${idOf('Hardness')}');
-      await press(tester, LogicalKeyboardKey.tab);
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(
-        find.text('Save part 1?'),
-        findsOneWidget,
-        reason: 'past the Part Code, straight to Save',
-      );
-    }, variant: desktop);
+        await press(tester, LogicalKeyboardKey.enter);
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(dieListOpen(), isFalse);
+        expect(
+          find.descendant(
+            of: find.byKey(const ValueKey('raw_die_chip')),
+            matching: find.text('D1'),
+          ),
+          findsOneWidget,
+        );
+        expect(find.byKey(const ValueKey('raw_pick_die_banner')), findsNothing);
+
+        for (var i = 0; i < 5 && !focusInRaw(); i += 1) {
+          await press(tester, LogicalKeyboardKey.tab);
+          await tester.pump(const Duration(milliseconds: 200));
+        }
+        expect(focusInRaw(), isTrue, reason: 'on into the raw material');
+      },
+      variant: desktop,
+    );
+
+    testWidgets(
+      'from Thickness: Grade, Hardness, then Save — past the unit and '
+      'the Part Code',
+      (tester) async {
+        // Owner, 2026-12-01: "from thickness let the Enter go to grade then
+        // hardness then save in onboarding sheet item master".
+        final sheet = await openNew(tester);
+        sheet.addPropertyColumn('Grade');
+        sheet.addPropertyColumn('Hardness');
+        await tester.pump();
+        fillLine(sheet);
+        int idOf(String label) =>
+            sheet.sheetDef.columns.firstWhere((c) => c.label == label).id;
+        final thickness = idOf('Thickness');
+        sheet.focusCell(thickness, row: 0);
+        await tester.pump();
+        expect(focusedField(), 'cell_item_0_$thickness');
+
+        // Arriving on a list opens it; Esc closes it back onto its field.
+        Future<void> settle() async {
+          await tester.pump(const Duration(milliseconds: 300));
+          if (listOpen()) {
+            await press(tester, LogicalKeyboardKey.escape);
+            await tester.pump(const Duration(milliseconds: 300));
+          }
+        }
+
+        await press(tester, LogicalKeyboardKey.tab);
+        await settle();
+        expect(
+          focusedField(),
+          'cell_item_0_${idOf('Grade')}',
+          reason: 'not the thickness unit',
+        );
+        await press(tester, LogicalKeyboardKey.tab);
+        await settle();
+        expect(focusedField(), 'cell_item_0_${idOf('Hardness')}');
+        await press(tester, LogicalKeyboardKey.tab);
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(
+          find.text('Save part 1?'),
+          findsOneWidget,
+          reason: 'past the Part Code, straight to Save',
+        );
+      },
+      variant: desktop,
+    );
 
     testWidgets('Tab goes on from the Part Code when a click put the cursor '
         'there', (tester) async {
@@ -4719,7 +5237,11 @@ void main() {
       final addProperty = tester.getRect(
         find.byKey(const ValueKey('mini_table_add_properties_item')),
       );
-      expect(save.top, greaterThanOrEqualTo(line.bottom), reason: 'under the line');
+      expect(
+        save.top,
+        greaterThanOrEqualTo(line.bottom),
+        reason: 'under the line',
+      );
       expect(
         (save.center.dy - addProperty.center.dy).abs(),
         lessThan(6),
@@ -4777,7 +5299,9 @@ void main() {
       expect(remove.onPressed, isNull);
       // Said by the line's × and by the tab's.
       expect(
-        find.byTooltip('Saved parts stay in the catalogue — Refresh starts a clear sheet'),
+        find.byTooltip(
+          'Saved parts stay in the catalogue — Refresh starts a clear sheet',
+        ),
         findsNWidgets(2),
       );
     });
@@ -4911,37 +5435,44 @@ void main() {
       expect(sheetOf(tester).row, 0);
     });
 
-    testWidgets('+ opens another part in the next colour, and only it is drawn', (
+    testWidgets(
+      '+ opens another part in the next colour, and only it is drawn',
+      (tester) async {
+        await _pumpScreen(tester, size: const Size(1700, 1200));
+        expect(find.byKey(const ValueKey('part_tab_0')), findsOneWidget);
+        expect(frameColour(tester), colours[0]);
+
+        await tester.tap(find.byKey(const ValueKey('part_add_row')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(sheetOf(tester).rowCount, 2);
+        expect(find.byKey(const ValueKey('part_tab_1')), findsOneWidget);
+        expect(frameColour(tester), colours[1], reason: 'the new part is open');
+        expect(
+          swatch(tester, 0),
+          colours[0],
+          reason: 'the first keeps its own',
+        );
+        expect(find.byKey(const ValueKey('part_line_1')), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('part_line_0')),
+          findsNothing,
+          reason: 'one part on screen at a time',
+        );
+
+        // A click on the other tab: the frame goes back to that part's colour.
+        await tester.tap(find.byKey(const ValueKey('part_tab_0')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(sheetOf(tester).row, 0);
+        expect(frameColour(tester), colours[0]);
+        expect(find.byKey(const ValueKey('part_line_0')), findsOneWidget);
+      },
+    );
+
+    testWidgets('what was typed on a part waits behind its tab', (
       tester,
     ) async {
-      await _pumpScreen(tester, size: const Size(1700, 1200));
-      expect(find.byKey(const ValueKey('part_tab_0')), findsOneWidget);
-      expect(frameColour(tester), colours[0]);
-
-      await tester.tap(find.byKey(const ValueKey('part_add_row')));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(sheetOf(tester).rowCount, 2);
-      expect(find.byKey(const ValueKey('part_tab_1')), findsOneWidget);
-      expect(frameColour(tester), colours[1], reason: 'the new part is open');
-      expect(swatch(tester, 0), colours[0], reason: 'the first keeps its own');
-      expect(find.byKey(const ValueKey('part_line_1')), findsOneWidget);
-      expect(
-        find.byKey(const ValueKey('part_line_0')),
-        findsNothing,
-        reason: 'one part on screen at a time',
-      );
-
-      // A click on the other tab: the frame goes back to that part's colour.
-      await tester.tap(find.byKey(const ValueKey('part_tab_0')));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(sheetOf(tester).row, 0);
-      expect(frameColour(tester), colours[0]);
-      expect(find.byKey(const ValueKey('part_line_0')), findsOneWidget);
-    });
-
-    testWidgets('what was typed on a part waits behind its tab', (tester) async {
       await _pumpScreen(tester, size: const Size(1700, 1200));
       final sheet = sheetOf(tester);
       final name = sheet.sheetDef.itemColumn!;
@@ -5034,14 +5565,30 @@ void main() {
     testWidgets('the open tab and the frame are one outline', (tester) async {
       const frame = Rect.fromLTRB(10, 60, 900, 600);
       final plain = PartFramePainter.outline(frame: frame);
-      expect(plain.getBounds().top, closeTo(60, 0.01), reason: 'no tab, no bump');
+      expect(
+        plain.getBounds().top,
+        closeTo(60, 0.01),
+        reason: 'no tab, no bump',
+      );
 
       const tab = Rect.fromLTRB(300, 14, 520, 60);
       final joined = PartFramePainter.outline(frame: frame, tab: tab);
       expect(joined.getBounds().top, lessThan(20), reason: 'up round the tab');
-      expect(joined.contains(const Offset(410, 40)), isTrue, reason: 'in the tab');
-      expect(joined.contains(const Offset(200, 40)), isFalse, reason: 'beside it');
-      expect(joined.contains(const Offset(410, 300)), isTrue, reason: 'the sheet');
+      expect(
+        joined.contains(const Offset(410, 40)),
+        isTrue,
+        reason: 'in the tab',
+      );
+      expect(
+        joined.contains(const Offset(200, 40)),
+        isFalse,
+        reason: 'beside it',
+      );
+      expect(
+        joined.contains(const Offset(410, 300)),
+        isTrue,
+        reason: 'the sheet',
+      );
 
       // Scrolled out of the strip: the frame is left plain, not half a tab.
       final gone = PartFramePainter.outline(
@@ -5082,29 +5629,35 @@ void main() {
       variant: TargetPlatformVariant.only(TargetPlatform.macOS),
     );
 
-    testWidgets('3-dot menu opens on the left when multiple parts exist and allows navigating', (tester) async {
-      await _pumpScreen(tester, size: const Size(1700, 1200));
-      final sheet = sheetOf(tester);
-      // With 1 part, 3-dot overflow menu is not shown
-      expect(find.byKey(const ValueKey('parts_overflow_menu')), findsNothing);
+    testWidgets(
+      '3-dot menu opens on the left when multiple parts exist and allows navigating',
+      (tester) async {
+        await _pumpScreen(tester, size: const Size(1700, 1200));
+        final sheet = sheetOf(tester);
+        // With 1 part, 3-dot overflow menu is not shown
+        expect(find.byKey(const ValueKey('parts_overflow_menu')), findsNothing);
 
-      // Add a part -> 2 parts -> 3-dot menu appears on the left
-      await tester.tap(find.byKey(const ValueKey('part_add_row')));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(sheet.row, 1);
-      expect(find.byKey(const ValueKey('parts_overflow_menu')), findsOneWidget);
+        // Add a part -> 2 parts -> 3-dot menu appears on the left
+        await tester.tap(find.byKey(const ValueKey('part_add_row')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(sheet.row, 1);
+        expect(
+          find.byKey(const ValueKey('parts_overflow_menu')),
+          findsOneWidget,
+        );
 
-      // Open the 3-dot menu
-      await tester.tap(find.byKey(const ValueKey('parts_overflow_menu')));
-      await tester.pumpAndSettle();
-      expect(find.textContaining('OPEN PARTS (2)'), findsOneWidget);
+        // Open the 3-dot menu
+        await tester.tap(find.byKey(const ValueKey('parts_overflow_menu')));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('OPEN PARTS (2)'), findsOneWidget);
 
-      // Tap on Part 1 in the menu
-      await tester.tap(find.byKey(const ValueKey('parts_menu_item_0')));
-      await tester.pumpAndSettle();
-      expect(sheet.row, 0);
-    });
+        // Tap on Part 1 in the menu
+        await tester.tap(find.byKey(const ValueKey('parts_menu_item_0')));
+        await tester.pumpAndSettle();
+        expect(sheet.row, 0);
+      },
+    );
   });
 
   group('it fits the windows it is opened in', () {
@@ -5149,32 +5702,77 @@ void main() {
     );
 
     /// A new part with its group, type and name filled in.
-    Future<SheetController> newPart(WidgetTester tester, _FakeItemRepository repo) async {
+    Future<SheetController> newPart(
+      WidgetTester tester,
+      _FakeItemRepository repo,
+    ) async {
       await _pumpScreen(tester, repository: repo, size: const Size(1800, 3200));
-      final sheet = tester.widget<PartRowsForm>(find.byType(PartRowsForm)).sheet;
+      final sheet = tester
+          .widget<PartRowsForm>(find.byType(PartRowsForm))
+          .sheet;
       final def = sheet.sheetDef;
       final group = def.groupColumn!;
       final trunk = sheet.options.firstWhere((o) => o.columnId == group.id);
-      sheet.updateValue(group.id, CellValue(columnId: group.id, optionId: trunk.id, optionLabel: trunk.label));
+      sheet.updateValue(
+        group.id,
+        CellValue(
+          columnId: group.id,
+          optionId: trunk.id,
+          optionLabel: trunk.label,
+        ),
+      );
       final type = def.columns.firstWhere((c) => c.parentId == group.id);
-      final kind = sheet.options.firstWhere((o) => o.columnId == type.id && o.parentOptionId == trunk.id);
-      sheet.updateValue(type.id, CellValue(columnId: type.id, optionId: kind.id, optionLabel: kind.label));
+      final kind = sheet.options.firstWhere(
+        (o) => o.columnId == type.id && o.parentOptionId == trunk.id,
+      );
+      sheet.updateValue(
+        type.id,
+        CellValue(
+          columnId: type.id,
+          optionId: kind.id,
+          optionLabel: kind.label,
+        ),
+      );
       final name = def.itemColumn!;
-      sheet.updateValue(name.id, CellValue(columnId: name.id, optionLabel: 'Two Quote Patti', isNew: true));
+      sheet.updateValue(
+        name.id,
+        CellValue(
+          columnId: name.id,
+          optionLabel: 'Two Quote Patti',
+          isNew: true,
+        ),
+      );
       await tester.pump();
       return sheet;
     }
 
     ItemMasterController controllerOf(WidgetTester tester) => tester
-        .widget<DealPeopleForm>(find.byType(DealPeopleForm, skipOffstage: false))
+        .widget<DealPeopleForm>(
+          find.byType(DealPeopleForm, skipOffstage: false),
+        )
         .controller;
 
-    void company(ItemMasterController controller, int id, String name, String quote) {
+    void company(
+      ItemMasterController controller,
+      int id,
+      String name,
+      String quote,
+    ) {
       final deals = controller.clientVendorController;
-      final party = deals.sheetDef.columnBoundTo(SheetBindsTo.developedForParty)!;
-      final quotation = deals.sheetDef.columnBoundTo(SheetBindsTo.developedForQuotation)!;
-      deals.updateValue(party.id, CellValue(columnId: party.id, refId: id, optionLabel: name));
-      deals.updateValue(quotation.id, CellValue(columnId: quotation.id, textValue: quote));
+      final party = deals.sheetDef.columnBoundTo(
+        SheetBindsTo.developedForParty,
+      )!;
+      final quotation = deals.sheetDef.columnBoundTo(
+        SheetBindsTo.developedForQuotation,
+      )!;
+      deals.updateValue(
+        party.id,
+        CellValue(columnId: party.id, refId: id, optionLabel: name),
+      );
+      deals.updateValue(
+        quotation.id,
+        CellValue(columnId: quotation.id, textValue: quote),
+      );
     }
 
     Future<void> openDevelopedFor(WidgetTester tester) async {
@@ -5186,7 +5784,9 @@ void main() {
       }
     }
 
-    testWidgets('a second company and its quotation are saved with the part', (tester) async {
+    testWidgets('a second company and its quotation are saved with the part', (
+      tester,
+    ) async {
       final repo = _FakeItemRepository([]);
       await newPart(tester, repo);
       await openDevelopedFor(tester);
@@ -5199,7 +5799,11 @@ void main() {
       expect(find.byKey(const ValueKey('company_tab_1')), findsOneWidget);
       company(controller, 6, 'Silver Line', '52000');
       await tester.pump();
-      expect(find.text('Silver Line'), findsWidgets, reason: 'the tab takes the company\'s name');
+      expect(
+        find.text('Silver Line'),
+        findsWidgets,
+        reason: 'the tab takes the company\'s name',
+      );
 
       await tester.runAsync(() async {
         await tester.tap(find.byKey(const ValueKey('row_save_0')));
@@ -5208,11 +5812,20 @@ void main() {
       await tester.pump();
       expect(repo.created, hasLength(1), reason: controller.statusBarMessage);
       final made = repo.created.single;
-      expect(made.deals!.map((d) => (d.clientId, d.quotationAmount)), [(5, 45000.0), (6, 52000.0)]);
-      expect(made.developedFor?.clientId, 5, reason: 'the first company is the part\'s mirror');
+      expect(made.deals!.map((d) => (d.clientId, d.quotationAmount)), [
+        (5, 45000.0),
+        (6, 52000.0),
+      ]);
+      expect(
+        made.developedFor?.clientId,
+        5,
+        reason: 'the first company is the part\'s mirror',
+      );
     });
 
-    testWidgets('one company on two tabs is refused, saying which', (tester) async {
+    testWidgets('one company on two tabs is refused, saying which', (
+      tester,
+    ) async {
       final repo = _FakeItemRepository([]);
       await newPart(tester, repo);
       await openDevelopedFor(tester);
@@ -5227,31 +5840,55 @@ void main() {
       });
       await tester.pump();
       expect(repo.created, isEmpty);
-      expect(controller.statusBarMessage, contains('Gold Medal is on two company tabs'));
+      expect(
+        controller.statusBarMessage,
+        contains('Gold Medal is on two company tabs'),
+      );
     });
 
-    testWidgets('a part opened with two companies shows two tabs; each tab its own quotation', (tester) async {
-      final patti = _item(id: 500, name: 'Patti', groupId: 11, developedFor: gold, deals: const [gold, silver]);
-      await _pumpScreen(
-        tester,
-        initialItems: [patti],
-        repository: _FakeItemRepository([patti]),
-        size: const Size(1800, 3200),
-        foldedOnOpen: ItemMasterSheetScreen.defaultFoldedOnOpen,
-      );
-      // Folded, the one line names both, each with what it quoted.
-      final summary = find.byKey(const ValueKey('section_summary_client_vendor'));
-      expect(find.descendant(of: summary, matching: find.textContaining('Silver Line')), findsWidgets);
-      await openDevelopedFor(tester);
-      expect(find.byKey(const ValueKey('company_tab_0')), findsOneWidget);
-      expect(find.byKey(const ValueKey('company_tab_1')), findsOneWidget);
-      final controller = controllerOf(tester);
-      expect(controller.dealPartyName, 'Gold Medal');
-      await tester.tap(find.byKey(const ValueKey('company_tab_1')));
-      await tester.pump();
-      expect(controller.dealPartyName, 'Silver Line');
-      expect(find.textContaining('52,000'), findsWidgets, reason: 'its own quotation, on its tab');
-    });
+    testWidgets(
+      'a part opened with two companies shows two tabs; each tab its own quotation',
+      (tester) async {
+        final patti = _item(
+          id: 500,
+          name: 'Patti',
+          groupId: 11,
+          developedFor: gold,
+          deals: const [gold, silver],
+        );
+        await _pumpScreen(
+          tester,
+          initialItems: [patti],
+          repository: _FakeItemRepository([patti]),
+          size: const Size(1800, 3200),
+          foldedOnOpen: ItemMasterSheetScreen.defaultFoldedOnOpen,
+        );
+        // Folded, the one line names both, each with what it quoted.
+        final summary = find.byKey(
+          const ValueKey('section_summary_client_vendor'),
+        );
+        expect(
+          find.descendant(
+            of: summary,
+            matching: find.textContaining('Silver Line'),
+          ),
+          findsWidgets,
+        );
+        await openDevelopedFor(tester);
+        expect(find.byKey(const ValueKey('company_tab_0')), findsOneWidget);
+        expect(find.byKey(const ValueKey('company_tab_1')), findsOneWidget);
+        final controller = controllerOf(tester);
+        expect(controller.dealPartyName, 'Gold Medal');
+        await tester.tap(find.byKey(const ValueKey('company_tab_1')));
+        await tester.pump();
+        expect(controller.dealPartyName, 'Silver Line');
+        expect(
+          find.textContaining('52,000'),
+          findsWidgets,
+          reason: 'its own quotation, on its tab',
+        );
+      },
+    );
   });
 }
 
@@ -5262,7 +5899,8 @@ class _GalleryRepository extends EntityPhotoRepository {
   final List<PartPhoto> photos;
 
   @override
-  Future<List<PartPhoto>> partPhotos(String itemId, {String owner = PhotoOwner.item}) async =>
-      photos;
-
+  Future<List<PartPhoto>> partPhotos(
+    String itemId, {
+    String owner = PhotoOwner.item,
+  }) async => photos;
 }

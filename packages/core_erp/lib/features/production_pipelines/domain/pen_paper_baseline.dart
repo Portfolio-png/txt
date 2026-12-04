@@ -386,6 +386,53 @@ class PenPaperStageReconciliation {
 
 /// Baseline paper record model containing stage-by-stage or whole-pipeline reconciliation logs.
 @immutable
+/// A sheet's width cut into strips at a die's liner size (owner, 2026-12-04):
+/// width ÷ liner — the whole number is the strips, the fraction left over is
+/// edge trim, split evenly between the two sides. Worked in whole nanometres
+/// so 1000 ÷ 120 does not come out a hair off.
+class LinerCut {
+  const LinerCut._({
+    required this.widthMm,
+    required this.linerMm,
+    required this.strips,
+    required this.edgeTrimTotalMm,
+  });
+
+  /// Null when either is not known.
+  static LinerCut? of({required double widthMm, required double linerMm}) {
+    final width = (widthMm * 1e6).round();
+    final liner = (linerMm * 1e6).round();
+    if (width <= 0 || liner <= 0) return null;
+    final strips = width ~/ liner;
+    final left = width - strips * liner;
+    return LinerCut._(
+      widthMm: width / 1e6,
+      linerMm: liner / 1e6,
+      strips: strips,
+      edgeTrimTotalMm: left / 1e6,
+    );
+  }
+
+  final double widthMm;
+  final double linerMm;
+
+  /// The whole number of width ÷ liner.
+  final int strips;
+
+  /// The fraction left over, in millimetres: (width ÷ liner − strips) × liner.
+  final double edgeTrimTotalMm;
+
+  /// Width ÷ liner as worked: 8.33 for 1000 ÷ 120.
+  double get ratio => widthMm / linerMm;
+
+  /// Half the leftover — the trim off each side.
+  double get edgeTrimPerSideMm => edgeTrimTotalMm / 2;
+
+  /// The share of the sheet that goes to edge trim: one of the things scrap
+  /// is made of (owner, 2026-12-04).
+  double get edgeTrimShare => edgeTrimTotalMm / widthMm;
+}
+
 class PenPaperBaseline {
   const PenPaperBaseline({
     this.isGranular = false,
@@ -634,6 +681,40 @@ class PenPaperBaseline {
     final span = axisSpanMm(axis);
     if (span <= 0) return 0;
     return math.max(0, span - trimMm(axis) * 2);
+  }
+
+  /// This sheet's width cut at [linerMm], or null with no width or liner.
+  LinerCut? linerCut(double linerMm) =>
+      LinerCut.of(widthMm: sheetWidthMm, linerMm: linerMm);
+
+  /// The plan a die's liner makes of this sheet: strips one liner wide, as
+  /// many as the width holds, sheared across the width; what is left is edge
+  /// trim, half off the left and half off the right. A strip's own cuts
+  /// (blanking down it) are kept. Unchanged with no width or liner.
+  PenPaperBaseline withLinerCut(double linerMm) {
+    final cut = linerCut(linerMm);
+    if (cut == null) return this;
+    return copyWith(
+      edgeTrimMm: cut.edgeTrimPerSideMm,
+      edgeTrimAxis: SheetCutAxis.columns,
+      primaryAxis: SheetCutAxis.columns,
+      bands: cut.strips <= 0
+          ? const <SheetCutGroup>[]
+          : <SheetCutGroup>[
+              SheetCutGroup(sizeMm: cut.linerMm, count: cut.strips),
+            ],
+      subCuts: <int, List<SheetCutGroup>>{
+        if (cut.strips > 0 && subCuts[0] != null) 0: subCuts[0]!,
+      },
+    );
+  }
+
+  /// The share of the sheet edge trim takes: both trimmed sides over the
+  /// span they come off. Zero with no trim or no size.
+  double get edgeTrimShare {
+    final span = axisSpanMm(edgeTrimAxis);
+    if (span <= 0 || edgeTrimMm <= 0) return 0;
+    return (edgeTrimMm * 2 / span).clamp(0, 1).toDouble();
   }
 
   /// The cuts acting along one axis at the top level. The secondary axis has no

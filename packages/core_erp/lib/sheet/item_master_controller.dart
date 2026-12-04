@@ -428,7 +428,6 @@ class ItemMasterController extends ChangeNotifier {
     // The deal on screen starts as the first row's.
     _claimDeal(groupItemController.draft);
     groupItemController.addListener(_onRowsChanged);
-    groupItemController.onPickExisting = _pickExisting;
     clientVendorController.addListener(_onDealChanged);
     peopleController.addListener(_onChildChanged);
   }
@@ -438,7 +437,6 @@ class ItemMasterController extends ChangeNotifier {
   }
 
   void _onRowsChanged() {
-    _openMatchingPart();
     _syncDealToCursor();
     notifyListeners();
   }
@@ -517,10 +515,6 @@ class ItemMasterController extends ChangeNotifier {
     }
   }
 
-  /// A Part Name picked that is an existing part loads THAT part into the row
-  /// — it is an edit of it, not a new part named after it (which the sheet
-  /// refuses as a duplicate). Already on another row, the cursor goes there
-  /// instead of the part being on the sheet twice.
   /// Asked before a row is dropped on the controller's own say-so: true when
   /// the host holds work for it (dies or machines waiting for its part), and
   /// the row then stays.
@@ -655,130 +649,6 @@ class ItemMasterController extends ChangeNotifier {
       if (column.bindsTo == bindsTo) return column;
     }
     return null;
-  }
-
-  bool _pickExisting(int row, ColumnDef column, ColumnOption option) {
-    final writer = binding;
-    if (writer == null || column.bindsTo != SheetBindsTo.name) return false;
-    final entity = writer.entityById(option.id);
-    if (entity == null) return false;
-    final sheet = groupItemController;
-    if (row < 0 || row >= sheet.rowCount) return false;
-    final current = sheet.draftAt(row);
-    if (current.entityId == option.id) return false;
-
-    // B: a name no longer says which part — two Pattis differ in alloy or
-    // thickness. On a row being entered, the pick is the NAME, and the part
-    // is opened only when the row's alloy and thickness are that part's too
-    // (or neither has any). Opening it on the name alone took the row away
-    // from someone entering a second Patti — or, with that Patti on another
-    // row, moved the cursor there and left this row without a name ("Part
-    // Name is required"). A row holding a saved part still switches parts.
-    if (current.entityId == null) {
-      final stored = writer.draftForId(option.id);
-      if (stored == null || !_identityCellsMatch(current, stored)) return false;
-    }
-    return _openPart(row, option.id, entity);
-  }
-
-  /// The row's alloy and thickness are [stored]'s, compared as the duplicate
-  /// rule compares them ("1.20" is "1.2").
-  bool _identityCellsMatch(SheetDraft row, SheetDraft stored) {
-    for (final column in groupItemController.sheetDef.columns) {
-      if (!column.identity) continue;
-      if (SheetEngine.identityValue(SheetEngine.cellLabel(row, column.id)) !=
-          SheetEngine.identityValue(SheetEngine.cellLabel(stored, column.id))) {
-        return false;
-      }
-    }
-    return true;
-  }
-
-  /// A row being entered whose group, name, alloy and thickness now ARE a part
-  /// on file gets that part — the rule the sheet started with ("the same
-  /// group, type and name loads it"), with alloy and thickness in it. Checked
-  /// as cells change, so it happens when the last of them is filled in.
-  bool _matching = false;
-
-  void _openMatchingPart() {
-    if (_matching) return;
-    final writer = binding;
-    final sheet = groupItemController;
-    if (writer == null || sheet.rowCount == 0) return;
-    final row = sheet.row;
-    if (row < 0 || row >= sheet.rowCount) return;
-    final draft = sheet.draftAt(row);
-    if (draft.entityId != null) return;
-    final nameColumn = _columnBoundTo(SheetBindsTo.name);
-    if (nameColumn == null) return;
-    final name = SheetEngine.cellLabel(draft, nameColumn.id);
-    if (name.isEmpty) return;
-    // Not while a property is still to be filled in. A saved part with no
-    // Hardness equals a row whose Hardness has not been typed YET, and
-    // opening it then turned a part being entered into the saved one, one
-    // cell before the end. Such a row stays new; if it is saved still equal
-    // to a part on file, the duplicate rule says so and offers that part.
-    for (final column in sheet.sheetDef.columns) {
-      if (column.identity && SheetEngine.cellLabel(draft, column.id).isEmpty)
-        return;
-    }
-    final key = SheetEngine.identityKeyOf(sheet.sheetDef, draft, nameColumn.id);
-    final wanted = SheetEngine.identityValue(name);
-    for (final option in sheet.options) {
-      if (option.columnId != nameColumn.id || option.isNew) continue;
-      if (SheetEngine.identityValue(option.label) != wanted) continue;
-      final stored = writer.draftForId(option.id);
-      if (stored == null) continue;
-      if (SheetEngine.identityKeyOf(sheet.sheetDef, stored, nameColumn.id) !=
-          key)
-        continue;
-      final entity = writer.entityById(option.id);
-      if (entity == null) continue;
-      _matching = true;
-      try {
-        _openPart(row, option.id, entity);
-      } finally {
-        _matching = false;
-      }
-      return;
-    }
-  }
-
-  /// Loads the part [id] into [row] — or, already on another row, takes the
-  /// cursor there instead of putting the part on the sheet twice.
-  bool _openPart(int row, int id, Object entity) {
-    final writer = binding!;
-    final sheet = groupItemController;
-
-    for (var other = 0; other < sheet.rowCount; other += 1) {
-      if (other == row || sheet.draftAt(other).entityId != id) continue;
-      // Leave nothing half-typed behind: a row that only held the pick goes.
-      final picked = sheet.draftAt(row);
-      sheet.selectRow(other);
-      final at = sheet.indexOfDraft(picked);
-      if (at >= 0 &&
-          picked.entityId == null &&
-          sheet.isRowBlank(at) &&
-          rowHoldsWork?.call(picked.rowKey) != true) {
-        sheet.removeRow(at);
-      }
-      _statusBarMessage = 'That part is already on row ${sheet.row + 1}.';
-      notifyListeners();
-      return true;
-    }
-
-    final loaded = writer.draftForId(id);
-    if (loaded == null) return false;
-    sheet.replaceRowAt(row, loaded);
-    sheet.setRowLocked(row, false);
-    if (sheet.row != row) sheet.selectRow(row);
-    // What was typed for a new part does not become this part's deal.
-    _syncDealToCursor(force: true);
-    _statusBarMessage =
-        'Opened ${_codeOf(entity) ?? 'that part'} on row ${row + 1} — edits '
-        'save to it.';
-    notifyListeners();
-    return true;
   }
 
   // --- the deal and its people ----------------------------------------------
