@@ -7143,6 +7143,9 @@
             "pipelineId": {
               "type": "string"
             },
+            "dieId": {
+              "type": "string"
+            },
             "adopt": {
               "type": "string"
             }
@@ -10453,7 +10456,9 @@
         }
       },
       "output": null,
-      "usedBy": []
+      "usedBy": [
+        "items"
+      ]
     },
     {
       "name": "process_routes.routes.save",
@@ -12476,6 +12481,7 @@
       "orders.items.usage",
       "orders.items.usageRows",
       "pipelines.templates.row",
+      "process_routes.routes.list",
       "units.rows.first",
       "units.rows.get",
       "vendors.rows.get"

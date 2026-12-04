@@ -513,6 +513,14 @@ class _DealPeopleFormState extends State<DealPeopleForm> {
     return ok;
   }
 
+  /// The Save Company button: saves, then the keyboard goes on to the next
+  /// entry as it does after the "Save X?" prompt.
+  Future<bool> _clickedSaveDeal() {
+    final flow = widget.flow;
+    if (flow == null) return _saveDealNow();
+    return flow.clickedSave(DealPeopleForm.companyStep, _saveDealNow);
+  }
+
   /// The company's ONE Save (user, 2026-11-25: "just give one button to
   /// save whole company at once"): the quotation, who it was dealt with and
   /// every person typed or changed below, together. The people's own Save
@@ -546,7 +554,7 @@ class _DealPeopleFormState extends State<DealPeopleForm> {
       label: 'Save Company',
       tooltip: tooltipMessage,
       isLoading: isSaving,
-      onPressed: canSave ? () => unawaited(_saveDealNow()) : null,
+      onPressed: canSave ? () => unawaited(_clickedSaveDeal()) : null,
     );
   }
 

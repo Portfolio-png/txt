@@ -255,6 +255,8 @@ desk.register('items', {
     'machines.rows.get',
     'dies.rows.get',
     'pipelines.templates.row',
+    // Master Data reads the plan of the die the part's active route names.
+    'process_routes.routes.list',
     'units.rows.get',
     // A rivet's vendor prices name the vendor, and a price for a vendor
     // that does not exist is refused (modules/items/rivets.js).

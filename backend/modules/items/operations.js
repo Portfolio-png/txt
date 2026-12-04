@@ -283,7 +283,7 @@ function userOperations({ core, masterData, materialTypes, sheetProperties, rive
     'items.masterData.resolve': {
       permission: 'items.read',
       summary: 'The Master Data that applies to an item on a pipeline, and where each value came from.',
-      input: { fields: { id: F.id, query: F.obj({ pipelineId: F.text, adopt: F.text }), data: F.none } },
+      input: { fields: { id: F.id, query: F.obj({ pipelineId: F.text, dieId: F.text, adopt: F.text }), data: F.none } },
       run: (input, ctx) => runMoved(masterData.resolveMasterData, ctx, { params: { id: input.id }, query: input.query || {}, body: input.data }),
     },
 

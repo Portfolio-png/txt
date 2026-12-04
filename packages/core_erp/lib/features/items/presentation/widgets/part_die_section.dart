@@ -622,6 +622,23 @@ class _PartDieSectionState extends State<PartDieSection> {
     });
   }
 
+  /// Saves, and says whether it landed: no error, and the form cleared.
+  Future<bool> _saveDieLanded() async {
+    await _saveDie();
+    return mounted && _error == null && _linerError == null && !_hasTyped;
+  }
+
+  /// The Save button: saves, then the keyboard goes on to the next entry as
+  /// it does after the "Add this die?" prompt.
+  void _clickedSaveDie() {
+    final flow = widget.flow;
+    if (flow == null) {
+      unawaited(_saveDie());
+      return;
+    }
+    unawaited(flow.clickedSave(PartDieSection.step, _saveDieLanded));
+  }
+
   Future<void> _saveDie() async {
     final part = widget.part;
     final hook = AppFlowHooks.createDieFromSheet;
@@ -1060,7 +1077,7 @@ class _PartDieSectionState extends State<PartDieSection> {
                                 ? 'Kept with the part: written when the part is saved'
                                 : null),
                       isLoading: _saving,
-                      onPressed: enabled ? _saveDie : null,
+                      onPressed: enabled ? _clickedSaveDie : null,
                     ),
                   ],
                 ),
@@ -1355,10 +1372,7 @@ class _PartDieSectionState extends State<PartDieSection> {
   /// The die form as one keyboard step: Type, Die Code, Die Made By, Liner,
   /// Sets, Store Area, Rack No., the two dates — then "Add this die?".
   Widget _formStep(Widget fields) {
-    Future<bool> save() async {
-      await _saveDie();
-      return mounted && _error == null && _linerError == null && !_hasTyped;
-    }
+    Future<bool> save() => _saveDieLanded();
 
     return SheetStep(
       flow: widget.flow,

@@ -12,6 +12,11 @@ enum MasterDataSource {
   /// Recorded against this exact variant-and-pipeline pair.
   pair,
 
+  /// The raw plan typed for the die the part is made on — the one its active
+  /// route names, or its only planned die (owner, 2026-12-04: "make
+  /// production read the die's plan").
+  die,
+
   /// The variant's own record, applied to this pipeline.
   item,
 
@@ -23,12 +28,14 @@ enum MasterDataSource {
 }
 
 /// How the stored record came to be, which outlives the lookup that produced it.
-enum MasterDataOrigin { manual, item, pipeline, fresh }
+enum MasterDataOrigin { manual, die, item, pipeline, fresh }
 
 MasterDataSource _sourceFrom(String? raw) {
   switch (raw) {
     case 'pair':
       return MasterDataSource.pair;
+    case 'die':
+      return MasterDataSource.die;
     case 'item':
       return MasterDataSource.item;
     case 'pipeline':
@@ -40,6 +47,8 @@ MasterDataSource _sourceFrom(String? raw) {
 
 MasterDataOrigin _originFrom(String? raw) {
   switch (raw) {
+    case 'die':
+      return MasterDataOrigin.die;
     case 'item':
       return MasterDataOrigin.item;
     case 'pipeline':
@@ -53,6 +62,8 @@ MasterDataOrigin _originFrom(String? raw) {
 
 String originToWire(MasterDataOrigin origin) {
   switch (origin) {
+    case MasterDataOrigin.die:
+      return 'die';
     case MasterDataOrigin.item:
       return 'item';
     case MasterDataOrigin.pipeline:
@@ -75,6 +86,9 @@ class MasterDataResolution {
     required this.origin,
     required this.baseline,
     this.persisted = false,
+    this.dieId,
+    this.dieSource,
+    this.dieChoices = const [],
   });
 
   factory MasterDataResolution.fromJson(Map<String, dynamic> json) {
@@ -89,6 +103,12 @@ class MasterDataResolution {
             const <String, dynamic>{},
       ),
       persisted: json['persisted'] == true,
+      dieId: (json['dieId'] as num?)?.toInt(),
+      dieSource: json['dieSource']?.toString(),
+      dieChoices: [
+        for (final id in (json['dieChoices'] as List?) ?? const [])
+          if (id is num) id.toInt(),
+      ],
     );
   }
 
@@ -105,12 +125,28 @@ class MasterDataResolution {
   /// exact hit rather than another inheritance.
   final bool persisted;
 
+  /// The die production reads for this part, or null when none is clear.
+  final int? dieId;
+
+  /// How [dieId] was chosen: 'asked', 'route' (the active route names it) or
+  /// 'only' (the part's one planned die).
+  final String? dieSource;
+
+  /// Every die with a raw plan for this part. More than one and no [dieId]:
+  /// the route has to name a die before its plan is read.
+  final List<int> dieChoices;
+
+  /// Several dies have plans and nothing says which the part is made on.
+  bool get dieUndecided => dieId == null && dieChoices.length > 1;
+
   /// One line saying which step answered — the distinction, in the user's words.
   String describe({String pipelineName = ''}) {
     final on = pipelineName.trim().isEmpty ? 'this pipeline' : pipelineName;
     switch (source) {
       case MasterDataSource.pair:
         return 'Measured against $on';
+      case MasterDataSource.die:
+        return 'From the raw plan of the die it is made on';
       case MasterDataSource.item:
         return 'Matched from this variant\'s own record';
       case MasterDataSource.pipeline:

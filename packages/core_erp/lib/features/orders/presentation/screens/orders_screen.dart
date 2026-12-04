@@ -7432,7 +7432,9 @@ class _MasterDataInsightCard extends StatelessWidget {
               const Color(0xFFECFDF5),
               Icons.verified_rounded,
             ),
-            MasterDataSource.item || MasterDataSource.pipeline => (
+            MasterDataSource.die ||
+            MasterDataSource.item ||
+            MasterDataSource.pipeline => (
               SoftErpTheme.accentDeeper,
               SoftErpTheme.accentSurface,
               Icons.call_merge_rounded,

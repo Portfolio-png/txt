@@ -14,10 +14,22 @@ const { answer, deskRoutes } = require('../../kernel/desk-kit');
 //
 // Resolving the baseline for a (variant, pipeline) pair:
 //
-//   1. the exact pair has a record          -> MATCH, source 'pair'
-//   2. the variant has its own record       -> MATCH, source 'item'
-//   3. the pipeline template has one        -> MATCH, source 'pipeline'
-//   4. nothing                              -> NO MATCH, new data is created
+//   1. the exact pair, typed against it     -> MATCH, source 'pair'
+//   2. the plan of the die it is made on    -> MATCH, source 'die'
+//   1b. the pair, inherited earlier         -> MATCH, source 'pair'
+//   3. the variant has its own record       -> MATCH, source 'item'
+//   4. the pipeline template has one        -> MATCH, source 'pipeline'
+//   5. nothing                              -> NO MATCH, new data is created
+//
+// The die step (owner, 2026-12-04: "make production read the die's plan").
+// Raw material is typed per die now (item_die_raw_plans), never on the part,
+// so a part's own plan goes stale the day its die gets one. Which die: the one
+// the caller names; else the one the part's active route names at its steps;
+// else the part's only planned die. Two planned dies and no route saying
+// which is NOT guessed — the part's own plan answers, and `dieChoices` says
+// which dies could have. A pair typed by hand (origin 'manual') still wins: it
+// was measured. A pair that was only copied in earlier (item, pipeline, die,
+// new) gives way to the die's plan, which is read fresh every time.
 //
 // Steps 2 and 3 are matches in the user's sense — the data that was attached to
 // the variant, or to the pipeline that makes it as output, applies. When
@@ -29,13 +41,14 @@ const { answer, deskRoutes } = require('../../kernel/desk-kit');
 
 const ORIGINS = Object.freeze({
   manual: 'manual',
+  die: 'die',
   item: 'item',
   pipeline: 'pipeline',
   fresh: 'new',
 });
 
 /// Sources, in the order resolution tries them.
-const SOURCE_ORDER = Object.freeze(['pair', 'item', 'pipeline', 'new']);
+const SOURCE_ORDER = Object.freeze(['pair', 'die', 'item', 'pipeline', 'new']);
 
 function parse(value) {
   if (value === null || value === undefined) return null;
@@ -85,11 +98,51 @@ function rowToDto(row) {
   };
 }
 
-function createMasterData({ get, all, run, templateRow }) {
+function createMasterData({ get, all, run, templateRow, routeDieIds = async () => [] }) {
   // A pipeline template is the pipelines module's. `templateRow(id)` answers
   // its row; the module hands in one that asks the kernel desk.
   if (typeof templateRow !== 'function') {
     throw new Error('createMasterData needs templateRow(id)');
+  }
+
+  /// The die plan production should read for [itemId], or `{ plan: null }`
+  /// with the dies that could have answered. `routeDieIds(partId)` is the
+  /// process_routes module's: the dies the part's active route names.
+  async function diePlanFor(itemId, askedDieId) {
+    const rows = await all(
+      'SELECT die_id, baseline_json FROM item_die_raw_plans WHERE item_id = ? ORDER BY die_id',
+      [itemId]
+    );
+    const plans = new Map();
+    for (const row of rows) {
+      const baseline = parse(row.baseline_json);
+      if (baseline) plans.set(Number(row.die_id), baseline);
+    }
+    const choices = [...plans.keys()];
+    const answer = (dieId, dieSource) => ({
+      dieId,
+      dieSource,
+      plan: plans.get(dieId) || null,
+      choices,
+    });
+
+    const asked = Number(askedDieId);
+    if (Number.isInteger(asked) && asked > 0) return answer(asked, 'asked');
+
+    // The route says which die makes the part — a die named without a plan
+    // is still the die, so another die's plan does not stand in for it.
+    const named = [...new Set((await routeDieIds(itemId)).map(Number))].filter(
+      (id) => Number.isInteger(id) && id > 0
+    );
+    if (named.length === 1) return answer(named[0], 'route');
+    if (named.length > 1) {
+      const planned = named.filter((id) => plans.has(id));
+      if (planned.length === 1) return answer(planned[0], 'route');
+      return { dieId: null, dieSource: null, plan: null, choices };
+    }
+
+    if (choices.length === 1) return answer(choices[0], 'only');
+    return { dieId: null, dieSource: null, plan: null, choices };
   }
   async function readPair(itemId, pipelineId) {
     return get(
@@ -116,20 +169,41 @@ function createMasterData({ get, all, run, templateRow }) {
   /// `matched` is false only for step 4 — the case where new data is created.
   /// With `adopt: true` an inherited or fresh baseline is persisted onto the
   /// pair, so the same question answers 'pair' next time.
-  async function resolve({ itemId, pipelineId, adopt = false }) {
+  async function resolve({ itemId, pipelineId, dieId = null, adopt = false }) {
     const item = await get('SELECT * FROM items WHERE id = ?', [itemId]);
     if (!item) {
       const error = new Error('Item not found');
       error.status = 404;
       throw error;
     }
+    const die = await diePlanFor(item.id, dieId);
+    // Which die answered (or was looked for), on every answer — so a screen
+    // can say "from die 2's plan", or "2 dies have plans; the route names
+    // neither".
+    const dieFacts = {
+      dieId: die.dieId,
+      dieSource: die.dieSource,
+      dieChoices: die.choices,
+    };
+    const fromDie = (targetPipelineId, persisted) => ({
+      itemId: item.id,
+      pipelineId: targetPipelineId,
+      matched: true,
+      source: 'die',
+      origin: ORIGINS.die,
+      baseline: die.plan,
+      persisted,
+      ...dieFacts,
+    });
     // No pipeline named, so the variant's own record is the whole answer —
     // there is no pair to key on. This is the raw-material case: weighed, but
     // nothing makes it.
     const targetPipelineId = String(pipelineId || item.default_pipeline_id || '').trim();
     if (!targetPipelineId) {
+      if (die.plan) return fromDie('', false);
       const own = parse(item.pen_paper_baseline_json);
       return {
+        ...dieFacts,
         itemId: item.id,
         pipelineId: '',
         matched: Boolean(own),
@@ -140,22 +214,39 @@ function createMasterData({ get, all, run, templateRow }) {
       };
     }
 
-    // 1 — the exact pair.
+    // 1 — the exact pair, when it was typed against this pipeline.
     const pair = await readPair(item.id, targetPipelineId);
     const pairBaseline = parse(pair?.baseline_json);
-    if (pairBaseline) {
-      return {
-        itemId: item.id,
-        pipelineId: targetPipelineId,
-        matched: true,
-        source: 'pair',
-        origin: pair.origin || ORIGINS.manual,
-        baseline: pairBaseline,
-        persisted: true,
-      };
+    const pairMeasured = (pair?.origin || ORIGINS.manual) === ORIGINS.manual;
+    const pairAnswer = () => ({
+      ...dieFacts,
+      itemId: item.id,
+      pipelineId: targetPipelineId,
+      matched: true,
+      source: 'pair',
+      origin: pair.origin || ORIGINS.manual,
+      baseline: pairBaseline,
+      persisted: true,
+    });
+    if (pairBaseline && pairMeasured) return pairAnswer();
+
+    // 2 — the plan of the die the part is made on.
+    if (die.plan) {
+      const persisted = adopt
+        ? await writePair({
+            itemId: item.id,
+            pipelineId: targetPipelineId,
+            baseline: die.plan,
+            origin: ORIGINS.die,
+          })
+        : null;
+      return fromDie(targetPipelineId, Boolean(persisted));
     }
 
-    // 2 — data attached to the variant itself.
+    // 1b — the pair, copied in by an earlier resolution.
+    if (pairBaseline) return pairAnswer();
+
+    // 3 — data attached to the variant itself.
     const ownBaseline = parse(item.pen_paper_baseline_json);
     if (ownBaseline) {
       const persisted = adopt
@@ -167,6 +258,7 @@ function createMasterData({ get, all, run, templateRow }) {
           })
         : null;
       return {
+        ...dieFacts,
         itemId: item.id,
         pipelineId: targetPipelineId,
         matched: true,
@@ -177,7 +269,7 @@ function createMasterData({ get, all, run, templateRow }) {
       };
     }
 
-    // 3 — data attached to the pipeline that makes this item as output.
+    // 4 — data attached to the pipeline that makes this item as output.
     const template = await templateRow(targetPipelineId);
     const templateBaseline = parse(template?.pen_paper_baseline_json);
     if (templateBaseline) {
@@ -190,6 +282,7 @@ function createMasterData({ get, all, run, templateRow }) {
           })
         : null;
       return {
+        ...dieFacts,
         itemId: item.id,
         pipelineId: targetPipelineId,
         matched: true,
@@ -200,7 +293,7 @@ function createMasterData({ get, all, run, templateRow }) {
       };
     }
 
-    // 4 — nothing to match, so new data is created for this pair.
+    // 5 — nothing to match, so new data is created for this pair.
     const fresh = blankBaseline({
       pipelineId: targetPipelineId,
       materialType: materialTypeOf(item),
@@ -214,6 +307,7 @@ function createMasterData({ get, all, run, templateRow }) {
         })
       : null;
     return {
+      ...dieFacts,
       itemId: item.id,
       pipelineId: targetPipelineId,
       matched: false,
@@ -271,7 +365,10 @@ function createMasterData({ get, all, run, templateRow }) {
       // that — the rollup is reported with its sample size.
       measuredCount: entries.filter((entry) => entry.origin === ORIGINS.manual).length,
       inheritedCount: entries.filter(
-        (entry) => entry.origin === ORIGINS.item || entry.origin === ORIGINS.pipeline
+        (entry) =>
+          entry.origin === ORIGINS.item ||
+          entry.origin === ORIGINS.pipeline ||
+          entry.origin === ORIGINS.die
       ).length,
       blankCount: entries.filter((entry) => entry.origin === ORIGINS.fresh).length,
       entries,
@@ -367,6 +464,13 @@ function createMasterDataWork({ get, all, run, logChange, desk }) {
     all,
     run,
     templateRow: async (id) => (await desk.ask('pipelines.templates.row', { id })).row,
+    // The dies the part's ACTIVE route names at its steps. A draft route is
+    // not what the floor runs, so it says nothing.
+    routeDieIds: async (partId) => {
+      const result = await desk.ask('process_routes.routes.list', { partId });
+      const active = (result?.routes || []).find((route) => route.status === 'active');
+      return (active?.steps || []).map((step) => step.die_id).filter((id) => id != null);
+    },
   });
 
   // Every Master Data record for an item, one per pipeline.
@@ -386,6 +490,7 @@ function createMasterDataWork({ get, all, run, logChange, desk }) {
       const resolution = await masterData.resolve({
         itemId: req.params.id,
         pipelineId: req.query.pipelineId,
+        dieId: req.query.dieId,
         adopt: req.query.adopt === '1' || req.query.adopt === 'true',
       });
       return answer(200, { success: true, ...resolution });

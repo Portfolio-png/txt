@@ -766,7 +766,38 @@ void main() {
       expect(c.rowError(1), isNotNull);
       expect(c.rowError(0), isNull);
       expect(c.rowError(2), isNull);
-      expect(c.statusBarMessage, contains('2 saved, 1 need'));
+      expect(c.statusBarMessage, contains('2 saved. Not saved yet:'));
+      expect(c.statusBarMessage, contains('Part 2 (Dabbi) — '));
+    });
+
+    test('a refused save names EVERY field to fill, not a count', () async {
+      // Owner, 2026-12-04: "the red toast only shows 0 saved, 1 attention —
+      // still vague. Show what needs to be filled." A row used to report only
+      // its first problem, and the summary only counted rows.
+      final c = await sheetWith();
+      final sheet = c.groupItemController.sheetDef;
+      final nameId = sheet.columnBoundTo(SheetBindsTo.name)!.id;
+      c.groupItemController.updateValue(
+        nameId,
+        CellValue(columnId: nameId, optionLabel: 'Bare', isNew: true),
+        row: 0,
+      );
+
+      final written = await c.commitAllRows();
+      expect(written, 0);
+
+      final missing = ItemMasterController.problemsOn(c.groupItemController, 0);
+      expect(missing, isNotEmpty);
+      final message = c.statusBarMessage;
+      expect(message, startsWith('Nothing saved. Fill these in first:'));
+      expect(message, contains('Part 1 (Bare) — '));
+      for (final problem in missing) {
+        expect(message, contains(problem));
+      }
+      // Every problem names its field.
+      expect(message, contains(
+          '${sheet.columnBoundTo(SheetBindsTo.group)!.label} is required.'));
+      expect(message, isNot(contains('need attention')));
     });
 
     test('committing again does not re-create the rows that landed', () async {

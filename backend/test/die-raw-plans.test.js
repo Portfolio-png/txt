@@ -92,3 +92,45 @@ test('each die a part is made on keeps its own raw plan', async (t) => {
   await api(ctx, 'DELETE', `/api/items/${part.id}`);
   assert.equal((await ctx.backend.get('SELECT COUNT(*) AS n FROM item_die_raw_plans WHERE item_id = ?', [part.id])).n, 0);
 });
+
+// Production reads the die's plan (owner, 2026-12-04): Master Data for a part
+// answers from the plan of the die its active route names.
+test('Master Data reads the plan of the die the active route names', async (t) => {
+  const ctx = await boot();
+  t.after(() => new Promise((resolve) => ctx.server.close(resolve)));
+  const group = await ctx.backend.get("SELECT id, unit_id FROM groups WHERE system_key IS NULL AND group_type = 'item' LIMIT 1");
+  const part = await ctx.backend.saveItem({ name: 'Route Patti', groupId: group.id, unitId: group.unit_id });
+  const oldDie = (await api(ctx, 'POST', '/api/dies', { toolCode: 'RP-2014', status: 'active', ownership: 'inHouse' })).body.die;
+  const newDie = (await api(ctx, 'POST', '/api/dies', { toolCode: 'RP-2024', status: 'active', ownership: 'inHouse' })).body.die;
+  const resolve = () => api(ctx, 'GET', `/api/items/${part.id}/master-data/resolve?pipelineId=pl-route`);
+
+  await api(ctx, 'PUT', `/api/items/${part.id}/die-raw-plans/${oldDie.id}`, { baseline: { inputKg: 300 } });
+  const one = await resolve();
+  assert.equal(one.status, 200, JSON.stringify(one.body));
+  assert.equal(one.body.source, 'die', 'the only planned die answers');
+  assert.equal(one.body.dieSource, 'only');
+  assert.equal(one.body.baseline.inputKg, 300);
+
+  await api(ctx, 'PUT', `/api/items/${part.id}/die-raw-plans/${newDie.id}`, { baseline: { inputKg: 400 } });
+  const two = await resolve();
+  assert.notEqual(two.body.source, 'die', 'two planned dies, no route: not guessed');
+  assert.deepEqual(two.body.dieChoices, [Number(oldDie.id), Number(newDie.id)]);
+
+  const stages = (await api(ctx, 'GET', '/api/process-stages')).body.stages;
+  const stage = (code) => stages.find((s) => s.code === code).id;
+  const route = await api(ctx, 'POST', `/api/items/${part.id}/routes`, {
+    steps: [{ stageId: stage('die'), dieId: newDie.id }, { stageId: stage('delivery') }],
+  });
+  assert.equal(route.status, 200, JSON.stringify(route.body));
+
+  const routed = await resolve();
+  assert.equal(routed.body.source, 'die');
+  assert.equal(routed.body.dieSource, 'route');
+  assert.equal(routed.body.dieId, Number(newDie.id));
+  assert.equal(routed.body.baseline.inputKg, 400);
+
+  // Asked for by name, the other die's plan.
+  const asked = await api(ctx, 'GET', `/api/items/${part.id}/master-data/resolve?pipelineId=pl-route&dieId=${oldDie.id}`);
+  assert.equal(asked.body.dieSource, 'asked');
+  assert.equal(asked.body.baseline.inputKg, 300);
+});

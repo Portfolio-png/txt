@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../../../../core/widgets/length_unit_field.dart' show unitPickerWidth;
 import 'package:flutter/material.dart';
 
@@ -662,6 +664,23 @@ class _PartMachineSectionState extends State<PartMachineSection> {
     });
   }
 
+  /// Saves, and says whether it landed: no error, and the form cleared.
+  Future<bool> _saveMachineLanded() async {
+    await _saveMachine();
+    return mounted && _error == null && _capacityError == null && !_hasTyped;
+  }
+
+  /// The Save button: saves, then the keyboard goes on to the next entry as
+  /// it does after the "Add this machine?" prompt.
+  void _clickedSaveMachine() {
+    final flow = widget.flow;
+    if (flow == null) {
+      unawaited(_saveMachine());
+      return;
+    }
+    unawaited(flow.clickedSave(PartMachineSection.step, _saveMachineLanded));
+  }
+
   Future<void> _saveMachine() async {
     final part = widget.part;
     final hook = AppFlowHooks.createMachineFromSheet;
@@ -1127,7 +1146,7 @@ class _PartMachineSectionState extends State<PartMachineSection> {
                                 ? 'Kept with the part: written when the part is saved'
                                 : null),
                       isLoading: _saving,
-                      onPressed: enabled ? _saveMachine : null,
+                      onPressed: enabled ? _clickedSaveMachine : null,
                     ),
                   ],
                 ),
@@ -1385,10 +1404,7 @@ class _PartMachineSectionState extends State<PartMachineSection> {
   /// Make, D.O.M., Running Hrs, Stroke / Min, Capacity, Feeder make, Die
   /// Type — then "Add this machine?".
   Widget _formStep(Widget fields) {
-    Future<bool> save() async {
-      await _saveMachine();
-      return mounted && _error == null && _capacityError == null && !_hasTyped;
-    }
+    Future<bool> save() => _saveMachineLanded();
 
     return SheetStep(
       flow: widget.flow,

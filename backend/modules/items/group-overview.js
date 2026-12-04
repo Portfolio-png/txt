@@ -26,6 +26,7 @@ const OWNED_ITEMS_SQL = `
     items.id, items.name, items.display_name, items.photo_url, items.quantity,
     items.base_item_id, items.unit_id, items.default_pipeline_id,
     items.pen_paper_baseline_json,
+    EXISTS (SELECT 1 FROM item_die_raw_plans d WHERE d.item_id = items.id) AS has_die_plan,
     COALESCE(ordered.lines, 0) AS order_count,
     COALESCE(ordered.qty, 0) AS order_quantity
   FROM items
@@ -44,6 +45,7 @@ const CURATED_ITEMS_SQL = `
     items.id, items.name, items.display_name, items.photo_url, items.quantity,
     items.base_item_id, items.unit_id, items.default_pipeline_id,
     items.pen_paper_baseline_json,
+    EXISTS (SELECT 1 FROM item_die_raw_plans d WHERE d.item_id = items.id) AS has_die_plan,
     COALESCE(ordered.lines, 0) AS order_count,
     COALESCE(ordered.qty, 0) AS order_quantity
   FROM group_item_memberships
@@ -82,10 +84,11 @@ function itemToDto(row) {
     // but not whose, and a list that nests them needs the link, not the flag.
     baseItemId: row.base_item_id || null,
     hasPipeline: Boolean(row.default_pipeline_id),
-    // A sheet plan / measured baseline has been recorded against it.
-    hasBaseline: Boolean(
-      row.pen_paper_baseline_json && row.pen_paper_baseline_json !== 'null'
-    ),
+    // A sheet plan / measured baseline has been recorded against it — on the
+    // part, or (where raw data is typed now) on one of its dies.
+    hasBaseline:
+      Boolean(row.pen_paper_baseline_json && row.pen_paper_baseline_json !== 'null') ||
+      Boolean(row.has_die_plan),
   };
 }
 

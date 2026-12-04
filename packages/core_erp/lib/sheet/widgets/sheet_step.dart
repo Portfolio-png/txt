@@ -110,6 +110,27 @@ class SheetFlow {
     });
   }
 
+  /// A step's Save clicked with the mouse: runs [save], and when it lands the
+  /// keyboard goes on from [id] exactly as after the step's own "Save X?"
+  /// prompt — the next step's first field, its list open (owner, 2026-12-04:
+  /// "I used the mouse to save the company, now Enter or Tab doesn't open the
+  /// next entry"). A saved step locks its fields, which dropped the cursor
+  /// out of the sheet, so Tab and Enter went nowhere.
+  ///
+  /// Left alone if the user put the cursor in another field while it saved.
+  Future<bool> clickedSave(Object id, Future<bool> Function() save) async {
+    final before = FocusManager.instance.primaryFocus;
+    final ok = await save();
+    if (!ok) return false;
+    final now = FocusManager.instance.primaryFocus;
+    // Still where it was, or dropped out of every field (a locked field hands
+    // focus up to its scope): go on. On another field: the user's choice.
+    if (identical(now, before) || now == null || now is FocusScopeNode) {
+      moveOn(id);
+    }
+    return true;
+  }
+
   /// From [from] to the next step that is on screen.
   void moveOn(Object from) => _move(from, 1);
 

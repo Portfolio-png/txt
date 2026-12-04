@@ -685,7 +685,7 @@ class ItemMasterController extends ChangeNotifier {
     if (_savingPeople.contains(draft)) return false;
     if (!peopleController.validateRow(row)) {
       _statusBarMessage =
-          peopleController.firstErrorOn(row) ??
+          _allProblemsOn(peopleController, row) ??
           'That person needs attention before they can be saved.';
       notifyListeners();
       return false;
@@ -1256,8 +1256,14 @@ class ItemMasterController extends ChangeNotifier {
     if (!_peopleDirty) return true;
 
     if (!peopleController.validateAll()) {
-      _statusBarMessage =
-          'A person at $dealPartyName needs attention before this can be saved.';
+      final who = [
+        for (var row = 0; row < peopleController.rowCount; row += 1)
+          if (_allProblemsOn(peopleController, row) case final why?)
+            'Person ${row + 1} — $why',
+      ];
+      _statusBarMessage = who.isEmpty
+          ? 'A person at $dealPartyName needs attention before this can be saved.'
+          : 'Not saved. At $dealPartyName, fill these in:\n${who.join('\n')}';
       notifyListeners();
       return false;
     }
@@ -1410,6 +1416,52 @@ class ItemMasterController extends ChangeNotifier {
   /// error to whichever row moves into its place.
   final Map<SheetDraft, String> _rowErrors = Map.identity();
 
+  /// Every reason [row] of [sheet] cannot be saved, in the order the columns
+  /// are drawn. Each message names its field ("Thickness is required.",
+  /// "Pick Group first.") — the owner, 2026-12-04: "0 saved, 1 needs
+  /// attention is vague; show what needs to be filled". A row used to report
+  /// only its first problem, so fixing it just revealed the next.
+  static List<String> problemsOn(SheetController sheet, int row) {
+    if (row < 0 || row >= sheet.rowCount) return const [];
+    final errors = sheet.errorsForRow(row);
+    if (errors.isEmpty) return const [];
+    final out = <String>[
+      for (final column in sheet.sheetDef.columns)
+        if (errors[column.id] case final error?) error.message,
+    ];
+    // An error on a column the definition no longer lists still counts.
+    for (final entry in errors.entries) {
+      if (!sheet.sheetDef.columns.any((c) => c.id == entry.key)) {
+        out.add(entry.value.message);
+      }
+    }
+    return out;
+  }
+
+  static String? _allProblemsOn(SheetController sheet, int row) {
+    final problems = problemsOn(sheet, row);
+    return problems.isEmpty ? null : problems.join(' ');
+  }
+
+  static String _inSection(String section, String why) => '$section: $why';
+
+  /// One line per part that did not save: which part, and what it needs.
+  List<String> _refusalLines() => [
+    for (var row = 0; row < groupItemController.rowCount; row += 1)
+      if (_rowErrors[groupItemController.draftAt(row)] case final why?)
+        '${_partLabel(row)} — $why',
+  ];
+
+  /// "Part 2 (MS patti)" — the line's number, as the tabs count, and its name
+  /// when one is typed.
+  String _partLabel(int row) {
+    final draft = groupItemController.draftAt(row);
+    final nameColumn = _columnBoundTo(SheetBindsTo.name);
+    final value = nameColumn == null ? null : draft.values[nameColumn.id];
+    final name = (value?.optionLabel ?? value?.textValue ?? '').trim();
+    return name.isEmpty ? 'Part ${row + 1}' : 'Part ${row + 1} ($name)';
+  }
+
   /// The refusal on [row], or null when it has none.
   String? rowError(int row) {
     if (row < 0 || row >= groupItemController.rowCount) return null;
@@ -1480,7 +1532,7 @@ class ItemMasterController extends ChangeNotifier {
 
     if (!groupItemController.validateRow(row)) {
       _rowErrors[draft] =
-          groupItemController.firstErrorOn(row) ??
+          _allProblemsOn(groupItemController, row) ??
           'This row needs attention before it can be saved.';
       notifyListeners();
       return false;
@@ -1504,7 +1556,7 @@ class ItemMasterController extends ChangeNotifier {
       // A new part is checked as one: its alloy and thickness may be taken.
       if (!groupItemController.validateRow(at)) {
         _rowErrors[draft] =
-            groupItemController.firstErrorOn(at) ??
+            _allProblemsOn(groupItemController, at) ??
             'This row needs attention before it can be saved.';
         _statusBarMessage = _rowErrors[draft]!;
         notifyListeners();
@@ -1530,9 +1582,11 @@ class ItemMasterController extends ChangeNotifier {
         // (or the tab's ×) is how a company comes off, not blank cells.
         if (!deal.isDirtySinceSave) continue;
         if (!clientVendorController.validateRow(row)) {
-          _rowErrors[draft] =
-              clientVendorController.firstErrorOn(row) ??
-              'The Developed For section needs attention first.';
+          _rowErrors[draft] = _inSection(
+            'Developed For',
+            _allProblemsOn(clientVendorController, row) ??
+                'needs attention first.',
+          );
           _statusBarMessage = _rowErrors[draft]!;
           notifyListeners();
           return false;
@@ -1678,9 +1732,12 @@ class ItemMasterController extends ChangeNotifier {
           ? '$totalSaved saved.'
           : 'There is nothing filled in to save.';
     } else {
+      final head = written == 0
+          ? 'Nothing saved. Fill these in first:'
+          : '$written saved. Not saved yet:';
       _statusBarMessage = refused == 0
           ? '${totalSaved > 0 ? totalSaved : written} saved.'
-          : '$written saved, $refused need attention.';
+          : '$head\n${_refusalLines().join('\n')}';
     }
     notifyListeners();
     return written;
@@ -1719,15 +1776,17 @@ class ItemMasterController extends ChangeNotifier {
       // Every row, not just the selected one — a save writes them all.
       // Say WHERE. The sections scroll, so "7 cells need attention" sent people
       // hunting through four of them for cells they had never touched.
-      final partErrors = groupItemController.errorCount;
-      final dealErrors = _isExternal ? clientVendorController.errorCount : 0;
-      final where = <String>[
-        if (partErrors > 0) '$partErrors in Item Master',
-        if (dealErrors > 0) '$dealErrors in Client',
+      // And WHAT: every field by name, part by part (owner, 2026-12-04).
+      final lines = <String>[
+        for (var row = 0; row < groupItemController.rowCount; row += 1)
+          if (_allProblemsOn(groupItemController, row) case final why?)
+            '${_partLabel(row)} — $why',
+        if (_isExternal)
+          for (var row = 0; row < clientVendorController.rowCount; row += 1)
+            if (_allProblemsOn(clientVendorController, row) case final why?)
+              _inSection('Developed For', why),
       ];
-      _statusBarMessage =
-          '${partErrors + dealErrors} cells need attention before this item '
-          'can be saved — ${where.join(', ')}.';
+      _statusBarMessage = 'Not saved. Fill these in first:\n${lines.join('\n')}';
       notifyListeners();
       return false;
     }

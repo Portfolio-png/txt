@@ -153,4 +153,37 @@ void main() {
       expect(resolution.source, MasterDataSource.fresh);
     });
   });
+
+  test('a die plan answer says which die and why', () {
+    // Production reads the die's plan (owner, 2026-12-04).
+    final routed = MasterDataResolution.fromJson(<String, dynamic>{
+      'itemId': 4,
+      'pipelineId': 'pl-cut',
+      'matched': true,
+      'source': 'die',
+      'origin': 'die',
+      'baseline': <String, dynamic>{},
+      'dieId': 9,
+      'dieSource': 'route',
+      'dieChoices': [7, 9],
+    });
+    expect(routed.source, MasterDataSource.die);
+    expect(routed.origin, MasterDataOrigin.die);
+    expect(routed.dieId, 9);
+    expect(routed.dieSource, 'route');
+    expect(routed.dieChoices, [7, 9]);
+    expect(routed.dieUndecided, isFalse);
+    expect(routed.describe(), contains('die'));
+    expect(originToWire(MasterDataOrigin.die), 'die');
+
+    final undecided = MasterDataResolution.fromJson(<String, dynamic>{
+      'itemId': 4,
+      'source': 'item',
+      'origin': 'item',
+      'baseline': <String, dynamic>{},
+      'dieId': null,
+      'dieChoices': [7, 9],
+    });
+    expect(undecided.dieUndecided, isTrue);
+  });
 }

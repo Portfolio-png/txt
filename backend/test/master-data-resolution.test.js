@@ -58,6 +58,16 @@ async function schema({ run }) {
       pen_paper_baseline_json TEXT DEFAULT '{}'
     )
   `);
+  await run(`
+    CREATE TABLE item_die_raw_plans (
+      item_id INTEGER NOT NULL,
+      die_id INTEGER NOT NULL,
+      baseline_json TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT '',
+      updated_at TEXT NOT NULL DEFAULT '',
+      PRIMARY KEY (item_id, die_id)
+    )
+  `);
   await applyMigration({ run });
 }
 
@@ -90,8 +100,134 @@ async function fixture() {
     `INSERT INTO items (name, display_name, base_item_id, default_pipeline_id)
      VALUES ('Alloy - 16A - MS Sheet', 'Alloy - 16A - MS Sheet', 1, 'pl-cut')`
   );
-  return { ...ctx, masterData: createMasterData({ ...ctx, templateRow: (id) => ctx.get('SELECT * FROM pipeline_templates WHERE id = ?', [id]) }) };
+  // The dies the part's active route names, set per test.
+  const route = { dies: [] };
+  return {
+    ...ctx,
+    route,
+    masterData: createMasterData({
+      ...ctx,
+      templateRow: (id) => ctx.get('SELECT * FROM pipeline_templates WHERE id = ?', [id]),
+      routeDieIds: async () => route.dies,
+    }),
+  };
 }
+
+const DIE_OLD = { mode: 'whole', inputKg: 300, outputKg: 240, sheetWidthInches: 48 };
+const DIE_NEW = { mode: 'whole', inputKg: 400, outputKg: 360, sheetWidthInches: 50 };
+
+async function planDie({ run }, dieId, baseline) {
+  await run('INSERT INTO item_die_raw_plans (item_id, die_id, baseline_json) VALUES (1, ?, ?)', [
+    dieId,
+    JSON.stringify(baseline),
+  ]);
+}
+
+// Production reads the die's plan (owner, 2026-12-04). Raw data is typed per
+// die now, never on the part.
+
+test('the die the active route names answers, over the part\'s own plan', async () => {
+  const ctx = await fixture();
+  await ctx.run('UPDATE items SET pen_paper_baseline_json = ? WHERE id = 1', [JSON.stringify(FROM_ITEM)]);
+  await planDie(ctx, 7, DIE_OLD);
+  await planDie(ctx, 9, DIE_NEW);
+  ctx.route.dies = [9];
+
+  const resolution = await ctx.masterData.resolve({ itemId: 1, pipelineId: 'pl-cut' });
+  assert.equal(resolution.source, 'die');
+  assert.equal(resolution.origin, ORIGINS.die);
+  assert.equal(resolution.dieId, 9);
+  assert.equal(resolution.dieSource, 'route');
+  assert.equal(resolution.baseline.inputKg, 400);
+  assert.deepEqual(resolution.dieChoices, [7, 9]);
+});
+
+test('a part with one planned die reads that die\'s plan', async () => {
+  const ctx = await fixture();
+  await ctx.run('UPDATE items SET pen_paper_baseline_json = ? WHERE id = 1', [JSON.stringify(FROM_ITEM)]);
+  await planDie(ctx, 7, DIE_OLD);
+
+  const resolution = await ctx.masterData.resolve({ itemId: 1, pipelineId: 'pl-cut' });
+  assert.equal(resolution.source, 'die');
+  assert.equal(resolution.dieSource, 'only');
+  assert.equal(resolution.baseline.inputKg, 300);
+});
+
+test('two planned dies and no route saying which is not guessed', async () => {
+  const ctx = await fixture();
+  await ctx.run('UPDATE items SET pen_paper_baseline_json = ? WHERE id = 1', [JSON.stringify(FROM_ITEM)]);
+  await planDie(ctx, 7, DIE_OLD);
+  await planDie(ctx, 9, DIE_NEW);
+
+  const resolution = await ctx.masterData.resolve({ itemId: 1, pipelineId: 'pl-cut' });
+  assert.equal(resolution.source, 'item');
+  assert.equal(resolution.dieId, null);
+  assert.deepEqual(resolution.dieChoices, [7, 9], 'says which dies could have answered');
+});
+
+test('a die the route names with no plan is not stood in for by another die', async () => {
+  const ctx = await fixture();
+  await ctx.run('UPDATE items SET pen_paper_baseline_json = ? WHERE id = 1', [JSON.stringify(FROM_ITEM)]);
+  await planDie(ctx, 7, DIE_OLD);
+  ctx.route.dies = [12];
+
+  const resolution = await ctx.masterData.resolve({ itemId: 1, pipelineId: 'pl-cut' });
+  assert.equal(resolution.source, 'item');
+  assert.equal(resolution.dieId, 12, 'the die is still the route\'s');
+  assert.equal(resolution.baseline.inputKg, 50);
+});
+
+test('a die named by the caller wins over the route', async () => {
+  const ctx = await fixture();
+  await planDie(ctx, 7, DIE_OLD);
+  await planDie(ctx, 9, DIE_NEW);
+  ctx.route.dies = [9];
+
+  const resolution = await ctx.masterData.resolve({ itemId: 1, pipelineId: 'pl-cut', dieId: '7' });
+  assert.equal(resolution.dieSource, 'asked');
+  assert.equal(resolution.baseline.inputKg, 300);
+});
+
+test('a measured pair still beats the die; an inherited copy gives way to it', async () => {
+  const ctx = await fixture();
+  await planDie(ctx, 7, DIE_OLD);
+
+  await ctx.masterData.writePair({ itemId: 1, pipelineId: 'pl-cut', baseline: FROM_ITEM, origin: ORIGINS.item });
+  const inherited = await ctx.masterData.resolve({ itemId: 1, pipelineId: 'pl-cut' });
+  assert.equal(inherited.source, 'die', 'a copy made earlier does not shadow the die forever');
+  assert.equal(inherited.baseline.inputKg, 300);
+
+  await ctx.masterData.writePair({ itemId: 1, pipelineId: 'pl-cut', baseline: MEASURED, origin: ORIGINS.manual });
+  const measured = await ctx.masterData.resolve({ itemId: 1, pipelineId: 'pl-cut' });
+  assert.equal(measured.source, 'pair');
+  assert.equal(measured.baseline.inputKg, 100);
+});
+
+test('adopting a die plan writes it onto the pair as a die copy', async () => {
+  const ctx = await fixture();
+  await planDie(ctx, 7, DIE_OLD);
+  const resolution = await ctx.masterData.resolve({ itemId: 1, pipelineId: 'pl-cut', adopt: true });
+  assert.equal(resolution.persisted, true);
+  const pair = await ctx.masterData.readPair(1, 'pl-cut');
+  assert.equal(pair.origin, ORIGINS.die);
+
+  // The die's plan changes: the next read follows it, not the old copy.
+  await ctx.run('UPDATE item_die_raw_plans SET baseline_json = ? WHERE die_id = 7', [JSON.stringify(DIE_NEW)]);
+  const again = await ctx.masterData.resolve({ itemId: 1, pipelineId: 'pl-cut' });
+  assert.equal(again.baseline.inputKg, 400);
+
+  const roster = await ctx.masterData.listForPipeline('pl-cut');
+  assert.equal(roster.inheritedCount, 1, 'a die copy is inherited, not measured');
+});
+
+test('with no pipeline the die plan still answers', async () => {
+  const ctx = await fixture();
+  await ctx.run("UPDATE items SET default_pipeline_id = NULL WHERE id = 1");
+  await planDie(ctx, 7, DIE_OLD);
+  const resolution = await ctx.masterData.resolve({ itemId: 1 });
+  assert.equal(resolution.source, 'die');
+  assert.equal(resolution.pipelineId, '');
+});
 
 test('step 1 — the exact (variant, pipeline) pair is a match', async () => {
   const { masterData } = await fixture();
@@ -378,6 +514,9 @@ test('the migration carries an existing item baseline onto its pipeline pair', a
   );
 
   await applyMigration(ctx);
+  await ctx.run(
+    'CREATE TABLE item_die_raw_plans (item_id INTEGER, die_id INTEGER, baseline_json TEXT, PRIMARY KEY (item_id, die_id))'
+  );
 
   const masterData = createMasterData({ ...ctx, templateRow: (id) => ctx.get('SELECT * FROM pipeline_templates WHERE id = ?', [id]) });
   const moved = await masterData.resolve({ itemId: 1, pipelineId: 'pl-cut' });

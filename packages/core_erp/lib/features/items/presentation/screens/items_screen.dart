@@ -8654,7 +8654,9 @@ class _MasterDataSourceBanner extends StatelessWidget {
         const Color(0xFFBFEAD8),
         Icons.verified_rounded,
       ),
-      MasterDataSource.item || MasterDataSource.pipeline => (
+      MasterDataSource.die ||
+      MasterDataSource.item ||
+      MasterDataSource.pipeline => (
         SoftErpTheme.accentDeeper,
         SoftErpTheme.accentSurface,
         SoftErpTheme.accent,
@@ -8743,9 +8745,21 @@ class _MasterDataSourceBanner extends StatelessWidget {
       case MasterDataSource.pair:
         return 'Recorded against this variant on this pipeline. Saving '
             'overwrites it.';
+      case MasterDataSource.die:
+        final why = answer.dieSource == 'route'
+            ? 'the die its route names'
+            : answer.dieSource == 'only'
+            ? 'its only die with a raw plan'
+            : 'the die asked for';
+        return 'The raw plan typed for $why, read fresh each time. Saving '
+            'pins these figures to this pipeline as measured.';
       case MasterDataSource.item:
+        final undecided = answer.dieUndecided
+            ? ' ${answer.dieChoices.length} dies have raw plans — name the '
+                  'die on the route to read its plan.'
+            : '';
         return 'This variant\'s own figures, applied here. Saving pins them to '
-            'this pipeline as their own record.';
+            'this pipeline as their own record.$undecided';
       case MasterDataSource.pipeline:
         return 'The pipeline\'s own figures, standing in until this variant is '
             'measured. Saving makes them this variant\'s.';

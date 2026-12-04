@@ -741,7 +741,10 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
     if (_treeDirty && _livePart != null) await _saveTree();
     if (!mounted) return;
     _openRefusingSections();
-    _toast(_controller.statusBarMessage, isError: written == 0);
+    final message = _controller.statusBarMessage;
+    // A part that did not save is an error even when another did: the list
+    // under it says what to fill in.
+    _toast(message, isError: written == 0 || message.contains('\n'));
   }
 
   /// A save refused over a cell in a folded section opens that section, so
@@ -944,10 +947,14 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
   /// own toast — nothing on the lines is drawn red.
   void _toast(String message, {bool isError = false}) {
     if (message.trim().isEmpty) return;
+    // A list of what to fill in takes longer to read than "Saved": three
+    // seconds, plus two a line, up to twelve. A tap still closes it.
+    final lines = '\n'.allMatches(message).length;
     showAppToast(
       context,
       message,
       kind: isError ? AppToastKind.error : AppToastKind.success,
+      duration: Duration(seconds: (3 + 2 * lines).clamp(3, 12)),
     );
   }
 
@@ -4007,9 +4014,25 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
       tooltip: tip,
       isLoading: savingThis,
       onPressed: !blank && !busy && !hasIncompleteErrors
-          ? () => _onSavePartClicked(row)
+          ? () => unawaited(_clickedSavePart(row))
           : null,
     );
+  }
+
+  /// Save Part clicked: saves, then the keyboard goes on from the line to the
+  /// next entry, as after the "Save part 1?" prompt.
+  Future<bool> _clickedSavePart(int row) {
+    final sheet = _controller.groupItemController;
+    if (row < 0 || row >= sheet.rowCount) return Future.value(false);
+    final rowKey = sheet.draftAt(row).rowKey;
+    return _flow.clickedSave(PartRowsForm.stepId(rowKey), () async {
+      await _onSavePartClicked(row);
+      if (!mounted) return false;
+      final i = sheet.indexOfRowKey(rowKey);
+      return i >= 0 &&
+          sheet.draftAt(i).entityId != null &&
+          !sheet.draftAt(i).isDirtySinceSave;
+    });
   }
 
   Future<void> _onSavePartClicked(int row) async {
