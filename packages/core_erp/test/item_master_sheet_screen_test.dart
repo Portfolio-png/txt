@@ -223,6 +223,14 @@ Future<void> _pumpScreen(
   EntityPhotosProvider? photos,
   Set<String> foldedOnOpen = const {},
 }) async {
+  // The die tabs are drawn only where a die can be made, and the raw material
+  // follows the open die tab — so the screen gets a die hook unless the test
+  // brought its own. Nothing here is written through it.
+  if (AppFlowHooks.createDieFromSheet == null) {
+    AppFlowHooks.createDieFromSheet = (context, draft) async =>
+        throw UnimplementedError('no die is made in this test');
+    addTearDown(() => AppFlowHooks.createDieFromSheet = null);
+  }
   final groups = GroupsProvider(
     repository: _FakeGroupRepository([
       _group(id: 10, name: 'Switch Action'),
@@ -340,16 +348,42 @@ Future<void> _pickSheetForm(WidgetTester tester) async {
   await tester.pump();
 }
 
-/// Picks [label] in the raw panel's Select die dropdown — the sheet's own
-/// searchable list. Raw material is typed for a die; there is no Edit (owner,
-/// 2026-12-04).
-Future<void> _pickRawDie(WidgetTester tester, String label) async {
-  await tester.tap(find.byKey(const ValueKey('raw_die_chip')));
+/// Opens the die's tab under Die Process Master by its code — the raw
+/// material follows the open die tab (owner, 2026-12-04).
+Finder _dieTab(String code) => find.ancestor(
+  of: find.text(code),
+  matching: find.byWidgetPredicate((w) {
+    final key = w.key;
+    return key is ValueKey<String> &&
+        RegExp(r'^die_tab_\d+$').hasMatch(key.value);
+  }),
+);
+
+String _rawTitle(WidgetTester tester) =>
+    tester.widget<Text>(find.byKey(const ValueKey('raw_title'))).data ?? '';
+
+bool _sectionFolded(WidgetTester tester, String id) =>
+    (tester
+                .widget<IconButton>(find.byKey(ValueKey<String>('section_toggle_$id')))
+                .tooltip ??
+            '')
+        .startsWith('Open');
+
+Future<void> _pickRawDie(WidgetTester tester, String code) async {
+  // While a die's raw material has the cursor only its tab is drawn; a click
+  // anywhere else brings the others back, as this does.
+  FocusManager.instance.primaryFocus?.unfocus();
   await tester.pump();
-  await tester.pump(const Duration(milliseconds: 300));
-  await tester.tap(find.text(label).last);
   await tester.pump();
-  await tester.pump(const Duration(milliseconds: 300));
+  final tab = _dieTab(code).first;
+  await tester.ensureVisible(tab);
+  await tester.pump();
+  await tester.tap(tab);
+  // The tab opens, the raw material follows it, then the cursor goes in:
+  // a frame each.
+  for (var i = 0; i < 4; i += 1) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
 }
 
 void main() {
@@ -1320,14 +1354,61 @@ void main() {
       },
     );
 
+    testWidgets(
+      'a part with ONE die opens its tab, and the raw material is that die\'s, '
+      'open to type',
+      (tester) async {
+        // Owner, 2026-12-04: "if there's only one die attached to the item
+        // then select that automatically", then "whatever die is selected,
+        // directly open the raw material to edit … remove that select die
+        // dropdown … remove select die first warning too".
+        final patti = _item(
+          id: 500,
+          name: 'Patti',
+          groupId: 11,
+          dies: const [ItemDieLink(id: '31', toolCode: 'D1')],
+        );
+        await _pumpScreen(
+          tester,
+          initialItems: [patti],
+          repository: _FakeItemRepository([patti]),
+          size: const Size(1700, 3200),
+        );
+        await tester.pump();
+        MasterDataPanel panel() =>
+            tester.widget<MasterDataPanel>(find.byType(MasterDataPanel));
+        expect(find.byKey(const ValueKey('raw_die_menu')), findsNothing);
+        expect(find.byKey(const ValueKey('raw_pick_die_banner')), findsNothing);
+        expect(find.text('Select a die first'), findsNothing);
+        expect(panel().readOnly, isFalse, reason: 'its only die is open');
+        expect(_rawTitle(tester), 'Raw material · D1');
+
+        // + opens a new die: no die open, so nothing to type into — and no
+        // warning about it either.
+        FocusManager.instance.primaryFocus?.unfocus();
+        await tester.pump();
+        await tester.ensureVisible(find.byKey(const ValueKey('die_add')));
+        await tester.tap(find.byKey(const ValueKey('die_add')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(panel().readOnly, isTrue);
+        expect(_rawTitle(tester), 'Raw material');
+        expect(find.byKey(const ValueKey('raw_pick_die_banner')), findsNothing);
+      },
+    );
+
     testWidgets('a saved part: pick a die, Save writes that die\'s raw sheet', (
       tester,
     ) async {
+      // Two dies: nothing says which until a die tab is clicked.
       final patti = _item(
         id: 500,
         name: 'Patti',
         groupId: 11,
-        dies: const [ItemDieLink(id: '31', toolCode: 'D1')],
+        dies: const [
+          ItemDieLink(id: '31', toolCode: 'D1'),
+          ItemDieLink(id: '32', toolCode: 'D2'),
+        ],
       );
       final repo = _FakeItemRepository([patti]);
       await _pumpScreen(
@@ -1342,8 +1423,7 @@ void main() {
         isTrue,
         reason: 'no die picked yet',
       );
-      expect(find.byKey(const ValueKey('raw_pick_die_banner')), findsOneWidget);
-      expect(find.text('Select a die first'), findsOneWidget);
+      expect(find.text('Select a die first'), findsNothing);
       expect(
         find.byKey(const ValueKey('master-data-edit')),
         findsNothing,
@@ -1351,7 +1431,7 @@ void main() {
       );
 
       await _pickRawDie(tester, 'D1');
-      expect(find.byKey(const ValueKey('raw_pick_die_banner')), findsNothing);
+      expect(_rawTitle(tester), 'Raw material · D1');
       await _pickSheetForm(tester);
       final panel = tester.widget<MasterDataPanel>(
         find.byType(MasterDataPanel),
@@ -1603,7 +1683,8 @@ void main() {
     );
 
     testWidgets(
-      'Select die beside Raw material is a searchable list of the dies: each die has its own raw sheet',
+      'each die tab has its own raw sheet; the open one is typed into, the '
+      'other dies wait',
       (tester) async {
         final patti = _item(
           id: 500,
@@ -1630,57 +1711,25 @@ void main() {
         await tester.pump(const Duration(milliseconds: 50));
         MasterDataPanel panel() =>
             tester.widget<MasterDataPanel>(find.byType(MasterDataPanel));
-        Finder chipText(String text) => find.descendant(
-          of: find.byKey(const ValueKey('raw_die_chip')),
-          matching: find.text(text),
-        );
-        expect(
-          panel().baseline.materialGrade,
-          '',
-          reason: 'the part\'s own first',
-        );
-        expect(chipText('Select die'), findsOneWidget);
-        expect(
-          panel().readOnly,
-          isTrue,
-          reason: 'no die: nothing to type into',
-        );
+        expect(panel().readOnly, isTrue, reason: 'no die tab open yet');
+        expect(_rawTitle(tester), 'Raw material');
 
-        // The list is the sheet's searchable dropdown: both dies, each saying
-        // whether it has a plan, and the part's own plan last.
-        await tester.tap(find.byKey(const ValueKey('raw_die_chip')));
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 300));
-        expect(
-          find.byKey(const ValueKey<String>('searchable_select_search')),
-          findsOneWidget,
-        );
-        expect(find.text('OLD'), findsWidgets);
-        expect(find.textContaining('not planned yet'), findsOneWidget);
-        expect(find.textContaining('planned'), findsNWidgets(2));
-        expect(find.text('Part — no die'), findsOneWidget);
-        // Typed to filter, as every dropdown on the sheet.
-        await tester.enterText(
-          find.byKey(const ValueKey<String>('searchable_select_search')),
-          'new',
-        );
-        await tester.pump();
-        expect(find.text('OLD'), findsNothing);
-        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 300));
-
-        // The new die: its own plan, open to type into.
+        // The NEW die's tab: its plan, open to type, the cursor in it.
+        await _pickRawDie(tester, 'NEW');
         expect(panel().baseline.materialGrade, 'D-NEW');
         expect(panel().readOnly, isFalse);
+        expect(_rawTitle(tester), 'Raw material · NEW');
         expect(
-          chipText('NEW'),
-          findsOneWidget,
-          reason: 'the die being typed for',
+          _dieTab('OLD'),
+          findsNothing,
+          reason: 'while its raw material is typed, only that die\'s tab',
         );
+        expect(_sectionFolded(tester, 'machine_master'), isTrue);
+        expect(_sectionFolded(tester, 'die_master'), isFalse);
 
-        // The old die has no plan yet: a blank one, asking for its form.
+        // The OLD die has no plan yet: a blank one, asking for its form.
         await _pickRawDie(tester, 'OLD');
+        expect(_dieTab('NEW'), findsNothing);
         expect(panel().baseline.materialGrade, '');
         expect(panel().baseline.formChosen, isFalse);
         await _pickSheetForm(tester);
@@ -1700,70 +1749,106 @@ void main() {
           reason: 'the part\'s own plan is left alone',
         );
 
-        // Back to the part's own: shown, view only, the banner back.
-        await _pickRawDie(tester, 'Part — no die');
-        expect(chipText('Select die'), findsOneWidget);
-        expect(panel().baseline.materialGrade, '');
-        expect(panel().readOnly, isTrue);
-        expect(
-          find.byKey(const ValueKey('raw_pick_die_banner')),
-          findsOneWidget,
-        );
+        // The cursor out of the raw material: every die back, the masters
+        // open again.
+        FocusManager.instance.primaryFocus?.unfocus();
+        await tester.pump();
+        await tester.pump();
+        expect(_dieTab('NEW'), findsOneWidget);
+        expect(_sectionFolded(tester, 'machine_master'), isFalse);
         expect(tester.takeException(), isNull);
       },
     );
 
-    testWidgets('switching die with unsaved raw edits asks first', (
-      tester,
-    ) async {
-      final patti = _item(
-        id: 500,
-        name: 'Patti',
-        groupId: 11,
-        dies: const [
-          ItemDieLink(id: '30', toolCode: 'OLD'),
-          ItemDieLink(id: '31', toolCode: 'NEW'),
-        ],
-      );
-      await _pumpScreen(
-        tester,
-        initialItems: [patti],
-        repository: _FakeItemRepository([patti]),
-        size: const Size(1700, 3200),
-      );
-      await tester.pump(const Duration(milliseconds: 50));
-      Finder chipText(String text) => find.descendant(
-        of: find.byKey(const ValueKey('raw_die_chip')),
-        matching: find.text(text),
-      );
-      await _pickRawDie(tester, 'OLD');
-      tester
-          .widget<MasterDataPanel>(find.byType(MasterDataPanel))
-          .onDirtyChanged!(true);
-      await tester.pump();
+    testWidgets(
+      'another die tab neither saves nor overwrites: what was typed is held, '
+      'and back with its tab',
+      (tester) async {
+        // Owner, 2026-12-04: "don't overwrite or automatically save current
+        // data if another die is selected".
+        final patti = _item(
+          id: 500,
+          name: 'Patti',
+          groupId: 11,
+          dies: const [
+            ItemDieLink(id: '30', toolCode: 'OLD'),
+            ItemDieLink(id: '31', toolCode: 'NEW'),
+          ],
+        );
+        final repo = _FakeItemRepository([patti]);
+        var diesWritten = 0;
+        AppFlowHooks.createDieFromSheet = (context, draft) async {
+          diesWritten += 1;
+          throw UnimplementedError('nothing is saved in this test');
+        };
+        addTearDown(() => AppFlowHooks.createDieFromSheet = null);
+        await _pumpScreen(
+          tester,
+          initialItems: [patti],
+          repository: repo,
+          size: const Size(1700, 3200),
+        );
+        await tester.pump(const Duration(milliseconds: 50));
+        MasterDataPanel panel() =>
+            tester.widget<MasterDataPanel>(find.byType(MasterDataPanel));
+        bool tabUnsaved(String code) => find
+            .descendant(of: _dieTab(code), matching: find.byTooltip('Not saved yet'))
+            .evaluate()
+            .isNotEmpty;
 
-      await _pickRawDie(tester, 'NEW');
-      expect(find.text('Leave this raw sheet unsaved?'), findsOneWidget);
-      await tester.tap(
-        find.descendant(
-          of: find.byType(AlertDialog),
-          matching: find.text('Cancel'),
-        ),
-      );
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(chipText('OLD'), findsOneWidget, reason: 'stayed put');
-      expect(find.byKey(const ValueKey('raw_unsaved')), findsOneWidget);
+        // OLD: a form picked in its raw material, and its liner typed over.
+        await _pickRawDie(tester, 'OLD');
+        await _pickSheetForm(tester);
+        // The panel reports a working copy that differs from the record.
+        panel().onDirtyChanged!(true);
+        await tester.pump();
+        expect(find.byKey(const ValueKey('raw_unsaved')), findsOneWidget);
+        FocusManager.instance.primaryFocus?.unfocus();
+        await tester.pump();
+        await tester.pump();
+        final liner = find.byKey(const ValueKey('quick-entry-die-liner-field'));
+        await _pickOrType(tester, 'quick-entry-die-liner-field', '125');
+        bool linerShows(String v) => find
+            .descendant(of: liner, matching: find.text(v))
+            .evaluate()
+            .isNotEmpty;
+        expect(linerShows('125'), isTrue);
 
-      await _pickRawDie(tester, 'NEW');
-      await tester.tap(find.text('Leave it'));
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(
-        chipText('NEW'),
-        findsOneWidget,
-        reason: 'the die being typed for',
-      );
-      expect(find.byKey(const ValueKey('raw_unsaved')), findsNothing);
-    });
+        // NEW: nothing asked, nothing saved, nothing of OLD's on screen.
+        await _pickRawDie(tester, 'NEW');
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
+        await tester.pump();
+        expect(find.text('Leave this raw sheet unsaved?'), findsNothing);
+        expect(repo.savedDiePlans, isEmpty, reason: 'never saved by a switch');
+        expect(diesWritten, 0);
+        expect(_rawTitle(tester), 'Raw material · NEW');
+        expect(panel().baseline.formChosen, isFalse, reason: 'NEW\'s own');
+        expect(find.byKey(const ValueKey('raw_unsaved')), findsNothing);
+        FocusManager.instance.primaryFocus?.unfocus();
+        await tester.pump();
+        await tester.pump();
+        expect(
+          linerShows('125'),
+          isFalse,
+          reason: 'NEW\'s liner, not what was typed on OLD',
+        );
+        expect(tabUnsaved('OLD'), isTrue, reason: 'OLD says it holds edits');
+
+        // Back to OLD: both edits as they were left, still unsaved.
+        await _pickRawDie(tester, 'OLD');
+        expect(panel().baseline.formChosen, isTrue);
+        expect(find.byKey(const ValueKey('raw_unsaved')), findsOneWidget);
+        FocusManager.instance.primaryFocus?.unfocus();
+        await tester.pump();
+        await tester.pump();
+        expect(linerShows('125'), isTrue, reason: 'OLD\'s typed liner kept');
+        expect(repo.savedDiePlans, isEmpty);
+        expect(diesWritten, 0);
+        expect(tester.takeException(), isNull);
+      },
+    );
 
     testWidgets(
       'Save Part, Company, Die and Machine end at one column, photos shown',
@@ -1924,9 +2009,8 @@ void main() {
       },
     );
 
-    testWidgets('a part with no dies draws Select die disabled, saying why', (
-      tester,
-    ) async {
+    testWidgets('a part with no dies: raw material view only, no Select die, no '
+        'warning', (tester) async {
       final patti = _item(id: 500, name: 'Patti', groupId: 11);
       await _pumpScreen(
         tester,
@@ -1934,25 +2018,18 @@ void main() {
         repository: _FakeItemRepository([patti]),
         size: const Size(1700, 3200),
       );
-      final field = tester.widget<SearchableSelectField<int>>(
-        find.descendant(
-          of: find.byKey(const ValueKey('raw_die_menu')),
-          matching: find.byType(SearchableSelectField<int>),
-        ),
+      expect(find.byKey(const ValueKey('raw_die_menu')), findsNothing);
+      expect(find.text('Select a die first'), findsNothing);
+      expect(
+        tester.widget<MasterDataPanel>(find.byType(MasterDataPanel)).readOnly,
+        isTrue,
       );
-      expect(field.fieldEnabled, isFalse);
-      final tip = tester.widget<Tooltip>(
-        find
-            .ancestor(
-              of: find.byKey(const ValueKey('raw_die_menu')),
-              matching: find.byType(Tooltip),
-            )
-            .first,
-      );
-      expect(tip.message, contains('Add a die'));
-      // The banner says the same: no raw material without a die.
-      expect(find.text('Select a die first'), findsOneWidget);
-      expect(find.textContaining('no die yet'), findsOneWidget);
+      expect(_rawTitle(tester), 'Raw material');
+      final order =
+          (tester.state(find.byType(ItemMasterSheetScreen)) as dynamic)
+                  .keyboardStepIds
+              as List<Object>;
+      expect(order, isNot(contains('raw_material_die')));
     });
 
     testWidgets(
@@ -3621,7 +3698,12 @@ void main() {
           size: const Size(1700, 3200),
           photos: photos,
         );
-        // A new die has nowhere to keep photos yet: its tile is there, and says so.
+        // Its only die opens by itself; + is a new die, which has nowhere to
+        // keep photos yet: its tile is there, and says so.
+        await tester.ensureVisible(find.byKey(const ValueKey('die_add')));
+        await tester.tap(find.byKey(const ValueKey('die_add')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
         final unsaved = find.byKey(
           const ValueKey<String>('die_photos_unsaved'),
         );
@@ -4731,7 +4813,8 @@ void main() {
     );
 
     testWidgets(
-      'Tab sequence is item master -> client -> die -> machines -> routing -> select die -> raw material',
+      'Tab sequence is item master -> client -> die -> (its raw material) -> '
+      'machines -> routing',
       (tester) async {
         AppFlowHooks.createDieFromSheet = (context, draft) async =>
             const DieCreateOutcome.created(
@@ -4821,26 +4904,21 @@ void main() {
           reason: 'Tab reaches routing after machines',
         );
 
-        // 5. Routing -> Select die. No die is saved on this part (the one
-        // typed was never saved), so Select die is drawn disabled and Tab
-        // passes it; the raw material, with no die, has nothing to type.
-        for (var i = 0; i < 15 && focusInRouting(); i += 1) {
-          await press(tester, LogicalKeyboardKey.tab);
-          await tester.pump(const Duration(milliseconds: 200));
-        }
+        // 5. No die is saved on this part (the one typed was never saved), so
+        // the raw material has nothing to type: Tab passed it between the
+        // die and the machine, and there is no Select die or warning.
         expect(find.text('Search dies'), findsNothing);
-        expect(find.text('Select a die first'), findsOneWidget);
+        expect(find.text('Select a die first'), findsNothing);
       },
       variant: desktop,
     );
 
     testWidgets(
-      'after Routing, Tab opens Select die; Enter picks it; Tab goes into the '
-      'raw material',
+      'past the die, the raw material: on Sheet, Tab to Strip, Coil, Roll; '
+      'Enter picks one and the cursor goes to Width',
       (tester) async {
-        // Owner, 2026-12-04: "after author route, [tab] is going to sheet, it
-        // should first go to select die and the tab itself should open the
-        // list".
+        // Owner, 2026-12-04: "enter will go to sheet --> tab to strip, coil,
+        // roll and enter to select that form then cursor goes to width".
         final patti = _item(
           id: 500,
           name: 'Patti',
@@ -4855,44 +4933,63 @@ void main() {
         );
         await tester.pump(const Duration(milliseconds: 50));
 
-        // Tab's order: Routing, then the die, then the raw material.
+        // The raw material straight after the die.
         final order =
             (tester.state(find.byType(ItemMasterSheetScreen)) as dynamic)
                     .keyboardStepIds
                 as List<Object>;
-        final routing = order.indexOf('routing');
-        expect(routing, greaterThanOrEqualTo(0));
-        expect(order.sublist(routing + 1, routing + 3), [
-          'raw_material_die',
-          'raw_material',
-        ]);
+        final die = order.indexOf('die');
+        expect(die, greaterThanOrEqualTo(0));
+        expect(order[die + 1], 'raw_material');
+        expect(order, isNot(contains('raw_material_die')));
 
-        // Arriving there as Tab does opens the list.
-        bool dieListOpen() => find.text('Search dies').evaluate().isNotEmpty;
+        // Arriving as Enter past the die does: on Sheet.
         tester
-            .state<SheetStepState>(find.byKey(const ValueKey('raw_die_step')))
+            .state<SheetStepState>(find.byKey(const ValueKey('raw_step')))
             .focusEdge(open: true);
         await tester.pump();
-        await tester.pump(const Duration(milliseconds: 300));
-        expect(dieListOpen(), isTrue, reason: 'Tab lands on Select die, open');
+        await tester.pump();
+        expect(focusIn(const ValueKey('raw-form-sheet')), isTrue);
+        // The other masters fold; the die section keeps only this die.
+        expect(_sectionFolded(tester, 'machine_master'), isTrue);
+        expect(_sectionFolded(tester, 'routing'), isTrue);
+        expect(
+          tester.widget<IconButton>(find.byKey(const ValueKey('die_add'))).onPressed,
+          isNull,
+          reason: 'no new die while this one\'s raw material is typed',
+        );
+
+        await press(tester, LogicalKeyboardKey.tab);
+        await tester.pump();
+        expect(focusIn(const ValueKey('raw-form-strip')), isTrue);
+        await press(tester, LogicalKeyboardKey.tab);
+        await tester.pump();
+        expect(focusIn(const ValueKey('raw-form-coil')), isTrue);
+        await press(tester, LogicalKeyboardKey.tab);
+        await tester.pump();
+        expect(focusIn(const ValueKey('raw-form-roll')), isTrue);
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+        await press(tester, LogicalKeyboardKey.tab);
+        await press(tester, LogicalKeyboardKey.tab);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+        await tester.pump();
+        expect(focusIn(const ValueKey('raw-form-strip')), isTrue);
 
         await press(tester, LogicalKeyboardKey.enter);
-        await tester.pump(const Duration(milliseconds: 300));
-        expect(dieListOpen(), isFalse);
+        await tester.pump();
+        await tester.pump();
         expect(
-          find.descendant(
-            of: find.byKey(const ValueKey('raw_die_chip')),
-            matching: find.text('D1'),
-          ),
-          findsOneWidget,
+          tester
+              .widget<MasterDataPanel>(find.byType(MasterDataPanel))
+              .readOnly,
+          isFalse,
         );
-        expect(find.byKey(const ValueKey('raw_pick_die_banner')), findsNothing);
-
-        for (var i = 0; i < 5 && !focusInRaw(); i += 1) {
-          await press(tester, LogicalKeyboardKey.tab);
-          await tester.pump(const Duration(milliseconds: 200));
-        }
-        expect(focusInRaw(), isTrue, reason: 'on into the raw material');
+        expect(
+          focusIn(const ValueKey('strip-width')),
+          isTrue,
+          reason: 'Strip picked: the cursor goes to its Width',
+        );
+        expect(tester.takeException(), isNull);
       },
       variant: desktop,
     );

@@ -1019,11 +1019,10 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
     return Column(
       children: [
         if (widget.showHeader) _header(),
-        // Beside the sheet these are clicked, not Tabbed through: Tab in the
-        // panel goes through what is typed, as everywhere on the sheet.
-        // Clicked once a form is picked; until then the pick is the step, so
-        // Tab reaches Sheet, Strip, Coil and Roll (the keyboard can choose).
-        _baseline.formChosen ? _clickOnly(_formBar(width)) : _formBar(width),
+        // The forms are where the keyboard arrives: Sheet first, Tab on to
+        // Strip, Coil and Roll, Enter picks one and the cursor goes to Width
+        // (owner, 2026-12-04) — picked before or not.
+        _formBar(width),
         _clickOnly(_stepBar(width)),
         Expanded(
           child: EnterChainScope(
@@ -3674,6 +3673,20 @@ class _FormTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tone = selected ? SoftErpTheme.accent : SoftErpTheme.textSecondary;
+    // Enter (or Space) on a form picks it, here — not passed up, where Enter
+    // on the last stop of a step means "leave it".
+    void pick() => onTap();
+    return CallbackShortcuts(
+      bindings: <ShortcutActivator, VoidCallback>{
+        const SingleActivator(LogicalKeyboardKey.enter): pick,
+        const SingleActivator(LogicalKeyboardKey.numpadEnter): pick,
+        const SingleActivator(LogicalKeyboardKey.space): pick,
+      },
+      child: _tile(tone),
+    );
+  }
+
+  Widget _tile(Color tone) {
     return Tooltip(
       message: hasData
           ? '${form.label}: recorded'

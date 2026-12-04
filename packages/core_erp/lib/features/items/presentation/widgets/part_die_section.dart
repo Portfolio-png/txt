@@ -65,7 +65,25 @@ class PartDieSection extends StatefulWidget {
     this.heldSaveBuilder,
     this.onDirtyChanged,
     this.flow,
+    this.onOpenDie,
+    this.onlyDieId,
+    this.unsavedDieIds = const <int>{},
   });
+
+  /// Dies whose raw material the host holds unsaved — their tabs say "Not
+  /// saved yet" too.
+  final Set<int> unsavedDieIds;
+
+  /// Told which saved die's tab is open (null: a new or held die), each time
+  /// it changes — the item sheet's raw material is that die's. [picked] is
+  /// true when the user chose the tab, false when the section opened it
+  /// itself (a part with one die, owner 2026-12-04).
+  final void Function(int? dieId, {required bool picked})? onOpenDie;
+
+  /// While set, only this saved die's tab is drawn — the raw material is
+  /// being typed for it, and the other tabs wait (owner, 2026-12-04: "only
+  /// show that die's tab").
+  final String? onlyDieId;
 
   /// The keyboard's order of the screen's steps; the die form is one.
   final SheetFlow? flow;
@@ -218,6 +236,8 @@ class _PartDieSectionState extends State<PartDieSection> {
   /// alone is not unsaved work.
   bool get isDirty {
     if (_unlinkedDieId != null) return true;
+    // Held on another tab: unsaved work all the same.
+    if (_stashes.isNotEmpty) return true;
     // Open for correcting (its tab chosen): unsaved only once changed.
     // Opening a tab is looking at it, and counted as work it held the sheet
     // open on leaving.
@@ -261,6 +281,7 @@ class _PartDieSectionState extends State<PartDieSection> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadSuggestions();
       unawaited(_dieMakers?.ensureLoaded());
+      _openOnlyDieIfAlone();
     });
   }
 
@@ -275,6 +296,7 @@ class _PartDieSectionState extends State<PartDieSection> {
     // belonged to the part being left behind.
     if (oldWidget.part?.id != widget.part?.id) {
       _corrected.clear();
+      _stashes.clear();
       // The part being typed was just saved: what is typed here is for it, so
       // it stays. Only moving to another part clears the sheet.
       // (Same line only: from a new, unsaved line onto another part is not
@@ -286,6 +308,7 @@ class _PartDieSectionState extends State<PartDieSection> {
         return;
       }
       _resetSheet();
+      _openOnlyDieLater();
       return;
     }
     // From one new line to another: both have no part yet, but they are not
@@ -299,12 +322,17 @@ class _PartDieSectionState extends State<PartDieSection> {
     if (oldWidget.partCode != widget.partCode && _editingDieId == null) {
       _rederiveCode();
     }
-    if (oldWidget.staged.length != widget.staged.length) _rederiveCode();
+    if (oldWidget.staged.length != widget.staged.length) {
+      _stashes.removeWhere((tab, _) => tab.startsWith('held:'));
+      _rederiveCode();
+    }
     // The dies on the part changed under us — one was just added, or taken
     // off. The suggested code counts them, so it has to be recomputed: the
     // second cutting die on a part cannot be offered the first one's code.
     final before = oldWidget.part?.dies.map((die) => die.id).join(',');
     final now = widget.part?.dies.map((die) => die.id).join(',');
+    // Not opened here when a die was just saved: the form stays blank for
+    // the next one, and the saved die's tab is a click away.
     if (before != now && _editingDieId == null) _rederiveCode();
   }
 
@@ -397,6 +425,125 @@ class _PartDieSectionState extends State<PartDieSection> {
 
   /// Back to a blank sheet for the next die.
   ///
+  /// What was typed on a tab and not saved, kept while another tab is open
+  /// (owner, 2026-12-04: "don't overwrite or automatically save current data
+  /// if another die is selected"). By tab: a saved die's id, `held:<i>`, or
+  /// `new`. Saved only by the die's own Save; gone with a Discard, a part
+  /// change, or the die taken off the part.
+  final Map<String, _FormStash> _stashes = {};
+
+  /// The tab the form is on now.
+  String get _formTab => _editingDieId != null
+      ? _editingDieId!
+      : _editingStagedIndex != null
+      ? 'held:$_editingStagedIndex'
+      : 'new';
+
+  /// The form differs from how its tab opened it.
+  bool get _formChanged => _snapshot() != (_clean ??= _snapshot());
+
+  /// Holds what is typed on the tab being left, if anything.
+  void _stashForm() {
+    final tab = _formTab;
+    if (!_formChanged) {
+      _stashes.remove(tab);
+      return;
+    }
+    _stashes[tab] = _FormStash(
+      type: _type,
+      dieMakerId: _dieMakerId,
+      codePinned: _codePinned,
+      code: _codeController.text,
+      madeBy: _madeByController.text,
+      linerUnit: _linerUnit,
+      liner: _linerController.text,
+      sets: _setsController.text,
+      cavity: _cavityController.text,
+      storeArea: _storeAreaController.text,
+      rack: _rackController.text,
+      poAt: _poAt,
+      dateInAt: _dateInAt,
+      clean: _clean,
+    );
+  }
+
+  /// Puts back what was held for the tab just opened, if anything — still
+  /// unsaved.
+  void _restoreForm() {
+    final held = _stashes[_formTab];
+    if (held == null) return;
+    setState(() {
+      _type = held.type;
+      _dieMakerId = held.dieMakerId;
+      _codePinned = held.codePinned;
+      _codeController.text = held.code;
+      _madeByController.text = held.madeBy;
+      _linerUnit = held.linerUnit;
+      _linerController.text = held.liner;
+      _setsController.text = held.sets;
+      _cavityController.text = held.cavity;
+      _storeAreaController.text = held.storeArea;
+      _rackController.text = held.rack;
+      _poAt = held.poAt;
+      _dateInAt = held.dateInAt;
+      _clean = held.clean;
+    });
+  }
+
+  /// Another tab, keeping what is typed on this one (never saved, never
+  /// overwritten).
+  void _switchTab(void Function() open) {
+    _stashForm();
+    open();
+    _restoreForm();
+  }
+
+  /// Whether this saved die's tab holds something unsaved.
+  bool _dieUnsaved(ItemDieLink die) =>
+      _stashes.containsKey(die.id) ||
+      (die.id == _editingDieId && _formChanged) ||
+      widget.unsavedDieIds.contains(int.tryParse(die.id.trim()));
+
+  /// The (part, die) the host was last told is open; a sentinel until the
+  /// first report, so the first one always goes.
+  Object? _reportedOpen = const Object();
+
+  /// Tells the host which saved die's tab is open, if that changed.
+  void _reportOpen({bool picked = false}) {
+    final report = widget.onOpenDie;
+    if (report == null) return;
+    final dieId = _editingDieId == null
+        ? null
+        : int.tryParse(_editingDieId!.trim());
+    final now = (widget.part?.id, dieId);
+    if (now == _reportedOpen) return;
+    _reportedOpen = now;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) report(dieId, picked: picked);
+    });
+  }
+
+  /// A part opened with exactly one saved die, and nothing typed or held
+  /// here: that die's tab opens by itself — it is the die the part is made
+  /// on (owner, 2026-12-04: "if there's only one die then select that
+  /// automatically").
+  void _openOnlyDieIfAlone() {
+    // Only where the host follows the open die (the item sheet's raw
+    // material); the quick-entry dialog keeps its blank form.
+    if (!mounted || widget.onOpenDie == null) return;
+    final dies = _dies;
+    if (dies.length != 1 || widget.staged.isNotEmpty) return;
+    if (_editingDieId != null || _editingStagedIndex != null || isDirty) {
+      return;
+    }
+    if (int.tryParse(dies.single.id.trim()) == null) return;
+    _editDie(dies.single);
+  }
+
+  void _openOnlyDieLater() => WidgetsBinding.instance.addPostFrameCallback(
+    (_) => _openOnlyDieIfAlone(),
+  );
+
   /// What repeats down a column of the physical sheet sticks — the type, the
   /// maker, the area and rack, the dates. What is measured per die does not.
   void _resetSheet({bool keepRepeating = true}) {
@@ -615,6 +762,7 @@ class _PartDieSectionState extends State<PartDieSection> {
     final replacing = _editingStagedIndex;
     setState(() {
       _error = null;
+      _stashes.remove(_formTab);
       if (replacing != null) widget.onUnstage(replacing);
       widget.onStage(draft);
       _resetSheet();
@@ -747,12 +895,16 @@ class _PartDieSectionState extends State<PartDieSection> {
       // in the list would both show a pending row for a die that exists and
       // write it a second time onto the NEXT part created.
       final wasHeld = _editingStagedIndex;
+      // Saved: nothing held for its tab any more.
+      _stashes.remove(_formTab);
       if (wasHeld != null) widget.onUnstage(wasHeld);
       _resetSheet();
       _notice = wasEditing
           ? 'Die $code is saved.'
           : 'Die $code is on this part.';
     });
+    // A new die typed earlier and left for this one comes back.
+    _restoreForm();
     // What was just typed is now an answer used before, and its code is taken.
     unawaited(_loadSuggestions());
   }
@@ -774,6 +926,7 @@ class _PartDieSectionState extends State<PartDieSection> {
         _error = 'That die is still on this part — $error.';
         return;
       }
+      _stashes.remove(die.id);
       if (_editingDieId == die.id) _resetSheet();
       // Said plainly, because "remove" reads as "destroy" to most people and
       // this one does not.
@@ -795,6 +948,8 @@ class _PartDieSectionState extends State<PartDieSection> {
   Widget build(BuildContext context) {
     _reportDirty();
     _reportType();
+    _reportOpen(picked: _pickedByUser);
+    _pickedByUser = false;
     final part = widget.part;
     // Open with no part: everything Add does is held until the part is made.
     final enabled = !widget.busy && !_saving;
@@ -1137,7 +1292,8 @@ class _PartDieSectionState extends State<PartDieSection> {
           code:
               DieTypeChoice.fromStored(die.dieType, die.dieTypeLabel)?.label ??
               '',
-          saved: true,
+          // A die with something typed and not saved says so on its tab.
+          saved: !_dieUnsaved(die),
           closeWhy: enabled ? null : busy,
           closeTip: 'Take off this part — the die stays in the dies master',
           keyName: 'die_tab_${die.id}',
@@ -1163,12 +1319,52 @@ class _PartDieSectionState extends State<PartDieSection> {
       }
     }
 
+    // Raw material being typed for one die: its tab alone. The others come
+    // back once the cursor leaves the raw material.
+    final only = widget.onlyDieId;
+    final onlyAt = only == null
+        ? -1
+        : _dies.indexWhere((d) => d.id == only);
+    if (onlyAt >= 0) {
+      const why = 'Typing this die\'s raw material — click outside it to see '
+          'every die';
+      final tab = tabs[staged.length + onlyAt];
+      return ColouredTabs(
+        strip: TabList(
+          tabs: [
+            TabSpec(
+              key: tab.key,
+              title: tab.title,
+              code: tab.code,
+              saved: tab.saved,
+              closeWhy: why,
+              closeTip: tab.closeTip,
+              keyName: tab.keyName,
+            ),
+          ],
+          selected: 0,
+          onSelect: (_) {},
+        ),
+        colors: _tabColors,
+        noun: 'die',
+        plural: 'dies',
+        keyPrefix: 'die',
+        addWhy: why,
+        onAdd: () {},
+        onClose: (_) async {},
+        child: _tabBody(form, actions),
+      );
+    }
+
     return ColouredTabs(
       strip: TabList(
         tabs: tabs,
         selected: selected,
         onSelect: (i) {
-          if (enabled) open(i);
+          if (!enabled) return;
+          _pickedByUser = true;
+          if (i == selected) return open(i);
+          _switchTab(() => open(i));
         },
       ),
       colors: _tabColors,
@@ -1176,41 +1372,52 @@ class _PartDieSectionState extends State<PartDieSection> {
       plural: 'dies',
       keyPrefix: 'die',
       addWhy: !enabled ? busy : (blank ? 'The new die is open below' : null),
-      onAdd: () => setState(() => _resetSheet(keepRepeating: false)),
+      onAdd: () => _switchTab(
+        () => setState(() => _resetSheet(keepRepeating: false)),
+      ),
       onClose: (i) async {
         if (i < staged.length) {
           widget.onUnstage(i);
         } else if (i < staged.length + _dies.length) {
           await _unlink(_dies[i - staged.length]);
         } else {
+          // "Close the new die without keeping it": what was typed goes.
+          _stashes.remove('new');
           open(0);
+          _restoreForm();
         }
       },
-      // The die's photos in the column at the right, as the part's are on
-      // its line (user, 2026-11-24).
-      child: Padding(
-        padding: SheetSaveRow.framedPadding,
-        child: TuckedSaveRow(
-          anchor: _lastFieldAnchor,
-          avoid: [_photoAnchor],
-          body: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(child: form),
-              if (MiniPhoto.isAvailable(context)) ...[
-                const SizedBox(width: 16),
-                SaveRowAnchorMark(
-                  anchor: _photoAnchor,
-                  child: SheetStep.noTab(_diePhotoTile()),
-                ),
-              ],
-            ],
-          ),
-          actions: actions,
-        ),
-      ),
+      child: _tabBody(form, actions),
     );
   }
+
+  /// Set by a tab clicked, so the host hears the die was picked, not opened
+  /// by itself.
+  bool _pickedByUser = false;
+
+  /// The form under the tabs, the die's photos in the column at the right, as
+  /// the part's are on its line (user, 2026-11-24).
+  Widget _tabBody(Widget form, Widget actions) => Padding(
+    padding: SheetSaveRow.framedPadding,
+    child: TuckedSaveRow(
+      anchor: _lastFieldAnchor,
+      avoid: [_photoAnchor],
+      body: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: form),
+          if (MiniPhoto.isAvailable(context)) ...[
+            const SizedBox(width: 16),
+            SaveRowAnchorMark(
+              anchor: _photoAnchor,
+              child: SheetStep.noTab(_diePhotoTile()),
+            ),
+          ],
+        ],
+      ),
+      actions: actions,
+    ),
+  );
 
   /// The open die's photos — up to five, in its own gallery. A die not in
   /// the master yet (held, or new) has nowhere to keep them: drawn, with why.
@@ -1385,7 +1592,10 @@ class _PartDieSectionState extends State<PartDieSection> {
           return _setsProblem;
         },
         save: save,
-        discard: () => setState(() => _resetSheet(keepRepeating: false)),
+        discard: () => setState(() {
+          _stashes.remove(_formTab);
+          _resetSheet(keepRepeating: false);
+        }),
         // Another die for the same part: the form clears and Type takes focus.
         saveAndAddAnother: () async {
           if (await save()) widget.flow?.focusStep(PartDieSection.step);
@@ -1778,3 +1988,40 @@ ItemDieLink heldDieLink(DieSheetDraft draft) => ItemDieLink(
   storeArea: draft.storeArea,
   rackNo: draft.rackNo,
 );
+
+/// One die tab's form as it was typed, held while another tab is open.
+class _FormStash {
+  const _FormStash({
+    required this.type,
+    required this.dieMakerId,
+    required this.codePinned,
+    required this.code,
+    required this.madeBy,
+    required this.linerUnit,
+    required this.liner,
+    required this.sets,
+    required this.cavity,
+    required this.storeArea,
+    required this.rack,
+    required this.poAt,
+    required this.dateInAt,
+    required this.clean,
+  });
+
+  final DieTypeChoice? type;
+  final int? dieMakerId;
+  final bool codePinned;
+  final String code;
+  final String madeBy;
+  final String linerUnit;
+  final String liner;
+  final String sets;
+  final String cavity;
+  final String storeArea;
+  final String rack;
+  final DateTime? poAt;
+  final DateTime? dateInAt;
+
+  /// The form as the tab opened it — so it reads unsaved when it is back.
+  final String? clean;
+}
