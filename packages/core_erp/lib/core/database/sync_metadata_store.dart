@@ -13,6 +13,8 @@ class SyncMetadataStore {
 
   static const String lastChangelogIdKey = 'last_changelog_id';
   static const String lastSyncAtKey = 'last_sync_at';
+  /// The replica's schema stamp (`LocalDatabaseHelper.schemaStamp`). A
+  /// replica stamped by another build is rebuilt on open.
   static const String schemaVersionKey = 'snapshot_version';
 
   Future<String?> read(String key) async {

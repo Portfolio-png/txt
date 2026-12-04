@@ -1333,6 +1333,14 @@ const idempotency = require('./kernel/idempotency').createIdempotency({
   get: (sql, params) => get(sql, params),
 });
 
+// Which request shape a client speaks, and converting an old one (an offline
+// write queued before a server update) to the current shape
+// (kernel/api-versions.js).
+const apiVersions = require('./kernel/api-versions').createApiVersions({
+  run: (sql, params) => rawRun(sql, params),
+  all: (sql, params) => all(sql, params),
+});
+
 function all(sql, params = []) {
   return new Promise((resolve, reject) => {
     dbTiming.timed((done) => db.all(sql, params, (error, rows) => {
@@ -8962,9 +8970,16 @@ app.use('/api', (req, res, next) => {
 app.use('/api', requireAuth);
 app.use('/api', requireApiModulePermission);
 app.use('/api', requireApiWritePermission);
+// Refuses a write in a shape this server cannot read (an app newer than the
+// server). BEFORE idempotency, which keeps every refusal for its key: kept
+// there, the refusal would be replayed after the server was updated.
+app.use('/api', apiVersions.gate);
 // After the permission checks: a write refused for permission is not an
 // operation, and must not take its idempotency key.
 app.use('/api', idempotency.middleware);
+// An old request shape converted to the current one. AFTER idempotency, so
+// the key's fingerprint is of the body as the client sent it.
+app.use('/api', apiVersions.upcast);
 
 app.use('/api', (req, res, next) => {
   if (['POST', 'PUT', 'DELETE', 'PATCH'].includes(req.method)) {
@@ -11551,6 +11566,7 @@ require('./kernel/system-routes').registerSystemRoutesBeforeLogin(systemBeforeLo
   requireAuth,
   telemetry: serverTelemetry,
   backups: serverBackups,
+  apiVersions,
   backupEveryHours: BACKUP_EVERY_HOURS,
   dbPath: DB_PATH,
   release: RELEASE_INFO,

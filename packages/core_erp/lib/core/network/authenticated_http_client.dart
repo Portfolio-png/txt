@@ -3,6 +3,8 @@ import 'dart:math';
 
 import 'package:http/http.dart' as http;
 
+import '../sync/api_version.dart';
+
 typedef AuthTokenResolver = String? Function();
 typedef UnauthorizedCallback = void Function();
 
@@ -90,6 +92,12 @@ class AuthenticatedHttpClient extends http.BaseClient {
     final token = _tokenResolver();
     if (token != null && token.isNotEmpty) {
       request.headers['Authorization'] = 'Bearer $token';
+    }
+    // Which request shape this is, so the server converts an older one
+    // (backend/kernel/api-versions.js). Kept when already set: an outbox entry
+    // names the version it was recorded at, which may be older than this build.
+    if (!request.headers.keys.any((k) => k.toLowerCase() == 'x-paper-api-version')) {
+      request.headers[kApiVersionHeader] = '$kPaperApiVersion';
     }
     // Writes only. A GET changes nothing, so tagging it would put reads in a
     // record of what was done — and it would also vary the request while a

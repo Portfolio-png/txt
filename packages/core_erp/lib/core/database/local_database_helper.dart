@@ -5,6 +5,8 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'sync_metadata_store.dart';
+
 /// The local read replica.
 ///
 /// Reads are served from here rather than from the network, so a screen paints
@@ -29,7 +31,35 @@ class LocalDatabaseHelper {
 
   static final LocalDatabaseHelper instance = LocalDatabaseHelper._();
 
+  /// Bumped by hand when every replica must be rebuilt for a reason its
+  /// tables do not show — say, a screen starts reading a field from
+  /// `raw_payload_json` that rows stored by older builds do not carry. A change
+  /// to the tables themselves needs no bump: [schemaStamp] fingerprints them.
   static const int schemaVersion = 1;
+
+  /// What this build's replica is: [schemaVersion] plus a fingerprint of
+  /// [schemaStatements]. Kept in `sync_metadata`; a replica whose stamp is
+  /// different (an older build's, or a newer one's after a downgrade) is
+  /// thrown away on open and taken again from the server.
+  ///
+  /// Safe ONLY because nothing here is the sole copy of anything: unsent
+  /// writes live in the outbox, a separate file in a separate folder
+  /// (lib/core/sync/outbox.dart), which this never touches.
+  static String get schemaStamp => 'v$schemaVersion:${fingerprint(schemaStatements)}';
+
+  /// FNV-1a over the statements with their whitespace collapsed, so
+  /// re-indenting one is not a schema change.
+  static String fingerprint(List<String> statements) {
+    var hash = 0x811c9dc5;
+    for (final unit in statements.map((s) => s.trim().replaceAll(RegExp(r'\s+'), ' ')).join('\n').codeUnits) {
+      hash ^= unit;
+      hash = (hash * 0x01000193) & 0xffffffff;
+    }
+    return hash.toRadixString(16).padLeft(8, '0');
+  }
+
+  /// Why the last open threw a replica away, or null — for the logs and tests.
+  static String? lastRebuildReason;
 
   Database? _database;
   String? _namespace;
@@ -70,21 +100,104 @@ class LocalDatabaseHelper {
       _namespace ?? 'anonymous',
       'paper_local.db',
     );
+    return openAt(path, factory: databaseFactory);
+  }
+
+  /// The replica at [path], as this build's tables. A replica stamped by
+  /// another build is deleted first and made empty — the catch-up then takes
+  /// a fresh copy, because an empty replica has no changelog cursor.
+  static Future<Database> openAt(String path, {required DatabaseFactory factory}) async {
     await Directory(p.dirname(path)).create(recursive: true);
-    return openDatabase(
-      path,
-      version: schemaVersion,
+    final options = OpenDatabaseOptions(
       onConfigure: (db) async {
         await db.execute('PRAGMA foreign_keys = ON');
       },
-      onCreate: (db, version) async => _createSchema(db),
     );
-  }
-
-  Future<void> _createSchema(Database db) async {
+    var db = await factory.openDatabase(path, options: options);
+    final reason = await _staleReason(db, factory);
+    if (reason != null) {
+      lastRebuildReason = reason;
+      debugPrint('Replica rebuilt: $reason');
+      await db.close();
+      await factory.deleteDatabase(path);
+      db = await factory.openDatabase(path, options: options);
+    }
     for (final statement in schemaStatements) {
       await db.execute(statement);
     }
+    await db.insert(
+      'sync_metadata',
+      <String, Object?>{
+        'key': SyncMetadataStore.schemaVersionKey,
+        'value': schemaStamp,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      },
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+    // Kept for tools that read it; the stamp is what is checked.
+    await db.execute('PRAGMA user_version = $schemaVersion');
+    return db;
+  }
+
+  /// Why [db] cannot be used as this build's replica, or null when it can (or
+  /// is empty).
+  static Future<String?> _staleReason(Database db, DatabaseFactory factory) async {
+    final tables = await db.rawQuery(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'",
+    );
+    if (tables.isEmpty) return null;
+    String? stamp;
+    if (tables.any((t) => t['name'] == 'sync_metadata')) {
+      final rows = await db.query(
+        'sync_metadata',
+        columns: <String>['value'],
+        where: 'key = ?',
+        whereArgs: <Object?>[SyncMetadataStore.schemaVersionKey],
+        limit: 1,
+      );
+      stamp = rows.isEmpty ? null : rows.first['value'] as String?;
+    }
+    if (stamp == schemaStamp) return null;
+    if (stamp == null) {
+      // Made before stamps existed. Kept — not downloaded again on the
+      // update — when its tables are exactly the ones this build makes.
+      final version = (await db.rawQuery('PRAGMA user_version')).first.values.first;
+      if (version == 1 && schemaVersion == 1 && await _sameTables(db, factory)) return null;
+      return 'made before replica stamps, with tables this build does not make';
+    }
+    return 'made by another build ($stamp, this build is $schemaStamp)';
+  }
+
+  /// Whether [db] holds exactly the tables and columns [schemaStatements]
+  /// make — compared with an empty copy built from them.
+  static Future<bool> _sameTables(Database db, DatabaseFactory factory) async {
+    final expected = await factory.openDatabase(
+      inMemoryDatabasePath,
+      options: OpenDatabaseOptions(singleInstance: false),
+    );
+    try {
+      for (final statement in schemaStatements) {
+        await expected.execute(statement);
+      }
+      final want = await _tableShapes(expected);
+      final have = await _tableShapes(db);
+      return mapEquals(want, have);
+    } finally {
+      await expected.close();
+    }
+  }
+
+  static Future<Map<String, String>> _tableShapes(Database db) async {
+    final out = <String, String>{};
+    final tables = await db.rawQuery(
+      "SELECT name FROM sqlite_master WHERE type IN ('table', 'index') AND name NOT LIKE 'sqlite_%' ORDER BY name",
+    );
+    for (final row in tables) {
+      final name = '${row['name']}';
+      final columns = await db.rawQuery('PRAGMA table_info("$name")');
+      out[name] = columns.map((c) => '${c['name']} ${c['type']} ${c['notnull']} ${c['pk']}').join(', ');
+    }
+    return out;
   }
 
   Future<void> close() async {

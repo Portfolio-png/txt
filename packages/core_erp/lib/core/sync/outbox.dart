@@ -9,6 +9,8 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'api_version.dart';
+
 /// Writes made where the server could not be reached, kept until it can be.
 ///
 /// A worker on the shop floor creates a challan with no signal. The write is
@@ -50,6 +52,7 @@ class OutboxEntry {
     this.lastError,
     this.serverResponseJson,
     this.serverId,
+    this.apiVersion = kApiVersionBeforeTagging,
   });
 
   final String id;
@@ -74,6 +77,12 @@ class OutboxEntry {
   final String? serverResponseJson;
   final int? serverId;
 
+  /// The request shape this write was recorded in — sent as
+  /// `X-Paper-Api-Version`, so a server updated since converts it
+  /// (backend/kernel/api-versions.js). The recording build's version, never
+  /// the sending build's: the payload is in the recording build's shape.
+  final int apiVersion;
+
   Map<String, dynamic>? get preview =>
       previewJson == null ? null : (jsonDecode(previewJson!) as Map).cast<String, dynamic>();
 
@@ -92,6 +101,7 @@ class OutboxEntry {
         lastError: row['last_error'] as String?,
         serverResponseJson: row['server_response_json'] as String?,
         serverId: row['server_id'] as int?,
+        apiVersion: (row['api_version'] as int?) ?? kApiVersionBeforeTagging,
       );
 }
 
@@ -116,11 +126,45 @@ class OutboxStore {
       next_attempt_at TEXT,
       last_error TEXT,
       server_response_json TEXT,
-      server_id INTEGER
+      server_id INTEGER,
+      api_version INTEGER
     )
     ''',
     'CREATE INDEX IF NOT EXISTS idx_outbox_status ON client_outbox(status, seq)',
   ];
+
+  /// The outbox file's format. A new install gets [schemaStatements] as they
+  /// stand; an older file is brought up by [upgrades], step by step.
+  static const int schemaVersion = 2;
+
+  /// What turns a file at version N-1 into version N.
+  ///
+  /// **ADD ONLY** (Docs/architecture/14-offline-data-and-versions.md). This
+  /// file is the only copy of work nobody has sent, so a step may add a
+  /// column, a table or an index — never drop, rename, rebuild or delete.
+  /// [checkAdditive] refuses anything else, here and in a test. A new column
+  /// is nullable or has a default: rows written by the older build have none.
+  /// Every new column also goes into [schemaStatements] for new installs.
+  static const Map<int, List<String>> upgrades = <int, List<String>>{
+    2: <String>['ALTER TABLE client_outbox ADD COLUMN api_version INTEGER'],
+  };
+
+  static final List<RegExp> _additive = <RegExp>[
+    RegExp(r'^ALTER\s+TABLE\s+\w+\s+ADD\s+COLUMN\s+\w+\s', caseSensitive: false),
+    RegExp(r'^CREATE\s+TABLE\s+IF\s+NOT\s+EXISTS\s', caseSensitive: false),
+    RegExp(r'^CREATE\s+(UNIQUE\s+)?INDEX\s+IF\s+NOT\s+EXISTS\s', caseSensitive: false),
+  ];
+
+  /// Throws unless [statement] only adds.
+  static void checkAdditive(String statement) {
+    final text = statement.trim();
+    if (!_additive.any((pattern) => pattern.hasMatch(text)) || text.contains(';')) {
+      throw StateError('An outbox upgrade may only add a column, table or index: $text');
+    }
+  }
+
+  /// How many backups of an outbox taken before an upgrade are kept.
+  static const int keepBackups = 3;
 
   /// This user's outbox, beside (not inside) their replica.
   static Future<OutboxStore> open(String namespace) async {
@@ -130,15 +174,97 @@ class OutboxStore {
     }
     final directory = await getApplicationSupportDirectory();
     final path = p.join(directory.path, 'outbox', namespace, 'paper_outbox.db');
+    return openAt(path);
+  }
+
+  /// The outbox at [path], brought up to [schemaVersion] — after a copy of
+  /// the file as it was is taken, so an upgrade that goes wrong in a way the
+  /// transaction cannot undo still leaves the unsent work on disk.
+  static Future<OutboxStore> openAt(
+    String path, {
+    DatabaseFactory? factory,
+    DateTime Function()? clock,
+  }) async {
+    final opener = factory ?? databaseFactory;
     await Directory(p.dirname(path)).create(recursive: true);
-    final db = await openDatabase(path, version: 1, onCreate: (db, _) async {
-      for (final statement in schemaStatements) {
-        await db.execute(statement);
-      }
-    });
+    if (File(path).existsSync()) {
+      await _backupBeforeUpgrade(opener, path, (clock ?? DateTime.now)());
+    }
+    final db = await opener.openDatabase(
+      path,
+      options: OpenDatabaseOptions(
+        version: schemaVersion,
+        onCreate: (db, _) async {
+          for (final statement in schemaStatements) {
+            await db.execute(statement);
+          }
+        },
+        onUpgrade: (db, from, to) async {
+          for (var step = from + 1; step <= to; step++) {
+            for (final statement in upgrades[step] ?? const <String>[]) {
+              await _applyAdditive(db, statement);
+            }
+          }
+        },
+        // An older build opening a newer file: keep everything. The steps
+        // only added, so the older build's columns are all still there, and
+        // when the newer build opens it again its steps find their columns
+        // and skip them.
+        onDowngrade: (db, from, to) async {},
+      ),
+    );
     final store = OutboxStore(db);
     await store.recover();
     return store;
+  }
+
+  /// Runs one add-only step, and only once: a column that is already there
+  /// (a file an older build reopened, then a newer build again) is skipped.
+  static Future<void> _applyAdditive(DatabaseExecutor db, String statement) async {
+    checkAdditive(statement);
+    final addColumn = RegExp(r'^ALTER\s+TABLE\s+(\w+)\s+ADD\s+COLUMN\s+(\w+)', caseSensitive: false)
+        .firstMatch(statement.trim());
+    if (addColumn != null) {
+      final columns = await db.rawQuery('PRAGMA table_info(${addColumn.group(1)})');
+      if (columns.any((c) => '${c['name']}'.toLowerCase() == addColumn.group(2)!.toLowerCase())) {
+        return;
+      }
+    }
+    await db.execute(statement);
+  }
+
+  /// A consistent copy (VACUUM INTO) of an outbox about to be upgraded, in
+  /// `backups/` beside it; the oldest beyond [keepBackups] are removed. A
+  /// failed copy does not stop the upgrade: the steps only add, in one
+  /// transaction, and an outbox that will not open would leave every unsent
+  /// write unsent.
+  static Future<void> _backupBeforeUpgrade(DatabaseFactory opener, String path, DateTime now) async {
+    Database? db;
+    try {
+      db = await opener.openDatabase(path);
+      final rows = await db.rawQuery('PRAGMA user_version');
+      final version = rows.isEmpty ? 0 : (rows.first.values.first as int? ?? 0);
+      if (version <= 0 || version >= schemaVersion) return;
+      final folder = Directory(p.join(p.dirname(path), 'backups'));
+      await folder.create(recursive: true);
+      final stamp = now.toUtc().toIso8601String().replaceAll(RegExp(r'[^0-9]'), '').substring(0, 14);
+      final target = p.join(folder.path, 'paper_outbox.v$version.$stamp.db');
+      if (File(target).existsSync()) return;
+      await db.execute('VACUUM INTO ?', <Object?>[target]);
+      final kept = folder
+          .listSync()
+          .whereType<File>()
+          .where((f) => p.basename(f.path).startsWith('paper_outbox.v'))
+          .toList()
+        ..sort((a, b) => p.basename(b.path).split('.')[2].compareTo(p.basename(a.path).split('.')[2]));
+      for (final old in kept.skip(keepBackups)) {
+        await old.delete();
+      }
+    } catch (error) {
+      debugPrint('Outbox backup before upgrade failed, upgrading anyway: $error');
+    } finally {
+      await db?.close();
+    }
   }
 
   /// A send cut off by the app closing goes back in the queue. Sending it again
@@ -156,8 +282,10 @@ class OutboxStore {
     required String payloadJson,
     String? previewJson,
     required DateTime now,
+    int apiVersion = kPaperApiVersion,
   }) async {
     await db.insert('client_outbox', <String, Object?>{
+      'api_version': apiVersion,
       'id': id,
       'operation_type': operationType,
       'method': method,
@@ -319,6 +447,8 @@ class OutboxSyncEngine {
       final request = http.Request(entry.method, Uri.parse('$_baseUrl$endpoint'))
         ..headers['Content-Type'] = 'application/json'
         ..headers['X-Idempotency-Key'] = entry.id
+        // The shape it was recorded in; the server converts an older one.
+        ..headers[kApiVersionHeader] = '${entry.apiVersion}'
         ..body = entry.payloadJson;
       response = await http.Response.fromStream(await _client.send(request).timeout(_timeout));
     } catch (error) {
@@ -351,6 +481,13 @@ class OutboxSyncEngine {
     }
     if (status == 409 && code == 'idempotency_in_progress') {
       await _later(entry, 'The server is still applying this.');
+      return false;
+    }
+    if (status == 409 && code == 'api_version_ahead') {
+      // Recorded by an app newer than the server (a release not deployed
+      // yet, or rolled back). Not the write's fault and not a person's
+      // decision: it waits, in order, for the server to be updated.
+      await _later(entry, 'Waiting for the server to be updated — this app is newer than it.');
       return false;
     }
     if (status == 401 || status >= 500) {

@@ -296,6 +296,8 @@ const MODULES = {
 const KERNEL_TABLES = [
   // Retried writes apply once (kernel/idempotency.js).
   'idempotency_log',
+  // Who still sends which API version (kernel/api-versions.js).
+  'api_versions_seen',
   'users', 'auth_sessions', 'auth_events',
   'role_permissions', 'user_permission_overrides', 'user_permission_templates',
   'permission_templates', 'permission_template_permissions', 'user_record_permissions',

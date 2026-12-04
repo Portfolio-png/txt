@@ -407,6 +407,9 @@ async function createSchema({ run, all, get }) {
   await run(IDEMPOTENCY_SCHEMA);
   await run('CREATE INDEX IF NOT EXISTS idx_idempotency_log_created ON idempotency_log(created_at)');
 
+  // Who still sends which API version (kernel/api-versions.js).
+  await run(require('../../kernel/api-versions').SEEN_SCHEMA);
+
   // The company's address in its parts (2026-12-01).
   await require('../../kernel/address-parts').ensureAddressColumns({ run, all }, 'company_profiles');
 }

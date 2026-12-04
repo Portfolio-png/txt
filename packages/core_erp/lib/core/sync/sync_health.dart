@@ -3,11 +3,10 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import 'api_version.dart';
 import 'outbox.dart';
 
-/// The API contract this build was written against — the server's
-/// `apiVersion` (backend/kernel/system-routes.js). Bumped together with it.
-const int kPaperApiVersion = 1;
+export 'api_version.dart' show kPaperApiVersion;
 
 /// Whether this app and the server it reached can work together.
 ///

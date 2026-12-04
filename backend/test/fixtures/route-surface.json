@@ -169,6 +169,7 @@
   "GET /api/search",
   "GET /api/search/history",
   "GET /api/sub-contractors",
+  "GET /api/system/api-versions",
   "GET /api/system/backups",
   "GET /api/system/metrics",
   "GET /api/system/status",

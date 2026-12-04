@@ -21,11 +21,13 @@
 
 const crypto = require('node:crypto');
 
-/// The API contract's version. Bumped when a change would break a client built
-/// against the previous one. A server answers clients at API_VERSION and one
-/// before it; a client answers servers at its version and one before it — so a
-/// rollback of either side by one release keeps working (N / N-1).
-const API_VERSION = 1;
+/// The API contract's version (kernel/api-versions.js). Bumped when a change
+/// would break a client built against the previous one. A server answers
+/// clients at API_VERSION and one before it; a client answers servers at its
+/// version and one before it — so a rollback of either side by one release
+/// keeps working (N / N-1). Requests from older apps are converted to the
+/// current shape there, back to OLDEST_CONVERTIBLE.
+const { API_VERSION } = require('./api-versions');
 const MIN_CLIENT_API_VERSION = API_VERSION - 1;
 
 function tokenMatches(given, expected) {
@@ -45,6 +47,7 @@ function registerSystemRoutesBeforeLogin(app, {
   requireAuth,
   telemetry,
   backups,
+  apiVersions = null,
   backupEveryHours = 0,
   dbPath,
   release,
@@ -70,6 +73,7 @@ function registerSystemRoutesBeforeLogin(app, {
       environment,
       apiVersion: API_VERSION,
       minClientApiVersion: MIN_CLIENT_API_VERSION,
+      oldestConvertibleApiVersion: apiVersions?.oldestConvertible ?? API_VERSION,
       changelogHead: head,
       serverTime: new Date().toISOString(),
     });
@@ -93,7 +97,7 @@ function registerSystemRoutesBeforeLogin(app, {
       return;
     }
     if (req.user?.role !== 'admin' && req.user?.role !== 'super_admin') {
-      res.status(403).json({ success: false, error: 'Only an admin can manage backups.' });
+      res.status(403).json({ success: false, error: 'Only an admin can see this.' });
       return;
     }
     next();
@@ -121,6 +125,18 @@ function registerSystemRoutesBeforeLogin(app, {
       }
     });
   }
+
+  //   GET /api/system/api-versions  an admin — the request shapes this server
+  //   converts, and who still sends which version: an upcaster is removed only
+  //   once no one has sent its version for long enough.
+  app.get('/api/system/api-versions', adminOnly, async (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!apiVersions) {
+      res.json({ success: true, apiVersion: API_VERSION, oldestConvertible: API_VERSION, upcasters: [], seen: [] });
+      return;
+    }
+    res.json({ success: true, ...apiVersions.describe(), seen: await apiVersions.seen() });
+  });
 
   app.get('/api/system/metrics', (req, res, next) => {
     if (tokenMatches(bearer(req), metricsToken)) {

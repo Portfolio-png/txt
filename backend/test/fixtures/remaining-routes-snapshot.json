@@ -287,6 +287,15 @@
   },
   "error": "Authentication required."
  },
+ "anonymous GET /api/system/api-versions": {
+  "status": 401,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Authentication required."
+ },
  "anonymous GET /api/system/backups": {
   "status": 401,
   "type": "application/json",
@@ -1302,6 +1311,20 @@
    "success": "boolean"
   }
  },
+ "owner GET /api/system/api-versions": {
+  "status": 200,
+  "type": "application/json",
+  "shape": {
+   "absentHeaderMeans": "number",
+   "apiVersion": "number",
+   "oldestConvertible": "number",
+   "seen": [
+    "{…}"
+   ],
+   "success": "boolean",
+   "upcasters": []
+  }
+ },
  "owner GET /api/system/backups": {
   "status": 200,
   "type": "application/json",
@@ -1360,6 +1383,7 @@
    "commit": "null",
    "environment": "string",
    "minClientApiVersion": "number",
+   "oldestConvertibleApiVersion": "number",
    "release": "null",
    "serverTime": "string",
    "serverVersion": "string",
