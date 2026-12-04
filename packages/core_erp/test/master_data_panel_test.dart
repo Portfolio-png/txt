@@ -441,10 +441,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('AS IT WILL BE RECORDED'), findsOneWidget);
 
-    // The last step: drawn off, saying why, not hidden.
+    // The last step: Next is Save there (owner, 2026-12-04) — read only,
+    // drawn off and saying why, not hidden.
     final button = tester.widget<AppButton>(next);
+    expect(button.label, 'Save');
     expect(button.onPressed, isNull);
-    expect(find.byTooltip('Review is the last step'), findsOneWidget);
+    expect(find.byTooltip('Read only — press Edit first'), findsOneWidget);
   });
 
   testWidgets('read only, the footer offers Edit and the notes are shut', (
@@ -1222,6 +1224,49 @@ void main() {
         },
       );
 
+      testWidgets(
+        'a STRIP is cut at the liner by its own width: Patti No. 1, '
+        '87 mm strip on an 87 mm liner, is 1 strip and no edge trim',
+        (tester) async {
+          // Owner, 2026-12-04: "for action dolly patti 1, edit the edge trim
+          // … and give that maths there" — a strip showed no STRIP CUT.
+          await mount(
+            tester,
+            baseline: PenPaperBaseline.blank()
+                .copyWith(lastForm: RawForm.strip, formChosen: true)
+                .withForm(
+                  RawForm.strip,
+                  const RawStockForm(widthNm: 87000000, widthUnit: 'mm'),
+                ),
+            dieLabel: 'CDADPM23G1SFH1',
+            linerSizeMm: 87,
+          );
+          await tester.pumpAndSettle();
+          expect(find.byKey(const ValueKey('strip-cut')), findsOneWidget);
+          expect(
+            text('strip-cut-sum'),
+            '87 mm ÷ 87 mm liner (die CDADPM23G1SFH1) = 1',
+          );
+          expect(text('strip-cut-strips'), '1');
+          expect(text('strip-cut-trim'), '0 mm');
+          expect(text('strip-cut-side'), '0 mm');
+
+          // A wider strip: the rest is edge trim, half a side.
+          await tester.enterText(
+            find.descendant(
+              of: find.byKey(const ValueKey<String>('strip-width')),
+              matching: find.byType(TextField),
+            ),
+            '100',
+          );
+          await tester.pump();
+          expect(text('strip-cut-strips'), '1');
+          expect(text('strip-cut-trim'), '13 mm');
+          expect(text('strip-cut-side'), '6.5 mm');
+          expect(find.textContaining('13.0% of the strip'), findsOneWidget);
+        },
+      );
+
       testWidgets('Material data counts the edge trim as part of the scrap', (
         tester,
       ) async {
@@ -1781,6 +1826,56 @@ void main() {
 
     AppButton button(WidgetTester tester, String key) =>
         tester.widget<AppButton>(find.byKey(ValueKey<String>(key)));
+
+    testWidgets('on Review, Next is Save and saves the plan', (tester) async {
+      // Owner, 2026-12-04: "in review make the next button to be save so
+      // that it saves the changes also".
+      PenPaperBaseline? saved;
+      await mount(
+        tester,
+        baseline: PenPaperBaseline.blank()
+            .copyWith(lastForm: RawForm.strip, formChosen: true)
+            .withForm(RawForm.strip, const RawStockForm(widthNm: 87000000)),
+        onSave: (b) => saved = b,
+      );
+      expect(
+        tester.widget<AppButton>(
+          find.byKey(const ValueKey<String>('master-data-next')),
+        ).label,
+        'Next',
+      );
+      await tester.ensureVisible(find.text('Review'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Review'));
+      await tester.pumpAndSettle();
+      final next = tester.widget<AppButton>(
+        find.byKey(const ValueKey<String>('master-data-next')),
+      );
+      expect(next.label, 'Save');
+      await tester.tap(find.byKey(const ValueKey<String>('master-data-next')));
+      await tester.pump();
+      expect(saved, isNotNull);
+      expect(saved!.formOf(RawForm.strip).widthNm, 87000000);
+    });
+
+    testWidgets('on Review, read only: Save is drawn but off', (tester) async {
+      await mount(
+        tester,
+        readOnly: true,
+        baseline: PenPaperBaseline.blank()
+            .copyWith(lastForm: RawForm.strip, formChosen: true)
+            .withForm(RawForm.strip, const RawStockForm(widthNm: 87000000)),
+      );
+      await tester.ensureVisible(find.text('Review'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Review'));
+      await tester.pumpAndSettle();
+      final next = tester.widget<AppButton>(
+        find.byKey(const ValueKey<String>('master-data-next')),
+      );
+      expect(next.label, 'Save');
+      expect(next.onPressed, isNull);
+    });
 
     testWidgets(
       'a new plan: nothing picked, the steps wait, Save and Next are off',

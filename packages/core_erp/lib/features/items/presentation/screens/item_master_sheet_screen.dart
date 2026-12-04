@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/network/sitting_scope.dart';
 import '../../../../core/theme/soft_erp_theme.dart';
+import '../../../../core/sync/die_raw_plan_local_store.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/confirm_dialog.dart';
 import '../../../../core/services/entity_photos.dart';
@@ -164,7 +165,15 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
   /// (owner, 2026-12-04: "select a die first before adding raw material
   /// data"). With no die the panel shows what is on file, read only, under a
   /// banner saying to pick one.
-  bool get _rawEditing => _livePart != null && _rawDieId != null;
+  /// A die's raw material is typed only once its saved plan has been read:
+  /// a panel opened before the read lands started empty and kept that empty
+  /// copy (owner, 2026-12-04: Express edit on #298 did not show the plan
+  /// saved for its die).
+  bool get _rawEditing =>
+      _livePart != null && _rawDieId != null && _diePlans != null;
+
+  /// The read of the part's die plans failed; why, for the panel's lock.
+  String? _diePlansError;
 
   /// The editing raw sheet holds changes its own Save has not written.
   bool _rawDirty = false;
@@ -680,6 +689,7 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
 
   @override
   void dispose() {
+    _planRetry?.cancel();
     HardwareKeyboard.instance.removeHandler(_handleGlobalKey);
     _exitListener.dispose();
     _rawFocusNode.dispose();
@@ -1398,6 +1408,9 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
       // Another part: its own plan first, and its dies' plans read afresh.
       _rawDieId = null;
       _diePlans = null;
+      _diePlansCached = null;
+      _diePlansError = null;
+      _diePlansRetryIn = null;
       final opened = part?.id;
       if (opened != null) {
         WidgetsBinding.instance.addPostFrameCallback(
@@ -1425,6 +1438,8 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
         // plan. A die with no plan yet starts empty — and asks for its form.
         : (part == null ? null : _rawDrafts[(part.id, dieId)]) ??
               _diePlans?[dieId] ??
+              // Until the server answers: this computer's copy, as a view.
+              (_diePlans == null ? _diePlansCached?.plans[dieId] : null) ??
               PenPaperBaseline.blank();
     final panel = MasterDataPanel(
       // Bumped on Cancel, so the edits are thrown away with the old state;
@@ -1688,7 +1703,15 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
                       ? IgnorePointer(
                           child: Opacity(opacity: 0.5, child: panel),
                         )
-                      : panel,
+                      // The same panel in the same place either way, so the
+                      // cover coming off does not rebuild it.
+                      : Stack(
+                          fit: StackFit.passthrough,
+                          children: [
+                            IgnorePointer(ignoring: _rawLoading, child: panel),
+                            if (_rawLoading) _rawLoadingCover(),
+                          ],
+                        ),
                 ),
               ),
             ),
@@ -3190,11 +3213,186 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
   }
 
   /// Reads every die's raw plan for the part — unless the sheet has moved on.
-  Future<void> _loadDiePlans(int partId) async {
+  Future<void> _loadDiePlans(int partId) =>
+      _readDiePlans(partId, ++_planReadGeneration, 0);
+
+  /// Which read of the die plans is the live one; an older one, still
+  /// waiting to retry, stops when it sees a newer one started.
+  int _planReadGeneration = 0;
+
+  /// Seconds until the next try, while a read that failed waits.
+  int? _diePlansRetryIn;
+
+  /// The wait before the next try; cancelled when the screen closes.
+  Timer? _planRetry;
+
+  /// This computer's copy of the part's die plans, shown — read only — until
+  /// the server's answer replaces it.
+  CachedDiePlans? _diePlansCached;
+
+  /// Reads the part's die plans, and on a slow or lost connection keeps
+  /// trying — 1, 2, 3, 5, 8, 13 s, then every 15 s — while the panel shows
+  /// it is reading (owner, 2026-12-04: "if the network is slow then show a
+  /// loading animation and fetch that data till then"). Stops once they are
+  /// read, the sheet moves to another part, or the screen closes.
+  Future<void> _readDiePlans(int partId, int generation, int attempt) async {
     final items = context.read<ItemsProvider>();
+    bool stale() =>
+        !mounted ||
+        _rawPartId != partId ||
+        generation != _planReadGeneration ||
+        _diePlans != null;
+    if (attempt == 0) {
+      // What this computer saved or read in the last month, on screen at
+      // once while the server is asked (owner, 2026-12-04).
+      final cached = await items.cachedDieRawPlansFor(partId);
+      if (stale()) return;
+      if (cached != null) {
+        setState(() {
+          _diePlansCached = cached;
+          _rawEpoch++;
+        });
+      }
+    }
     final plans = await items.dieRawPlansFor(partId);
-    if (!mounted || _rawPartId != partId) return;
-    setState(() => _diePlans = plans);
+    if (stale()) return;
+    if (plans == null) {
+      // Left unread, so the panel stays a view: an empty copy typed into and
+      // saved would overwrite the plan on file.
+      const waits = [1, 2, 3, 5, 8, 13];
+      final wait = attempt < waits.length ? waits[attempt] : 15;
+      setState(() {
+        _diePlansError = items.errorMessage ?? 'the server did not answer';
+        _diePlansRetryIn = wait;
+      });
+      _planRetry?.cancel();
+      _planRetry = Timer(Duration(seconds: wait), () {
+        if (stale()) return;
+        setState(() => _diePlansRetryIn = null);
+        unawaited(_readDiePlans(partId, generation, attempt + 1));
+      });
+      return;
+    }
+    setState(() {
+      _diePlans = plans;
+      _diePlansCached = null;
+      _diePlansError = null;
+      _diePlansRetryIn = null;
+      // A die tab opened while they were read built its panel from nothing
+      // (and an editing panel does not take a new baseline): a fresh panel
+      // on the plan as saved. Nothing can have been typed — it was a view.
+      _rawEpoch++;
+    });
+  }
+
+  /// A die's raw material is open and its saved plan is still being read.
+  bool get _rawLoading =>
+      _livePart != null && _rawDieId != null && _diePlans == null;
+
+  /// Over the panel while its saved plan is read: a spinner, and when a try
+  /// failed, that it is trying again and when.
+  Widget _rawLoadingCover() {
+    final error = _diePlansError;
+    final retryIn = _diePlansRetryIn;
+    final cached = _diePlansCached;
+    if (cached != null && _rawDieId != null &&
+        cached.plans.containsKey(_rawDieId)) {
+      // This computer's copy is on screen: a strip over its top says so and
+      // that the server is being asked; the plan stays readable.
+      final at = cached.at;
+      String two(int n) => n.toString().padLeft(2, '0');
+      final when =
+          '${two(at.day)}/${two(at.month)}/${at.year} '
+          '${two(at.hour)}:${two(at.minute)}';
+      return Positioned(
+        left: 0,
+        right: 0,
+        top: 0,
+        child: Container(
+          key: const ValueKey<String>('raw_loading'),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: SoftErpTheme.warningBg,
+            border: Border(bottom: BorderSide(color: SoftErpTheme.border)),
+          ),
+          child: Row(
+            children: [
+              const SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(strokeWidth: 2.5),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Saved on this computer $when · '
+                  '${error == null ? 'checking the server…' : retryIn == null ? 'slow connection, trying again now' : 'slow connection, trying again in ${retryIn}s'}'
+                  ' — read only until it answers.',
+                  key: const ValueKey<String>('raw_loading_cached'),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: SoftErpTheme.textPrimary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    return Positioned.fill(
+      child: ColoredBox(
+        color: SoftErpTheme.cardSurface.withValues(alpha: 0.6),
+        child: Center(
+          child: Container(
+            key: const ValueKey<String>('raw_loading'),
+            constraints: const BoxConstraints(maxWidth: 360),
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: SoftErpTheme.cardSurface,
+              borderRadius: BorderRadius.circular(SoftErpTheme.radiusMd),
+              border: Border.all(color: SoftErpTheme.border),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox(
+                  width: 36,
+                  height: 36,
+                  child: CircularProgressIndicator(strokeWidth: 3.5),
+                ),
+                const SizedBox(height: 14),
+                const Text(
+                  'Reading the saved raw material…',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: SoftErpTheme.textPrimary,
+                  ),
+                ),
+                if (error != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    retryIn == null
+                        ? 'Slow connection — trying again now.'
+                        : 'Slow connection — trying again in ${retryIn}s.',
+                    key: const ValueKey<String>('raw_loading_retry'),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: SoftErpTheme.textSecondary,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   /// The die tab open under Die Process Master changed: the raw material is
@@ -3352,6 +3550,12 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
   /// Why raw material cannot be typed yet: no die picked. Says what to do
   /// from where the part is — dies saved, a die still held, or none.
   String _rawPickDieReason(ItemDefinition? part) {
+    if (part != null && _rawDieId != null && _diePlans == null) {
+      return _diePlansError == null
+          ? 'Reading the raw material saved for this die…'
+          : 'Slow connection — still reading the raw material saved for '
+                'this die.';
+    }
     final saved = (part?.dies ?? const <ItemDieLink>[]).any(
       (die) => int.tryParse(die.id.trim()) != null,
     );

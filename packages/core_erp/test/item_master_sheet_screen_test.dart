@@ -1,3 +1,5 @@
+import 'dart:io';
+import 'dart:async';
 import 'package:flutter/rendering.dart';
 import 'dart:ui' show AppExitResponse;
 
@@ -11,7 +13,9 @@ import 'package:core_erp/features/items/domain/item_definition.dart';
 import 'package:core_erp/features/items/domain/item_inputs.dart';
 import 'package:core_erp/features/production_pipelines/presentation/widgets/master_data_dialog.dart';
 import 'package:core_erp/features/production_pipelines/domain/pen_paper_baseline.dart';
+import 'package:core_erp/features/production_pipelines/domain/raw_stock_form.dart';
 import 'package:core_erp/core/app_flow_hooks.dart';
+import 'package:core_erp/core/sync/die_raw_plan_local_store.dart';
 import 'package:core_erp/core/theme/soft_erp_theme.dart';
 import 'package:core_erp/core/services/entity_photos.dart';
 import 'package:core_erp/features/items/presentation/widgets/part_die_section.dart';
@@ -332,6 +336,21 @@ class _DieLinkingRepository extends _FakeItemRepository {
     );
     stored[at] = linked;
     return linked;
+  }
+}
+
+/// Die plans read on demand: held until [answer], or refused.
+class _SlowPlansRepository extends _FakeItemRepository {
+  _SlowPlansRepository(super.items);
+
+  Completer<void> gate = Completer<void>();
+  bool refuse = false;
+
+  @override
+  Future<Map<int, PenPaperBaseline>> getDieRawPlans(int itemId) async {
+    await gate.future;
+    if (refuse) throw Exception('no connection');
+    return super.getDieRawPlans(itemId);
   }
 }
 
@@ -1778,6 +1797,232 @@ void main() {
         await tester.pump();
         expect(_dieTab('NEW'), findsOneWidget);
         expect(_sectionFolded(tester, 'machine_master'), isFalse);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'Express edit: the only die opens before its plan is read, and shows '
+      'the plan once it is',
+      (tester) async {
+        // Owner, 2026-12-04: "if I click express edit for MS patti no. 1
+        // #298 then I don't see the changes for raw material". The die tab
+        // opened at once, its panel was built empty, and an editing panel
+        // does not take the plan that lands after.
+        final patti = _item(
+          id: 298,
+          name: 'Patti',
+          groupId: 11,
+          dies: const [
+            ItemDieLink(
+              id: '48',
+              toolCode: 'CDADPM23G1SFH1',
+              dieType: 'cutting',
+              linerSizeNm: 87000000,
+            ),
+          ],
+        );
+        final repo = _SlowPlansRepository([patti]);
+        repo.diePlans[298] = {
+          48: PenPaperBaseline.blank()
+              .copyWith(lastForm: RawForm.strip, formChosen: true)
+              .withForm(
+                RawForm.strip,
+                const RawStockForm(widthNm: 87000000, widthUnit: 'mm'),
+              ),
+        };
+        await _pumpScreen(
+          tester,
+          initialItems: [patti],
+          repository: repo,
+          size: const Size(1700, 3200),
+        );
+        for (var i = 0; i < 4; i++) {
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        MasterDataPanel panel() =>
+            tester.widget<MasterDataPanel>(find.byType(MasterDataPanel));
+        expect(_rawTitle(tester), 'Raw material · CDADPM23G1SFH1');
+        expect(
+          panel().readOnly,
+          isTrue,
+          reason: 'nothing to type into until the saved plan is read',
+        );
+
+        repo.gate.complete();
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        for (var i = 0; i < 4; i++) {
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        expect(panel().readOnly, isFalse);
+        final width = find.descendant(
+          of: find.byKey(const ValueKey<String>('strip-width')),
+          matching: find.byType(TextField),
+        );
+        await tester.ensureVisible(width);
+        expect(
+          tester.widget<TextField>(width).controller!.text,
+          '87',
+          reason: 'the saved strip, on screen',
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'a slow read shows the copy this computer kept (read only), then the '
+      'server\'s plan',
+      (tester) async {
+        // Owner, 2026-12-04: "keep the recent a months data on client's
+        // computer".
+        final dir = Directory.systemTemp.createTempSync('paper-plans-');
+        final store = DieRawPlanLocalStore.instance
+          ..directory = dir
+          ..namespace = 'test__1';
+        addTearDown(() {
+          store
+            ..namespace = null
+            ..directory = null;
+          dir.deleteSync(recursive: true);
+        });
+        // Read off the disk outside the test clock, as a launch would have.
+        await tester.runAsync(() => store.putAll(298, {
+          48: PenPaperBaseline.blank()
+              .copyWith(lastForm: RawForm.strip, formChosen: true)
+              .withForm(
+                RawForm.strip,
+                const RawStockForm(widthNm: 80000000, widthUnit: 'mm'),
+              ),
+        }));
+        final patti = _item(
+          id: 298,
+          name: 'Patti',
+          groupId: 11,
+          dies: const [ItemDieLink(id: '48', toolCode: 'CDADPM23G1SFH1')],
+        );
+        final repo = _SlowPlansRepository([patti]);
+        repo.diePlans[298] = {
+          48: PenPaperBaseline.blank()
+              .copyWith(lastForm: RawForm.strip, formChosen: true)
+              .withForm(
+                RawForm.strip,
+                const RawStockForm(widthNm: 87000000, widthUnit: 'mm'),
+              ),
+        };
+        await _pumpScreen(
+          tester,
+          initialItems: [patti],
+          repository: repo,
+          size: const Size(1700, 3200),
+        );
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        for (var i = 0; i < 4; i++) {
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        MasterDataPanel panel() =>
+            tester.widget<MasterDataPanel>(find.byType(MasterDataPanel));
+        String width() => tester
+            .widget<TextField>(
+              find.descendant(
+                of: find.byKey(const ValueKey<String>('strip-width')),
+                matching: find.byType(TextField),
+              ),
+            )
+            .controller!
+            .text;
+        expect(
+          find.byKey(const ValueKey('raw_loading_cached')),
+          findsOneWidget,
+        );
+        expect(panel().readOnly, isTrue, reason: 'a view until the server');
+        expect(width(), '80', reason: 'this computer\'s copy, on screen');
+
+        repo.gate.complete();
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        for (var i = 0; i < 4; i++) {
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        expect(find.byKey(const ValueKey('raw_loading')), findsNothing);
+        expect(panel().readOnly, isFalse);
+        expect(width(), '87', reason: 'the server\'s plan replaces it');
+        final kept = await tester.runAsync(() => store.read(298));
+        expect(
+          kept!.plans[48]!.formOf(RawForm.strip).widthNm,
+          87000000,
+          reason: 'and is what this computer keeps now',
+        );
+      },
+    );
+
+    testWidgets(
+      'a slow or failed read: a loading cover, tries again until the plan '
+      'is read, then the plan — never an empty plan to save over it',
+      (tester) async {
+        // Owner, 2026-12-04: "if the network is slow then show a loading
+        // animation and fetch that data till then".
+        final patti = _item(
+          id: 298,
+          name: 'Patti',
+          groupId: 11,
+          dies: const [ItemDieLink(id: '48', toolCode: 'CDADPM23G1SFH1')],
+        );
+        final repo = _SlowPlansRepository([patti])..refuse = true;
+        repo.diePlans[298] = {
+          48: PenPaperBaseline.blank()
+              .copyWith(lastForm: RawForm.strip, formChosen: true)
+              .withForm(
+                RawForm.strip,
+                const RawStockForm(widthNm: 87000000, widthUnit: 'mm'),
+              ),
+        };
+        repo.gate.complete();
+        await _pumpScreen(
+          tester,
+          initialItems: [patti],
+          repository: repo,
+          size: const Size(1700, 3200),
+        );
+        for (var i = 0; i < 4; i++) {
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        MasterDataPanel panel() =>
+            tester.widget<MasterDataPanel>(find.byType(MasterDataPanel));
+        expect(_rawTitle(tester), 'Raw material · CDADPM23G1SFH1');
+        expect(find.byKey(const ValueKey('raw_loading')), findsOneWidget);
+        expect(panel().readOnly, isTrue);
+        expect(
+          find.byKey(const ValueKey('raw_loading_retry')),
+          findsOneWidget,
+          reason: 'says it is trying again',
+        );
+
+        // Still failing: still covered, still trying, nothing saved.
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(find.byKey(const ValueKey('raw_loading')), findsOneWidget);
+        expect(repo.savedDiePlans, isEmpty);
+
+        // The connection comes back: the next try reads the plan.
+        repo.refuse = false;
+        await tester.pump(const Duration(seconds: 3));
+        for (var i = 0; i < 4; i++) {
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        expect(find.byKey(const ValueKey('raw_loading')), findsNothing);
+        expect(panel().readOnly, isFalse);
+        final width = find.descendant(
+          of: find.byKey(const ValueKey<String>('strip-width')),
+          matching: find.byType(TextField),
+        );
+        await tester.ensureVisible(width);
+        expect(tester.widget<TextField>(width).controller!.text, '87');
+        expect(repo.savedDiePlans, isEmpty);
         expect(tester.takeException(), isNull);
       },
     );

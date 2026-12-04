@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
+import 'package:core_erp/core/sync/die_raw_plan_local_store.dart';
 import 'package:core_erp/core/services/dropdown_hidden_values.dart';
 import 'package:core_erp/core/services/config_service.dart';
 import 'package:core_erp/core/services/quit_guard.dart';
@@ -1292,6 +1293,9 @@ class _AuthGateState extends State<_AuthGate> {
       user: '${identity?.id ?? identity?.email ?? 'anonymous'}',
     );
     _httpCache.namespace = namespace;
+    // Raw material per die, kept here a month so a slow open still shows it.
+    DieRawPlanLocalStore.instance.namespace =
+        widget.isDemoMode ? null : namespace;
     // Opened before the providers load, so a warm replica answers their first
     // read instead of the network.
     if (!widget.isDemoMode) {

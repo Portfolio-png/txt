@@ -14,6 +14,7 @@ import '../../../production_pipelines/domain/pen_paper_baseline.dart';
 import '../../../production_pipelines/domain/pipeline_stage_node.dart';
 import '../../domain/item_usage_record.dart';
 import '../../../../core/services/socket_service.dart';
+import '../../../../core/sync/die_raw_plan_local_store.dart';
 
 enum ItemDuplicateWarning {
   none,
@@ -1249,16 +1250,27 @@ class ItemsProvider extends ChangeNotifier {
     );
   }
 
-  /// The part's raw plan for each die it is made on, by die id. Empty when
-  /// it has none or the read fails (the error is kept in [errorMessage]).
-  Future<Map<int, PenPaperBaseline>> dieRawPlansFor(int itemId) async {
+  /// The part's raw plan for each die it is made on, by die id; empty when
+  /// it has none. Null when the read FAILS ([errorMessage] says why) — never
+  /// an empty map then: an empty plan on screen, saved, would overwrite the
+  /// one on file.
+  Future<Map<int, PenPaperBaseline>?> dieRawPlansFor(int itemId) async {
     try {
-      return await _repository.getDieRawPlans(itemId);
+      final plans = await _repository.getDieRawPlans(itemId);
+      // Kept on this computer for a month, for the next slow open.
+      unawaited(DieRawPlanLocalStore.instance.putAll(itemId, plans));
+      return plans;
     } catch (error) {
       _errorMessage = error.toString();
-      return const {};
+      return null;
     }
   }
+
+  /// The part's die plans as this computer last read or saved them (within
+  /// the month), shown while the server is asked; null when there are none.
+  /// A view only — never a copy to save from.
+  Future<CachedDiePlans?> cachedDieRawPlansFor(int itemId) =>
+      DieRawPlanLocalStore.instance.read(itemId);
 
   /// Writes one die's raw plan for the part; the plan as stored, or null when
   /// it did not save ([errorMessage] says why).
@@ -1268,7 +1280,9 @@ class ItemsProvider extends ChangeNotifier {
     PenPaperBaseline baseline,
   ) async {
     try {
-      return await _repository.saveDieRawPlan(itemId, dieId, baseline);
+      final saved = await _repository.saveDieRawPlan(itemId, dieId, baseline);
+      unawaited(DieRawPlanLocalStore.instance.putOne(itemId, dieId, saved));
+      return saved;
     } catch (error) {
       _errorMessage = error.toString();
       notifyListeners();

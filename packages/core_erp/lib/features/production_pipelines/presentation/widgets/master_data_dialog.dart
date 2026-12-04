@@ -2263,8 +2263,10 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
             _alloyRow(),
             const SizedBox(height: 10),
           ],
-          // Under Alloy and Grade: what the die's liner makes of the sheet.
-          if (!_form.isBand && widget.dieLabel != null) ...[
+          // Under Alloy and Grade: what the die's liner makes of the sheet —
+          // or of the strip, coil or roll, by its own width (owner,
+          // 2026-12-04: Patti No. 1 is a strip and showed no edge trim maths).
+          if (widget.dieLabel != null) ...[
             _stripCut(),
             const SizedBox(height: 10),
           ],
@@ -2571,7 +2573,14 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
         ),
       ]);
     }
-    final cut = _baseline.linerCut(liner);
+    // A sheet by its width; a strip, coil or roll by the band's own width.
+    final stock = _form.label.toLowerCase();
+    final bandWidth = _mmOf(_baseline.formOf(_form).widthNm);
+    final cut = _form.isBand
+        ? (bandWidth == null
+              ? null
+              : LinerCut.of(widthMm: bandWidth, linerMm: liner))
+        : _baseline.linerCut(liner);
     if (cut == null) {
       return box([
         Text(
@@ -2609,7 +2618,7 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
       const SizedBox(height: 8),
       if (cut.strips <= 0)
         Text(
-          'The liner is wider than the sheet — no strips come off it.',
+          'The liner is wider than the $stock — no strips come off it.',
           style: warn,
         )
       else
@@ -2633,7 +2642,7 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
         const SizedBox(height: 6),
         Text(
           'Edge trim is ${(cut.edgeTrimShare * 100).toStringAsFixed(1)}% of '
-          'the sheet — part of its scrap.',
+          'the $stock — part of its scrap.',
           style: note,
         ),
       ],
@@ -3246,6 +3255,34 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
   }
 
   Widget _nextButton() {
+    // On Review there is nowhere further to go: the button saves (owner,
+    // 2026-12-04: "in review make the next button to be save").
+    if (_step == _MasterStep.review && _baseline.formChosen) {
+      final canSave = !widget.readOnly && !widget.saving;
+      void save() => widget.onSave(_recorded);
+      return Tooltip(
+        message: canSave
+            ? 'Save the raw material'
+            : widget.saving
+            ? 'Saving…'
+            : widget.onEdit != null
+            ? 'Read only — press Edit first'
+            : 'Read only — nothing to save here',
+        child: widget.embedded
+            ? SheetActionButton(
+                buttonKey: const ValueKey<String>('master-data-next'),
+                label: 'Save',
+                icon: Icons.save_outlined,
+                onPressed: canSave ? save : null,
+              )
+            : AppButton(
+                key: const ValueKey<String>('master-data-next'),
+                label: 'Save',
+                icon: Icons.check_rounded,
+                onPressed: canSave ? save : null,
+              ),
+      );
+    }
     final next = _baseline.formChosen ? _nextStep : null;
     return Tooltip(
       message: !_baseline.formChosen
