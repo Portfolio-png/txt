@@ -12,3 +12,11 @@ PRODUCT_BUNDLE_IDENTIFIER = com.example.paper
 
 // The copyright displayed in application information
 PRODUCT_COPYRIGHT = Copyright © 2026 com.example. All rights reserved.
+
+// Signing for releases that update themselves (Docs/architecture/15-mac-app-updates.md):
+// a computer that publishes releases has Signing.local.xcconfig (not in git)
+// naming the "Paper Signing" certificate, so every build carries the same
+// identity and Sparkle and macOS see 1.x.B as the same app as 1.x.A.
+// Without it (CI, other computers) builds stay ad-hoc ("-"), as before.
+CODE_SIGN_STYLE = Automatic
+#include? "Signing.local.xcconfig"

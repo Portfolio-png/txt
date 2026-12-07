@@ -28,5 +28,25 @@
 	<string>MainMenu</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
+	<!-- App updates (Sparkle) — Docs/architecture/15-mac-app-updates.md.
+	     An update installs only if it was signed with the private key that
+	     matches this public key (kept off the repo, in ~/.paper/signing). -->
+	<key>SUPublicEDKey</key>
+	<string>nOZ9D4tei+Hvnnf/BIlPHU0SYg+OAgS0FYsM8QR5kFw=</string>
+	<!-- The app is sandboxed: Sparkle installs through its launcher service. -->
+	<key>SUEnableInstallerLauncherService</key>
+	<true/>
+	<!-- Checks without first asking "check for updates automatically?". -->
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
+	<!-- Paper's servers are plain HTTP on an IP address, which App Transport
+	     Security refuses for Sparkle's downloads; the update's EdDSA signature
+	     is what proves it is ours. (The app's own API calls go through Dart,
+	     which ATS does not govern.) -->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsArbitraryLoads</key>
+		<true/>
+	</dict>
 </dict>
 </plist>

@@ -115,6 +115,7 @@ import 'package:core_erp/features/search/data/repositories/api_search_repository
 import 'package:core_erp/features/search/presentation/providers/search_provider.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 import 'core/services/auto_updater_service.dart';
+import 'core/services/mac_updates.dart';
 import 'core/services/diagnostics_log.dart';
 import 'package:core_erp/core/services/app_performance.dart';
 import 'package:core_erp/core/services/socket_service.dart';
@@ -256,6 +257,11 @@ Future<void> main() async {
       DiagnosticsLog.instance.write('SELFTEST', 'sent to Sentry');
     }
     runApp(const MyApp());
+    // New Mac builds from this server (Sparkle). Release builds only: a
+    // developer's `flutter run` never replaces itself.
+    if (kReleaseMode && !_isDemoMode) {
+      unawaited(MacUpdates.instance.start(_apiBaseUrl));
+    }
   });
 }
 
@@ -1322,7 +1328,8 @@ class _AuthGateState extends State<_AuthGate> {
         baseUrl: _apiBaseUrl,
       );
     }
-    // The update feed is behind the login, so it is asked now (Windows only).
+    // The Windows update feed is behind the login, so it is asked now (the
+    // Mac's is public and asked at launch — MacUpdates).
     unawaited(AutoUpdaterService.instance.checkWithServer(
       _apiBaseUrl,
       AuthenticatedHttpClient(tokenResolver: () => auth.token),

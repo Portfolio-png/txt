@@ -298,6 +298,8 @@ const KERNEL_TABLES = [
   'idempotency_log',
   // Who still sends which API version (kernel/api-versions.js).
   'api_versions_seen',
+  // Mac app builds this server offers (kernel/app-releases.js).
+  'app_releases', 'app_release_deltas',
   'users', 'auth_sessions', 'auth_events',
   'role_permissions', 'user_permission_overrides', 'user_permission_templates',
   'permission_templates', 'permission_template_permissions', 'user_record_permissions',

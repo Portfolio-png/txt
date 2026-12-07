@@ -8,7 +8,46 @@
   },
   "error": "Authentication required."
  },
+ "anonymous GET /api/app/:platform/appcast.xml": {
+  "status": 400,
+  "type": "application/json",
+  "shape": {
+   "code": "string",
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Only macos is published this way."
+ },
+ "anonymous GET /api/app/:platform/delta/:from/:build": {
+  "status": 400,
+  "type": "application/json",
+  "shape": {
+   "code": "string",
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Only macos is published this way."
+ },
+ "anonymous GET /api/app/:platform/download/:build": {
+  "status": 400,
+  "type": "application/json",
+  "shape": {
+   "code": "string",
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Only macos is published this way."
+ },
  "anonymous GET /api/app/latest": {
+  "status": 401,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Authentication required."
+ },
+ "anonymous GET /api/app/releases": {
   "status": 401,
   "type": "application/json",
   "shape": {
@@ -602,6 +641,33 @@
   },
   "error": "Authentication required."
  },
+ "anonymous POST /api/app/releases": {
+  "status": 401,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Authentication required."
+ },
+ "anonymous POST /api/app/releases/:platform/:build/withdraw": {
+  "status": 401,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Authentication required."
+ },
+ "anonymous POST /api/app/releases/upload-url": {
+  "status": 401,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Authentication required."
+ },
  "anonymous POST /api/assets/:id/read-url": {
   "status": 401,
   "type": "application/json",
@@ -939,6 +1005,36 @@
    "total": "number"
   }
  },
+ "owner GET /api/app/:platform/appcast.xml": {
+  "status": 400,
+  "type": "application/json",
+  "shape": {
+   "code": "string",
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Only macos is published this way."
+ },
+ "owner GET /api/app/:platform/delta/:from/:build": {
+  "status": 400,
+  "type": "application/json",
+  "shape": {
+   "code": "string",
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Only macos is published this way."
+ },
+ "owner GET /api/app/:platform/download/:build": {
+  "status": 400,
+  "type": "application/json",
+  "shape": {
+   "code": "string",
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Only macos is published this way."
+ },
  "owner GET /api/app/latest": {
   "status": 200,
   "type": "application/json",
@@ -946,6 +1042,15 @@
    "downloadUrl": "null",
    "error": "null",
    "latestVersion": "null",
+   "success": "boolean"
+  }
+ },
+ "owner GET /api/app/releases": {
+  "status": 200,
+  "type": "application/json",
+  "shape": {
+   "releases": [],
+   "serverApiVersion": "number",
    "success": "boolean"
   }
  },
@@ -1698,6 +1803,36 @@
    "user": "null"
   },
   "error": "name is required."
+ },
+ "owner POST /api/app/releases": {
+  "status": 400,
+  "type": "application/json",
+  "shape": {
+   "code": "string",
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "A build is numbers and dots, like <n>.<n>.<n>."
+ },
+ "owner POST /api/app/releases/:platform/:build/withdraw": {
+  "status": 400,
+  "type": "application/json",
+  "shape": {
+   "code": "string",
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Only macos is published this way."
+ },
+ "owner POST /api/app/releases/upload-url": {
+  "status": 400,
+  "type": "application/json",
+  "shape": {
+   "code": "string",
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "A build is numbers and dots, like <n>.<n>.<n>."
  },
  "owner POST /api/assets/:id/read-url": {
   "status": 404,

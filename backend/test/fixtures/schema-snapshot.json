@@ -824,6 +824,18 @@
     },
     {
       "type": "table",
+      "name": "app_release_deltas",
+      "table": "app_release_deltas",
+      "sql": "CREATE TABLE app_release_deltas ( platform TEXT NOT NULL, build TEXT NOT NULL, from_build TEXT NOT NULL, object_key TEXT NOT NULL, length INTEGER NOT NULL, ed_signature TEXT NOT NULL, PRIMARY KEY (platform, build, from_build) )"
+    },
+    {
+      "type": "table",
+      "name": "app_releases",
+      "table": "app_releases",
+      "sql": "CREATE TABLE app_releases ( platform TEXT NOT NULL, build TEXT NOT NULL, version TEXT NOT NULL, api_version INTEGER NOT NULL, object_key TEXT NOT NULL, length INTEGER NOT NULL, ed_signature TEXT NOT NULL, minimum_system_version TEXT, notes TEXT, critical INTEGER NOT NULL DEFAULT 0, state TEXT NOT NULL CHECK (state IN ('published', 'withdrawn')), published_at TEXT NOT NULL, published_by INTEGER, withdrawn_at TEXT, PRIMARY KEY (platform, build) )"
+    },
+    {
+      "type": "table",
       "name": "asset_upload_sessions",
       "table": "asset_upload_sessions",
       "sql": "CREATE TABLE asset_upload_sessions ( id TEXT PRIMARY KEY, entity_type TEXT NOT NULL, entity_id INTEGER NOT NULL, file_name TEXT NOT NULL, content_type TEXT NOT NULL, size_bytes INTEGER NOT NULL DEFAULT 0, sha256 TEXT NOT NULL, object_key TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', is_primary INTEGER NOT NULL DEFAULT 0, expires_at TEXT NOT NULL, created_at TEXT NOT NULL, completed_at TEXT, document_title TEXT , thumb_key TEXT, width INTEGER, height INTEGER)"
@@ -2989,6 +3001,18 @@
       "name": "api_versions_seen",
       "table": "api_versions_seen",
       "sql": "CREATE TABLE api_versions_seen ( version INTEGER NOT NULL, user_id INTEGER NOT NULL, last_seen_at TEXT NOT NULL, PRIMARY KEY (version, user_id) )"
+    },
+    {
+      "type": "table",
+      "name": "app_release_deltas",
+      "table": "app_release_deltas",
+      "sql": "CREATE TABLE app_release_deltas ( platform TEXT NOT NULL, build TEXT NOT NULL, from_build TEXT NOT NULL, object_key TEXT NOT NULL, length INTEGER NOT NULL, ed_signature TEXT NOT NULL, PRIMARY KEY (platform, build, from_build) )"
+    },
+    {
+      "type": "table",
+      "name": "app_releases",
+      "table": "app_releases",
+      "sql": "CREATE TABLE app_releases ( platform TEXT NOT NULL, build TEXT NOT NULL, version TEXT NOT NULL, api_version INTEGER NOT NULL, object_key TEXT NOT NULL, length INTEGER NOT NULL, ed_signature TEXT NOT NULL, minimum_system_version TEXT, notes TEXT, critical INTEGER NOT NULL DEFAULT 0, state TEXT NOT NULL CHECK (state IN ('published', 'withdrawn')), published_at TEXT NOT NULL, published_by INTEGER, withdrawn_at TEXT, PRIMARY KEY (platform, build) )"
     },
     {
       "type": "table",

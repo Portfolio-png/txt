@@ -17,6 +17,7 @@ import 'package:core_erp/features/auth/presentation/providers/auth_provider.dart
 import 'package:core_erp/features/items/presentation/screens/item_master_sheet_screen.dart';
 import 'package:core_erp/features/items/presentation/widgets/item_form_sections_dialog.dart';
 import 'package:core_erp/core/sync/sync_health.dart';
+import '../../core/services/mac_updates.dart';
 import 'package:core_erp/features/sync_health/sync_health_screen.dart';
 import 'navigation_provider.dart';
 import 'workspace_refresh.dart';
@@ -572,6 +573,46 @@ class _AppSidebarState extends State<AppSidebar> {
                               setState(() => _arranging = !_arranging),
                           onReset: _resetOrder,
                         ),
+                      // A new build from this server is ready (Sparkle,
+                      // MacUpdates). For whoever is at the computer, not only
+                      // admins: the button opens Sparkle's own window, whose
+                      // Install and Relaunch quits through the quit guard.
+                      ValueListenableBuilder<String?>(
+                        valueListenable: MacUpdates.instance.updateReady,
+                        builder: (context, version, _) {
+                          if (version == null) return const SizedBox.shrink();
+                          const tooltip = 'A new version of Paper is ready. '
+                              'Unsaved work is asked about before it restarts.';
+                          if (widget.compact) {
+                            return Padding(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: Tooltip(
+                                message: 'Update ready ($version) — restart to update',
+                                child: IconButton.filled(
+                                  key: const Key('sidebar_update_ready'),
+                                  onPressed: MacUpdates.instance.installNow,
+                                  icon: const Icon(Icons.system_update_alt),
+                                ),
+                              ),
+                            );
+                          }
+                          return Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: Tooltip(
+                              message: tooltip,
+                              child: FilledButton.icon(
+                                key: const Key('sidebar_update_ready'),
+                                onPressed: MacUpdates.instance.installNow,
+                                icon: const Icon(Icons.system_update_alt),
+                                label: Text(
+                                  'Update ready ($version)\nRestart to update',
+                                  style: const TextStyle(fontSize: 14, height: 1.25),
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
                       if (!widget.compact && !canOpenSettings) ...[
                         // Settings holds destructive data controls and stays
                         // admin-only; Sync Health is for whoever is at the

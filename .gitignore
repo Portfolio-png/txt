@@ -75,3 +75,9 @@ backend/uploads/
 
 # Full-journey reports: the data one run wrote and read back.
 journey-*.json
+
+# Per-computer signing for self-updating releases (Docs/architecture/15)
+macos/Runner/Configs/Signing.local.xcconfig
+# Release builds (app copies kept for deltas, zips, DMGs): they live on S3
+dist/releases/
+dist/*.dmg

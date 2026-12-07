@@ -6688,6 +6688,11 @@ function isDocumentObjectKey(objectKey) {
   return String(objectKey || '').startsWith(S3_UPLOAD_PREFIXES.PARTY_DOCUMENT);
 }
 
+/// A Mac app build or delta (kernel/app-releases.js).
+function isAppUpdateObjectKey(objectKey) {
+  return String(objectKey || '').startsWith('app-updates/');
+}
+
 const LOCAL_UPLOAD_CONTENT_TYPES = {
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
@@ -8924,16 +8929,31 @@ app.get('/api/delivery-challans/health', (_req, res) => {
 // no bearer token.
 app.put(
   '/api/assets/local/*key',
-  express.raw({ type: () => true, limit: '26mb' }),
+  // The link's signature is checked BEFORE the body is read, so the larger
+  // limit for an app build (kernel/app-releases.js) is only ever spent on a
+  // signed upload.
+  (req, res, next) => {
+    try {
+      req.localObjectKey = localObjectKeyFrom(req);
+      assertLocalUploadSigned(req, 'PUT', req.localObjectKey);
+      next();
+    } catch (error) {
+      res.status(error.statusCode || 500).json({ success: false, error: error.message });
+    }
+  },
+  (req, res, next) => express.raw({
+    type: () => true,
+    limit: isAppUpdateObjectKey(req.localObjectKey) ? '300mb' : '26mb',
+  })(req, res, next),
   async (req, res) => {
     try {
-      const objectKey = localObjectKeyFrom(req);
-      assertLocalUploadSigned(req, 'PUT', objectKey);
+      const objectKey = req.localObjectKey;
       const contentType = String(req.headers['content-type'] || '').toLowerCase();
-      // A company's document may be any file (and up to 25 MB); everything
-      // else in the store is a photo.
+      // A company's document may be any file (and up to 25 MB); an app build
+      // is any file up to 300 MB; everything else in the store is a photo.
       const isDocument = isDocumentObjectKey(objectKey);
-      if (!isDocument && !ALLOWED_ASSET_CONTENT_TYPES.has(contentType.split(';')[0].trim())) {
+      const isAppUpdate = isAppUpdateObjectKey(objectKey);
+      if (!isDocument && !isAppUpdate && !ALLOWED_ASSET_CONTENT_TYPES.has(contentType.split(';')[0].trim())) {
         res.status(415).json({ success: false, error: 'Only PNG, JPG and WEBP images can be stored.' });
         return;
       }
@@ -8941,7 +8961,7 @@ app.put(
         res.status(400).json({ success: false, error: 'The file was empty.' });
         return;
       }
-      if (req.body.length > (isDocument ? MAX_DOCUMENT_BYTES : 11 * 1024 * 1024)) {
+      if (!isAppUpdate && req.body.length > (isDocument ? MAX_DOCUMENT_BYTES : 11 * 1024 * 1024)) {
         res.status(413).json({ success: false, error: 'The file is too large.' });
         return;
       }
@@ -11561,6 +11581,18 @@ registerAccountsRoutes(accountsRouter, {
   verifyPassword,
   serverDir: __dirname,
 });
+// New Mac app builds this server offers its Macs (kernel/app-releases.js):
+// the feed and downloads are public (Sparkle sends no login), publishing is
+// admin only. In the before-login router, each route with its own guard.
+require('./kernel/app-releases').createAppReleases({
+  run: (sql, params) => rawRun(sql, params),
+  get: (sql, params) => get(sql, params),
+  all: (sql, params) => all(sql, params),
+  requireAuth,
+  presignS3Url,
+  assertS3ObjectExists,
+  apiVersion: apiVersions.currentVersion,
+}).register(systemBeforeLoginRouter);
 require('./kernel/system-routes').registerSystemRoutesBeforeLogin(systemBeforeLoginRouter, {
   get,
   requireAuth,

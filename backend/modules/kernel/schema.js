@@ -410,6 +410,9 @@ async function createSchema({ run, all, get }) {
   // Who still sends which API version (kernel/api-versions.js).
   await run(require('../../kernel/api-versions').SEEN_SCHEMA);
 
+  // Mac app builds this server offers its Macs (kernel/app-releases.js).
+  for (const statement of require('../../kernel/app-releases').SCHEMA) await run(statement);
+
   // The company's address in its parts (2026-12-01).
   await require('../../kernel/address-parts').ensureAddressColumns({ run, all }, 'company_profiles');
 }
