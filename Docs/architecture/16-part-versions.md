@@ -42,29 +42,39 @@ family; that is what renaming means.
    Type, Part Name and properties copied; Part No left to the sheet (it
    previews the family's next number; the server stamps it). Dies, machines,
    route, raw material, Developed For, photos: blank.
-3. **The version bar** above the open part's line, whenever saved parts share
-   its group and name: `‹  No. 2 — adding  ›` and a pill per version.
-   - ‹ › and the pills **flip**: the line shows that version **read-only**,
-     with every field that differs from the part being added **highlighted**.
-   - **Edit No. 1** opens that version's line for changes right there, with
-     **Save No. 1** and **Discard changes**. It is a sheet of its own (one
-     row), written by a second binding that carries **no deal**: the
-     Developed For and companies on screen are the open part's and never land
-     on the old one. Changes are kept per version until saved or discarded —
-     flipping away or to another tab keeps them (its pill reads
-     `No. 1 · changing`), and leaving the screen asks about them. Column
-     menus (edit/delete a property column) are not on that line.
-   - **Open in Item Master** for the rest of it (photos, dies,
-     machines, its deal). The sheet still never loads a saved part as a row
-     of its own (owner, 2026-12-04).
-   - Back to the part being added: its own pill, or ›.
-   - The bar is one row: no line of text under it saying what is shown — the
-     bar turns amber and the shown version's pill is filled (owner, 2026-12-07:
-     "remove subtext … we need to save space").
+3. **The version bar** above the open part's line, whenever it has another
+   version (saved, or a line of the family on the sheet): `‹ No. 1 · No. 2 ·
+   No. 3 · adding ›`, one row, bordered arrows.
+   - ‹ › and the pills **flip by making that version the sheet's part**
+     (revised 2026-12-07, owner: "changing the version doesn't show that real
+     data while the raw material stays stuck"). A version on the sheet is
+     selected; a saved one that is not is opened as a row of its own,
+     **closed** as a loaded record is (`SheetController.addRecord`). So the
+     die, machines, routing, **raw material** and Developed For below are
+     **that version's own** — the same code that shows any part, nothing
+     drawn on the side.
+   - Each version's raw material is its own: `item_die_raw_plans` is per
+     (part, die), and a version is a part. Nothing is shared or copied.
+   - While flipped away from where flipping started (the **anchor**, ringed
+     pill), the bar is amber, the line marks what **Differs** from the anchor,
+     and **Back to No. N** returns to it. Moving tabs by hand ends it.
+   - To change a version: its line's own **Edit**, then Save — the sheet's
+     usual save, with that part's own deal. (The first cut's separate
+     Edit/Save/Discard copy and deal-less binding are gone.)
+   - Flipping is not leaving a line done: the line left is **not saved** for
+     it (`_flipping` skips commit-on-leave), so a half-typed new version waits.
+   - A row the bar opened is **closed again** when the bar moves on, if it is
+     still as saved; one being changed keeps its tab (pill `No. 1 · changing`).
+   - Two versions with one Part No (owner keeps duplicates — e.g. a Brass and
+     a MildSteel No. 1) read `No. 1 · ADPB23G1FH1` / `No. 1 · ADPM23G1SFH1`.
+   - No subtext under the bar (owner: "we need to save space").
    - A new line matching a family with no properties typed yet: **Take
      properties from No. N** (the newest) fills them.
-4. Nothing typed is lost by flipping: the line being added stays a row of the
-   sheet; only what is drawn changes.
+   - The 2026-12-04 rule stands for Part Name picks (they never load a saved
+     part); a version pill is a deliberate open, as opening from Items is.
+4. Nothing typed is lost by flipping: every line stays a row of the sheet.
+5. `SheetController.removeRow` now keeps the cursor on its own row when a row
+   above it goes (it kept the index and landed on the next row).
 
 ## Flow
 
@@ -73,11 +83,9 @@ flowchart TD
   A[Saved part open on the sheet] -->|New version| B[New tab: Group, Type, Name, properties copied]
   C[New line: Group, Type, Name typed] -->|matches saved parts| D[Version bar appears]
   B --> D
-  D -->|‹ or a pill| E[Older version shown read-only, differences highlighted]
-  E -->|Edit No. N| I[Its line opens: change it]
-  I -->|Save No. N| E
-  I -->|Discard| E
-  E -->|Open in Item Master| F[Item Master editor for that part]
+  D -->|‹ or a pill| E[That version becomes the sheet's part: its own die, machines, routing, raw material; differences marked]
+  E -->|its line's Edit, Save| F[That version saved, with its own deal]
+  E -->|Back to No. N| B
   E -->|› or its own pill| G[Back to the part being added]
   G -->|Save| H[New part, next Part No stamped by the server]
 ```
@@ -105,6 +113,10 @@ flowchart TD
 - [x] Edit an earlier version on the sheet: Edit / Save / Discard, no deal
       carried, kept across flips, leave guard (Change 234)
 - [x] Widget tests: saved (update goes to No. 1, `deals` not sent), discarded
+- [x] Flip = make the version the sheet's part, so raw material / die /
+      machines / routing are its own (Change 236); duplicate Part Nos by code
+- [x] Widget tests: flip and back (row opened and closed), new version not
+      saved by flipping, a changed version keeps its tab, duplicate labels
 
 ## Bug log
 

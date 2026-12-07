@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/soft_erp_theme.dart';
 
-/// One version in the bar: a saved part of the family, or the line open on
-/// the sheet (saved or being added).
+/// One version in the bar: a saved part of the family, or a line of that
+/// family on the sheet not saved yet.
 class PartVersionEntry {
   const PartVersionEntry({
     required this.partNo,
     this.itemId,
+    this.rowKey,
+    this.code = '',
     this.isThisLine = false,
     this.isSaved = true,
     this.isChanging = false,
@@ -15,13 +17,19 @@ class PartVersionEntry {
 
   /// The saved part, or null for a line not saved yet.
   final int? itemId;
+
+  /// Its row on the sheet, when it has one.
+  final Object? rowKey;
   final int? partNo;
 
-  /// The part open on the sheet.
+  /// Its Part Code — what tells two of one number apart.
+  final String code;
+
+  /// The part the sheet shows now.
   final bool isThisLine;
   final bool isSaved;
 
-  /// An older version with changes on the sheet not saved yet.
+  /// A saved part whose line holds changes not saved yet.
   final bool isChanging;
 
   String get label => partNo == null ? 'No number' : 'No. $partNo';
@@ -30,12 +38,12 @@ class PartVersionEntry {
 /// The versions of the open part — the saved parts with its Group, Type and
 /// Part Name, by Part No — over its line (Docs/architecture/16-part-versions.md).
 ///
-/// ‹ and › (and each pill) flip which one the line shows: an older version is
-/// shown read-only with what differs marked. Its Edit opens it right there,
-/// to be saved or discarded (a version is changed when production or a client
-/// needs the old one otherwise — the client, 2026-12-07); Item Master opens
-/// the rest of it. Nothing typed is lost by flipping: the line being added
-/// stays a row of the sheet, and a version being changed keeps its changes.
+/// ‹ and › (and each pill) flip which version is the sheet's part: the one
+/// shown is a row of the sheet like any other, so its die, machines, routing
+/// and raw material below are its own, and its line's Edit changes it. While
+/// flipped away from where it started ([anchor]), the bar is amber, the
+/// line marks what differs from that one, and Back returns to it. Nothing
+/// typed is lost by flipping: every line stays a row of the sheet.
 class PartVersionBar extends StatelessWidget {
   const PartVersionBar({
     super.key,
@@ -43,12 +51,8 @@ class PartVersionBar extends StatelessWidget {
     required this.entries,
     required this.shown,
     required this.onShow,
-    this.onEditShown,
-    this.onChangeShown,
-    this.onSaveShown,
-    this.onDiscardShown,
-    this.changingShown = false,
-    this.savingShown = false,
+    this.anchor,
+    this.onBack,
     this.onNewVersion,
     this.onTakeProperties,
     this.takeFrom,
@@ -57,26 +61,13 @@ class PartVersionBar extends StatelessWidget {
   final String partName;
   final List<PartVersionEntry> entries;
 
-  /// Which entry the line shows.
+  /// Which entry is the sheet's part.
   final int shown;
   final ValueChanged<int> onShow;
 
-  /// Opens the shown version in Item Master; null while the line itself is
-  /// shown.
-  final VoidCallback? onEditShown;
-
-  /// Opens the shown version's line for changes; null while the line itself
-  /// is shown.
-  final VoidCallback? onChangeShown;
-
-  /// Whether the shown version is open for changes, and its Save and
-  /// Discard.
-  final bool changingShown;
-  final VoidCallback? onSaveShown;
-  final VoidCallback? onDiscardShown;
-
-  /// Its Save is running.
-  final bool savingShown;
+  /// Where flipping started, while another version is shown; its Back.
+  final PartVersionEntry? anchor;
+  final VoidCallback? onBack;
 
   /// A new tab: this part's Group, Type, Name and properties, the next Part
   /// No. Null when the open line is not a saved part.
@@ -86,27 +77,35 @@ class PartVersionBar extends StatelessWidget {
   final VoidCallback? onTakeProperties;
   final PartVersionEntry? takeFrom;
 
-  int get _thisIndex => entries.indexWhere((e) => e.isThisLine);
+  /// "No. 1", or "No. 1 · ADPB23G1FH1" when another version has number 1.
+  String _labelOf(PartVersionEntry entry) {
+    final shared = entries.any(
+      (e) =>
+          e.partNo == entry.partNo &&
+          !(e.rowKey != null && e.rowKey == entry.rowKey) &&
+          !(e.itemId != null && e.itemId == entry.itemId),
+    );
+    return shared && entry.code.isNotEmpty
+        ? '${entry.label} · ${entry.code}'
+        : entry.label;
+  }
 
   @override
   Widget build(BuildContext context) {
-    final thisIndex = _thisIndex;
-    final peeking = shown != thisIndex;
-    final shownEntry = entries[shown];
-    final thisEntry = thisIndex < 0 ? null : entries[thisIndex];
+    final away = anchor != null;
     return Container(
       key: const ValueKey<String>('part_version_bar'),
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
       decoration: BoxDecoration(
-        color: peeking ? SoftErpTheme.warningBg : SoftErpTheme.sectionSurface,
+        color: away ? SoftErpTheme.warningBg : SoftErpTheme.sectionSurface,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: peeking ? SoftErpTheme.warningText : SoftErpTheme.border,
+          color: away ? SoftErpTheme.warningText : SoftErpTheme.border,
         ),
       ),
-      // One row: the subtext that said what is shown went, for room (owner,
-      // 2026-12-07) — the bar's colour and the selected pill say it.
+      // One row: no subtext saying what is shown (owner, 2026-12-07) — the
+      // filled pill and the amber bar say it.
       child: Wrap(
         spacing: 8,
         runSpacing: 8,
@@ -130,7 +129,10 @@ class PartVersionBar extends StatelessWidget {
             _Pill(
               key: ValueKey<String>('version_pill_$i'),
               entry: entries[i],
+              label: _labelOf(entries[i]),
               selected: i == shown,
+              isAnchor:
+                  anchor?.rowKey != null && entries[i].rowKey == anchor!.rowKey,
               onTap: () => onShow(i),
             ),
           _Arrow(
@@ -161,68 +163,15 @@ class PartVersionBar extends StatelessWidget {
                 style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
               ),
             ),
-          if (peeking) ...[
-            if (changingShown) ...[
-              FilledButton.icon(
-                key: const ValueKey<String>('version_save'),
-                onPressed: savingShown ? null : onSaveShown,
-                icon: savingShown
-                    ? const SizedBox.square(
-                        dimension: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.check_rounded, size: 18),
-                label: Text(
-                  'Save ${shownEntry.label}',
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
+          if (anchor != null && onBack != null)
+            TextButton(
+              key: const ValueKey<String>('version_back'),
+              onPressed: onBack,
+              child: Text(
+                'Back to ${_labelOf(anchor!)}',
+                style: const TextStyle(fontSize: 14),
               ),
-              TextButton(
-                key: const ValueKey<String>('version_discard'),
-                onPressed: savingShown ? null : onDiscardShown,
-                child: const Text(
-                  'Discard changes',
-                  style: TextStyle(fontSize: 14),
-                ),
-              ),
-            ] else ...[
-              if (onChangeShown != null)
-                FilledButton.tonalIcon(
-                  key: const ValueKey<String>('version_change'),
-                  onPressed: onChangeShown,
-                  icon: const Icon(Icons.edit_rounded, size: 18),
-                  label: Text(
-                    'Edit ${shownEntry.label}',
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              if (onEditShown != null)
-                OutlinedButton.icon(
-                  key: const ValueKey<String>('version_edit_shown'),
-                  onPressed: onEditShown,
-                  icon: const Icon(Icons.open_in_new_rounded, size: 18),
-                  label: Text(
-                    'Open in Item Master',
-                    style: const TextStyle(fontSize: 14),
-                  ),
-                ),
-            ],
-            if (thisIndex >= 0)
-              TextButton(
-                key: const ValueKey<String>('version_back'),
-                onPressed: savingShown ? null : () => onShow(thisIndex),
-                child: Text(
-                  'Back to ${thisEntry!.label}',
-                  style: const TextStyle(fontSize: 14),
-                ),
-              ),
-          ],
+            ),
         ],
       ),
     );
@@ -270,23 +219,27 @@ class _Pill extends StatelessWidget {
   const _Pill({
     super.key,
     required this.entry,
+    required this.label,
     required this.selected,
+    required this.isAnchor,
     required this.onTap,
   });
 
   final PartVersionEntry entry;
+  final String label;
   final bool selected;
+
+  /// Where flipping started: ringed, so the way back is plain.
+  final bool isAnchor;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final note = entry.isChanging
+    final note = !entry.isSaved
+        ? 'adding'
+        : entry.isChanging
         ? 'changing'
-        : !entry.isThisLine
-        ? null
-        : entry.isSaved
-        ? 'open'
-        : 'adding';
+        : null;
     return InkWell(
       borderRadius: BorderRadius.circular(999),
       onTap: onTap,
@@ -296,14 +249,14 @@ class _Pill extends StatelessWidget {
           color: selected ? SoftErpTheme.accent : SoftErpTheme.cardSurface,
           borderRadius: BorderRadius.circular(999),
           border: Border.all(
-            color: entry.isThisLine
+            color: isAnchor || selected
                 ? SoftErpTheme.accent
                 : SoftErpTheme.borderStrong,
-            width: entry.isThisLine ? 2 : 1,
+            width: isAnchor ? 2 : 1,
           ),
         ),
         child: Text(
-          note == null ? entry.label : '${entry.label} · $note',
+          note == null ? label : '$label · $note',
           style: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w800,

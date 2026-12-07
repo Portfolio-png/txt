@@ -44,7 +44,12 @@ class PartRowsForm extends StatelessWidget {
     this.showcaseRow,
     this.showcasePhotoBuilder,
     this.currentRowOnly = false,
+    this.changedFields,
   });
+
+  /// The fields of a line to mark "Differs": a version flipped to, against
+  /// the line flipping started from (Docs/architecture/16-part-versions.md).
+  final Set<int> Function(int row)? changedFields;
 
   /// Draws the part the cursor is on and no other: the host shows the parts
   /// as tabs ([PartTabs]), and its + adds one. Every part is still a row of
@@ -175,6 +180,7 @@ class PartRowsForm extends StatelessWidget {
                     showcasePhoto: row == showcaseRow
                         ? showcasePhotoBuilder
                         : null,
+                    changed: changedFields?.call(row) ?? const <int>{},
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -301,15 +307,10 @@ class _PartLine extends StatelessWidget {
     this.showcasePhoto,
     this.actionsInLine = true,
     this.changed = const <int>{},
-    this.columnActions = true,
   });
 
-  /// Whether a property's field carries its column's edit and delete: not on
-  /// a version's line, whose sheet is a copy that only holds that version.
-  final bool columnActions;
-
-  /// Fields drawn marked as different (a version shown beside the part being
-  /// added: [PartLinePreview]).
+  /// Fields drawn marked as different: a version flipped to from another
+  /// line ([PartRowsForm.changedFields]).
   final Set<int> changed;
 
   final Future<void> Function(int row)? onRemove;
@@ -441,7 +442,6 @@ class _PartLine extends StatelessWidget {
                       row: row,
                       column: column,
                       showShortcuts: showShortcuts,
-                      columnActions: columnActions,
                     ),
                   ),
                 ),
@@ -532,43 +532,6 @@ Widget _markedIf(bool marked, int columnId, Widget child) {
   );
 }
 
-/// One saved version of a part, drawn as its line on the sheet: the version
-/// bar flips to it to compare with the open part
-/// (Docs/architecture/16-part-versions.md). [sheet] holds that version as its
-/// only row; [changed] marks the fields that differ.
-///
-/// Not to be typed in unless [editable] — the user chose to change that
-/// version (its Edit); its Save is the bar's.
-class PartLinePreview extends StatelessWidget {
-  const PartLinePreview({
-    super.key,
-    required this.sheet,
-    this.changed = const <int>{},
-    this.editable = false,
-  });
-
-  final SheetController sheet;
-  final Set<int> changed;
-  final bool editable;
-
-  @override
-  Widget build(BuildContext context) {
-    final line = _PartLine(
-      sheet: sheet,
-      row: 0,
-      grid: PartRowsForm.lineGrid(sheet.sheetDef),
-      photo: null,
-      status: null,
-      action: const SizedBox.shrink(),
-      actionsInLine: false,
-      changed: changed,
-      columnActions: false,
-    );
-    if (editable) return line;
-    return AbsorbPointer(child: ExcludeFocus(child: line));
-  }
-}
-
 Widget _passedIf(bool passed, Widget child) =>
     passed ? SheetStep.passedOnTab(child) : child;
 
@@ -590,14 +553,12 @@ class _PartField extends StatefulWidget {
     required this.row,
     required this.column,
     this.showShortcuts = false,
-    this.columnActions = true,
   });
 
   final SheetController sheet;
   final int row;
   final ColumnDef column;
   final bool showShortcuts;
-  final bool columnActions;
 
   @override
   State<_PartField> createState() => _PartFieldState();
@@ -939,10 +900,9 @@ class _PartFieldState extends State<_PartField> {
       shortcutKey: _shortcutKey,
       showShortcut: widget.showShortcuts,
       actions: [
-        if (widget.columnActions)
-          SheetStep.noTab(
-            _PropertyActions(sheet: _sheet, column: _column, row: widget.row),
-          ),
+        SheetStep.noTab(
+          _PropertyActions(sheet: _sheet, column: _column, row: widget.row),
+        ),
       ],
       child: Row(
         children: [
@@ -1007,7 +967,7 @@ class _PartFieldState extends State<_PartField> {
     label: _column.label,
     shortcutKey: _shortcutKey,
     showShortcut: widget.showShortcuts,
-    actions: _isProperty && widget.columnActions
+    actions: _isProperty
         ? [
             SheetStep.noTab(
               _PropertyActions(sheet: _sheet, column: _column, row: widget.row),

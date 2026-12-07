@@ -254,9 +254,26 @@ class SheetController extends ChangeNotifier {
     _lockedRows
       ..clear()
       ..addAll(shifted);
+    // The cursor stays on its own row: a row removed above it moves it up
+    // with the rest. It used to keep its index, and so landed on the next row.
+    if (row < _row) _row -= 1;
     if (_row >= _drafts.length) _row = _drafts.length - 1;
     _deriveAndValidate();
     notifyListeners();
+  }
+
+  /// Adds a saved record as a row of its own — closed, as a loaded record
+  /// comes in (its Edit opens it) — and selects it. Its own code and name
+  /// are not counted as taken by another part.
+  int addRecord(SheetDraft draft) {
+    draft.markClean();
+    _drafts.add(draft);
+    _lockedRows.add(_drafts.length - 1);
+    _forgetOwnIdentities();
+    _setRow(_drafts.length - 1);
+    _deriveAndValidate();
+    notifyListeners();
+    return _row;
   }
 
   /// Replaces every row, for a load. Keeps the cursor in range.
