@@ -11,6 +11,7 @@ import 'package:core_erp/features/orders/presentation/providers/orders_provider.
 import 'package:core_erp/features/items/presentation/providers/items_provider.dart';
 import 'package:core_erp/shared/widgets/output_variation_prompt.dart';
 import '../../production_pipelines/domain/pipeline_template.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 class RemoteActionConsole extends StatelessWidget {
   const RemoteActionConsole({super.key, required this.provider});
@@ -28,9 +29,9 @@ class RemoteActionConsole extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: SoftErpTheme.cardSurface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -41,7 +42,7 @@ class RemoteActionConsole extends StatelessWidget {
                 child: _ConsoleAction(
                   label: isRunning ? 'RUN ACTIVE' : 'START RUN',
                   icon: Icons.rocket_launch,
-                  color: const Color(0xFF10B981),
+                  color: SoftErpTheme.adapt(const Color(0xFF10B981)),
                   onPressed: isRunning ? null : () => _deployAndStart(context),
                 ),
               ),
@@ -52,7 +53,7 @@ class RemoteActionConsole extends StatelessWidget {
                   icon: isPaused
                       ? Icons.play_arrow
                       : Icons.stop_circle_outlined,
-                  color: const Color(0xFFF59E0B),
+                  color: SoftErpTheme.adapt(const Color(0xFFF59E0B)),
                   onPressed: isRunning || isPaused
                       ? () => _togglePause(context, isPaused)
                       : null,
@@ -74,26 +75,26 @@ class RemoteActionConsole extends StatelessWidget {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: Colors.white,
-        title: const Text(
+        backgroundColor: SoftErpTheme.cardSurface,
+        title: Text(
           'Deploy Configuration',
-          style: TextStyle(color: Color(0xFF0F172A)),
+          style: TextStyle(color: SoftErpTheme.adaptInk(const Color(0xFF0F172A))),
         ),
-        content: const Text(
+        content: Text(
           'This will push the active routing specs to the physical machine and initialize the run.',
-          style: TextStyle(color: Color(0xFF475569)),
+          style: TextStyle(color: SoftErpTheme.adaptInk(const Color(0xFF475569))),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text(
+            child: Text(
               'CANCEL',
-              style: TextStyle(color: Color(0xFF64748B)),
+              style: TextStyle(color: SoftErpTheme.adaptInk(const Color(0xFF64748B))),
             ),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF10B981),
+              backgroundColor: SoftErpTheme.adaptFill(const Color(0xFF10B981)),
             ),
             onPressed: () => Navigator.pop(context, true),
             child: const Text('DEPLOY', style: TextStyle(color: Colors.white)),
@@ -207,19 +208,19 @@ class _ConsoleAction extends StatelessWidget {
       ),
       style: ElevatedButton.styleFrom(
         foregroundColor: disabled
-            ? const Color(0xFF94A3B8)
+            ? SoftErpTheme.textMuted
             : color.withValues(alpha: 0.9),
         backgroundColor: disabled
-            ? const Color(0xFFF1F5F9)
+            ? SoftErpTheme.adaptFill(const Color(0xFFF1F5F9))
             : color.withValues(alpha: 0.1),
-        disabledBackgroundColor: const Color(0xFFF1F5F9),
+        disabledBackgroundColor: SoftErpTheme.adaptFill(const Color(0xFFF1F5F9)),
         padding: const EdgeInsets.symmetric(vertical: 24),
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
           side: BorderSide(
             color: disabled
-                ? const Color(0xFFE2E8F0)
+                ? SoftErpTheme.adapt(const Color(0xFFE2E8F0))
                 : color.withValues(alpha: 0.3),
             width: 2,
           ),

@@ -400,7 +400,7 @@ class _ChallanExcelViewState extends State<ChallanExcelView> {
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
       child: Row(
         children: [
-          const Icon(Icons.grid_on_rounded, color: SoftErpTheme.accent),
+          Icon(Icons.grid_on_rounded, color: SoftErpTheme.accentInk),
           const SizedBox(width: 12),
           Expanded(
             child: Text(
@@ -416,7 +416,7 @@ class _ChallanExcelViewState extends State<ChallanExcelView> {
           SoftPill(
             label: '${_fullChallans.length} Challans',
             background: SoftErpTheme.accent.withValues(alpha: 0.1),
-            foreground: SoftErpTheme.accent,
+            foreground: SoftErpTheme.accentInk,
           ),
           const SizedBox(width: 16),
           if (!widget.isEmbedded)
@@ -455,7 +455,7 @@ class _ChallanExcelViewState extends State<ChallanExcelView> {
             dataRowMinHeight: 48,
             dataRowMaxHeight: showSecondary ? 72 : 56,
             headingRowHeight: showSecondary ? 74 : 52,
-            headingTextStyle: const TextStyle(
+            headingTextStyle: TextStyle(
               fontWeight: FontWeight.bold,
               color: SoftErpTheme.textPrimary,
             ),
@@ -740,8 +740,8 @@ class _LedgerUnitPresentation {
 // Unit colour coding: the primary unit (e.g. weight) and the secondary unit
 // use distinct hues so a stacked "primary over secondary" cell reads clearly.
 // Kept separate from the balance sign colours (green/red) to avoid clashing.
-const Color _kLedgerPrimaryUnitColor = SoftErpTheme.textPrimary; // e.g. weight
-const Color _kLedgerSecondaryUnitColor = SoftErpTheme.textSecondary; // e.g. pcs
+Color get _kLedgerPrimaryUnitColor => SoftErpTheme.textPrimary; // e.g. weight
+Color get _kLedgerSecondaryUnitColor => SoftErpTheme.textSecondary; // e.g. pcs
 
 class _LedgerMeasureHeader extends StatelessWidget {
   const _LedgerMeasureHeader({
@@ -764,7 +764,7 @@ class _LedgerMeasureHeader extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
           child: Text(
             title,
-            style: const TextStyle(
+            style: TextStyle(
               color: SoftErpTheme.textPrimary,
               fontWeight: FontWeight.w900,
             ),
@@ -870,17 +870,17 @@ class _ChallanPrintPreviewPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: const Color(0xFFF3F4F8),
+      color: SoftErpTheme.adaptFill(const Color(0xFFF3F4F8)),
       child: Column(
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
             child: Row(
               children: [
-                const Icon(
+                Icon(
                   Icons.print_outlined,
                   size: 18,
-                  color: SoftErpTheme.accent,
+                  color: SoftErpTheme.accentInk,
                 ),
                 const SizedBox(width: 8),
                 Expanded(

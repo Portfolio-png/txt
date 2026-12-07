@@ -164,7 +164,7 @@ class VariationTreeEditor extends StatelessWidget {
               const SizedBox(height: 10),
               Text(
                 controller.error!,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 14,
                   color: SoftErpTheme.dangerText,
                 ),
@@ -172,7 +172,7 @@ class VariationTreeEditor extends StatelessWidget {
             ],
             const SizedBox(height: 12),
             if (controller.isEmpty)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.symmetric(vertical: 14),
                 child: Text(
                   'No variations yet. A property is a thing that varies — '
@@ -238,7 +238,7 @@ class _VersionBar extends StatelessWidget {
           ),
           child: Text(
             label.isEmpty ? 'Version $version' : 'Version $version · $label',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w800,
               color: SoftErpTheme.accentDeeper,
@@ -247,7 +247,7 @@ class _VersionBar extends StatelessWidget {
         ),
         const SizedBox(width: 10),
         if (locked)
-          const Expanded(
+          Expanded(
             child: Text(
               'Fixed in this version. You can still add — changing or removing '
               'needs a new one.',
@@ -258,7 +258,7 @@ class _VersionBar extends StatelessWidget {
             ),
           )
         else
-          const Expanded(
+          Expanded(
             child: Text(
               'Open for changes.',
               style: TextStyle(
@@ -344,13 +344,13 @@ class _PropertyCard extends StatelessWidget {
               padding: const EdgeInsets.only(left: 4, bottom: 4),
               child: Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.linear_scale,
                     size: 16,
                     color: SoftErpTheme.textSecondary,
                   ),
                   const SizedBox(width: 6),
-                  const Text(
+                  Text(
                     'Range: ',
                     style: TextStyle(
                       fontSize: 13,
@@ -373,7 +373,7 @@ class _PropertyCard extends StatelessWidget {
                       },
                     ),
                   ),
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.symmetric(horizontal: 6),
                     child: Text(
                       '–',
@@ -400,11 +400,11 @@ class _PropertyCard extends StatelessWidget {
             ),
           ] else if (property.inputType == 'Gauge') ...[
             const SizedBox(height: 6),
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(left: 4, bottom: 4),
               child: Row(
                 children: [
-                  Icon(Icons.straighten, size: 16, color: SoftErpTheme.accent),
+                  Icon(Icons.straighten, size: 16, color: SoftErpTheme.accentInk),
                   SizedBox(width: 6),
                   Text(
                     'SWG Gauge input (values entered on orders/parts)',
@@ -419,11 +419,11 @@ class _PropertyCard extends StatelessWidget {
             ),
           ] else if (property.inputType == 'Material') ...[
             const SizedBox(height: 6),
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(left: 4, bottom: 4),
               child: Row(
                 children: [
-                  Icon(Icons.category_outlined, size: 16, color: SoftErpTheme.accent),
+                  Icon(Icons.category_outlined, size: 16, color: SoftErpTheme.accentInk),
                   SizedBox(width: 6),
                   Text(
                     'Material values linked to materials master',
@@ -443,7 +443,7 @@ class _PropertyCard extends StatelessWidget {
               padding: const EdgeInsets.only(left: 18, bottom: 8),
               child: Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.subdirectory_arrow_right,
                     size: 18,
                     color: SoftErpTheme.textSecondary,
@@ -551,7 +551,7 @@ class _NodeFieldState extends State<_NodeField> {
       ),
       decoration: InputDecoration(
         hintText: widget.hint,
-        hintStyle: const TextStyle(
+        hintStyle: TextStyle(
           fontSize: 14.5,
           color: SoftErpTheme.textSecondary,
         ),
@@ -567,11 +567,11 @@ class _NodeFieldState extends State<_NodeField> {
         suffixIconConstraints: const BoxConstraints(minWidth: 30, minHeight: 20),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(SoftErpTheme.radiusSm),
-          borderSide: const BorderSide(color: SoftErpTheme.border),
+          borderSide: BorderSide(color: SoftErpTheme.border),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(SoftErpTheme.radiusSm),
-          borderSide: const BorderSide(color: SoftErpTheme.border),
+          borderSide: BorderSide(color: SoftErpTheme.border),
         ),
       ),
       onChanged: (value) {
@@ -708,7 +708,7 @@ class _BoundFieldState extends State<_BoundField> {
       ),
       decoration: InputDecoration(
         hintText: widget.hint,
-        hintStyle: const TextStyle(
+        hintStyle: TextStyle(
           fontSize: 13,
           color: SoftErpTheme.textSecondary,
         ),
@@ -720,11 +720,11 @@ class _BoundFieldState extends State<_BoundField> {
             : SoftErpTheme.sectionSurface,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(SoftErpTheme.radiusSm),
-          borderSide: const BorderSide(color: SoftErpTheme.border),
+          borderSide: BorderSide(color: SoftErpTheme.border),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(SoftErpTheme.radiusSm),
-          borderSide: const BorderSide(color: SoftErpTheme.border),
+          borderSide: BorderSide(color: SoftErpTheme.border),
         ),
       ),
       onChanged: (text) {

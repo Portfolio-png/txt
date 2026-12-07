@@ -163,7 +163,7 @@ class ErpFormScaffold extends StatelessWidget {
     // Ctrl/Cmd+Enter submit is provided by SubmitFormShortcuts, which the
     // form presenters (showErpFormDialog etc.) wrap around this scaffold.
     return Material(
-      color: Colors.white,
+      color: SoftErpTheme.cardSurface,
       borderRadius: BorderRadius.circular(borderRadius),
       clipBehavior: Clip.antiAlias,
       child: SafeArea(
@@ -176,8 +176,8 @@ class ErpFormScaffold extends StatelessWidget {
                 width: double.infinity,
                 padding: const EdgeInsets.fromLTRB(24, 20, 18, 16),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFBFBFB),
-                  border: const Border(
+                  color: SoftErpTheme.adaptFill(const Color(0xFFFBFBFB)),
+                  border: Border(
                     bottom: BorderSide(color: SoftErpTheme.border),
                   ),
                   borderRadius: BorderRadius.vertical(
@@ -231,9 +231,9 @@ class ErpFormScaffold extends StatelessWidget {
                       onPressed:
                           onClose ?? () => Navigator.of(context).maybePop(),
                       style: IconButton.styleFrom(
-                        backgroundColor: const Color(0xFFF8FAFC),
-                        foregroundColor: const Color(0xFF334155),
-                        side: const BorderSide(color: Color(0xFFD9E2F2)),
+                        backgroundColor: SoftErpTheme.adaptFill(const Color(0xFFF8FAFC)),
+                        foregroundColor: SoftErpTheme.adaptInk(const Color(0xFF334155)),
+                        side: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFD9E2F2))),
                       ),
                       icon: const Icon(Icons.close_rounded),
                     ),
@@ -253,8 +253,8 @@ class ErpFormScaffold extends StatelessWidget {
             Container(
               width: double.infinity,
               padding: const EdgeInsets.fromLTRB(24, 16, 24, 18),
-              decoration: const BoxDecoration(
-                color: Color(0xFFFBFBFB),
+              decoration: BoxDecoration(
+                color: SoftErpTheme.adaptFill(const Color(0xFFFBFBFB)),
                 border: Border(top: BorderSide(color: SoftErpTheme.border)),
               ),
               child: footer,
@@ -308,16 +308,16 @@ class ErpFormMessageBanner extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: isError ? const Color(0xFFFEF2F2) : const Color(0xFFECFDF5),
+        color: isError ? SoftErpTheme.adaptFill(const Color(0xFFFEF2F2)) : SoftErpTheme.adapt(const Color(0xFFECFDF5)),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: isError ? const Color(0xFFFECACA) : const Color(0xFFA7F3D0),
+          color: isError ? SoftErpTheme.adapt(const Color(0xFFFECACA)) : SoftErpTheme.adapt(const Color(0xFFA7F3D0)),
         ),
       ),
       child: Text(
         message,
         style: TextStyle(
-          color: isError ? const Color(0xFFB91C1C) : const Color(0xFF047857),
+          color: isError ? SoftErpTheme.adaptInk(const Color(0xFFB91C1C)) : SoftErpTheme.adaptInk(const Color(0xFF047857)),
           fontWeight: FontWeight.w600,
         ),
       ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../domain/models/aging_row.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 const double _partyColumnWidth = 336;
 const double _valueColumnWidth = 120;
@@ -24,7 +25,7 @@ class FAAgingTable extends StatelessWidget {
       borderRadius: BorderRadius.circular(10),
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: const Color(0xFFF1F1F1),
+          color: SoftErpTheme.adaptFill(const Color(0xFFF1F1F1)),
           borderRadius: BorderRadius.circular(10),
         ),
         child: LayoutBuilder(
@@ -68,7 +69,7 @@ class _AgingHeaderRow extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
       decoration: BoxDecoration(
-        color: const Color(0xFFF6F4FF),
+        color: SoftErpTheme.adaptFill(const Color(0xFFF6F4FF)),
         borderRadius: BorderRadius.circular(10),
       ),
       child: const Row(
@@ -116,7 +117,7 @@ class _AgingDataRow extends StatelessWidget {
         highlightColor: Colors.transparent,
         hoverColor: Colors.transparent,
         child: Container(
-          color: isEven ? const Color(0xFFF9F9F9) : Colors.white,
+          color: isEven ? SoftErpTheme.adaptFill(const Color(0xFFF9F9F9)) : SoftErpTheme.cardSurface,
           child: SizedBox(
             height: 55,
             child: Padding(
@@ -129,9 +130,9 @@ class _AgingDataRow extends StatelessWidget {
                       row.partyName,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 16,
-                        color: Color(0xFF3C3C3C),
+                        color: SoftErpTheme.adaptInk(const Color(0xFF3C3C3C)),
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -187,9 +188,9 @@ class _AgingHeaderCell extends StatelessWidget {
     return SizedBox(
       width: width,
       child: DefaultTextStyle(
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 14,
-          color: Color(0xFF3C3C3C),
+          color: SoftErpTheme.adaptInk(const Color(0xFF3C3C3C)),
           fontWeight: FontWeight.w600,
         ),
         child: child,
@@ -209,9 +210,9 @@ class _AgingValueCell extends StatelessWidget {
     return SizedBox(
       width: width,
       child: DefaultTextStyle(
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 16,
-          color: Color(0xFF4B4B4B),
+          color: SoftErpTheme.adaptInk(const Color(0xFF4B4B4B)),
           fontWeight: FontWeight.w400,
         ),
         child: child,

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:core_erp/core/widgets/app_card.dart';
 import 'package:core_erp/core/widgets/app_section_title.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 enum PMFigmaSegmentedControlVariant { gradient, soft }
 
@@ -43,10 +44,10 @@ class PMFigmaSegmentedControl extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const gradient = LinearGradient(
+    final gradient = LinearGradient(
       begin: Alignment.topCenter,
       end: Alignment.bottomCenter,
-      colors: [Color(0xFF5E5BF9), Color(0xFF413F9C)],
+      colors: [SoftErpTheme.adaptFill(const Color(0xFF5E5BF9)), SoftErpTheme.adaptFill(const Color(0xFF413F9C))],
       stops: [0, 1],
     );
     final usesGradient = variant == PMFigmaSegmentedControlVariant.gradient;
@@ -69,7 +70,7 @@ class PMFigmaSegmentedControl extends StatelessWidget {
         height: segmentHeight + (shellPadding * 2),
         padding: EdgeInsets.all(shellPadding),
         decoration: BoxDecoration(
-          color: const Color(0xFFF5F7F9),
+          color: SoftErpTheme.adaptFill(const Color(0xFFF5F7F9)),
           borderRadius: BorderRadius.circular(999),
         ),
         child: Stack(
@@ -83,7 +84,7 @@ class PMFigmaSegmentedControl extends StatelessWidget {
                 width: segmentWidth,
                 height: segmentHeight,
                 decoration: BoxDecoration(
-                  color: usesGradient ? null : Colors.white,
+                  color: usesGradient ? null : SoftErpTheme.cardSurface,
                   gradient: usesGradient ? gradient : null,
                   borderRadius: BorderRadius.circular(999),
                   boxShadow: const [
@@ -146,9 +147,9 @@ class _PMFigmaSegmentChip extends StatelessWidget {
     final usesGradient = variant == PMFigmaSegmentedControlVariant.gradient;
     final Color foreground;
     if (isSelected) {
-      foreground = usesGradient ? Colors.white : const Color(0xFF4C49ED);
+      foreground = usesGradient ? Colors.white : SoftErpTheme.adapt(const Color(0xFF4C49ED));
     } else {
-      foreground = const Color(0xFF6B7280);
+      foreground = SoftErpTheme.adaptInk(const Color(0xFF6B7280));
     }
 
     final textStyle = TextStyle(
@@ -186,8 +187,8 @@ class _PMFigmaSegmentChip extends StatelessWidget {
                       color: isSelected
                           ? (usesGradient
                               ? Colors.white.withValues(alpha: 0.18)
-                              : const Color(0xFFEEEDFF))
-                          : const Color(0xFFE5E7EB),
+                              : SoftErpTheme.adapt(const Color(0xFFEEEDFF)))
+                          : SoftErpTheme.adapt(const Color(0xFFE5E7EB)),
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text(
@@ -249,9 +250,9 @@ class FigmaSegmentSection extends StatelessWidget {
                       width: double.infinity,
                       padding: const EdgeInsets.all(24),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF8FAFC),
+                        color: SoftErpTheme.adaptFill(const Color(0xFFF8FAFC)),
                         borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: const Color(0xFFE5E7EB)),
+                        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE5E7EB))),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -267,7 +268,7 @@ class FigmaSegmentSection extends StatelessWidget {
                             'This keeps the compact pill shape, active gradient fill, and tight label tracking from the design.',
                             style: Theme.of(
                               context,
-                            ).textTheme.bodyMedium?.copyWith(color: const Color(0xFF6B7280)),
+                            ).textTheme.bodyMedium?.copyWith(color: SoftErpTheme.adapt(const Color(0xFF6B7280))),
                           ),
                           const SizedBox(height: 24),
                           Align(
@@ -336,9 +337,9 @@ class FigmaSoftSegmentSection extends StatelessWidget {
                       width: double.infinity,
                       padding: const EdgeInsets.all(24),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF8FAFC),
+                        color: SoftErpTheme.adaptFill(const Color(0xFFF8FAFC)),
                         borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: const Color(0xFFE5E7EB)),
+                        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE5E7EB))),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -352,7 +353,7 @@ class FigmaSoftSegmentSection extends StatelessWidget {
                           Text(
                             'This version keeps the same shell but swaps the selected chip to a white surface with a shadow and bright blue label.',
                             style: Theme.of(context).textTheme.bodyMedium
-                                ?.copyWith(color: const Color(0xFF6B7280)),
+                                ?.copyWith(color: SoftErpTheme.adapt(const Color(0xFF6B7280))),
                           ),
                           const SizedBox(height: 24),
                           Align(
@@ -389,7 +390,7 @@ class _FigmaSpecPanel extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: const Color(0xFF111827),
+        color: SoftErpTheme.adaptFill(const Color(0xFF111827)),
         borderRadius: BorderRadius.circular(20),
       ),
       child: Column(
@@ -434,7 +435,7 @@ class _FigmaSoftSpecPanel extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: const Color(0xFF0F172A),
+        color: SoftErpTheme.adaptFill(const Color(0xFF0F172A)),
         borderRadius: BorderRadius.circular(20),
       ),
       child: Column(
@@ -487,7 +488,7 @@ class _SpecRow extends StatelessWidget {
           Text(
             label,
             style: Theme.of(context).textTheme.labelLarge?.copyWith(
-              color: const Color(0xFF93C5FD),
+              color: SoftErpTheme.adapt(const Color(0xFF93C5FD)),
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -495,7 +496,7 @@ class _SpecRow extends StatelessWidget {
           Text(
             value,
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: const Color(0xFFE5E7EB),
+              color: SoftErpTheme.adapt(const Color(0xFFE5E7EB)),
               height: 1.45,
             ),
           ),

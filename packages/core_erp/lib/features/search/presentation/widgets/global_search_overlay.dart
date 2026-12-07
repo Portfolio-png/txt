@@ -320,7 +320,7 @@ class _GlobalSearchOverlayState extends State<GlobalSearchOverlay>
                                       ? 0.0
                                       : (narrowWidth - 2.0),
                                   clipBehavior: Clip.hardEdge,
-                                  decoration: const BoxDecoration(
+                                  decoration: BoxDecoration(
                                     color: SoftErpTheme.sectionSurface,
                                   ),
                                   child: OverflowBox(
@@ -333,7 +333,7 @@ class _GlobalSearchOverlayState extends State<GlobalSearchOverlay>
                                         crossAxisAlignment:
                                             CrossAxisAlignment.start,
                                         children: [
-                                          const Text(
+                                          Text(
                                             'Barcode Lookup',
                                             style: TextStyle(
                                               fontSize: 13,
@@ -377,7 +377,7 @@ class _GlobalSearchOverlayState extends State<GlobalSearchOverlay>
                                                 ),
                                           ),
                                           const SizedBox(height: 24),
-                                          const Text(
+                                          Text(
                                             'Select Item',
                                             style: TextStyle(
                                               fontSize: 13,
@@ -460,7 +460,7 @@ class _GlobalSearchOverlayState extends State<GlobalSearchOverlay>
                                           ),
                                           if (hasVariations) ...[
                                             const SizedBox(height: 16),
-                                            const Text(
+                                            Text(
                                               'Variation Path',
                                               style: TextStyle(
                                                 fontSize: 13,
@@ -549,7 +549,7 @@ class _GlobalSearchOverlayState extends State<GlobalSearchOverlay>
                                                               shape: BoxShape
                                                                   .circle,
                                                             ),
-                                                        child: const Icon(
+                                                        child: Icon(
                                                           Icons.inventory_2,
                                                           size: 30,
                                                           color: SoftErpTheme
@@ -583,7 +583,7 @@ class _GlobalSearchOverlayState extends State<GlobalSearchOverlay>
                                                                           .displayName
                                                                     : _leaf!
                                                                           .name,
-                                                                style: const TextStyle(
+                                                                style: TextStyle(
                                                                   fontSize: 14,
                                                                   color: SoftErpTheme
                                                                       .textSecondary,
@@ -597,7 +597,7 @@ class _GlobalSearchOverlayState extends State<GlobalSearchOverlay>
                                                             CrossAxisAlignment
                                                                 .end,
                                                         children: [
-                                                          const Text(
+                                                          Text(
                                                             'Stock Available',
                                                             style: TextStyle(
                                                               fontSize: 12,

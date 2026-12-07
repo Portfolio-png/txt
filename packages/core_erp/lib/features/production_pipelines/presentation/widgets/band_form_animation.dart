@@ -84,7 +84,7 @@ class _BandFormAnimationState extends State<BandFormAnimation>
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 6, 6, 10),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: SoftErpTheme.cardSurface,
         borderRadius: BorderRadius.circular(SoftErpTheme.radiusMd),
         border: Border.all(color: SoftErpTheme.border),
       ),
@@ -95,7 +95,7 @@ class _BandFormAnimationState extends State<BandFormAnimation>
             children: [
               Text(
                 'THE ${widget.form.label.toUpperCase()}',
-                style: const TextStyle(
+                style: TextStyle(
                   color: SoftErpTheme.textSecondary,
                   fontSize: 13,
                   fontWeight: FontWeight.w800,
@@ -136,7 +136,7 @@ class _BandFormAnimationState extends State<BandFormAnimation>
           if ((widget.widthMm ?? 0) <= 0)
             Text(
               'Enter the width to size the $noun.',
-              style: const TextStyle(
+              style: TextStyle(
                 color: SoftErpTheme.textSecondary,
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
@@ -175,7 +175,7 @@ class BandFormPainter extends CustomPainter {
   final String lengthLabel;
   final String pitchLabel;
 
-  static const Color _metal = SoftErpTheme.accent;
+  static Color get _metal => SoftErpTheme.accent;
   static Color get _face => SoftErpTheme.accent.withValues(alpha: 0.16);
 
   /// Room on the left for the width, dimensioned up the side.
@@ -358,7 +358,7 @@ class BandFormPainter extends CustomPainter {
         axisX + radius,
         full.bottom,
       );
-      canvas.drawRect(body, Paint()..color = Colors.white);
+      canvas.drawRect(body, Paint()..color = SoftErpTheme.cardSurface);
       canvas.drawRect(
         body,
         Paint()
@@ -392,7 +392,7 @@ class BandFormPainter extends CustomPainter {
         width: radius * 2,
         height: capH,
       );
-      canvas.drawOval(end, Paint()..color = Colors.white);
+      canvas.drawOval(end, Paint()..color = SoftErpTheme.cardSurface);
       canvas.drawOval(end, Paint()..color = _face);
       // Its wraps: few and wide apart for thick stock, many and close for
       // thin.
@@ -472,7 +472,7 @@ class BandFormPainter extends CustomPainter {
         canvas.drawCircle(centre + back, rim, shell);
         canvas.drawCircle(centre + back, rim, line);
         canvas.drawPath(side, shell);
-        canvas.drawCircle(centre, rim, Paint()..color = Colors.white);
+        canvas.drawCircle(centre, rim, Paint()..color = SoftErpTheme.cardSurface);
       }
       canvas.drawCircle(centre, rim, Paint()..color = _face);
       final path = Path();
@@ -589,7 +589,8 @@ enum _Align { left, right, centre }
 /// The small picture of each form: a flat sheet, a long thin strip, a coil
 /// seen end-on as rings, a roll as a cylinder on its core.
 class RawFormGlyphPainter extends CustomPainter {
-  RawFormGlyphPainter(this.form, {this.color = SoftErpTheme.textSecondary});
+  RawFormGlyphPainter(this.form, {Color? color})
+      : color = color ?? SoftErpTheme.textSecondary;
 
   final RawForm form;
   final Color color;

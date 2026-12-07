@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../providers/production_provider.dart';
 import '../providers/production_run_provider.dart';
 import '../../production_pipelines/domain/process_node.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 class MonitorPipelineFlow extends StatelessWidget {
   const MonitorPipelineFlow({super.key, required this.provider});
@@ -31,9 +32,9 @@ class MonitorPipelineFlow extends StatelessWidget {
       width: double.infinity,
       height: 160,
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: SoftErpTheme.cardSurface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 24),
       child: ListView.separated(
@@ -46,7 +47,7 @@ class MonitorPipelineFlow extends StatelessWidget {
             alignment: Alignment.center,
             child: Container(
               height: 2,
-              color: isPast ? const Color(0xFF10B981) : const Color(0xFFCBD5E1),
+              color: isPast ? SoftErpTheme.adaptFill(const Color(0xFF10B981)) : SoftErpTheme.adaptFill(const Color(0xFFCBD5E1)),
             ),
           );
         },
@@ -101,13 +102,13 @@ class _FlowNode extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final borderColor = isCompleted
-        ? const Color(0xFF10B981)
+        ? SoftErpTheme.adapt(const Color(0xFF10B981))
         : isSelected
-            ? const Color(0xFF2563EB)
-            : const Color(0xFFCBD5E1);
+            ? SoftErpTheme.adapt(const Color(0xFF2563EB))
+            : SoftErpTheme.adapt(const Color(0xFFCBD5E1));
     final bgColor = isActive
-        ? const Color(0xFF2563EB).withValues(alpha: 0.05)
-        : Colors.white;
+        ? SoftErpTheme.adaptFill(const Color(0xFF2563EB)).withValues(alpha: 0.05)
+        : SoftErpTheme.cardSurface;
 
     return MouseRegion(
       cursor: SystemMouseCursors.click,
@@ -126,7 +127,7 @@ class _FlowNode extends StatelessWidget {
             boxShadow: isActive
                 ? [
                     BoxShadow(
-                      color: const Color(0xFF2563EB).withValues(alpha: 0.15),
+                      color: SoftErpTheme.adapt(const Color(0xFF2563EB)).withValues(alpha: 0.15),
                       blurRadius: 12,
                       spreadRadius: 2,
                     )
@@ -146,35 +147,35 @@ class _FlowNode extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.w900,
-                      color: node.status == 'Reversed' ? const Color(0xFFEF4444) :
-                             node.status == 'Skipped' ? const Color(0xFFF59E0B) :
+                      color: node.status == 'Reversed' ? SoftErpTheme.adaptInk(const Color(0xFFEF4444)) :
+                             node.status == 'Skipped' ? SoftErpTheme.adaptInk(const Color(0xFFF59E0B)) :
                              isCompleted
-                          ? const Color(0xFF10B981)
-                          : const Color(0xFF64748B),
+                          ? SoftErpTheme.adaptInk(const Color(0xFF10B981))
+                          : SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                     ),
                   ),
                   if (isCompleted && node.status != 'Reversed' && node.status != 'Skipped')
-                    const Icon(Icons.check_circle,
-                        size: 14, color: Color(0xFF10B981)),
+                    Icon(Icons.check_circle,
+                        size: 14, color: SoftErpTheme.adaptInk(const Color(0xFF10B981))),
                 ],
               ),
               const SizedBox(height: 6),
               Text(
                 node.name,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.bold,
-                  color: Color(0xFF0F172A),
+                  color: SoftErpTheme.adaptInk(const Color(0xFF0F172A)),
                 ),
               ),
               const SizedBox(height: 8),
               Text(
                 'MC: ${node.machine}',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 10,
                   fontFamily: 'monospace',
-                  color: Color(0xFF475569),
+                  color: SoftErpTheme.adaptInk(const Color(0xFF475569)),
                 ),
               ),
             ],

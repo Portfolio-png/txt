@@ -503,10 +503,10 @@ class _VendorStepState extends State<_VendorStep> {
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(16),
                         side: isSelected
-                            ? const BorderSide(color: SoftErpTheme.accent, width: 2)
+                            ? BorderSide(color: SoftErpTheme.accent, width: 2)
                             : BorderSide.none,
                       ),
-                      leading: const Icon(Icons.storefront_rounded, color: SoftErpTheme.accent),
+                      leading: Icon(Icons.storefront_rounded, color: SoftErpTheme.accent),
                       title: Text(v.name, style: const TextStyle(fontWeight: FontWeight.w800)),
                       subtitle: Text(v.gstNumber.isNotEmpty ? 'GST: ${v.gstNumber}' : 'Supplier'),
                       trailing: const Icon(Icons.chevron_right_rounded),
@@ -557,7 +557,7 @@ class _ItemsStep extends StatelessWidget {
                     onTap: onAdd,
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
-                      children: const [
+                      children: [
                         Icon(Icons.add_rounded, size: 64, color: SoftErpTheme.accent),
                         SizedBox(height: 8),
                         Text(
@@ -597,7 +597,7 @@ class _ItemsStep extends StatelessWidget {
               return ListTile(
                 tileColor: Colors.white,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                leading: const Icon(Icons.inventory_2_rounded, color: SoftErpTheme.accent),
+                leading: Icon(Icons.inventory_2_rounded, color: SoftErpTheme.accent),
                 title: Text(line.particulars, style: const TextStyle(fontWeight: FontWeight.w800)),
                 subtitle: Text(
                   [
@@ -623,12 +623,12 @@ class _ItemsStep extends StatelessWidget {
                 child: OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size.fromHeight(56),
-                    side: const BorderSide(color: SoftErpTheme.accent, width: 1.5),
+                    side: BorderSide(color: SoftErpTheme.accent, width: 1.5),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
                   ),
                   onPressed: onAdd,
-                  icon: const Icon(Icons.add_rounded, color: SoftErpTheme.accent),
-                  label: const Text(
+                  icon: Icon(Icons.add_rounded, color: SoftErpTheme.accent),
+                  label: Text(
                     'Add more',
                     style: TextStyle(fontWeight: FontWeight.w800, color: SoftErpTheme.accent),
                   ),
@@ -907,7 +907,7 @@ class _ItemPickerScreenState extends State<_ItemPickerScreen> {
                             title: const Text('Favorites', style: TextStyle(fontWeight: FontWeight.w700)),
                             subtitle: Text(
                               '${favorites.length} item${favorites.length == 1 ? '' : 's'}',
-                              style: const TextStyle(fontSize: 12, color: SoftErpTheme.textSecondary),
+                              style: TextStyle(fontSize: 12, color: SoftErpTheme.textSecondary),
                             ),
                             children: favorites.map((fav) {
                               final idx = itemsProvider.items.indexWhere((i) => i.id == fav.itemId);
@@ -921,7 +921,7 @@ class _ItemPickerScreenState extends State<_ItemPickerScreen> {
                                 subtitle: Text(
                                   fav.variationPathLabel.isNotEmpty ? fav.variationPathLabel : 'Standard',
                                 ),
-                                trailing: const Icon(Icons.add_circle_outline_rounded, color: SoftErpTheme.accent),
+                                trailing: Icon(Icons.add_circle_outline_rounded, color: SoftErpTheme.accent),
                                 onTap: () => _pickFavorite(fav),
                               );
                             }).toList(growable: false),
@@ -946,12 +946,12 @@ class _ItemPickerScreenState extends State<_ItemPickerScreen> {
                                 color: SoftErpTheme.accent.withOpacity(0.1),
                                 borderRadius: BorderRadius.circular(12),
                               ),
-                              child: const Icon(Icons.folder_open_rounded, color: SoftErpTheme.accent),
+                              child: Icon(Icons.folder_open_rounded, color: SoftErpTheme.accent),
                             ),
                             title: Text(group.name, style: const TextStyle(fontWeight: FontWeight.w700)),
                             subtitle: Text(
                               '${groupItems.length} item${groupItems.length == 1 ? '' : 's'}',
-                              style: const TextStyle(fontSize: 12, color: SoftErpTheme.textSecondary),
+                              style: TextStyle(fontSize: 12, color: SoftErpTheme.textSecondary),
                             ),
                             children: groupItems
                                 .map(
@@ -959,7 +959,7 @@ class _ItemPickerScreenState extends State<_ItemPickerScreen> {
                                     leading: const Icon(Icons.inventory_2_rounded, color: Colors.grey),
                                     title: Text(item.displayName, style: const TextStyle(fontWeight: FontWeight.w600)),
                                     subtitle: Text('ID: ${item.id}'),
-                                    trailing: const Icon(Icons.add_circle_outline_rounded, color: SoftErpTheme.accent),
+                                    trailing: Icon(Icons.add_circle_outline_rounded, color: SoftErpTheme.accent),
                                     onTap: () => _pick(item),
                                   ),
                                 )
@@ -1030,7 +1030,7 @@ class _PhotoStep extends StatelessWidget {
                               onTap: onCapture,
                               child: Column(
                                 mainAxisAlignment: MainAxisAlignment.center,
-                                children: const [
+                                children: [
                                   Icon(Icons.camera_alt_rounded, size: 64, color: SoftErpTheme.accent),
                                   SizedBox(height: 8),
                                   Text(
@@ -1083,7 +1083,7 @@ class _PhotoStep extends StatelessWidget {
                         child: InkWell(
                           borderRadius: BorderRadius.circular(16),
                           onTap: uploading ? null : onCapture,
-                          child: const Center(
+                          child: Center(
                             child: Icon(Icons.add_a_photo_rounded, color: SoftErpTheme.accent, size: 32),
                           ),
                         ),
@@ -1118,7 +1118,7 @@ class _PhotoStep extends StatelessWidget {
           SafeArea(
             minimum: const EdgeInsets.all(16),
             child: uploading
-                ? const Padding(
+                ? Padding(
                     padding: EdgeInsets.symmetric(vertical: 16),
                     child: Column(
                       children: [
@@ -1179,7 +1179,7 @@ class _PreviewStep extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (submitting) {
-      return const Center(
+      return Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -1313,11 +1313,11 @@ class _DoneStep extends StatelessWidget {
           child: OutlinedButton(
             style: OutlinedButton.styleFrom(
               minimumSize: const Size.fromHeight(56),
-              side: const BorderSide(color: SoftErpTheme.accent, width: 1.5),
+              side: BorderSide(color: SoftErpTheme.accent, width: 1.5),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
             ),
             onPressed: onFinish,
-            child: const Text(
+            child: Text(
               'Skip printing · Done',
               style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: SoftErpTheme.accent),
             ),
@@ -1445,7 +1445,7 @@ class _SheetTagsPanelState extends State<_SheetTagsPanel> {
           onExpansionChanged: (expanded) {
             if (expanded) _ensureGenerated();
           },
-          leading: const Icon(Icons.qr_code_2_rounded, color: SoftErpTheme.accent),
+          leading: Icon(Icons.qr_code_2_rounded, color: SoftErpTheme.accent),
           title: Text(widget.item.particulars, style: const TextStyle(fontWeight: FontWeight.w800)),
           subtitle: Text(subtitle),
           childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -1516,7 +1516,7 @@ class _SheetTagsPanelState extends State<_SheetTagsPanel> {
                   _itemName,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: SoftErpTheme.textPrimary),
+                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: SoftErpTheme.textPrimary),
                 ),
               ),
               const SizedBox(width: 12),
@@ -1543,12 +1543,12 @@ class _SheetTagsPanelState extends State<_SheetTagsPanel> {
                   padding: const EdgeInsets.only(right: 8),
                   child: Text(
                     '${_fmtWeight(tag.weight)} ${DeliveryChallanItem.weightUnitSymbol}',
-                    style: const TextStyle(fontWeight: FontWeight.w800, color: SoftErpTheme.accent),
+                    style: TextStyle(fontWeight: FontWeight.w800, color: SoftErpTheme.accent),
                   ),
                 ),
               IconButton(
                 visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.print_rounded, size: 20, color: SoftErpTheme.accent),
+                icon: Icon(Icons.print_rounded, size: 20, color: SoftErpTheme.accent),
                 onPressed: () => _print([tag]),
               ),
             ],

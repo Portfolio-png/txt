@@ -143,7 +143,7 @@ class _LinkedEcosystemRibbonState extends State<LinkedEcosystemRibbon> {
         children: [
           Text(
             widget.heading,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w800,
               color: SoftErpTheme.textSecondary,
@@ -151,7 +151,7 @@ class _LinkedEcosystemRibbonState extends State<LinkedEcosystemRibbon> {
           ),
           const SizedBox(height: 10),
           if (links.isEmpty)
-            const Text(
+            Text(
               'Nothing linked yet.',
               key: ValueKey<String>('linked_ecosystem_empty'),
               style: TextStyle(fontSize: 14, color: SoftErpTheme.textSecondary),
@@ -212,13 +212,13 @@ class _RibbonChip extends StatelessWidget {
                 linkTypeIcon(ref.type),
                 size: 18,
                 color: interactive
-                    ? SoftErpTheme.accent
+                    ? SoftErpTheme.accentInk
                     : SoftErpTheme.textSecondary,
               ),
               const SizedBox(width: 8),
               Text(
                 ref.label.trim().isEmpty ? '(unnamed)' : ref.label,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
                   color: SoftErpTheme.textPrimary,
@@ -228,7 +228,7 @@ class _RibbonChip extends StatelessWidget {
                 const SizedBox(width: 8),
                 Text(
                   ref.subtitle,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     color: SoftErpTheme.textSecondary,
                   ),

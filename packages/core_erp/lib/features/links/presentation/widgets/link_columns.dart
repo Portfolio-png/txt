@@ -100,7 +100,7 @@ Future<LinkRef?> showLinkAttach(
           value: type.type,
           child: Row(
             children: [
-              Icon(linkTypeIcon(type.type), size: 20, color: SoftErpTheme.accent),
+              Icon(linkTypeIcon(type.type), size: 20, color: SoftErpTheme.accentInk),
               const SizedBox(width: 10),
               Text(type.label, style: const TextStyle(fontSize: 15)),
             ],
@@ -557,7 +557,7 @@ class _LinkColumnsState extends State<LinkColumns> {
                             linkTypeIcon(type.type),
                             size: 20,
                             color: type.type == _rootType
-                                ? SoftErpTheme.accent
+                                ? SoftErpTheme.accentInk
                                 : SoftErpTheme.textSecondary,
                           ),
                           const SizedBox(width: 10),
@@ -570,7 +570,7 @@ class _LinkColumnsState extends State<LinkColumns> {
                     ),
                 ],
                 icon: const Icon(Icons.swap_horiz, size: 22),
-                color: Colors.white,
+                color: SoftErpTheme.cardSurface,
               )
             : null,
       ),
@@ -656,10 +656,10 @@ class _LinkColumnsState extends State<LinkColumns> {
                         width: 1.4,
                       ),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.add,
                       size: 26,
-                      color: SoftErpTheme.accent,
+                      color: SoftErpTheme.accentInk,
                     ),
                   ),
                 ),
@@ -678,12 +678,12 @@ class _LinkColumnsState extends State<LinkColumns> {
                   message: 'Link something to ${subject.label}',
                   child: addButton(
                     buttonContext,
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.all(10),
                       child: Icon(
                         Icons.add_link,
                         size: 24,
-                        color: SoftErpTheme.accent,
+                        color: SoftErpTheme.accentInk,
                       ),
                     ),
                   ),
@@ -739,7 +739,7 @@ class _LinkColumnsState extends State<LinkColumns> {
 
 InputDecoration _searchDecoration(String hint) => InputDecoration(
   hintText: hint,
-  hintStyle: const TextStyle(fontSize: 14.5, color: SoftErpTheme.textSecondary),
+  hintStyle: TextStyle(fontSize: 14.5, color: SoftErpTheme.textSecondary),
   prefixIcon: const Icon(Icons.search, size: 20),
   isDense: true,
   contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
@@ -747,11 +747,11 @@ InputDecoration _searchDecoration(String hint) => InputDecoration(
   fillColor: SoftErpTheme.sectionSurface,
   border: OutlineInputBorder(
     borderRadius: BorderRadius.circular(SoftErpTheme.radiusSm),
-    borderSide: const BorderSide(color: SoftErpTheme.border),
+    borderSide: BorderSide(color: SoftErpTheme.border),
   ),
   enabledBorder: OutlineInputBorder(
     borderRadius: BorderRadius.circular(SoftErpTheme.radiusSm),
-    borderSide: const BorderSide(color: SoftErpTheme.border),
+    borderSide: BorderSide(color: SoftErpTheme.border),
   ),
 );
 
@@ -854,7 +854,7 @@ class _GroupHeading extends StatelessWidget {
           const SizedBox(width: 8),
           Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w800,
               color: SoftErpTheme.textSecondary,
@@ -913,7 +913,7 @@ class _LinkRow extends StatelessWidget {
                     Text(
                       ref.label.isEmpty ? '(unnamed)' : ref.label,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 15.5,
                         fontWeight: FontWeight.w700,
                         color: SoftErpTheme.textPrimary,
@@ -925,7 +925,7 @@ class _LinkRow extends StatelessWidget {
                         child: Text(
                           ref.subtitle,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 13.5,
                             color: SoftErpTheme.textSecondary,
                           ),
@@ -943,7 +943,7 @@ class _LinkRow extends StatelessWidget {
                   icon: const Icon(Icons.link_off),
                   onPressed: onUnlink,
                 ),
-              const Icon(
+              Icon(
                 Icons.chevron_right,
                 size: 22,
                 color: SoftErpTheme.textSecondary,
@@ -1013,7 +1013,7 @@ class _LinkColumnsMessage extends StatelessWidget {
             Text(
               title,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w800,
                 color: SoftErpTheme.textPrimary,
@@ -1023,7 +1023,7 @@ class _LinkColumnsMessage extends StatelessWidget {
             Text(
               detail,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
                 color: SoftErpTheme.textSecondary,
               ),
@@ -1129,7 +1129,7 @@ class _AttachDialogState extends State<_AttachDialog> {
                       children: [
                         Text(
                           'Link a ${widget.label.toLowerCase()}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 19,
                             fontWeight: FontWeight.w800,
                             color: SoftErpTheme.textPrimary,
@@ -1138,7 +1138,7 @@ class _AttachDialogState extends State<_AttachDialog> {
                         const SizedBox(height: 2),
                         Text(
                           'to ${widget.subject.label}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 14.5,
                             color: SoftErpTheme.textSecondary,
                           ),
@@ -1191,7 +1191,7 @@ class _AttachDialogState extends State<_AttachDialog> {
                   ),
                 ),
               ),
-            const Divider(height: 1, color: SoftErpTheme.border),
+            Divider(height: 1, color: SoftErpTheme.border),
             Expanded(
               child: _loading
                   ? const _ColumnSpinner()

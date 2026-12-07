@@ -75,14 +75,14 @@ class _DomainSuite {
   final Color accentColor;
 }
 
-const List<_DomainSuite> _domainSuites = [
+final List<_DomainSuite> _domainSuites = [
   _DomainSuite(
     id: 'logistics',
     title: 'Fulfillment, Orders & Logistics',
     subtitle: 'Challans, customer orders, action center & reconciliations',
     icon: Icons.local_shipping_outlined,
     modules: ['challans', 'orders', 'action_center'],
-    accentColor: Color(0xFF2563EB), // Blue
+    accentColor: SoftErpTheme.adapt(const Color(0xFF2563EB)), // Blue
   ),
   _DomainSuite(
     id: 'inventory',
@@ -90,7 +90,7 @@ const List<_DomainSuite> _domainSuites = [
     subtitle: 'Stock positions, items, variation dimensions & unit conversions',
     icon: Icons.inventory_2_outlined,
     modules: ['inventory', 'items', 'units'],
-    accentColor: Color(0xFF059669), // Emerald Green
+    accentColor: SoftErpTheme.adapt(const Color(0xFF059669)), // Emerald Green
   ),
   _DomainSuite(
     id: 'manufacturing',
@@ -98,7 +98,7 @@ const List<_DomainSuite> _domainSuites = [
     subtitle: 'Production runs, work order jobs, machinery, dies & pipelines',
     icon: Icons.precision_manufacturing_outlined,
     modules: ['production', 'jobs', 'machines', 'dies', 'pipelines'],
-    accentColor: Color(0xFFD97706), // Amber
+    accentColor: SoftErpTheme.adapt(const Color(0xFFD97706)), // Amber
   ),
   _DomainSuite(
     id: 'people_security',
@@ -107,7 +107,7 @@ const List<_DomainSuite> _domainSuites = [
         'Employee directory, clients, vendors, password resets & permissions',
     icon: Icons.people_alt_outlined,
     modules: ['people', 'clients', 'vendors'],
-    accentColor: Color(0xFF7C3AED), // Purple
+    accentColor: SoftErpTheme.adapt(const Color(0xFF7C3AED)), // Purple
   ),
 ];
 
@@ -208,7 +208,7 @@ class _PermissionTreeState extends State<PermissionTree> {
     if (activeCount == 0) {
       return (
         label: 'No Access',
-        color: Colors.grey.shade600,
+        color: SoftErpTheme.adaptInk(Colors.grey.shade600),
         icon: Icons.block_outlined,
         explanation: 'Account has zero permissions assigned.',
       );
@@ -223,7 +223,7 @@ class _PermissionTreeState extends State<PermissionTree> {
     if (hasHighRiskPrivileges) {
       return (
         label: 'High Administrative Risk',
-        color: const Color(0xFFDC2626), // Red
+        color: SoftErpTheme.adapt(const Color(0xFFDC2626)), // Red
         icon: Icons.gavel_outlined,
         explanation:
             'Includes account security, password resets, or system governance access.',
@@ -240,7 +240,7 @@ class _PermissionTreeState extends State<PermissionTree> {
     if (hasDelete || hasUpdateOrCreate) {
       return (
         label: 'Full Operational Rights',
-        color: const Color(0xFFD97706), // Amber
+        color: SoftErpTheme.adapt(const Color(0xFFD97706)), // Amber
         icon: Icons.edit_note_outlined,
         explanation: 'Can modify or delete ERP operational records.',
       );
@@ -248,7 +248,7 @@ class _PermissionTreeState extends State<PermissionTree> {
 
     return (
       label: 'Guarded / View-Only',
-      color: const Color(0xFF059669), // Green
+      color: SoftErpTheme.adapt(const Color(0xFF059669)), // Green
       icon: Icons.shield_outlined,
       explanation: 'Read-only inspection access without data mutation rights.',
     );
@@ -309,7 +309,7 @@ class _PermissionTreeState extends State<PermissionTree> {
                     children: [
                       Row(
                         children: [
-                          const Text(
+                          Text(
                             'Access Risk Profile: ',
                             style: TextStyle(
                               fontSize: 12,
@@ -329,7 +329,7 @@ class _PermissionTreeState extends State<PermissionTree> {
                       ),
                       Text(
                         risk.explanation,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11,
                           color: SoftErpTheme.textSecondary,
                         ),
@@ -430,7 +430,7 @@ class _PermissionTreeState extends State<PermissionTree> {
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: SoftErpTheme.cardSurface,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
           color: activeCount > 0
@@ -486,7 +486,7 @@ class _PermissionTreeState extends State<PermissionTree> {
                           children: [
                             Text(
                               suite.title,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 14.5,
                                 fontWeight: FontWeight.w800,
                                 color: SoftErpTheme.textPrimary,
@@ -519,7 +519,7 @@ class _PermissionTreeState extends State<PermissionTree> {
                         ),
                         Text(
                           suite.subtitle,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11.5,
                             color: SoftErpTheme.textSecondary,
                           ),
@@ -655,7 +655,7 @@ class _PermissionTreeState extends State<PermissionTree> {
       ),
       child: Row(
         children: [
-          const SizedBox(
+          SizedBox(
             width: 140,
             child: Text(
               'Module Name',
@@ -678,13 +678,13 @@ class _PermissionTreeState extends State<PermissionTree> {
                   auth,
                 ),
                 borderRadius: BorderRadius.circular(4),
-                child: const Center(
+                child: Center(
                   child: Text(
                     'All',
                     style: TextStyle(
                       fontSize: 10.5,
                       fontWeight: FontWeight.bold,
-                      color: SoftErpTheme.accent,
+                      color: SoftErpTheme.accentInk,
                     ),
                   ),
                 ),
@@ -707,10 +707,10 @@ class _PermissionTreeState extends State<PermissionTree> {
                   child: Center(
                     child: Text(
                       permissionOpLabels[op] ?? op,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 10.5,
                         fontWeight: FontWeight.bold,
-                        color: SoftErpTheme.accent,
+                        color: SoftErpTheme.accentInk,
                       ),
                     ),
                   ),
@@ -718,7 +718,7 @@ class _PermissionTreeState extends State<PermissionTree> {
               ),
             ),
           const SizedBox(width: 12),
-          const Expanded(
+          Expanded(
             child: Text(
               'Capabilities & Overrides',
               style: TextStyle(
@@ -742,10 +742,10 @@ class _PermissionTreeState extends State<PermissionTree> {
   ) {
     final d = coarseOps[op];
     if (d == null) {
-      return const SizedBox(
+      return SizedBox(
         width: 44,
         child: Center(
-          child: Text('-', style: TextStyle(color: Colors.grey, fontSize: 11)),
+          child: Text('-', style: TextStyle(color: SoftErpTheme.adaptInk(Colors.grey), fontSize: 11)),
         ),
       );
     }
@@ -814,7 +814,7 @@ class _PermissionTreeState extends State<PermissionTree> {
                     Expanded(
                       child: Text(
                         label,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
                           color: SoftErpTheme.textPrimary,
@@ -938,13 +938,13 @@ class _PermissionTreeState extends State<PermissionTree> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: SoftErpTheme.cardSurface,
           borderRadius: BorderRadius.circular(4),
           border: Border.all(color: Colors.black.withValues(alpha: 0.12)),
         ),
         child: Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 11,
             fontWeight: FontWeight.w600,
             color: SoftErpTheme.textSecondary,
@@ -979,10 +979,10 @@ class _PermissionTreeState extends State<PermissionTree> {
             decoration: BoxDecoration(
               color: isOn && isReadOn
                   ? themeColor.withValues(alpha: 0.12)
-                  : Colors.grey.shade50,
+                  : SoftErpTheme.adaptFill(Colors.grey.shade50),
               borderRadius: BorderRadius.circular(6),
               border: Border.all(
-                color: isOn && isReadOn ? themeColor : Colors.grey.shade300,
+                color: isOn && isReadOn ? themeColor : SoftErpTheme.adaptFill(Colors.grey.shade300),
               ),
             ),
             child: Row(
@@ -991,7 +991,7 @@ class _PermissionTreeState extends State<PermissionTree> {
                 Icon(
                   Icons.star_outline,
                   size: 13,
-                  color: isOn && isReadOn ? themeColor : Colors.grey.shade600,
+                  color: isOn && isReadOn ? themeColor : SoftErpTheme.adaptInk(Colors.grey.shade600),
                 ),
                 const SizedBox(width: 4),
                 Text(
@@ -1041,7 +1041,7 @@ class _SectionLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       text.toUpperCase(),
-      style: const TextStyle(
+      style: TextStyle(
         fontSize: 11,
         fontWeight: FontWeight.w800,
         letterSpacing: 0.6,
@@ -1146,7 +1146,7 @@ class _RecordGrantsSectionState extends State<_RecordGrantsSection> {
       children: [
         const _SectionLabel('Specific records (this person only)'),
         const SizedBox(height: 4),
-        const Text(
+        Text(
           'Grant View / Update / Delete on individual records, on top of the '
           'module grid — e.g. "can see all items, edit only these".',
           style: TextStyle(fontSize: 12, color: SoftErpTheme.textSecondary),
@@ -1202,7 +1202,7 @@ class _RecordGrantsSectionState extends State<_RecordGrantsSection> {
             ),
           )
         else if (_options.isEmpty)
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(vertical: 8),
             child: Text(
               'No records found.',
@@ -1231,7 +1231,7 @@ class _RecordGrantsSectionState extends State<_RecordGrantsSection> {
                           child: Text(
                             _recordOpLabels[op]!,
                             textAlign: TextAlign.center,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w800,
                               color: SoftErpTheme.textSecondary,
@@ -1273,7 +1273,7 @@ class _RecordGrantsSectionState extends State<_RecordGrantsSection> {
           const SizedBox(height: 10),
           Text(
             'Granted records (${grants.length})',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w700,
               color: SoftErpTheme.textPrimary,
@@ -1407,7 +1407,7 @@ class _ModuleRecordGrantsTreeState extends State<_ModuleRecordGrantsTree> {
                     fontSize: 11.5,
                     fontWeight: FontWeight.w600,
                     color: activeCount > 0
-                        ? SoftErpTheme.accent
+                        ? SoftErpTheme.accentInk
                         : SoftErpTheme.textSecondary,
                   ),
                 ),
@@ -1424,10 +1424,10 @@ class _ModuleRecordGrantsTreeState extends State<_ModuleRecordGrantsTree> {
                     ),
                     child: Text(
                       '$activeCount active grants',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.bold,
-                        color: SoftErpTheme.accent,
+                        color: SoftErpTheme.accentInk,
                       ),
                     ),
                   ),
@@ -1467,7 +1467,7 @@ class _ModuleRecordGrantsTreeState extends State<_ModuleRecordGrantsTree> {
         _buildTableHeader(),
         const SizedBox(height: 6),
         if (groups.isEmpty && allItems.isEmpty)
-          const Text(
+          Text(
             'No inventory groups or items found.',
             style: TextStyle(fontSize: 11, color: SoftErpTheme.textSecondary),
           ),
@@ -1476,7 +1476,7 @@ class _ModuleRecordGrantsTreeState extends State<_ModuleRecordGrantsTree> {
           const SizedBox(height: 4),
         ],
         if (ungrouped.isNotEmpty) ...[
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(vertical: 4),
             child: Text(
               'Ungrouped Items',
@@ -1501,7 +1501,7 @@ class _ModuleRecordGrantsTreeState extends State<_ModuleRecordGrantsTree> {
       margin: const EdgeInsets.only(bottom: 4),
       padding: const EdgeInsets.all(6),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: SoftErpTheme.cardSurface,
         borderRadius: BorderRadius.circular(6),
         border: Border.all(color: Colors.black.withValues(alpha: 0.08)),
       ),
@@ -1510,10 +1510,10 @@ class _ModuleRecordGrantsTreeState extends State<_ModuleRecordGrantsTree> {
         children: [
           Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.folder_outlined,
                 size: 14,
-                color: Color(0xFF059669),
+                color: SoftErpTheme.adaptInk(const Color(0xFF059669)),
               ),
               const SizedBox(width: 6),
               Expanded(
@@ -1550,7 +1550,7 @@ class _ModuleRecordGrantsTreeState extends State<_ModuleRecordGrantsTree> {
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: Row(
         children: [
-          const Icon(
+          Icon(
             Icons.category_outlined,
             size: 13,
             color: SoftErpTheme.textSecondary,
@@ -1559,7 +1559,7 @@ class _ModuleRecordGrantsTreeState extends State<_ModuleRecordGrantsTree> {
           Expanded(
             child: Text(
               title,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11,
                 color: SoftErpTheme.textPrimary,
               ),
@@ -1573,7 +1573,7 @@ class _ModuleRecordGrantsTreeState extends State<_ModuleRecordGrantsTree> {
 
   Widget _buildAsyncOptionsTree() {
     if (_loading) {
-      return const SizedBox(
+      return SizedBox(
         height: 24,
         child: Row(
           children: [
@@ -1592,7 +1592,7 @@ class _ModuleRecordGrantsTreeState extends State<_ModuleRecordGrantsTree> {
       );
     }
     if (_asyncOptions.isEmpty) {
-      return const Text(
+      return Text(
         'No records found for this module.',
         style: TextStyle(fontSize: 11, color: SoftErpTheme.textSecondary),
       );
@@ -1609,7 +1609,7 @@ class _ModuleRecordGrantsTreeState extends State<_ModuleRecordGrantsTree> {
                 Expanded(
                   child: Text(
                     opt.label,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11,
                       color: SoftErpTheme.textPrimary,
                     ),
@@ -1632,7 +1632,7 @@ class _ModuleRecordGrantsTreeState extends State<_ModuleRecordGrantsTree> {
       ),
       child: Row(
         children: [
-          const Expanded(
+          Expanded(
             child: Text(
               'Record Name',
               style: TextStyle(
@@ -1648,7 +1648,7 @@ class _ModuleRecordGrantsTreeState extends State<_ModuleRecordGrantsTree> {
               child: Text(
                 _recordOpLabels[op] ?? op,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 10.5,
                   fontWeight: FontWeight.bold,
                   color: SoftErpTheme.textSecondary,
@@ -1754,7 +1754,7 @@ Future<void> showPermissionsEditor(
                                       ? Icons.phone_android
                                       : Icons.portable_wifi_off)),
                       size: 14,
-                      color: SoftErpTheme.accent,
+                      color: SoftErpTheme.accentInk,
                     ),
                     const SizedBox(width: 6),
                     Text(
@@ -1765,7 +1765,7 @@ Future<void> showPermissionsEditor(
                                 : (isMobileAllowed
                                       ? 'Mobile Only'
                                       : 'No Access Enabled')),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.bold,
                         color: SoftErpTheme.textPrimary,
@@ -1798,7 +1798,7 @@ Future<void> showPermissionsEditor(
                           subtitle: 'Web & Desktop App',
                           isSelected: selectedPlatformView == 'desktop',
                           isAllowed: isDesktopAllowed,
-                          color: const Color(0xFF2563EB),
+                          color: SoftErpTheme.adaptFill(const Color(0xFF2563EB)),
                           onTap: () =>
                               setLocal(() => selectedPlatformView = 'desktop'),
                           onToggleLogin: (v) =>
@@ -1813,7 +1813,7 @@ Future<void> showPermissionsEditor(
                           subtitle: 'Challan Mobile Worker',
                           isSelected: selectedPlatformView == 'mobile',
                           isAllowed: isMobileAllowed,
-                          color: const Color(0xFF7C3AED),
+                          color: SoftErpTheme.adaptFill(const Color(0xFF7C3AED)),
                           onTap: () =>
                               setLocal(() => selectedPlatformView = 'mobile'),
                           onToggleLogin: (v) =>
@@ -1826,7 +1826,7 @@ Future<void> showPermissionsEditor(
                         const _SectionLabel('Preset Roles'),
                         const SizedBox(height: 8),
                         if (templates.isEmpty)
-                          const Text(
+                          Text(
                             'No custom presets created yet.',
                             style: TextStyle(
                               fontSize: 11.5,
@@ -1907,13 +1907,13 @@ Future<void> showPermissionsEditor(
                           // DESKTOP ERP PERMISSIONS MAIN VIEW
                           Row(
                             children: [
-                              const Icon(
+                              Icon(
                                 Icons.desktop_windows,
                                 size: 18,
-                                color: Color(0xFF2563EB),
+                                color: SoftErpTheme.adaptInk(const Color(0xFF2563EB)),
                               ),
                               const SizedBox(width: 8),
-                              const Text(
+                              Text(
                                 'Desktop & Web ERP Permissions Matrix',
                                 style: TextStyle(
                                   fontSize: 14,
@@ -1930,8 +1930,8 @@ Future<void> showPermissionsEditor(
                                   fontSize: 11,
                                   fontWeight: FontWeight.bold,
                                   color: isDesktopAllowed
-                                      ? Colors.green.shade800
-                                      : Colors.red.shade800,
+                                      ? SoftErpTheme.adaptInk(Colors.green.shade800)
+                                      : SoftErpTheme.adaptInk(Colors.red.shade800),
                                 ),
                               ),
                             ],
@@ -1948,13 +1948,13 @@ Future<void> showPermissionsEditor(
                           // MOBILE APP PERMISSIONS MAIN VIEW
                           Row(
                             children: [
-                              const Icon(
+                              Icon(
                                 Icons.phone_android,
                                 size: 18,
-                                color: Color(0xFF7C3AED),
+                                color: SoftErpTheme.adaptInk(const Color(0xFF7C3AED)),
                               ),
                               const SizedBox(width: 8),
-                              const Text(
+                              Text(
                                 'Challan Mobile App Permissions Matrix',
                                 style: TextStyle(
                                   fontSize: 14,
@@ -1971,8 +1971,8 @@ Future<void> showPermissionsEditor(
                                   fontSize: 11,
                                   fontWeight: FontWeight.bold,
                                   color: isMobileAllowed
-                                      ? Colors.purple.shade800
-                                      : Colors.red.shade800,
+                                      ? SoftErpTheme.adaptInk(Colors.purple.shade800)
+                                      : SoftErpTheme.adaptInk(Colors.red.shade800),
                                 ),
                               ),
                             ],
@@ -2009,7 +2009,7 @@ Future<void> showPermissionsEditor(
                               const SizedBox(width: 6),
                               _mobilePresetChip(
                                 label: 'Block Mobile Access',
-                                color: Colors.red.shade700,
+                                color: SoftErpTheme.adaptFill(Colors.red.shade700),
                                 onTap: () => setLocal(() {
                                   toggles['login.mobile'] = false;
                                 }),
@@ -2217,7 +2217,7 @@ Future<void> showPresetManager(BuildContext context) async {
                                 style: const TextStyle(fontSize: 11.5),
                               ),
                               trailing: t.isSystemDefault
-                                  ? const Text(
+                                  ? Text(
                                       'locked',
                                       style: TextStyle(
                                         fontSize: 11,
@@ -2240,10 +2240,10 @@ Future<void> showPresetManager(BuildContext context) async {
                                         ),
                                         IconButton(
                                           tooltip: 'Delete',
-                                          icon: const Icon(
+                                          icon: Icon(
                                             Icons.delete_outline,
                                             size: 18,
-                                            color: Color(0xFFD64545),
+                                            color: SoftErpTheme.adaptInk(const Color(0xFFD64545)),
                                           ),
                                           onPressed: () async {
                                             final ok = await auth
@@ -2345,7 +2345,7 @@ Future<void> _showPresetEditor(
                               subtitle: 'Web & Desktop App',
                               isSelected: selectedPlatformView == 'desktop',
                               isAllowed: toggles['login.desktop'] ?? false,
-                              color: const Color(0xFF2563EB),
+                              color: SoftErpTheme.adaptFill(const Color(0xFF2563EB)),
                               onTap: () => setLocal(
                                 () => selectedPlatformView = 'desktop',
                               ),
@@ -2358,7 +2358,7 @@ Future<void> _showPresetEditor(
                               subtitle: 'Challan Mobile Worker',
                               isSelected: selectedPlatformView == 'mobile',
                               isAllowed: toggles['login.mobile'] ?? false,
-                              color: const Color(0xFF7C3AED),
+                              color: SoftErpTheme.adaptFill(const Color(0xFF7C3AED)),
                               onTap: () => setLocal(
                                 () => selectedPlatformView = 'mobile',
                               ),
@@ -2379,13 +2379,13 @@ Future<void> _showPresetEditor(
                             if (selectedPlatformView == 'desktop') ...[
                               Row(
                                 children: [
-                                  const Icon(
+                                  Icon(
                                     Icons.desktop_windows,
                                     size: 18,
-                                    color: Color(0xFF2563EB),
+                                    color: SoftErpTheme.adaptInk(const Color(0xFF2563EB)),
                                   ),
                                   const SizedBox(width: 8),
-                                  const Text(
+                                  Text(
                                     'Desktop & Web ERP Permissions Matrix',
                                     style: TextStyle(
                                       fontSize: 14,
@@ -2402,8 +2402,8 @@ Future<void> _showPresetEditor(
                                       fontSize: 11,
                                       fontWeight: FontWeight.bold,
                                       color: (toggles['login.desktop'] ?? false)
-                                          ? Colors.green.shade800
-                                          : Colors.red.shade800,
+                                          ? SoftErpTheme.adaptInk(Colors.green.shade800)
+                                          : SoftErpTheme.adaptInk(Colors.red.shade800),
                                     ),
                                   ),
                                 ],
@@ -2417,13 +2417,13 @@ Future<void> _showPresetEditor(
                             ] else ...[
                               Row(
                                 children: [
-                                  const Icon(
+                                  Icon(
                                     Icons.phone_android,
                                     size: 18,
-                                    color: Color(0xFF7C3AED),
+                                    color: SoftErpTheme.adaptInk(const Color(0xFF7C3AED)),
                                   ),
                                   const SizedBox(width: 8),
-                                  const Text(
+                                  Text(
                                     'Challan Mobile App Permissions Matrix',
                                     style: TextStyle(
                                       fontSize: 14,
@@ -2440,8 +2440,8 @@ Future<void> _showPresetEditor(
                                       fontSize: 11,
                                       fontWeight: FontWeight.bold,
                                       color: (toggles['login.mobile'] ?? false)
-                                          ? Colors.purple.shade800
-                                          : Colors.red.shade800,
+                                          ? SoftErpTheme.adaptInk(Colors.purple.shade800)
+                                          : SoftErpTheme.adaptInk(Colors.red.shade800),
                                     ),
                                   ),
                                 ],
@@ -2551,7 +2551,7 @@ Widget _mobilePresetChip({
         style: TextStyle(
           fontSize: 11.5,
           fontWeight: FontWeight.w600,
-          color: color ?? SoftErpTheme.accent,
+          color: color ?? SoftErpTheme.accentInk,
         ),
       ),
     ),
@@ -2608,7 +2608,7 @@ Widget _sidebarPlatformCard({
           const SizedBox(height: 2),
           Text(
             subtitle,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11,
               color: SoftErpTheme.textSecondary,
             ),
@@ -2617,10 +2617,10 @@ Widget _sidebarPlatformCard({
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
             decoration: BoxDecoration(
-              color: isAllowed ? Colors.green.shade50 : Colors.grey.shade100,
+              color: isAllowed ? SoftErpTheme.adaptFill(Colors.green.shade50) : SoftErpTheme.adaptFill(Colors.grey.shade100),
               borderRadius: BorderRadius.circular(10),
               border: Border.all(
-                color: isAllowed ? Colors.green.shade300 : Colors.grey.shade300,
+                color: isAllowed ? SoftErpTheme.adaptFill(Colors.green.shade300) : SoftErpTheme.adaptFill(Colors.grey.shade300),
               ),
             ),
             child: Row(
@@ -2630,7 +2630,7 @@ Widget _sidebarPlatformCard({
                   width: 6,
                   height: 6,
                   decoration: BoxDecoration(
-                    color: isAllowed ? Colors.green : Colors.grey,
+                    color: isAllowed ? SoftErpTheme.adaptFill(Colors.green) : SoftErpTheme.adaptFill(Colors.grey),
                     shape: BoxShape.circle,
                   ),
                 ),
@@ -2641,8 +2641,8 @@ Widget _sidebarPlatformCard({
                     fontSize: 10,
                     fontWeight: FontWeight.bold,
                     color: isAllowed
-                        ? Colors.green.shade800
-                        : Colors.grey.shade700,
+                        ? SoftErpTheme.adaptInk(Colors.green.shade800)
+                        : SoftErpTheme.adaptInk(Colors.grey.shade700),
                   ),
                 ),
               ],

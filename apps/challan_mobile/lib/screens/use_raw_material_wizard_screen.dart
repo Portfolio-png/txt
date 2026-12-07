@@ -172,7 +172,7 @@ class _UseRawMaterialWizardScreenState extends State<UseRawMaterialWizardScreen>
                 ),
               ),
               PopupMenuButton<String>(
-                icon: const Icon(Icons.sort_rounded, color: SoftErpTheme.accent),
+                icon: Icon(Icons.sort_rounded, color: SoftErpTheme.accent),
                 onSelected: (val) => setState(() => _sortBy = val),
                 itemBuilder: (context) => const [
                   PopupMenuItem(value: 'date_desc', child: Text('Newest First')),
@@ -198,7 +198,7 @@ class _UseRawMaterialWizardScreenState extends State<UseRawMaterialWizardScreen>
                     return ListTile(
                       tileColor: Colors.white,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                      leading: const Icon(Icons.receipt_long_rounded, color: SoftErpTheme.accent),
+                      leading: Icon(Icons.receipt_long_rounded, color: SoftErpTheme.accent),
                       title: Text(group.orderNo, style: const TextStyle(fontWeight: FontWeight.w800)),
                       subtitle: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -218,14 +218,14 @@ class _UseRawMaterialWizardScreenState extends State<UseRawMaterialWizardScreen>
                               ),
                               child: Text(
                                 '${_lines.length} in challan',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   color: SoftErpTheme.accent,
                                   fontWeight: FontWeight.w800,
                                   fontSize: 12,
                                 ),
                               ),
                             )
-                          : const Icon(Icons.chevron_right_rounded, color: SoftErpTheme.textSecondary),
+                          : Icon(Icons.chevron_right_rounded, color: SoftErpTheme.textSecondary),
                       onTap: () => _pickOrder(group),
                     );
                   },
@@ -360,7 +360,7 @@ class _UseRawMaterialWizardScreenState extends State<UseRawMaterialWizardScreen>
                 ),
               ),
               PopupMenuButton<String>(
-                icon: const Icon(Icons.sort_rounded, color: SoftErpTheme.accent),
+                icon: Icon(Icons.sort_rounded, color: SoftErpTheme.accent),
                 onSelected: (val) => setState(() => _sortBy = val),
                 itemBuilder: (context) => const [
                   PopupMenuItem(value: 'name_asc', child: Text('Name (A-Z)')),
@@ -387,10 +387,10 @@ class _UseRawMaterialWizardScreenState extends State<UseRawMaterialWizardScreen>
                     return ListTile(
                       tileColor: Colors.white,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                      leading: const Icon(Icons.inventory_2_rounded, color: SoftErpTheme.accent),
+                      leading: Icon(Icons.inventory_2_rounded, color: SoftErpTheme.accent),
                       title: Text(r.itemName, style: const TextStyle(fontWeight: FontWeight.w800)),
                       subtitle: Text('${_recordVariationLabel(r)}\nAvailable: ${r.quantity}$unitStr'),
-                      trailing: const Icon(Icons.add_circle_outline_rounded, color: SoftErpTheme.accent),
+                      trailing: Icon(Icons.add_circle_outline_rounded, color: SoftErpTheme.accent),
                       onTap: () => showPurchaseQuantitySheet(
                         context,
                         onConfirm: (qtyStr, weightStr, _) => _addLine(r, qtyStr, weightStr),

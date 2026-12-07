@@ -171,7 +171,7 @@ class _ClientViewState extends State<_ClientView> {
                 for (final contractor in contractors)
                   _Line(
                     key: ValueKey<String>('company-view-contractor-${contractor.id}'),
-                    leading: const Icon(Icons.handyman_outlined, size: 22, color: SoftErpTheme.textSecondary),
+                    leading: Icon(Icons.handyman_outlined, size: 22, color: SoftErpTheme.textSecondary),
                     title: contractor.name,
                     detail: [contractor.designation, contractor.phone, contractor.gstNumber]
                         .where((part) => part.trim().isNotEmpty)
@@ -275,9 +275,9 @@ class _ContractorViewState extends State<_ContractorView> {
                 photo,
                 fit: BoxFit.cover,
                 errorBuilder: (context, error, stack) =>
-                    const Icon(Icons.handyman_outlined, color: SoftErpTheme.textSecondary),
+                    Icon(Icons.handyman_outlined, color: SoftErpTheme.textSecondary),
               )
-            : const Icon(Icons.handyman_outlined, color: SoftErpTheme.textSecondary),
+            : Icon(Icons.handyman_outlined, color: SoftErpTheme.textSecondary),
       ),
       onEdit: () => ClientsScreen.openSubContractorEditor(context, subContractor: contractor),
       body: Column(
@@ -347,7 +347,7 @@ class _Facts extends StatelessWidget {
   Widget build(BuildContext context) {
     final shown = [for (final (label, value) in facts) if (value.trim().isNotEmpty) (label, value.trim())];
     if (shown.isEmpty) {
-      return const Text(
+      return Text(
         'No details on file yet.',
         style: TextStyle(fontSize: 14, color: SoftErpTheme.textSecondary),
       );
@@ -365,13 +365,13 @@ class _Facts extends StatelessWidget {
                   width: 110,
                   child: Text(
                     label,
-                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: SoftErpTheme.textSecondary),
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: SoftErpTheme.textSecondary),
                   ),
                 ),
                 Expanded(
                   child: SelectableText(
                     value,
-                    style: const TextStyle(fontSize: 15, color: SoftErpTheme.textPrimary),
+                    style: TextStyle(fontSize: 15, color: SoftErpTheme.textPrimary),
                   ),
                 ),
               ],
@@ -402,7 +402,7 @@ class _Section extends StatelessWidget {
         children: [
           Text(
             title,
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: SoftErpTheme.textPrimary),
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: SoftErpTheme.textPrimary),
           ),
           const SizedBox(height: 6),
           ...children,
@@ -437,15 +437,15 @@ class _Line extends StatelessWidget {
                 children: [
                   Text(
                     title,
-                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: SoftErpTheme.textPrimary),
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: SoftErpTheme.textPrimary),
                   ),
                   if (detail.isNotEmpty)
-                    Text(detail, style: const TextStyle(fontSize: 13, color: SoftErpTheme.textSecondary)),
+                    Text(detail, style: TextStyle(fontSize: 13, color: SoftErpTheme.textSecondary)),
                 ],
               ),
             ),
             if (onTap != null)
-              const Icon(Icons.chevron_right_rounded, size: 20, color: SoftErpTheme.textSecondary),
+              Icon(Icons.chevron_right_rounded, size: 20, color: SoftErpTheme.textSecondary),
           ],
         ),
       ),

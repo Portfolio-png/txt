@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../domain/models/aging_row.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 class FASummaryCardsRow extends StatelessWidget {
   const FASummaryCardsRow({
@@ -79,12 +80,12 @@ class _SummaryMetricCard extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
               decoration: BoxDecoration(
-                color: active ? const Color(0xFFF6F4FF) : Colors.white,
+                color: active ? SoftErpTheme.adaptFill(const Color(0xFFF6F4FF)) : SoftErpTheme.cardSurface,
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(
                   color: active
-                      ? const Color(0xFF8E7EF5)
-                      : const Color(0xFFE8E8E8),
+                      ? SoftErpTheme.adapt(const Color(0xFF8E7EF5))
+                      : SoftErpTheme.adapt(const Color(0xFFE8E8E8)),
                 ),
               ),
               child: Row(
@@ -96,8 +97,8 @@ class _SummaryMetricCard extends StatelessWidget {
                       children: [
                         Text(
                           card.label,
-                          style: const TextStyle(
-                            color: Color(0xFF5E5E5E),
+                          style: TextStyle(
+                            color: SoftErpTheme.adaptInk(const Color(0xFF5E5E5E)),
                             fontSize: 11,
                             fontWeight: FontWeight.w400,
                           ),
@@ -109,14 +110,14 @@ class _SummaryMetricCard extends StatelessWidget {
                             vertical: 2.5,
                           ),
                           decoration: BoxDecoration(
-                            color: Colors.white,
-                            border: Border.all(color: const Color(0xFFE1DBFF)),
+                            color: SoftErpTheme.cardSurface,
+                            border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE1DBFF))),
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
                             card.periodLabel,
-                            style: const TextStyle(
-                              color: Color(0xFF3C3C3C),
+                            style: TextStyle(
+                              color: SoftErpTheme.adaptInk(const Color(0xFF3C3C3C)),
                               fontSize: 11,
                               fontWeight: FontWeight.w600,
                             ),
@@ -131,7 +132,7 @@ class _SummaryMetricCard extends StatelessWidget {
                     height: isNarrow ? 34 : 42,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: SoftErpTheme.cardSurface,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: FittedBox(
@@ -139,7 +140,7 @@ class _SummaryMetricCard extends StatelessWidget {
                       child: Text(
                         '${card.value}',
                         style: TextStyle(
-                          color: const Color(0xFF3C3C3C),
+                          color: SoftErpTheme.adaptInk(const Color(0xFF3C3C3C)),
                           fontSize: isNarrow ? 19 : 23,
                           height: 0.9,
                           fontWeight: FontWeight.w600,

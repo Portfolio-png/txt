@@ -154,7 +154,7 @@ class _JobsScreenState extends State<JobsScreen> {
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
           TextButton(
             onPressed: () => Navigator.pop(c, true),
-            child: const Text('Delete', style: TextStyle(color: Colors.red)),
+            child: Text('Delete', style: TextStyle(color: SoftErpTheme.adaptInk(Colors.red))),
           ),
         ],
       ),
@@ -399,7 +399,7 @@ class _JobsScreenState extends State<JobsScreen> {
                 ],
               ),
               const SizedBox(height: 22),
-              const Text(
+              Text(
                 'Raw material picking list',
                 style: TextStyle(
                   color: SoftErpTheme.textPrimary,
@@ -431,10 +431,10 @@ class _JobsScreenState extends State<JobsScreen> {
                             color: SoftErpTheme.accentSoft,
                             borderRadius: BorderRadius.circular(12),
                           ),
-                          child: const Icon(
+                          child: Icon(
                             Icons.widgets_outlined,
                             size: 19,
-                            color: SoftErpTheme.accentDark,
+                            color: SoftErpTheme.accentDarkInk,
                           ),
                         ),
                         title: Text('Inventory item #${task.itemId}'),
@@ -662,7 +662,7 @@ class _SummaryTile extends StatelessWidget {
                   value,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: SoftErpTheme.textPrimary,
                     fontSize: 19,
                     fontWeight: FontWeight.w800,
@@ -673,7 +673,7 @@ class _SummaryTile extends StatelessWidget {
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: SoftErpTheme.textSecondary,
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
@@ -761,21 +761,21 @@ class _AssignmentBar extends StatelessWidget {
                   Container(
                     width: 34,
                     height: 34,
-                    decoration: const BoxDecoration(
+                    decoration: BoxDecoration(
                       color: SoftErpTheme.accentSoft,
                       shape: BoxShape.circle,
                     ),
                     alignment: Alignment.center,
                     child: Text(
                       '$selectedCount',
-                      style: const TextStyle(
-                        color: SoftErpTheme.accentDark,
+                      style: TextStyle(
+                        color: SoftErpTheme.accentDarkInk,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
                   ),
                   const SizedBox(width: 10),
-                  const Text(
+                  Text(
                     'jobs selected',
                     style: TextStyle(
                       color: SoftErpTheme.textPrimary,
@@ -852,13 +852,13 @@ class _FreelancerIdentityPill extends StatelessWidget {
       leading: Icon(
         Icons.qr_code_2_rounded,
         size: 15,
-        color: hasBarcode ? SoftErpTheme.accentDark : SoftErpTheme.warningText,
+        color: hasBarcode ? SoftErpTheme.accentDarkInk : SoftErpTheme.warningText,
       ),
       background: hasBarcode
           ? SoftErpTheme.accentSurface
           : SoftErpTheme.warningBg,
       foreground: hasBarcode
-          ? SoftErpTheme.accentDark
+          ? SoftErpTheme.accentDarkInk
           : SoftErpTheme.warningText,
       borderColor: hasBarcode
           ? SoftErpTheme.accentSoft
@@ -1018,7 +1018,7 @@ class _SpreadsheetViewState extends State<_SpreadsheetView> {
               dataRowMaxHeight: 78,
               horizontalMargin: 16,
               columnSpacing: 28,
-              headingRowColor: const WidgetStatePropertyAll(
+              headingRowColor: WidgetStatePropertyAll(
                 SoftErpTheme.cardSurfaceAlt,
               ),
               dividerThickness: 0.7,
@@ -1061,7 +1061,7 @@ class _SpreadsheetViewState extends State<_SpreadsheetView> {
                       cells: [
                         DataCell(
                           assigned
-                              ? const Tooltip(
+                              ? Tooltip(
                                   message: 'Already assigned',
                                   child: Icon(
                                     Icons.check_circle_rounded,
@@ -1094,7 +1094,7 @@ class _SpreadsheetViewState extends State<_SpreadsheetView> {
                               ),
                               Text(
                                 '${job.quantity} units',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   color: SoftErpTheme.textSecondary,
                                   fontSize: 12,
                                 ),
@@ -1129,7 +1129,7 @@ class _SpreadsheetViewState extends State<_SpreadsheetView> {
                         ),
                         DataCell(
                           batch == null
-                              ? const Text(
+                              ? Text(
                                   'Unassigned',
                                   style: TextStyle(
                                     color: SoftErpTheme.textSecondary,
@@ -1148,7 +1148,7 @@ class _SpreadsheetViewState extends State<_SpreadsheetView> {
                                     Text(
                                       freelancer?.name ??
                                           'Freelancer unavailable',
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         color: SoftErpTheme.textSecondary,
                                         fontSize: 12,
                                       ),
@@ -1158,8 +1158,8 @@ class _SpreadsheetViewState extends State<_SpreadsheetView> {
                                         .isNotEmpty)
                                       Text(
                                         freelancer!.barcodeId,
-                                        style: const TextStyle(
-                                          color: SoftErpTheme.accentDark,
+                                        style: TextStyle(
+                                          color: SoftErpTheme.accentDarkInk,
                                           fontSize: 11,
                                           fontWeight: FontWeight.w700,
                                         ),
@@ -1322,13 +1322,13 @@ class _CreateJobDialogState extends State<_CreateJobDialog> {
                       color: SoftErpTheme.accentSoft,
                       borderRadius: BorderRadius.circular(14),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.add_task_rounded,
-                      color: SoftErpTheme.accentDark,
+                      color: SoftErpTheme.accentDarkInk,
                     ),
                   ),
                   const SizedBox(width: 12),
-                  const Expanded(
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -1426,7 +1426,7 @@ class _CreateJobComposer extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
+          Text(
             'New assembly job',
             style: TextStyle(
               color: SoftErpTheme.textPrimary,
@@ -1435,7 +1435,7 @@ class _CreateJobComposer extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 6),
-          const Text(
+          Text(
             'Create jobs here. Assign unassigned jobs as a batch from the main Jobs screen.',
             style: TextStyle(
               color: SoftErpTheme.textSecondary,
@@ -1729,7 +1729,7 @@ class _FreelancerColumn extends StatelessWidget {
             freelancerBatches.length,
             assignedJobs.length,
           ),
-          trailing: const Icon(
+          trailing: Icon(
             Icons.chevron_right_rounded,
             size: 18,
             color: SoftErpTheme.textSecondary,
@@ -1798,7 +1798,7 @@ class _AssignedWorkColumn extends StatelessWidget {
                 subtitle:
                     '${batchJobs.length} jobs · $pickCount picks · ${_money(payout)}',
                 badge: _StatusBadge(status: batch.status, compact: true),
-                trailing: const Icon(
+                trailing: Icon(
                   Icons.chevron_right_rounded,
                   size: 18,
                   color: SoftErpTheme.textSecondary,
@@ -1835,7 +1835,7 @@ class _AssignedWorkColumn extends StatelessWidget {
                   compact: true,
                   onChanged: (status) => onStatusChanged(job, status),
                 ),
-                trailing: const Icon(
+                trailing: Icon(
                   Icons.chevron_right_rounded,
                   size: 18,
                   color: SoftErpTheme.textSecondary,
@@ -1894,7 +1894,7 @@ class _InventoryPickColumn extends StatelessWidget {
           subtitle:
               'Job #${task.jobId} · ${_formatQuantity(task.requiredQuantity)} required${job == null ? '' : ' · ${job.quantity} units'}',
           badge: _StatusBadge(status: task.status, compact: true),
-          trailing: const Icon(
+          trailing: Icon(
             Icons.chevron_right_rounded,
             size: 18,
             color: SoftErpTheme.textSecondary,
@@ -2086,7 +2086,7 @@ class _InspectorPanel extends StatelessWidget {
             title,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style: TextStyle(
               color: SoftErpTheme.textPrimary,
               fontSize: 17,
               fontWeight: FontWeight.w800,
@@ -2095,7 +2095,7 @@ class _InspectorPanel extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             subtitle,
-            style: const TextStyle(
+            style: TextStyle(
               color: SoftErpTheme.textSecondary,
               fontSize: 12.5,
               fontWeight: FontWeight.w600,
@@ -2164,7 +2164,7 @@ class _InspectorMetric extends StatelessWidget {
               children: [
                 Text(
                   label,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: SoftErpTheme.textSecondary,
                     fontSize: 11.5,
                     fontWeight: FontWeight.w700,
@@ -2173,7 +2173,7 @@ class _InspectorMetric extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   value,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: SoftErpTheme.textPrimary,
                     fontSize: 13,
                     fontWeight: FontWeight.w800,
@@ -2240,7 +2240,7 @@ class _ColumnBrowserTile extends StatelessWidget {
                   icon,
                   size: 18,
                   color: selected
-                      ? SoftErpTheme.accentDark
+                      ? SoftErpTheme.accentDarkInk
                       : SoftErpTheme.textSecondary,
                 ),
               ),
@@ -2258,7 +2258,7 @@ class _ColumnBrowserTile extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               color: selected
-                                  ? SoftErpTheme.accentDark
+                                  ? SoftErpTheme.accentDarkInk
                                   : SoftErpTheme.textPrimary,
                               fontWeight: FontWeight.w800,
                               fontSize: 13.5,
@@ -2276,7 +2276,7 @@ class _ColumnBrowserTile extends StatelessWidget {
                       subtitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: SoftErpTheme.textSecondary,
                         fontSize: 11.5,
                         fontWeight: FontWeight.w600,
@@ -2305,7 +2305,7 @@ class _BrowserSectionLabel extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
       child: Text(
         label.toUpperCase(),
-        style: const TextStyle(
+        style: TextStyle(
           color: SoftErpTheme.textSecondary,
           fontSize: 10.5,
           fontWeight: FontWeight.w800,
@@ -2324,7 +2324,7 @@ class _BrowserDivider extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (onResize == null) {
-      return const SizedBox(
+      return SizedBox(
         width: 1,
         child: ColoredBox(color: SoftErpTheme.border),
       );
@@ -2338,7 +2338,7 @@ class _BrowserDivider extends StatelessWidget {
           width: 11,
           color: Colors.transparent,
           alignment: Alignment.center,
-          child: const SizedBox(
+          child: SizedBox(
             width: 1,
             height: double.infinity,
             child: ColoredBox(color: SoftErpTheme.border),
@@ -2530,7 +2530,7 @@ class _BoardColumn extends StatelessWidget {
                         title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: SoftErpTheme.textPrimary,
                           fontWeight: FontWeight.w800,
                         ),
@@ -2540,7 +2540,7 @@ class _BoardColumn extends StatelessWidget {
                         subtitle,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: SoftErpTheme.textSecondary,
                           fontSize: 11.5,
                         ),
@@ -2601,7 +2601,7 @@ class _JobBoardCard extends StatelessWidget {
                 Expanded(
                   child: Text(
                     'Job #${job.id}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: SoftErpTheme.textPrimary,
                       fontWeight: FontWeight.w800,
                     ),
@@ -2609,7 +2609,7 @@ class _JobBoardCard extends StatelessWidget {
                 ),
                 _StatusMenu(job: job, onChanged: onStatusChanged),
                 IconButton(
-                  icon: const Icon(Icons.delete_outline, size: 18, color: Colors.red),
+                  icon: Icon(Icons.delete_outline, size: 18, color: SoftErpTheme.adaptInk(Colors.red)),
                   splashRadius: 20,
                   onPressed: () async {
                     final confirm = await showDialog<bool>(
@@ -2621,7 +2621,7 @@ class _JobBoardCard extends StatelessWidget {
                           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
                           TextButton(
                             onPressed: () => Navigator.pop(c, true),
-                            child: const Text('Delete', style: TextStyle(color: Colors.red)),
+                            child: Text('Delete', style: TextStyle(color: SoftErpTheme.adaptInk(Colors.red))),
                           ),
                         ],
                       ),
@@ -2640,7 +2640,7 @@ class _JobBoardCard extends StatelessWidget {
             const SizedBox(height: 10),
             Text(
               'Item #${job.itemId}',
-              style: const TextStyle(
+              style: TextStyle(
                 color: SoftErpTheme.textPrimary,
                 fontWeight: FontWeight.w700,
               ),
@@ -2711,7 +2711,7 @@ class _BatchCard extends StatelessWidget {
                   batch.batchNumber,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: SoftErpTheme.textPrimary,
                     fontWeight: FontWeight.w800,
                   ),
@@ -2735,7 +2735,7 @@ class _BatchCard extends StatelessWidget {
                     value: progress,
                     minHeight: 7,
                     backgroundColor: SoftErpTheme.border,
-                    valueColor: const AlwaysStoppedAnimation(
+                    valueColor: AlwaysStoppedAnimation(
                       SoftErpTheme.successText,
                     ),
                   ),
@@ -2744,7 +2744,7 @@ class _BatchCard extends StatelessWidget {
               const SizedBox(width: 10),
               Text(
                 '$completed/${jobs.length}',
-                style: const TextStyle(
+                style: TextStyle(
                   color: SoftErpTheme.textSecondary,
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
@@ -2788,7 +2788,7 @@ class _BatchCard extends StatelessWidget {
                         children: [
                           Text(
                             'Job #${job.id} · Item #${job.itemId}',
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: SoftErpTheme.textPrimary,
                               fontSize: 12.5,
                               fontWeight: FontWeight.w700,
@@ -2796,7 +2796,7 @@ class _BatchCard extends StatelessWidget {
                           ),
                           Text(
                             '${tasks.where((task) => task.jobId == job.id).length} items · ${job.quantity} units',
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: SoftErpTheme.textSecondary,
                               fontSize: 11,
                             ),
@@ -2922,7 +2922,7 @@ class _MiniMetric extends StatelessWidget {
         const SizedBox(width: 5),
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             color: SoftErpTheme.textSecondary,
             fontSize: 11.5,
             fontWeight: FontWeight.w600,
@@ -2952,7 +2952,7 @@ class _InlineEmpty extends StatelessWidget {
             Text(
               message,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 color: SoftErpTheme.textSecondary,
                 fontSize: 12.5,
                 height: 1.4,
@@ -3002,7 +3002,7 @@ class _Skeleton extends StatelessWidget {
     return Container(
       height: height,
       decoration: BoxDecoration(
-        color: const Color(0xFFEFF0F6),
+        color: SoftErpTheme.adaptFill(const Color(0xFFEFF0F6)),
         borderRadius: BorderRadius.circular(SoftErpTheme.radiusLg),
         border: Border.all(color: SoftErpTheme.border),
       ),

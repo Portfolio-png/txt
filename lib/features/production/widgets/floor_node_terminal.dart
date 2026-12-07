@@ -15,6 +15,7 @@ import '../providers/batch_flow_provider.dart';
 import 'batch_train_panel.dart';
 import 'editable_metric_box.dart';
 import 'stage_reconciliation_dialog.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 class FloorNodeTerminal extends StatefulWidget {
   const FloorNodeTerminal({
@@ -91,9 +92,9 @@ class _FloorNodeTerminalState extends State<FloorNodeTerminal> {
     return Container(
       margin: const EdgeInsets.only(bottom: 24, left: 24, right: 24),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: SoftErpTheme.cardSurface,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.06),
@@ -154,10 +155,10 @@ class _FloorNodeTerminalState extends State<FloorNodeTerminal> {
                                               : node.name,
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             fontSize: 15,
                                             fontWeight: FontWeight.w800,
-                                            color: Color(0xFF1E293B),
+                                            color: SoftErpTheme.adaptInk(const Color(0xFF1E293B)),
                                           ),
                                         ),
                                       ),
@@ -178,9 +179,9 @@ class _FloorNodeTerminalState extends State<FloorNodeTerminal> {
                                     ].join('  •  '),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 12,
-                                      color: Color(0xFF64748B),
+                                      color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                                       fontWeight: FontWeight.w500,
                                     ),
                                   ),
@@ -188,10 +189,10 @@ class _FloorNodeTerminalState extends State<FloorNodeTerminal> {
                                     const SizedBox(height: 4),
                                     Row(
                                       children: [
-                                        const Icon(
+                                        Icon(
                                           Icons.science_outlined,
                                           size: 12,
-                                          color: Color(0xFF94A3B8),
+                                          color: SoftErpTheme.textMuted,
                                         ),
                                         const SizedBox(width: 4),
                                         Flexible(
@@ -201,10 +202,10 @@ class _FloorNodeTerminalState extends State<FloorNodeTerminal> {
                                                 : '${inText ?? '—'}  →  $outText',
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
-                                            style: const TextStyle(
+                                            style: TextStyle(
                                               fontSize: 11.5,
                                               fontWeight: FontWeight.w700,
-                                              color: Color(0xFF475569),
+                                              color: SoftErpTheme.adaptInk(const Color(0xFF475569)),
                                             ),
                                           ),
                                         ),
@@ -218,7 +219,7 @@ class _FloorNodeTerminalState extends State<FloorNodeTerminal> {
                             Container(
                               width: 1,
                               height: 40,
-                              color: const Color(0xFFE2E8F0),
+                              color: SoftErpTheme.adaptFill(const Color(0xFFE2E8F0)),
                               margin: const EdgeInsets.symmetric(
                                 horizontal: 16,
                               ),
@@ -258,9 +259,9 @@ class _FloorNodeTerminalState extends State<FloorNodeTerminal> {
                             ),
                             const SizedBox(width: 8),
                             IconButton(
-                              icon: const Icon(
+                              icon: Icon(
                                 Icons.keyboard_arrow_down_rounded,
-                                color: Color(0xFF94A3B8),
+                                color: SoftErpTheme.textMuted,
                               ),
                               onPressed: () =>
                                   setState(() => _minimized = true),
@@ -272,7 +273,7 @@ class _FloorNodeTerminalState extends State<FloorNodeTerminal> {
                       ),
                     ],
                   ),
-                  const Divider(height: 1, color: Color(0xFFE2E8F0)),
+                  Divider(height: 1, color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
                   const Expanded(
                     child: Padding(
                       padding: EdgeInsets.fromLTRB(24, 12, 24, 20),
@@ -306,24 +307,24 @@ class _FloorNodeTerminalState extends State<FloorNodeTerminal> {
               node.name.isEmpty ? 'Unnamed Station' : node.name,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w800,
-                color: Color(0xFF1E293B),
+                color: SoftErpTheme.adaptInk(const Color(0xFF1E293B)),
               ),
             ),
           ),
           IconButton(
-            icon: const Icon(
+            icon: Icon(
               Icons.keyboard_arrow_up_rounded,
-              color: Color(0xFF94A3B8),
+              color: SoftErpTheme.textMuted,
             ),
             onPressed: () => setState(() => _minimized = false),
             tooltip: 'Show panel',
             splashRadius: 20,
           ),
           IconButton(
-            icon: const Icon(Icons.close_rounded, color: Color(0xFF94A3B8)),
+            icon: Icon(Icons.close_rounded, color: SoftErpTheme.textMuted),
             onPressed: widget.onClose,
             tooltip: 'Close panel',
             splashRadius: 20,
@@ -357,10 +358,10 @@ class _MetricBox extends StatelessWidget {
         children: [
           Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 10,
               fontWeight: FontWeight.w700,
-              color: Color(0xFF94A3B8),
+              color: SoftErpTheme.textMuted,
               letterSpacing: 0.8,
             ),
           ),
@@ -372,7 +373,7 @@ class _MetricBox extends StatelessWidget {
             style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w600,
-              color: valueColor ?? const Color(0xFF334155),
+              color: valueColor ?? SoftErpTheme.adaptInk(const Color(0xFF334155)),
             ),
           ),
         ],

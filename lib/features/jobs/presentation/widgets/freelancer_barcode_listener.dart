@@ -187,7 +187,7 @@ class _FreelancerScanDialog extends StatelessWidget {
           children: [
             Container(
               padding: const EdgeInsets.fromLTRB(22, 20, 16, 18),
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 color: SoftErpTheme.cardSurfaceAlt,
                 borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
                 border: Border(bottom: BorderSide(color: SoftErpTheme.border)),
@@ -212,7 +212,7 @@ class _FreelancerScanDialog extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
+                        Text(
                           'Freelancer identified',
                           style: TextStyle(
                             color: SoftErpTheme.textSecondary,
@@ -223,7 +223,7 @@ class _FreelancerScanDialog extends StatelessWidget {
                         const SizedBox(height: 3),
                         Text(
                           freelancer.name,
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: SoftErpTheme.textPrimary,
                             fontSize: 20,
                             fontWeight: FontWeight.w800,
@@ -232,7 +232,7 @@ class _FreelancerScanDialog extends StatelessWidget {
                       ],
                     ),
                   ),
-                  const SoftStatusPill(
+                  SoftStatusPill(
                     label: 'ACTIVE',
                     background: SoftErpTheme.successBg,
                     textColor: SoftErpTheme.successText,
@@ -284,7 +284,7 @@ class _FreelancerScanDialog extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.fromLTRB(16, 13, 16, 9),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: SoftErpTheme.cardSurface,
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(color: SoftErpTheme.border),
                       ),
@@ -294,8 +294,9 @@ class _FreelancerScanDialog extends StatelessWidget {
                         height: 68,
                         width: double.infinity,
                         drawText: true,
-                        style: const TextStyle(
-                          color: SoftErpTheme.textPrimary,
+                        style: TextStyle(
+                          color: SoftErpTheme.barcodeInk,
+                          backgroundColor: SoftErpTheme.barcodeBackground,
                           fontSize: 11.5,
                           fontWeight: FontWeight.w700,
                           letterSpacing: 1,
@@ -305,7 +306,7 @@ class _FreelancerScanDialog extends StatelessWidget {
                     const SizedBox(height: 22),
                     Row(
                       children: [
-                        const Expanded(
+                        Expanded(
                           child: Text(
                             'Assigned batches',
                             style: TextStyle(
@@ -317,7 +318,7 @@ class _FreelancerScanDialog extends StatelessWidget {
                         ),
                         Text(
                           '${batches.length} total',
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: SoftErpTheme.textSecondary,
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
@@ -353,9 +354,9 @@ class _FreelancerScanDialog extends StatelessWidget {
                                   color: SoftErpTheme.accentSoft,
                                   borderRadius: BorderRadius.circular(11),
                                 ),
-                                child: const Icon(
+                                child: Icon(
                                   Icons.layers_outlined,
-                                  color: SoftErpTheme.accentDark,
+                                  color: SoftErpTheme.accentDarkInk,
                                   size: 19,
                                 ),
                               ),
@@ -366,7 +367,7 @@ class _FreelancerScanDialog extends StatelessWidget {
                                   children: [
                                     Text(
                                       batch.batchNumber,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         color: SoftErpTheme.textPrimary,
                                         fontWeight: FontWeight.w700,
                                       ),
@@ -374,7 +375,7 @@ class _FreelancerScanDialog extends StatelessWidget {
                                     const SizedBox(height: 2),
                                     Text(
                                       '$done/${batchJobs.length} jobs complete',
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         color: SoftErpTheme.textSecondary,
                                         fontSize: 11.5,
                                       ),
@@ -443,7 +444,7 @@ class _ScanMetric extends StatelessWidget {
                   value,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: SoftErpTheme.textPrimary,
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
@@ -453,7 +454,7 @@ class _ScanMetric extends StatelessWidget {
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: SoftErpTheme.textSecondary,
                     fontSize: 10.5,
                   ),
@@ -496,7 +497,7 @@ class _NoAssignments extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: SoftErpTheme.border),
       ),
-      child: const Row(
+      child: Row(
         children: [
           Icon(Icons.inbox_outlined, color: SoftErpTheme.textSecondary),
           SizedBox(width: 10),

@@ -35,9 +35,9 @@ class ItemMasterSidebar extends StatelessWidget {
 
     return Container(
       width: 268,
-      decoration: const BoxDecoration(
-        color: Color(0xFFFFFFFF),
-        border: Border(right: BorderSide(color: Color(0xFFE2E8F0))),
+      decoration: BoxDecoration(
+        color: SoftErpTheme.cardSurface,
+        border: Border(right: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0)))),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -52,11 +52,11 @@ class ItemMasterSidebar extends StatelessWidget {
                 end: Alignment.bottomRight,
                 colors: [
                   SoftErpTheme.accent.withValues(alpha: 0.08),
-                  const Color(0xFFFFFFFF),
+                  SoftErpTheme.cardSurface,
                 ],
               ),
-              border: const Border(
-                bottom: BorderSide(color: Color(0xFFE2E8F0)),
+              border: Border(
+                bottom: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
               ),
             ),
             child: Column(
@@ -72,8 +72,8 @@ class ItemMasterSidebar extends StatelessWidget {
                       ),
                       decoration: BoxDecoration(
                         color: controller.isSaved
-                            ? const Color(0xFFD1FAE5)
-                            : const Color(0xFFFEF3C7),
+                            ? SoftErpTheme.adapt(const Color(0xFFD1FAE5))
+                            : SoftErpTheme.adapt(const Color(0xFFFEF3C7)),
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: Text(
@@ -84,8 +84,8 @@ class ItemMasterSidebar extends StatelessWidget {
                           fontSize: 9,
                           fontWeight: FontWeight.w800,
                           color: controller.isSaved
-                              ? const Color(0xFF065F46)
-                              : const Color(0xFF92400E),
+                              ? SoftErpTheme.adaptInk(const Color(0xFF065F46))
+                              : SoftErpTheme.adaptInk(const Color(0xFF92400E)),
                         ),
                       ),
                     ),
@@ -93,10 +93,10 @@ class ItemMasterSidebar extends StatelessWidget {
                       child: Text(
                         partCode,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w800,
-                          color: SoftErpTheme.accent,
+                          color: SoftErpTheme.accentInk,
                           letterSpacing: 0.5,
                         ),
                       ),
@@ -106,19 +106,19 @@ class ItemMasterSidebar extends StatelessWidget {
                 const SizedBox(height: 8),
                 Text(
                   itemName,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w900,
-                    color: Color(0xFF0F172A),
+                    color: SoftErpTheme.adaptInk(const Color(0xFF0F172A)),
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   groupPath.isEmpty ? 'Identity under root group' : groupPath,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
-                    color: Color(0xFF64748B),
+                    color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -129,17 +129,17 @@ class ItemMasterSidebar extends StatelessWidget {
                           ? Icons.business_rounded
                           : Icons.home_work_rounded,
                       size: 13,
-                      color: const Color(0xFF64748B),
+                      color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                     ),
                     const SizedBox(width: 4),
                     Expanded(
                       child: Text(
                         developedFor,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
-                          color: Color(0xFF475569),
+                          color: SoftErpTheme.adaptInk(const Color(0xFF475569)),
                         ),
                       ),
                     ),
@@ -152,12 +152,12 @@ class ItemMasterSidebar extends StatelessWidget {
           // 2. Sections Navigator
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
-            child: const Text(
+            child: Text(
               'SECTIONS',
               style: TextStyle(
                 fontSize: 10,
                 fontWeight: FontWeight.w800,
-                color: Color(0xFF94A3B8),
+                color: SoftErpTheme.textMuted,
                 letterSpacing: 0.8,
               ),
             ),
@@ -192,7 +192,7 @@ class ItemMasterSidebar extends StatelessWidget {
             isSelected: controller.activeSection == 'machine_master',
           ),
 
-          const Divider(height: 24, thickness: 1, color: Color(0xFFF1F5F9)),
+          Divider(height: 24, thickness: 1, color: SoftErpTheme.adapt(const Color(0xFFF1F5F9))),
 
           // 3. Live Column Tree
           Padding(
@@ -200,20 +200,20 @@ class ItemMasterSidebar extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
+                Text(
                   'COLUMN TREE',
                   style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w800,
-                    color: Color(0xFF94A3B8),
+                    color: SoftErpTheme.textMuted,
                     letterSpacing: 0.8,
                   ),
                 ),
                 Text(
                   '${groupSheet.columns.length} columns',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 10,
-                    color: Color(0xFF94A3B8),
+                    color: SoftErpTheme.textMuted,
                   ),
                 ),
               ],
@@ -286,21 +286,21 @@ class ItemMasterSidebar extends StatelessWidget {
         leading: Icon(
           icon,
           size: 18,
-          color: isSelected ? SoftErpTheme.accent : const Color(0xFF64748B),
+          color: isSelected ? SoftErpTheme.accentInk : SoftErpTheme.adaptInk(const Color(0xFF64748B)),
         ),
         title: Text(
           title,
           style: TextStyle(
             fontSize: 12,
             fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-            color: isSelected ? SoftErpTheme.accent : const Color(0xFF1E293B),
+            color: isSelected ? SoftErpTheme.accentInk : SoftErpTheme.adaptInk(const Color(0xFF1E293B)),
           ),
         ),
         subtitle: Text(
           subtitle,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 10, color: Color(0xFF94A3B8)),
+          style: TextStyle(fontSize: 10, color: SoftErpTheme.textMuted),
         ),
         onTap: () => onSelectSection(id),
       ),
@@ -322,7 +322,7 @@ class ItemMasterSidebar extends StatelessWidget {
                 ? Icons.folder_open_rounded
                 : Icons.subdirectory_arrow_right_rounded,
             size: 13,
-            color: color ?? const Color(0xFF94A3B8),
+            color: color ?? SoftErpTheme.textMuted,
           ),
           const SizedBox(width: 6),
           Expanded(
@@ -332,7 +332,7 @@ class ItemMasterSidebar extends StatelessWidget {
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: isBold ? FontWeight.w700 : FontWeight.w500,
-                color: color ?? const Color(0xFF334155),
+                color: color ?? SoftErpTheme.adaptInk(const Color(0xFF334155)),
               ),
             ),
           ),

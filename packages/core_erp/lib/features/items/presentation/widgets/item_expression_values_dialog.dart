@@ -103,14 +103,14 @@ class _ItemExpressionValuesDialogState
                 _pending.length == 1
                     ? 'One value to fill in'
                     : '${_pending.length} values to fill in',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w800,
                   color: SoftErpTheme.textPrimary,
                 ),
               ),
               const SizedBox(height: 4),
-              const Text(
+              Text(
                 'The line said what these properties are. It could not say what '
                 'they hold.',
                 style: TextStyle(
@@ -125,7 +125,7 @@ class _ItemExpressionValuesDialogState
             ],
           ),
         ),
-        const Divider(height: 1, color: SoftErpTheme.border),
+        Divider(height: 1, color: SoftErpTheme.border),
         Flexible(
           child: ListView.separated(
             shrinkWrap: true,
@@ -135,7 +135,7 @@ class _ItemExpressionValuesDialogState
             itemBuilder: (context, index) => _fieldFor(_pending[index]),
           ),
         ),
-        const Divider(height: 1, color: SoftErpTheme.border),
+        Divider(height: 1, color: SoftErpTheme.border),
         Padding(
           padding: const EdgeInsets.all(16),
           child: Row(
@@ -172,7 +172,7 @@ class _ItemExpressionValuesDialogState
           children: [
             Text(
               segment.propertyName,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w800,
                 color: SoftErpTheme.textPrimary,
@@ -187,7 +187,7 @@ class _ItemExpressionValuesDialogState
               ),
               child: Text(
                 segment.inputType,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 10.5,
                   fontWeight: FontWeight.w700,
                   color: SoftErpTheme.accentDeeper,
@@ -276,7 +276,7 @@ class _ItemExpressionValuesDialogState
           value: _values[index],
           hint: Text(
             hint,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
               color: SoftErpTheme.textSecondary,
             ),

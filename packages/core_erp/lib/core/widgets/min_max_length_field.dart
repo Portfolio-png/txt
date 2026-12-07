@@ -47,12 +47,12 @@ class MinMaxLengthField extends StatefulWidget {
 class _MinMaxLengthFieldState extends State<MinMaxLengthField> {
   bool _focused = false;
 
-  static const TextStyle _value = TextStyle(
+  static TextStyle get _value => TextStyle(
     fontSize: 15,
     fontWeight: FontWeight.w700,
     color: SoftErpTheme.textPrimary,
   );
-  static const TextStyle _end = TextStyle(
+  static TextStyle get _end => TextStyle(
     fontSize: 13,
     fontWeight: FontWeight.w600,
     color: SoftErpTheme.textSecondary,
@@ -68,7 +68,7 @@ class _MinMaxLengthFieldState extends State<MinMaxLengthField> {
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
       inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
       onChanged: (_) => widget.onChanged?.call(),
-      decoration: const InputDecoration.collapsed(hintText: '—', hintStyle: _end),
+      decoration: InputDecoration.collapsed(hintText: '—', hintStyle: _end),
     );
   }
 
@@ -95,7 +95,7 @@ class _MinMaxLengthFieldState extends State<MinMaxLengthField> {
         ),
         child: Row(
           children: [
-            const Text('min', style: _end),
+            Text('min', style: _end),
             const SizedBox(width: 8),
             Expanded(child: _half(widget.minKey, widget.minController, right: false)),
             Container(
@@ -106,11 +106,11 @@ class _MinMaxLengthFieldState extends State<MinMaxLengthField> {
             ),
             Expanded(child: _half(widget.maxKey, widget.maxController, right: true)),
             const SizedBox(width: 8),
-            const Text('max', style: _end),
+            Text('max', style: _end),
             const SizedBox(width: 10),
             Text(
               widget.unit,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13.5,
                 fontWeight: FontWeight.w800,
                 color: SoftErpTheme.textSecondary,

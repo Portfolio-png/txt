@@ -30,9 +30,9 @@ class AppButton extends StatelessWidget {
     final foregroundColor = isPrimary ? Colors.white : SoftErpTheme.textPrimary;
     final backgroundColor = isPrimary
         ? SoftErpTheme.accent
-        : const Color(0xFFFDFDFF);
+        : SoftErpTheme.cardSurface;
     final side = BorderSide(
-      color: isPrimary ? SoftErpTheme.accentDark : const Color(0xFFE7E8F2),
+      color: isPrimary ? SoftErpTheme.accentDark : SoftErpTheme.border,
     );
 
     return SizedBox(

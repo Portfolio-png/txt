@@ -7,6 +7,7 @@ import '../providers/production_run_provider.dart';
 import '../providers/batch_flow_provider.dart';
 import 'order_fulfillment_prompt_dialog.dart';
 import 'floor_toast.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 class MonitorHeader extends StatelessWidget {
   const MonitorHeader({super.key, required this.provider});
@@ -37,24 +38,24 @@ class MonitorHeader extends StatelessWidget {
     final Color statusColor;
     switch (runState) {
       case ProductionState.running:
-        statusColor = const Color(0xFF10B981);
+        statusColor = SoftErpTheme.adapt(const Color(0xFF10B981));
       case ProductionState.paused:
       case ProductionState.idle:
       case ProductionState.setup:
       case ProductionState.completed:
-        statusColor = const Color(0xFFF59E0B);
+        statusColor = SoftErpTheme.adapt(const Color(0xFFF59E0B));
     }
 
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: SoftErpTheme.cardSurface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF94A3B8).withValues(alpha: 0.1),
+            color: SoftErpTheme.textMuted.withValues(alpha: 0.1),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -65,7 +66,7 @@ class MonitorHeader extends StatelessWidget {
           IconButton(
             onPressed: () => Navigator.pop(context),
             icon: const Icon(Icons.arrow_back_rounded),
-            color: const Color(0xFF64748B),
+            color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
             tooltip: 'Exit Production Canvas',
           ),
           const SizedBox(width: 8),
@@ -73,18 +74,18 @@ class MonitorHeader extends StatelessWidget {
           const SizedBox(width: 16),
           _HeaderData(label: 'SYSTEM STATE', value: text, color: statusColor),
           const SizedBox(width: 32),
-          _HeaderData(label: 'ACTIVE RUN', value: runId, color: const Color(0xFF0F172A)),
+          _HeaderData(label: 'ACTIVE RUN', value: runId, color: SoftErpTheme.adaptFill(const Color(0xFF0F172A))),
           const SizedBox(width: 32),
           _HeaderData(
             label: 'LEAD ENGINEER',
             value: operatorName.isEmpty ? 'ENG-ADMIN' : operatorName,
-            color: const Color(0xFF64748B),
+            color: SoftErpTheme.adaptFill(const Color(0xFF64748B)),
           ),
           const SizedBox(width: 32),
           _HeaderData(
             label: 'ORDER',
             value: orderNo != null ? '$orderNo ($clientName)' : '—',
-            color: const Color(0xFF64748B),
+            color: SoftErpTheme.adaptFill(const Color(0xFF64748B)),
           ),
           const Spacer(),
           AppButton(
@@ -172,8 +173,8 @@ class _HeaderData extends StatelessWidget {
       children: [
         Text(
           label,
-          style: const TextStyle(
-            color: Color(0xFF64748B),
+          style: TextStyle(
+            color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
             fontSize: 10,
             fontWeight: FontWeight.w800,
             letterSpacing: 1.2,

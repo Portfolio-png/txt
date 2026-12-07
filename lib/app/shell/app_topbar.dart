@@ -411,28 +411,28 @@ class _ShellTopStripSearchFieldState extends State<ShellTopStripSearchField> {
       },
       decoration: InputDecoration(
         hintText: 'Search inventory, materials... (Cmd+K)',
-        prefixIcon: const Icon(
+        prefixIcon: Icon(
           Icons.search_rounded,
           size: 18,
           color: SoftErpTheme.textSecondary,
         ),
         filled: true,
-        fillColor: const Color(0xCCFFFFFF),
+        fillColor: SoftErpTheme.glassFill,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 18,
           vertical: 12,
         ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(999),
-          borderSide: const BorderSide(color: SoftErpTheme.border),
+          borderSide: BorderSide(color: SoftErpTheme.border),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(999),
-          borderSide: const BorderSide(color: SoftErpTheme.border),
+          borderSide: BorderSide(color: SoftErpTheme.border),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(999),
-          borderSide: const BorderSide(color: SoftErpTheme.accent),
+          borderSide: BorderSide(color: SoftErpTheme.accent),
         ),
       ),
     );
@@ -490,9 +490,11 @@ class _TopStripChipAction extends StatelessWidget {
       label: action.label,
       onTap: action.onPressed,
       background: isSelected
-          ? const Color(0xFFEAF8EE)
+          ? SoftErpTheme.successBg
           : SoftErpTheme.cardSurface,
-      borderColor: isSelected ? const Color(0xFF9DD8A4) : SoftErpTheme.border,
+      borderColor: isSelected
+          ? SoftErpTheme.successBorder
+          : SoftErpTheme.border,
       foreground: SoftErpTheme.textPrimary,
       padding: EdgeInsets.symmetric(horizontal: 14, vertical: isToggle ? 6 : 8),
       leading: action.icon == null
@@ -604,16 +606,16 @@ class TopStripProfileCard extends StatelessWidget {
                 vertical: compact ? 5 : 6,
               ),
               decoration: BoxDecoration(
-                color: const Color(0x6EFFFFFF),
+                color: SoftErpTheme.glassChip,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0x40FFFFFF)),
+                border: Border.all(color: SoftErpTheme.glassBorder),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   CircleAvatar(
                     radius: compact ? 14 : 16,
-                    backgroundColor: const Color(0xFFD9DCEC),
+                    backgroundColor: SoftErpTheme.avatarSurface,
                     child: Text(
                       initials.isEmpty ? 'U' : initials,
                       style: TextStyle(
@@ -634,7 +636,7 @@ class TopStripProfileCard extends StatelessWidget {
                             name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: SoftErpTheme.textPrimary,
                               fontSize: 14,
                               fontWeight: FontWeight.w700,
@@ -644,7 +646,7 @@ class TopStripProfileCard extends StatelessWidget {
                             role,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: SoftErpTheme.textSecondary,
                               fontSize: 12,
                               fontWeight: FontWeight.w500,

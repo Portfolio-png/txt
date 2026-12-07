@@ -210,13 +210,13 @@ class _MachineEditorSheetState extends State<MachineEditorSheet> {
       style: IconButton.styleFrom(
         backgroundColor: _arranging
             ? (onFolder ? _ink : _yellow)
-            : (onFolder ? Colors.transparent : const Color(0xFFF8FAFC)),
+            : (onFolder ? Colors.transparent : SoftErpTheme.adapt(const Color(0xFFF8FAFC))),
         foregroundColor: _arranging && onFolder
             ? _yellow
-            : (onFolder || _arranging ? _ink : const Color(0xFF334155)),
+            : (onFolder || _arranging ? _ink : SoftErpTheme.adaptInk(const Color(0xFF334155))),
         side: onFolder
             ? BorderSide.none
-            : BorderSide(color: _arranging ? _yellow : const Color(0xFFD9E2F2)),
+            : BorderSide(color: _arranging ? _yellow : SoftErpTheme.adapt(const Color(0xFFD9E2F2))),
       ),
       icon: Icon(
         _arranging ? Icons.check_rounded : Icons.drag_indicator_rounded,
@@ -237,7 +237,7 @@ class _MachineEditorSheetState extends State<MachineEditorSheet> {
               key: const ValueKey<String>('machine-folder-title'),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.w800,
                 letterSpacing: -0.3,
@@ -251,7 +251,7 @@ class _MachineEditorSheetState extends State<MachineEditorSheet> {
             visualDensity: VisualDensity.compact,
             onPressed:
                 widget.onCancel ?? () => Navigator.of(this.context).maybePop(),
-            icon: const Icon(Icons.close_rounded, size: 20, color: _ink),
+            icon: Icon(Icons.close_rounded, size: 20, color: _ink),
           ),
         ],
       ),
@@ -1157,10 +1157,10 @@ class _MachineEditorSheetState extends State<MachineEditorSheet> {
                     ? 'Press Enter to create the machine'
                     : 'Press Enter to save the machine',
                 key: const ValueKey<String>('machine-enter-saves'),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
-                  color: SoftErpTheme.accent,
+                  color: SoftErpTheme.accentInk,
                 ),
               ),
             AppButton(
@@ -1433,7 +1433,7 @@ class _MachineEditorSheetState extends State<MachineEditorSheet> {
       final error =
           context.read<MachinesProvider>().errorMessage ??
           'Failed to save machine';
-      showAppSnack(SnackBar(content: Text(error), backgroundColor: Colors.red));
+      showAppSnack(SnackBar(content: Text(error), backgroundColor: SoftErpTheme.adaptFill(Colors.red)));
       return;
     }
 
@@ -2051,7 +2051,7 @@ class _ContactDropDownState extends State<_ContactDropDown> {
     );
   }
 
-  static const TextStyle _heading = TextStyle(
+  static TextStyle get _heading => TextStyle(
     fontSize: 14,
     fontWeight: FontWeight.w600,
     color: _quiet,
@@ -2073,7 +2073,7 @@ class _ContactDropDownState extends State<_ContactDropDown> {
     final draft = _draft;
     final card = Material(
       key: const ValueKey<String>('machine-contact-dropdown'),
-      color: Colors.white,
+      color: SoftErpTheme.cardSurface,
       elevation: 10,
       shadowColor: const Color(0x33000000),
       borderRadius: BorderRadius.circular(16),
@@ -2103,7 +2103,7 @@ class _ContactDropDownState extends State<_ContactDropDown> {
                   onChanged: _named,
                 ),
                 const SizedBox(height: 12),
-                const Text('Numbers', style: _heading),
+                Text('Numbers', style: _heading),
                 const SizedBox(height: 6),
                 for (var i = 0; i < draft.phones.length; i += 1)
                   _box(
@@ -2121,7 +2121,7 @@ class _ContactDropDownState extends State<_ContactDropDown> {
                   _added(ContactDraft.phoneKey(draft.phones.length - 1));
                 }),
                 const SizedBox(height: 4),
-                const Text('Emails', style: _heading),
+                Text('Emails', style: _heading),
                 const SizedBox(height: 6),
                 for (var i = 0; i < draft.emails.length; i += 1)
                   _box(
@@ -2217,9 +2217,9 @@ class _ContactDropDownState extends State<_ContactDropDown> {
 /// shadow, no borders; a near-black title with a quiet grey caption; the one
 /// note of colour a small black-on-yellow badge for the icon. Colour only —
 /// no mark or name of anyone's.
-const Color _yellow = Color(0xFFFFCD11);
-const Color _ink = Color(0xFF1D1D1F);
-const Color _quiet = Color(0xFF86868B);
+Color get _yellow => SoftErpTheme.adapt(const Color(0xFFFFCD11));
+Color get _ink => SoftErpTheme.adaptInk(const Color(0xFF1D1D1F));
+Color get _quiet => SoftErpTheme.adapt(const Color(0xFF86868B));
 
 class _MachineSection extends StatefulWidget {
   const _MachineSection({
@@ -2261,7 +2261,7 @@ class _MachineSectionState extends State<_MachineSection> {
         key: ValueKey<String>('machine-section-$title'),
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: SoftErpTheme.cardSurface,
           borderRadius: BorderRadius.circular(18),
           boxShadow: const [
             BoxShadow(
@@ -2293,7 +2293,7 @@ class _MachineSectionState extends State<_MachineSection> {
                 const SizedBox(width: 10),
                 Text(
                   title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.w700,
                     letterSpacing: -0.3,
@@ -2311,7 +2311,7 @@ class _MachineSectionState extends State<_MachineSection> {
                       caption,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w500,
                         letterSpacing: -0.1,

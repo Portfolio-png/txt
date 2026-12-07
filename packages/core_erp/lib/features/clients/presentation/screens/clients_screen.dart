@@ -38,6 +38,7 @@ import '../widgets/company_view_dialog.dart';
 import '../widgets/designation_field.dart';
 import '../widgets/sub_contractors_sheet.dart';
 import '../providers/sub_contractors_provider.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 class ClientsScreen extends StatefulWidget {
   const ClientsScreen({super.key});
@@ -472,17 +473,17 @@ class _ClientRow extends StatelessWidget {
           // The client's own status — this read "Active" for every row, so
           // the Archived filter listed archived clients as active.
           child: client.isArchived
-              ? const SoftStatusPill(
+              ? SoftStatusPill(
                   label: 'Archived',
-                  background: Color(0xFFF1F5F9),
-                  textColor: Color(0xFF475569),
-                  borderColor: Color(0xFFCBD5E1),
+                  background: SoftErpTheme.adaptFill(const Color(0xFFF1F5F9)),
+                  textColor: SoftErpTheme.adaptInk(const Color(0xFF475569)),
+                  borderColor: SoftErpTheme.adapt(const Color(0xFFCBD5E1)),
                 )
-              : const SoftStatusPill(
+              : SoftStatusPill(
                   label: 'Active',
-                  background: Color(0xFFECFDF5),
-                  textColor: Color(0xFF0F766E),
-                  borderColor: Color(0xFFBFEAD8),
+                  background: SoftErpTheme.adaptFill(const Color(0xFFECFDF5)),
+                  textColor: SoftErpTheme.adaptInk(const Color(0xFF0F766E)),
+                  borderColor: SoftErpTheme.adapt(const Color(0xFFBFEAD8)),
                 ),
         ),
         Expanded(
@@ -910,7 +911,7 @@ class _ClientEditorSheetState extends State<_ClientEditorSheet> {
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             if (_enterSaves)
-              const Text(
+              Text(
                 'Enter again saves',
                 key: ValueKey<String>('client-enter-saves'),
                 style: TextStyle(fontSize: 14, color: FormCardColors.quiet),
@@ -1462,14 +1463,14 @@ class _ClientTextField extends StatelessWidget {
         labelText: label,
         helperText: helper,
         filled: true,
-        fillColor: const Color(0xFFF9FAFB),
+        fillColor: SoftErpTheme.adaptFill(const Color(0xFFF9FAFB)),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(color: Color(0xFFD7DBE7)),
+          borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFD7DBE7))),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(color: Color(0xFFD7DBE7)),
+          borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFD7DBE7))),
         ),
       ),
       validator: (value) {
@@ -1509,9 +1510,9 @@ class _ClientPreviewCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
+        color: SoftErpTheme.adaptFill(const Color(0xFFF8FAFC)),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1519,7 +1520,7 @@ class _ClientPreviewCard extends StatelessWidget {
           Text(
             'Preview',
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: const Color(0xFF6B7280),
+              color: SoftErpTheme.adapt(const Color(0xFF6B7280)),
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -1539,7 +1540,7 @@ class _ClientPreviewCard extends StatelessWidget {
             previewAddress,
             style: Theme.of(
               context,
-            ).textTheme.bodyMedium?.copyWith(color: const Color(0xFF475569)),
+            ).textTheme.bodyMedium?.copyWith(color: SoftErpTheme.adapt(const Color(0xFF475569))),
           ),
         ],
       ),
@@ -1569,7 +1570,7 @@ class _ClientWarningText extends StatelessWidget {
     return Text(
       message,
       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-        color: const Color(0xFFB91C1C),
+        color: SoftErpTheme.adapt(const Color(0xFFB91C1C)),
         fontWeight: FontWeight.w600,
       ),
     );
@@ -1617,8 +1618,8 @@ class _ClientPurchasesSheetState extends State<_ClientPurchasesSheet> {
         top: 64,
       ),
       child: Container(
-        decoration: const BoxDecoration(
-          color: Colors.white,
+        decoration: BoxDecoration(
+          color: SoftErpTheme.cardSurface,
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
         child: Column(
@@ -1630,10 +1631,10 @@ class _ClientPurchasesSheetState extends State<_ClientPurchasesSheet> {
                   Expanded(
                     child: Text(
                       'Purchases: ${client.name}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w700,
-                        color: Color(0xFF1E293B),
+                        color: SoftErpTheme.adaptInk(const Color(0xFF1E293B)),
                       ),
                     ),
                   ),
@@ -1662,9 +1663,9 @@ class _ClientPurchasesSheetState extends State<_ClientPurchasesSheet> {
                               Text(order.variationPathLabel),
                               Text(
                                 'Order No: ${order.orderNo} • Qty: ${order.quantity} ${order.unitSymbol}',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12,
-                                  color: Color(0xFF64748B),
+                                  color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                                 ),
                               ),
                             ],
@@ -1832,10 +1833,10 @@ class _ClientImagePickerFieldState extends State<_ClientImagePickerField> {
       children: [
         Text(
           widget.label,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w600,
-            color: Color(0xFF475569),
+            color: SoftErpTheme.adaptInk(const Color(0xFF475569)),
           ),
         ),
         const SizedBox(height: 8),
@@ -1847,9 +1848,9 @@ class _ClientImagePickerFieldState extends State<_ClientImagePickerField> {
               width: 80,
               height: 80,
               decoration: BoxDecoration(
-                color: const Color(0xFFF1F5F9),
+                color: SoftErpTheme.adaptFill(const Color(0xFFF1F5F9)),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFDDE1F0)),
+                border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFDDE1F0))),
               ),
               clipBehavior: Clip.antiAlias,
               child: url.isNotEmpty
@@ -1859,13 +1860,13 @@ class _ClientImagePickerFieldState extends State<_ClientImagePickerField> {
                       errorBuilder: (ctx, err, e) => Icon(
                         widget.placeholderIcon,
                         size: 36,
-                        color: const Color(0xFFCBD5E1),
+                        color: SoftErpTheme.adaptInk(const Color(0xFFCBD5E1)),
                       ),
                     )
                   : Icon(
                       widget.placeholderIcon,
                       size: 36,
-                      color: const Color(0xFFCBD5E1),
+                      color: SoftErpTheme.adaptInk(const Color(0xFFCBD5E1)),
                     ),
             ),
             const SizedBox(width: 12),
@@ -1877,14 +1878,14 @@ class _ClientImagePickerFieldState extends State<_ClientImagePickerField> {
                   hintText: widget.hintText,
                   helperText: 'Paste an image URL to preview',
                   filled: true,
-                  fillColor: const Color(0xFFF9FAFB),
+                  fillColor: SoftErpTheme.adaptFill(const Color(0xFFF9FAFB)),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
-                    borderSide: const BorderSide(color: Color(0xFFD7DBE7)),
+                    borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFD7DBE7))),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
-                    borderSide: const BorderSide(color: Color(0xFFD7DBE7)),
+                    borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFD7DBE7))),
                   ),
                   suffixIcon: url.isNotEmpty
                       ? IconButton(
@@ -2036,15 +2037,15 @@ class _PortalSettingsSheetState extends State<_PortalSettingsSheet> {
             'Custom Catalog Items',
             style: TextStyle(fontWeight: FontWeight.w600),
           ),
-          const Text(
+          Text(
             'Select which items this client is allowed to see and order.',
-            style: TextStyle(color: Colors.grey, fontSize: 12),
+            style: TextStyle(color: SoftErpTheme.adaptInk(Colors.grey), fontSize: 12),
           ),
           const SizedBox(height: 12),
           Container(
             height: 300,
             decoration: BoxDecoration(
-              border: Border.all(color: Colors.grey.shade300),
+              border: Border.all(color: SoftErpTheme.adaptFill(Colors.grey.shade300)),
               borderRadius: BorderRadius.circular(8),
             ),
             child: ListView.builder(

@@ -183,14 +183,14 @@ class _QuantityFieldState extends State<QuantityField> {
             children: [
               Text(
                 unit.symbol,
-                style: const TextStyle(
+                style: TextStyle(
                   color: SoftErpTheme.textMuted,
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
                 ),
               ),
               if (widget.enabled)
-                const Icon(
+                Icon(
                   Icons.expand_more_rounded,
                   size: 16,
                   color: SoftErpTheme.textMuted,
@@ -205,7 +205,7 @@ class _QuantityFieldState extends State<QuantityField> {
   Widget _denseCell(UnitFamily? family, Unit? unit) {
     final border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(SoftErpTheme.radiusControl),
-      borderSide: const BorderSide(color: SoftErpTheme.borderStrong),
+      borderSide: BorderSide(color: SoftErpTheme.borderStrong),
     );
     return TextField(
       key: widget.fieldKey,
@@ -213,7 +213,7 @@ class _QuantityFieldState extends State<QuantityField> {
       readOnly: !widget.enabled,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
       onChanged: _typed,
-      style: const TextStyle(
+      style: TextStyle(
         color: SoftErpTheme.textPrimary,
         fontSize: 14,
         fontWeight: FontWeight.w700,
@@ -230,7 +230,7 @@ class _QuantityFieldState extends State<QuantityField> {
         border: border,
         enabledBorder: border,
         suffixText: family == null ? 'pcs' : null,
-        suffixStyle: const TextStyle(
+        suffixStyle: TextStyle(
           color: SoftErpTheme.textMuted,
           fontSize: 13,
           fontWeight: FontWeight.w700,
@@ -325,7 +325,7 @@ class _QuantityFieldState extends State<QuantityField> {
               key: widget.fieldKey == null
                   ? null
                   : ValueKey('${widget.fieldKey}_breakdown'),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
                 color: SoftErpTheme.textSecondary,

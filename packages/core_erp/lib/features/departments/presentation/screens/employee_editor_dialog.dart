@@ -73,7 +73,10 @@ class EmployeeEditorDialog extends StatelessWidget {
 }
 
 class _EmbeddedEmployeeEditor extends StatefulWidget {
-  const _EmbeddedEmployeeEditor({required this.onSaved, required this.onCancel});
+  const _EmbeddedEmployeeEditor({
+    required this.onSaved,
+    required this.onCancel,
+  });
 
   final ValueChanged<EmployeeDefinition> onSaved;
   final VoidCallback onCancel;
@@ -99,7 +102,7 @@ class _EmbeddedEmployeeEditorState extends State<_EmbeddedEmployeeEditor> {
   Widget build(BuildContext context) {
     final departments = context.watch<DepartmentsProvider>().departments;
     if (departments.isEmpty) {
-      return const Center(
+      return Center(
         child: Padding(
           padding: EdgeInsets.all(24),
           child: Text(
@@ -122,10 +125,7 @@ class _EmbeddedEmployeeEditorState extends State<_EmbeddedEmployeeEditor> {
           child: DropdownButtonFormField<int>(
             initialValue: departmentId,
             decoration: const InputDecoration(labelText: 'Department'),
-            style: const TextStyle(
-              fontSize: 15,
-              color: SoftErpTheme.textPrimary,
-            ),
+            style: TextStyle(fontSize: 15, color: SoftErpTheme.textPrimary),
             items: [
               for (final department in departments)
                 DropdownMenuItem(
@@ -404,7 +404,7 @@ class _EmployeeEditorSheetState extends State<_EmployeeEditorSheet> {
             ),
           ),
           ?trailing,
-          const Icon(
+          Icon(
             Icons.calendar_today_outlined,
             size: 16,
             color: SoftErpTheme.textSecondary,
@@ -693,17 +693,13 @@ class _EmployeeEditorSheetState extends State<_EmployeeEditorSheet> {
               ),
               clipBehavior: Clip.antiAlias,
               child: url.isEmpty
-                  ? const Icon(
-                      Icons.person,
-                      color: SoftErpTheme.accentDark,
-                      size: 27,
-                    )
+                  ? Icon(Icons.person, color: SoftErpTheme.accentDarkInk, size: 27)
                   : Image.network(
                       url,
                       fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => const Icon(
+                      errorBuilder: (_, _, _) => Icon(
                         Icons.person,
-                        color: SoftErpTheme.accentDark,
+                        color: SoftErpTheme.accentDarkInk,
                         size: 27,
                       ),
                     ),
@@ -717,7 +713,7 @@ class _EmployeeEditorSheetState extends State<_EmployeeEditorSheet> {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: SoftErpTheme.accent,
-                  border: Border.all(color: Colors.white, width: 2),
+                  border: Border.all(color: SoftErpTheme.cardSurface, width: 2),
                 ),
                 child: Icon(
                   onAccount
@@ -906,7 +902,7 @@ class _EmployeeEditorSheetState extends State<_EmployeeEditorSheet> {
                                             ),
                                             child: Text(
                                               'code ${_ddmmPreview!}',
-                                              style: const TextStyle(
+                                              style: TextStyle(
                                                 color:
                                                     SoftErpTheme.textSecondary,
                                                 fontSize: 12,
@@ -914,7 +910,7 @@ class _EmployeeEditorSheetState extends State<_EmployeeEditorSheet> {
                                               ),
                                             ),
                                           ),
-                                        const Icon(
+                                        Icon(
                                           Icons.calendar_today_outlined,
                                           size: 16,
                                           color: SoftErpTheme.textSecondary,
@@ -1097,13 +1093,13 @@ class _EmployeeEditorSheetState extends State<_EmployeeEditorSheet> {
                                       ? _employmentType
                                       : 'in-house',
                                   isExpanded: true,
-                                  icon: const Icon(
+                                  icon: Icon(
                                     Icons.keyboard_arrow_down_rounded,
                                     color: SoftErpTheme.textSecondary,
                                   ),
-                                  dropdownColor: Colors.white,
+                                  dropdownColor: SoftErpTheme.cardSurface,
                                   borderRadius: BorderRadius.circular(8),
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 14,
                                     color: SoftErpTheme.textPrimary,
                                   ),
@@ -1150,7 +1146,7 @@ class _EmployeeEditorSheetState extends State<_EmployeeEditorSheet> {
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                      const Padding(
+                                      Padding(
                                         padding: EdgeInsets.only(top: 2),
                                         child: Icon(
                                           Icons.info_outline_rounded,
@@ -1159,7 +1155,7 @@ class _EmployeeEditorSheetState extends State<_EmployeeEditorSheet> {
                                         ),
                                       ),
                                       const SizedBox(width: 7),
-                                      const Expanded(
+                                      Expanded(
                                         child: Text(
                                           'This code identifies the freelancer at job hand-off and internal scan points.',
                                           style: TextStyle(
@@ -1251,7 +1247,7 @@ class _EmployeeEditorSheetState extends State<_EmployeeEditorSheet> {
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
                 if (_enterSaves) ...[
-                  const Text(
+                  Text(
                     'Enter again saves',
                     key: ValueKey<String>('employee-enter-saves'),
                     style: TextStyle(
@@ -1265,8 +1261,7 @@ class _EmployeeEditorSheetState extends State<_EmployeeEditorSheet> {
                   label: 'Cancel',
                   variant: AppButtonVariant.secondary,
                   onPressed:
-                      widget.onCancel ??
-                      () => Navigator.of(context).maybePop(),
+                      widget.onCancel ?? () => Navigator.of(context).maybePop(),
                 ),
                 const SizedBox(width: 12),
                 AppButton(
@@ -1290,8 +1285,8 @@ class _EmployeeEditorSheetState extends State<_EmployeeEditorSheet> {
           width: 390,
           padding: const EdgeInsets.all(22),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFFFDFCFF), Color(0xFFF2F0FF)],
+            gradient: LinearGradient(
+              colors: [SoftErpTheme.adapt(const Color(0xFFFDFCFF)), SoftErpTheme.adapt(const Color(0xFFF2F0FF))],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
@@ -1319,14 +1314,14 @@ class _EmployeeEditorSheetState extends State<_EmployeeEditorSheet> {
                     ),
                   ),
                   const SizedBox(width: 12),
-                  const Expanded(
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           'PAPER ERP',
                           style: TextStyle(
-                            color: SoftErpTheme.accentDark,
+                            color: SoftErpTheme.accentDarkInk,
                             fontSize: 11,
                             fontWeight: FontWeight.w800,
                             letterSpacing: 1.1,
@@ -1342,7 +1337,7 @@ class _EmployeeEditorSheetState extends State<_EmployeeEditorSheet> {
                       ],
                     ),
                   ),
-                  const SoftStatusPill(
+                  SoftStatusPill(
                     label: 'ACTIVE',
                     background: SoftErpTheme.successBg,
                     textColor: SoftErpTheme.successText,
@@ -1355,7 +1350,7 @@ class _EmployeeEditorSheetState extends State<_EmployeeEditorSheet> {
                 _nameController.text.trim().isNotEmpty
                     ? _nameController.text.trim()
                     : 'Freelancer name',
-                style: const TextStyle(
+                style: TextStyle(
                   color: SoftErpTheme.textPrimary,
                   fontSize: 22,
                   fontWeight: FontWeight.w800,
@@ -1365,7 +1360,7 @@ class _EmployeeEditorSheetState extends State<_EmployeeEditorSheet> {
                 const SizedBox(height: 4),
                 Text(
                   _roleController.text.trim(),
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: SoftErpTheme.textSecondary,
                     fontWeight: FontWeight.w600,
                   ),
@@ -1375,7 +1370,7 @@ class _EmployeeEditorSheetState extends State<_EmployeeEditorSheet> {
               Container(
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: SoftErpTheme.cardSurface,
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(color: SoftErpTheme.border),
                 ),
@@ -1385,8 +1380,9 @@ class _EmployeeEditorSheetState extends State<_EmployeeEditorSheet> {
                   width: double.infinity,
                   height: 76,
                   drawText: true,
-                  style: const TextStyle(
-                    color: SoftErpTheme.textPrimary,
+                  style: TextStyle(
+                    color: SoftErpTheme.barcodeInk,
+                    backgroundColor: SoftErpTheme.barcodeBackground,
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 1.2,
@@ -1423,15 +1419,15 @@ InputDecoration _decoration(String label, {Widget? suffix}) {
   return InputDecoration(
     labelText: label,
     filled: true,
-    fillColor: const Color(0xFFF9FAFB),
+    fillColor: SoftErpTheme.adaptFill(const Color(0xFFF9FAFB)),
     suffixIcon: suffix,
     border: OutlineInputBorder(
       borderRadius: BorderRadius.circular(8),
-      borderSide: const BorderSide(color: Color(0xFFD7DBE7)),
+      borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFD7DBE7))),
     ),
     enabledBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(8),
-      borderSide: const BorderSide(color: Color(0xFFD7DBE7)),
+      borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFD7DBE7))),
     ),
   );
 }
@@ -1461,7 +1457,6 @@ class _Field extends StatelessWidget {
     );
   }
 }
-
 
 class _EmployeeImagePickerField extends StatefulWidget {
   const _EmployeeImagePickerField({
@@ -1652,11 +1647,7 @@ class _EmployeeImagePickerFieldState extends State<_EmployeeImagePickerField> {
       key: ValueKey<String>('$slot-waiting'),
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        const Icon(
-          Icons.phone_iphone_rounded,
-          color: SoftErpTheme.accent,
-          size: 24,
-        ),
+        Icon(Icons.phone_iphone_rounded, color: SoftErpTheme.accentInk, size: 24),
         const SizedBox(height: 4),
         const Text(
           'Waiting for your phone…',
@@ -1691,7 +1682,7 @@ class _EmployeeImagePickerFieldState extends State<_EmployeeImagePickerField> {
                 icon: const Icon(Icons.delete_outline, size: 16),
                 label: const Text('Remove'),
                 style: TextButton.styleFrom(
-                  foregroundColor: Colors.red.shade600,
+                  foregroundColor: SoftErpTheme.adaptInk(Colors.red.shade600),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 8,
                     vertical: 0,
@@ -1707,9 +1698,9 @@ class _EmployeeImagePickerFieldState extends State<_EmployeeImagePickerField> {
           width: double.infinity,
           height: 120,
           decoration: BoxDecoration(
-            color: const Color(0xFFF8FAFC),
+            color: SoftErpTheme.adaptFill(const Color(0xFFF8FAFC)),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: const Color(0xFFE2E8F0)),
+            border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
           ),
           clipBehavior: Clip.antiAlias,
           child: widget.onPhone
@@ -1723,7 +1714,7 @@ class _EmployeeImagePickerFieldState extends State<_EmployeeImagePickerField> {
                       fit: BoxFit.cover,
                       errorBuilder: (context, error, stackTrace) => Icon(
                         widget.placeholderIcon,
-                        color: const Color(0xFF94A3B8),
+                        color: SoftErpTheme.textMuted,
                         size: 48,
                       ),
                     ),
@@ -1735,7 +1726,7 @@ class _EmployeeImagePickerFieldState extends State<_EmployeeImagePickerField> {
                   children: [
                     Icon(
                       widget.placeholderIcon,
-                      color: const Color(0xFF94A3B8),
+                      color: SoftErpTheme.textMuted,
                       size: 30,
                     ),
                     const SizedBox(height: 10),

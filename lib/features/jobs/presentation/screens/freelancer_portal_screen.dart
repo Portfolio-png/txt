@@ -93,11 +93,11 @@ class _FreelancerPortalScreenState extends State<FreelancerPortalScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F5FA),
+      backgroundColor: SoftErpTheme.adaptFill(const Color(0xFFF4F5FA)),
       appBar: AppBar(
         elevation: 0,
         scrolledUnderElevation: 0,
-        backgroundColor: Colors.white,
+        backgroundColor: SoftErpTheme.cardSurface,
         foregroundColor: SoftErpTheme.textPrimary,
         automaticallyImplyLeading: Navigator.of(context).canPop(),
         titleSpacing: 24,
@@ -120,7 +120,7 @@ class _FreelancerPortalScreenState extends State<FreelancerPortalScreen> {
           ),
           const SizedBox(width: 12),
         ],
-        bottom: const PreferredSize(
+        bottom: PreferredSize(
           preferredSize: Size.fromHeight(1),
           child: Divider(height: 1, color: SoftErpTheme.border),
         ),
@@ -226,8 +226,8 @@ class _BalanceHero extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(26),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF5142CC), Color(0xFF7868F3)],
+        gradient: LinearGradient(
+          colors: [SoftErpTheme.adapt(const Color(0xFF5142CC)), SoftErpTheme.adapt(const Color(0xFF7868F3))],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -376,7 +376,7 @@ class _PortalStats extends StatelessWidget {
               value: '$batches',
               icon: Icons.layers_outlined,
               background: SoftErpTheme.accentSoft,
-              foreground: SoftErpTheme.accentDark,
+              foreground: SoftErpTheme.accentDarkInk,
             ),
             _PortalStat(
               width: itemWidth,
@@ -451,7 +451,7 @@ class _PortalStat extends StatelessWidget {
               children: [
                 Text(
                   value,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: SoftErpTheme.textPrimary,
                     fontSize: 19,
                     fontWeight: FontWeight.w800,
@@ -461,7 +461,7 @@ class _PortalStat extends StatelessWidget {
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: SoftErpTheme.textSecondary,
                     fontSize: 11.5,
                     fontWeight: FontWeight.w600,
@@ -489,7 +489,7 @@ class _SectionHeading extends StatelessWidget {
       children: [
         Text(
           title,
-          style: const TextStyle(
+          style: TextStyle(
             color: SoftErpTheme.textPrimary,
             fontSize: 21,
             fontWeight: FontWeight.w800,
@@ -499,7 +499,7 @@ class _SectionHeading extends StatelessWidget {
         const SizedBox(height: 5),
         Text(
           subtitle,
-          style: const TextStyle(
+          style: TextStyle(
             color: SoftErpTheme.textSecondary,
             fontSize: 13,
             height: 1.4,
@@ -556,7 +556,7 @@ class _PortalBatchCard extends StatelessWidget {
                 child: Text(
                   batch.batchNumber,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: SoftErpTheme.textPrimary,
                     fontWeight: FontWeight.w800,
                   ),
@@ -576,7 +576,7 @@ class _PortalBatchCard extends StatelessWidget {
                       minHeight: 6,
                       value: progress,
                       backgroundColor: SoftErpTheme.border,
-                      valueColor: const AlwaysStoppedAnimation(
+                      valueColor: AlwaysStoppedAnimation(
                         SoftErpTheme.successText,
                       ),
                     ),
@@ -585,7 +585,7 @@ class _PortalBatchCard extends StatelessWidget {
                 const SizedBox(width: 10),
                 Text(
                   '$completed/${jobs.length} complete',
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: SoftErpTheme.textSecondary,
                     fontSize: 11.5,
                     fontWeight: FontWeight.w600,
@@ -594,7 +594,7 @@ class _PortalBatchCard extends StatelessWidget {
                 const SizedBox(width: 16),
                 Text(
                   _portalMoney(reward),
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: SoftErpTheme.successText,
                     fontSize: 12,
                     fontWeight: FontWeight.w800,
@@ -651,7 +651,7 @@ class _PortalJobRow extends StatelessWidget {
                   children: [
                     Text(
                       'Job #${job.id} · Item #${job.itemId}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: SoftErpTheme.textPrimary,
                         fontWeight: FontWeight.w800,
                       ),
@@ -659,7 +659,7 @@ class _PortalJobRow extends StatelessWidget {
                     const SizedBox(height: 4),
                     Text(
                       '${job.quantity} units · ${tasks.length} assembly items',
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: SoftErpTheme.textSecondary,
                         fontSize: 12,
                       ),
@@ -675,7 +675,7 @@ class _PortalJobRow extends StatelessWidget {
                   const SizedBox(height: 5),
                   Text(
                     _portalMoney(job.payoutBalance),
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: SoftErpTheme.successText,
                       fontSize: 12,
                       fontWeight: FontWeight.w800,
@@ -694,7 +694,7 @@ class _PortalJobRow extends StatelessWidget {
                 padding: const EdgeInsets.only(top: 7),
                 child: Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.widgets_outlined,
                       size: 16,
                       color: SoftErpTheme.textSecondary,
@@ -703,7 +703,7 @@ class _PortalJobRow extends StatelessWidget {
                     Expanded(
                       child: Text(
                         'Inventory item #${task.itemId}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: SoftErpTheme.textPrimary,
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
@@ -712,7 +712,7 @@ class _PortalJobRow extends StatelessWidget {
                     ),
                     Text(
                       '${_portalQuantity(task.requiredQuantity)} required',
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: SoftErpTheme.textSecondary,
                         fontSize: 11.5,
                         fontWeight: FontWeight.w600,
@@ -763,12 +763,12 @@ class _PortalEmpty extends StatelessWidget {
     return SoftSurface(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 46),
       radius: 22,
-      child: const Column(
+      child: Column(
         children: [
           Icon(
             Icons.work_history_outlined,
             size: 46,
-            color: SoftErpTheme.accent,
+            color: SoftErpTheme.accentInk,
           ),
           SizedBox(height: 14),
           Text(
@@ -803,7 +803,7 @@ class _PortalInlineEmpty extends StatelessWidget {
       child: Text(
         message,
         textAlign: TextAlign.center,
-        style: const TextStyle(color: SoftErpTheme.textSecondary),
+        style: TextStyle(color: SoftErpTheme.textSecondary),
       ),
     );
   }
@@ -814,7 +814,7 @@ class _PortalFootnote extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Row(
+    return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         Icon(
@@ -856,18 +856,18 @@ class _PortalError extends StatelessWidget {
               Container(
                 width: 64,
                 height: 64,
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   color: SoftErpTheme.dangerBg,
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.link_off_rounded,
                   color: SoftErpTheme.dangerText,
                   size: 30,
                 ),
               ),
               const SizedBox(height: 18),
-              const Text(
+              Text(
                 'This job card could not be opened',
                 textAlign: TextAlign.center,
                 style: TextStyle(
@@ -880,7 +880,7 @@ class _PortalError extends StatelessWidget {
               Text(
                 message,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   color: SoftErpTheme.textSecondary,
                   height: 1.45,
                 ),
@@ -949,7 +949,7 @@ class _PortalSkeleton extends StatelessWidget {
     return Container(
       height: height,
       decoration: BoxDecoration(
-        color: const Color(0xFFE9EAF1),
+        color: SoftErpTheme.adaptFill(const Color(0xFFE9EAF1)),
         borderRadius: BorderRadius.circular(22),
       ),
     );

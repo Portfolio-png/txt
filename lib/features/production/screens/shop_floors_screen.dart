@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../data/repositories/production_repository.dart';
 import '../domain/shop_floor.dart';
 import '../../production_pipelines/data/repositories/pipeline_run_repository.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 class ShopFloorsScreen extends StatefulWidget {
   const ShopFloorsScreen({
@@ -216,9 +217,9 @@ class _ShopFloorMapCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(22),
         child: Ink(
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.88),
+            color: SoftErpTheme.adaptFill(Colors.white).withValues(alpha: 0.88),
             borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: const Color(0xFFE2E8F0)),
+            border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
             boxShadow: [
               BoxShadow(
                 color: Colors.black.withValues(alpha: 0.035),
@@ -243,15 +244,15 @@ class _ShopFloorMapCard extends StatelessWidget {
                             vertical: 6,
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFEFF6FF),
+                            color: SoftErpTheme.adaptFill(const Color(0xFFEFF6FF)),
                             borderRadius: BorderRadius.circular(999),
                           ),
                           child: Text(
                             floor.code.trim().isEmpty
                                 ? 'FLOOR'
                                 : floor.code.trim().toUpperCase(),
-                            style: const TextStyle(
-                              color: Color(0xFF3B82F6),
+                            style: TextStyle(
+                              color: SoftErpTheme.adaptInk(const Color(0xFF3B82F6)),
                               fontSize: 11,
                               fontWeight: FontWeight.w900,
                               letterSpacing: 0.2,
@@ -259,19 +260,19 @@ class _ShopFloorMapCard extends StatelessWidget {
                           ),
                         ),
                         const Spacer(),
-                        const Text(
+                        Text(
                           'Open map',
                           style: TextStyle(
-                            color: Color(0xFF64748B),
+                            color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                             fontSize: 12,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
                         const SizedBox(width: 7),
-                        const Icon(
+                        Icon(
                           Icons.north_east_rounded,
                           size: 17,
-                          color: Color(0xFF64748B),
+                          color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                         ),
                       ],
                     ),
@@ -280,19 +281,19 @@ class _ShopFloorMapCard extends StatelessWidget {
                       floor.name.trim().isEmpty ? 'Unnamed floor' : floor.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Color(0xFF1E293B),
+                      style: TextStyle(
+                        color: SoftErpTheme.adaptInk(const Color(0xFF1E293B)),
                         fontSize: 20,
                         fontWeight: FontWeight.w900,
                       ),
                     ),
                     const SizedBox(height: 6),
-                    const Text(
+                    Text(
                       'Spatial floor map · routes · pipeline performance',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: Color(0xFF64748B),
+                        color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
                       ),
@@ -330,7 +331,7 @@ class _MiniFloorStat extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         decoration: BoxDecoration(
-          color: const Color(0xFFF1F5F9).withValues(alpha: 0.76),
+          color: SoftErpTheme.adaptFill(const Color(0xFFF1F5F9)).withValues(alpha: 0.76),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Column(
@@ -338,16 +339,16 @@ class _MiniFloorStat extends StatelessWidget {
           children: [
             Text(
               value,
-              style: const TextStyle(
-                color: Color(0xFF1E293B),
+              style: TextStyle(
+                color: SoftErpTheme.adaptInk(const Color(0xFF1E293B)),
                 fontSize: 13,
                 fontWeight: FontWeight.w900,
               ),
             ),
             Text(
               label,
-              style: const TextStyle(
-                color: Color(0xFF64748B),
+              style: TextStyle(
+                color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                 fontSize: 10,
                 fontWeight: FontWeight.w700,
               ),
@@ -363,7 +364,7 @@ class _FloorCardPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final gridPaint = Paint()
-      ..color = const Color(0xFFE2E8F0).withValues(alpha: 0.36)
+      ..color = SoftErpTheme.adapt(const Color(0xFFE2E8F0)).withValues(alpha: 0.36)
       ..strokeWidth = 1;
     for (var x = 0.0; x < size.width; x += 30) {
       canvas.drawLine(Offset(x, 0), Offset(x, size.height), gridPaint);
@@ -373,7 +374,7 @@ class _FloorCardPainter extends CustomPainter {
     }
 
     final routePaint = Paint()
-      ..color = const Color(0xFF3B82F6).withValues(alpha: 0.34)
+      ..color = SoftErpTheme.adapt(const Color(0xFF3B82F6)).withValues(alpha: 0.34)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 3
       ..strokeCap = StrokeCap.round;
@@ -393,9 +394,9 @@ class _FloorCardPainter extends CustomPainter {
       );
     canvas.drawPath(route, routePaint);
 
-    final blockPaint = Paint()..color = const Color(0xFFF1F5F9);
+    final blockPaint = Paint()..color = SoftErpTheme.adapt(const Color(0xFFF1F5F9));
     final borderPaint = Paint()
-      ..color = const Color(0xFFE2E8F0)
+      ..color = SoftErpTheme.adapt(const Color(0xFFE2E8F0))
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1;
     final blocks = [
@@ -409,7 +410,7 @@ class _FloorCardPainter extends CustomPainter {
       canvas.drawRRect(rrect, borderPaint);
     }
 
-    final nodePaint = Paint()..color = const Color(0xFF3B82F6);
+    final nodePaint = Paint()..color = SoftErpTheme.adapt(const Color(0xFF3B82F6));
     for (final point in [
       Offset(size.width * 0.10, size.height * 0.48),
       Offset(size.width * 0.50, size.height * 0.52),
@@ -452,8 +453,8 @@ class _ShopFloorDirectoryShell extends StatelessWidget {
                   children: [
                     Text(
                       title,
-                      style: const TextStyle(
-                        color: Color(0xFF1E293B),
+                      style: TextStyle(
+                        color: SoftErpTheme.adaptInk(const Color(0xFF1E293B)),
                         fontSize: 24,
                         fontWeight: FontWeight.w900,
                       ),
@@ -461,8 +462,8 @@ class _ShopFloorDirectoryShell extends StatelessWidget {
                     const SizedBox(height: 4),
                     Text(
                       subtitle,
-                      style: const TextStyle(
-                        color: Color(0xFF64748B),
+                      style: TextStyle(
+                        color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
                       ),
@@ -505,24 +506,24 @@ class _ShopFloorEmptyState extends StatelessWidget {
         width: 440,
         padding: const EdgeInsets.all(28),
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.82),
+          color: SoftErpTheme.adaptFill(Colors.white).withValues(alpha: 0.82),
           borderRadius: BorderRadius.circular(26),
-          border: Border.all(color: const Color(0xFFE2E8F0)),
+          border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
+            Icon(
               Icons.grid_view_rounded,
-              color: Color(0xFF3B82F6),
+              color: SoftErpTheme.adaptInk(const Color(0xFF3B82F6)),
               size: 38,
             ),
             const SizedBox(height: 14),
             Text(
               title,
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: Color(0xFF1E293B),
+              style: TextStyle(
+                color: SoftErpTheme.adaptInk(const Color(0xFF1E293B)),
                 fontSize: 20,
                 fontWeight: FontWeight.w900,
               ),
@@ -531,8 +532,8 @@ class _ShopFloorEmptyState extends StatelessWidget {
             Text(
               message,
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: Color(0xFF64748B),
+              style: TextStyle(
+                color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
                 height: 1.35,
@@ -557,19 +558,19 @@ class _ShopFloorGateMessage extends StatelessWidget {
         width: 420,
         padding: const EdgeInsets.all(24),
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.82),
+          color: SoftErpTheme.adaptFill(Colors.white).withValues(alpha: 0.82),
           borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: const Color(0xFFE2E8F0)),
+          border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
         ),
-        child: const Column(
+        child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.domain_rounded, size: 34, color: Color(0xFF3B82F6)),
+            Icon(Icons.domain_rounded, size: 34, color: SoftErpTheme.adaptInk(const Color(0xFF3B82F6))),
             SizedBox(height: 12),
             Text(
               'Select a factory',
               style: TextStyle(
-                color: Color(0xFF1E293B),
+                color: SoftErpTheme.adaptInk(const Color(0xFF1E293B)),
                 fontSize: 18,
                 fontWeight: FontWeight.w900,
               ),
@@ -579,7 +580,7 @@ class _ShopFloorGateMessage extends StatelessWidget {
               'Choose a factory first. Its shop floors will appear here.',
               textAlign: TextAlign.center,
               style: TextStyle(
-                color: Color(0xFF64748B),
+                color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
                 height: 1.35,
@@ -611,8 +612,8 @@ class _ShopFloorLoading extends StatelessWidget {
           const SizedBox(height: 12),
           Text(
             label,
-            style: const TextStyle(
-              color: Color(0xFF6A7572),
+            style: TextStyle(
+              color: SoftErpTheme.adaptInk(const Color(0xFF6A7572)),
               fontSize: 13,
               fontWeight: FontWeight.w700,
             ),

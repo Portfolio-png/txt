@@ -361,7 +361,7 @@ class _TemplateMappingScreenState extends State<TemplateMappingScreen> {
       child: _buildPanelBody(
         scrollable: scrollable,
         children: [
-          const Text(
+          Text(
             'Template Details',
             style: TextStyle(
               fontSize: 18,
@@ -420,7 +420,7 @@ class _TemplateMappingScreenState extends State<TemplateMappingScreen> {
           const SizedBox(height: 12),
           _buildUploadedScansSection(),
           const SizedBox(height: 12),
-          const Text(
+          Text(
             'Print Presets',
             style: TextStyle(
               fontSize: 14,
@@ -463,7 +463,7 @@ class _TemplateMappingScreenState extends State<TemplateMappingScreen> {
           ExpansionTile(
             tilePadding: EdgeInsets.zero,
             childrenPadding: EdgeInsets.zero,
-            title: const Text(
+            title: Text(
               'Advanced Calibration',
               style: TextStyle(
                 color: SoftErpTheme.textPrimary,
@@ -589,7 +589,7 @@ class _TemplateMappingScreenState extends State<TemplateMappingScreen> {
       children: [
         Row(
           children: [
-            const Expanded(
+            Expanded(
               child: Text(
                 'Uploaded Scans',
                 style: TextStyle(
@@ -823,7 +823,7 @@ class _TemplateMappingScreenState extends State<TemplateMappingScreen> {
     if (_backgroundImageUrl != null && _backgroundImageUrl!.isNotEmpty) {
       return Image.network(_backgroundImageUrl!, fit: BoxFit.fill);
     }
-    return const Center(
+    return Center(
       child: Text(
         'Upload a scanned challan to start mapping fields.',
         style: TextStyle(color: SoftErpTheme.textSecondary),
@@ -846,7 +846,7 @@ class _TemplateMappingScreenState extends State<TemplateMappingScreen> {
       child: _buildPanelBody(
         scrollable: scrollable,
         children: [
-          const Text(
+          Text(
             'Layout Blocks',
             style: TextStyle(
               fontSize: 18,
@@ -855,7 +855,7 @@ class _TemplateMappingScreenState extends State<TemplateMappingScreen> {
             ),
           ),
           const SizedBox(height: 6),
-          const Text(
+          Text(
             'Choose a field from the dropdown, then add or remove it. The item lines stay as one table block.',
             style: TextStyle(color: SoftErpTheme.textSecondary),
           ),
@@ -914,7 +914,7 @@ class _TemplateMappingScreenState extends State<TemplateMappingScreen> {
           ExpansionTile(
             tilePadding: EdgeInsets.zero,
             childrenPadding: EdgeInsets.zero,
-            title: const Text(
+            title: Text(
               'Advanced Freedom',
               style: TextStyle(
                 color: SoftErpTheme.textPrimary,
@@ -933,7 +933,7 @@ class _TemplateMappingScreenState extends State<TemplateMappingScreen> {
           ),
           const SizedBox(height: 18),
           if (selected == null)
-            const Text(
+            Text(
               'Select a block or custom text on the canvas to edit its size and settings.',
               style: TextStyle(color: SoftErpTheme.textSecondary),
             )
@@ -976,7 +976,7 @@ class _TemplateMappingScreenState extends State<TemplateMappingScreen> {
           const SizedBox(height: 4),
           Text(
             block.description,
-            style: const TextStyle(color: SoftErpTheme.textSecondary),
+            style: TextStyle(color: SoftErpTheme.textSecondary),
           ),
         ],
         const SizedBox(height: 12),
@@ -985,7 +985,7 @@ class _TemplateMappingScreenState extends State<TemplateMappingScreen> {
             mapping.assetObjectKey.isEmpty
                 ? 'No image uploaded.'
                 : 'Stamp asset: ${mapping.assetObjectKey.split('/').last}',
-            style: const TextStyle(color: SoftErpTheme.textSecondary),
+            style: TextStyle(color: SoftErpTheme.textSecondary),
           ),
           const SizedBox(height: 12),
         ] else if (isStatic) ...[
@@ -1007,7 +1007,7 @@ class _TemplateMappingScreenState extends State<TemplateMappingScreen> {
         if (!isImage) ...[
           Text(
             'Sample: ${_displayTextForMapping(mapping)}',
-            style: const TextStyle(color: SoftErpTheme.textSecondary),
+            style: TextStyle(color: SoftErpTheme.textSecondary),
           ),
           const SizedBox(height: 12),
         ],
@@ -1171,7 +1171,7 @@ class _TemplateMappingScreenState extends State<TemplateMappingScreen> {
                 style: TextStyle(fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 4),
-              const Text(
+              Text(
                 'Use these controls to align printed column starts; the canvas updates instantly.',
                 style: TextStyle(
                   color: SoftErpTheme.textSecondary,
@@ -1222,13 +1222,13 @@ class _TemplateMappingScreenState extends State<TemplateMappingScreen> {
               const SizedBox(height: 12),
               Text(
                 'Auto rows: ${_computedTableMaxRows(mapping)}',
-                style: const TextStyle(
+                style: TextStyle(
                   color: SoftErpTheme.textSecondary,
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              const Text(
+              Text(
                 'Drag one table block and the checked columns will auto-layout inside it.',
                 style: TextStyle(
                   color: SoftErpTheme.textSecondary,
@@ -1242,7 +1242,7 @@ class _TemplateMappingScreenState extends State<TemplateMappingScreen> {
           ExpansionTile(
             tilePadding: EdgeInsets.zero,
             childrenPadding: EdgeInsets.zero,
-            title: const Text(
+            title: Text(
               'Advanced Controls',
               style: TextStyle(
                 color: SoftErpTheme.textPrimary,
@@ -1343,7 +1343,7 @@ class _TemplateMappingScreenState extends State<TemplateMappingScreen> {
   Widget _buildTableColumnControls(ChallanTemplateMapping mapping) {
     final rails = _activeAdjustableTableRails(mapping);
     if (rails.isEmpty) {
-      return const Text(
+      return Text(
         'Enable HSN, Qty, or Weight to adjust their table columns.',
         style: TextStyle(color: SoftErpTheme.textSecondary, fontSize: 12),
       );
@@ -2947,7 +2947,7 @@ class _MappedCanvasElement extends StatelessWidget {
                                     child: Text(
                                       label,
                                       textAlign: TextAlign.center,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         color: SoftErpTheme.textSecondary,
                                         fontSize: 11,
                                         fontWeight: FontWeight.w700,
@@ -3285,7 +3285,7 @@ class _ColumnControlButton extends StatelessWidget {
           style: IconButton.styleFrom(
             backgroundColor: Colors.white,
             foregroundColor: SoftErpTheme.accent,
-            side: const BorderSide(color: SoftErpTheme.border),
+            side: BorderSide(color: SoftErpTheme.border),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(10),
             ),
@@ -3456,7 +3456,7 @@ class _UploadedScanTile extends StatelessWidget {
                   height: 62,
                   color: const Color(0xFFF4F7FB),
                   child: scan.imageUrl == null || scan.imageUrl!.isEmpty
-                      ? const Icon(
+                      ? Icon(
                           Icons.description_outlined,
                           color: SoftErpTheme.textSecondary,
                         )
@@ -3472,7 +3472,7 @@ class _UploadedScanTile extends StatelessWidget {
                       fileName,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: SoftErpTheme.textPrimary,
                         fontWeight: FontWeight.w700,
                         fontSize: 12,
@@ -3481,7 +3481,7 @@ class _UploadedScanTile extends StatelessWidget {
                     const SizedBox(height: 3),
                     Text(
                       dimensions,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: SoftErpTheme.textSecondary,
                         fontSize: 11,
                       ),
@@ -3490,7 +3490,7 @@ class _UploadedScanTile extends StatelessWidget {
                 ),
               ),
               if (selected)
-                const Icon(
+                Icon(
                   Icons.check_circle_rounded,
                   size: 18,
                   color: SoftErpTheme.accent,
@@ -3745,7 +3745,7 @@ class _ScaleCheckSquare extends StatelessWidget {
             border: Border.all(color: SoftErpTheme.accent, width: 2),
             borderRadius: BorderRadius.circular(10),
           ),
-          child: const Text(
+          child: Text(
             '10 cm x 10 cm',
             style: TextStyle(
               color: SoftErpTheme.accentDark,
@@ -3849,7 +3849,7 @@ InputDecoration _editorInputDecoration({
       borderRadius: BorderRadius.circular(14),
       borderSide: const BorderSide(color: Color(0xFF6049E3)),
     ),
-    helperStyle: const TextStyle(
+    helperStyle: TextStyle(
       color: SoftErpTheme.textSecondary,
       fontSize: 12,
       fontWeight: FontWeight.w400,

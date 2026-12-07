@@ -84,7 +84,7 @@ class DropdownSelector<T> extends StatelessWidget {
                   if (label != null) ...[
                     Text(
                       label!,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
                         color: SoftErpTheme.textSecondary,
@@ -103,7 +103,7 @@ class DropdownSelector<T> extends StatelessWidget {
                 ],
               ),
             ),
-            const Icon(Icons.arrow_drop_down, color: SoftErpTheme.textSecondary),
+            Icon(Icons.arrow_drop_down, color: SoftErpTheme.textSecondary),
           ],
         ),
       ),
@@ -203,7 +203,7 @@ class _DropdownSheetContentState<T> extends State<_DropdownSheetContent<T>> {
             const SizedBox(height: 12),
             Flexible(
               child: filtered.isEmpty
-                  ? const Padding(
+                  ? Padding(
                       padding: EdgeInsets.all(24),
                       child: Center(
                         child: Text(
@@ -228,7 +228,7 @@ class _DropdownSheetContentState<T> extends State<_DropdownSheetContent<T>> {
                           ),
                           subtitle: opt.subtitle != null ? Text(opt.subtitle!) : null,
                           trailing: isSelected
-                              ? const Icon(Icons.check, color: SoftErpTheme.accent)
+                              ? Icon(Icons.check, color: SoftErpTheme.accent)
                               : null,
                           onTap: () => widget.onSelected(opt.value),
                         );

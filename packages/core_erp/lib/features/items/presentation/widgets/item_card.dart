@@ -8,10 +8,10 @@ import '../../domain/item_asset.dart';
 import '../../domain/item_definition.dart';
 import '../providers/items_provider.dart';
 
-const Color _itemCardBannerColor = Color(0xFFE4C17C);
-const Color _itemCardScrapBannerColor = Color(0xFFD97706);
-const Color _itemCardFooterColor = Color(0xFFF8F8FC);
-const Color _itemCardScrapFooterColor = Color(0xFFFFFDF5);
+Color get _itemCardBannerColor => SoftErpTheme.adaptFill(const Color(0xFFE4C17C));
+Color get _itemCardScrapBannerColor => SoftErpTheme.adaptFill(const Color(0xFFD97706));
+Color get _itemCardFooterColor => SoftErpTheme.adaptFill(const Color(0xFFF8F8FC));
+Color get _itemCardScrapFooterColor => SoftErpTheme.adaptFill(const Color(0xFFFFFDF5));
 
 /// Clean catalog card for the optional item grid view.
 class ItemCard extends StatefulWidget {
@@ -87,8 +87,8 @@ class _ItemCardState extends State<ItemCard> {
       key: ValueKey<String>('item-card-${widget.item.id}'),
       onTap: widget.onTap,
       padding: EdgeInsets.zero,
-      backgroundColor: isScrap ? const Color(0xFFFFFDF8) : Colors.white,
-      borderColor: isScrap ? const Color(0xFFFED7AA) : const Color(0xFFE6E8F0),
+      backgroundColor: isScrap ? SoftErpTheme.adaptFill(const Color(0xFFFFFDF8)) : SoftErpTheme.cardSurface,
+      borderColor: isScrap ? SoftErpTheme.adapt(const Color(0xFFFED7AA)) : SoftErpTheme.adaptFill(const Color(0xFFE6E8F0)),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(8),
         child: Column(
@@ -101,7 +101,7 @@ class _ItemCardState extends State<ItemCard> {
             ),
             Expanded(
               child: ColoredBox(
-                color: isScrap ? const Color(0xFFFFFDF8) : Colors.white,
+                color: isScrap ? SoftErpTheme.adaptFill(const Color(0xFFFFFDF8)) : SoftErpTheme.cardSurface,
                 child: Padding(
                   padding: const EdgeInsets.all(16),
                   child: _ItemCardPreview(
@@ -146,16 +146,16 @@ class _ItemCardState extends State<ItemCard> {
                             vertical: 1.5,
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFFEF3C7),
+                            color: SoftErpTheme.adaptFill(const Color(0xFFFEF3C7)),
                             borderRadius: BorderRadius.circular(4),
-                            border: Border.all(color: const Color(0xFFFDE68A)),
+                            border: Border.all(color: SoftErpTheme.warningBorder),
                           ),
-                          child: const Text(
+                          child: Text(
                             'SCRAP',
                             style: TextStyle(
                               fontSize: 9,
                               fontWeight: FontWeight.w800,
-                              color: Color(0xFFB45309),
+                              color: SoftErpTheme.adaptInk(const Color(0xFFB45309)),
                             ),
                           ),
                         ),
@@ -169,7 +169,7 @@ class _ItemCardState extends State<ItemCard> {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       color: isScrap
-                          ? const Color(0xFF92400E)
+                          ? SoftErpTheme.adaptInk(const Color(0xFF92400E))
                           : SoftErpTheme.textSecondary,
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
@@ -224,13 +224,13 @@ class _ItemCardPlaceholder extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final token = _itemToken(item);
-    final tokenBg = isScrap ? const Color(0xFFFEF3C7) : SoftErpTheme.accentSoft;
+    final tokenBg = isScrap ? SoftErpTheme.adaptFill(const Color(0xFFFEF3C7)) : SoftErpTheme.accentSoft;
     final tokenColor = isScrap
-        ? const Color(0xFFB45309)
+        ? SoftErpTheme.adapt(const Color(0xFFB45309))
         : SoftErpTheme.accentDark;
     final gradientColors = isScrap
-        ? const [Color(0xFFFFFDF8), Color(0xFFFEF3C7)]
-        : const [Color(0xFFFDFBF6), Color(0xFFF7F8FC)];
+        ? [SoftErpTheme.adapt(const Color(0xFFFFFDF8)), SoftErpTheme.adapt(const Color(0xFFFEF3C7))]
+        : [SoftErpTheme.adapt(const Color(0xFFFDFBF6)), SoftErpTheme.adapt(const Color(0xFFF7F8FC))];
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -267,7 +267,7 @@ class _ItemCardPlaceholder extends StatelessWidget {
                       borderRadius: BorderRadius.circular(iconRadius),
                       border: Border.all(
                         color: isScrap
-                            ? const Color(0xFFD97706).withValues(alpha: 0.35)
+                            ? SoftErpTheme.adapt(const Color(0xFFD97706)).withValues(alpha: 0.35)
                             : SoftErpTheme.accent.withValues(alpha: 0.16),
                       ),
                     ),
@@ -294,7 +294,7 @@ class _ItemCardPlaceholder extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: isScrap
-                          ? const Color(0xFF92400E)
+                          ? SoftErpTheme.adapt(const Color(0xFF92400E))
                           : SoftErpTheme.textSecondary,
                       fontWeight: FontWeight.w600,
                     ),

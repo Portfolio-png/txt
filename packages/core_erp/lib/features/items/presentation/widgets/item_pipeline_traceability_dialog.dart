@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import '../../domain/item_definition.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 Future<void> showItemPipelineTraceabilityDialog(
   BuildContext context, {
@@ -301,12 +302,12 @@ class _ItemPipelineTraceabilityDialogState
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF1E88E5).withValues(alpha: 0.1),
+                      color: SoftErpTheme.adaptFill(const Color(0xFF1E88E5)).withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.account_tree_outlined,
-                      color: Color(0xFF1E88E5),
+                      color: SoftErpTheme.adaptInk(const Color(0xFF1E88E5)),
                       size: 22,
                     ),
                   ),
@@ -335,18 +336,18 @@ class _ItemPipelineTraceabilityDialogState
                                 vertical: 3,
                               ),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFE8F5E9),
+                                color: SoftErpTheme.adaptFill(const Color(0xFFE8F5E9)),
                                 borderRadius: BorderRadius.circular(6),
                                 border: Border.all(
-                                  color: const Color(0xFF81C784),
+                                  color: SoftErpTheme.adapt(const Color(0xFF81C784)),
                                 ),
                               ),
-                              child: const Text(
+                              child: Text(
                                 'Finished Product Provenance',
                                 style: TextStyle(
                                   fontSize: 10,
                                   fontWeight: FontWeight.w700,
-                                  color: Color(0xFF2E7D32),
+                                  color: SoftErpTheme.adaptInk(const Color(0xFF2E7D32)),
                                 ),
                               ),
                             ),
@@ -376,43 +377,43 @@ class _ItemPipelineTraceabilityDialogState
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
               color: theme.brightness == Brightness.dark
-                  ? Colors.grey.shade900
-                  : const Color(0xFFF8FAFC),
+                  ? SoftErpTheme.adaptFill(Colors.grey.shade900)
+                  : SoftErpTheme.adaptFill(const Color(0xFFF8FAFC)),
               child: Row(
                 children: [
                   _buildSummaryItem(
                     label: 'Total Batches',
                     value: '${_runs.length}',
                     icon: Icons.history_rounded,
-                    color: const Color(0xFF1976D2),
+                    color: SoftErpTheme.adapt(const Color(0xFF1976D2)),
                   ),
                   const SizedBox(width: 14),
                   _buildSummaryItem(
                     label: 'Total Raw Input',
                     value: '${totalRawInflow.toStringAsFixed(0)} kg',
                     icon: Icons.input_rounded,
-                    color: const Color(0xFF0288D1),
+                    color: SoftErpTheme.adapt(const Color(0xFF0288D1)),
                   ),
                   const SizedBox(width: 14),
                   _buildSummaryItem(
                     label: 'Total Good Output',
                     value: '${totalGoodOutput.toStringAsFixed(0)} kg',
                     icon: Icons.check_circle_outline_rounded,
-                    color: const Color(0xFF2E7D32),
+                    color: SoftErpTheme.adapt(const Color(0xFF2E7D32)),
                   ),
                   const SizedBox(width: 14),
                   _buildSummaryItem(
                     label: 'Average Recovery',
                     value: '${avgYield.toStringAsFixed(1)}%',
                     icon: Icons.analytics_outlined,
-                    color: const Color(0xFF388E3C),
+                    color: SoftErpTheme.adapt(const Color(0xFF388E3C)),
                   ),
                   const SizedBox(width: 14),
                   _buildSummaryItem(
                     label: 'Total Scrap Loss',
                     value: '${totalScrap.toStringAsFixed(0)} kg',
                     icon: Icons.delete_outline_rounded,
-                    color: const Color(0xFFEF6C00),
+                    color: SoftErpTheme.adapt(const Color(0xFFEF6C00)),
                   ),
                 ],
               ),
@@ -547,8 +548,8 @@ class _ItemPipelineTraceabilityDialogState
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
             color: status == 'completed'
-                ? const Color(0xFFE8F5E9)
-                : const Color(0xFFE3F2FD),
+                ? SoftErpTheme.adapt(const Color(0xFFE8F5E9))
+                : SoftErpTheme.adapt(const Color(0xFFE3F2FD)),
             borderRadius: BorderRadius.circular(10),
           ),
           child: Icon(
@@ -556,8 +557,8 @@ class _ItemPipelineTraceabilityDialogState
                 ? Icons.check_circle_rounded
                 : Icons.pending_rounded,
             color: status == 'completed'
-                ? const Color(0xFF2E7D32)
-                : const Color(0xFF1976D2),
+                ? SoftErpTheme.adaptInk(const Color(0xFF2E7D32))
+                : SoftErpTheme.adaptInk(const Color(0xFF1976D2)),
             size: 20,
           ),
         ),
@@ -583,16 +584,16 @@ class _ItemPipelineTraceabilityDialogState
                           vertical: 2,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.blueGrey.shade50,
+                          color: SoftErpTheme.adaptFill(Colors.blueGrey.shade50),
                           borderRadius: BorderRadius.circular(4),
-                          border: Border.all(color: Colors.blueGrey.shade200),
+                          border: Border.all(color: SoftErpTheme.adaptFill(Colors.blueGrey.shade200)),
                         ),
                         child: Text(
                           pipelineName,
                           style: TextStyle(
                             fontSize: 10,
                             fontWeight: FontWeight.w600,
-                            color: Colors.blueGrey.shade800,
+                            color: SoftErpTheme.adaptInk(Colors.blueGrey.shade800),
                           ),
                         ),
                       ),
@@ -612,20 +613,20 @@ class _ItemPipelineTraceabilityDialogState
                 _buildMetricPill(
                   label: 'Inflow',
                   value: '${rawInputKg.toStringAsFixed(0)} kg',
-                  color: const Color(0xFF1976D2),
+                  color: SoftErpTheme.adapt(const Color(0xFF1976D2)),
                 ),
                 const SizedBox(width: 8),
                 _buildMetricPill(
                   label: 'Good Yield',
                   value:
                       '${goodOutputKg.toStringAsFixed(0)} kg (${yieldPct.toStringAsFixed(1)}%)',
-                  color: const Color(0xFF2E7D32),
+                  color: SoftErpTheme.adapt(const Color(0xFF2E7D32)),
                 ),
                 const SizedBox(width: 8),
                 _buildMetricPill(
                   label: 'Scrap & Loss',
                   value: '${(scrapKg + rejectionKg).toStringAsFixed(0)} kg',
-                  color: const Color(0xFFEF6C00),
+                  color: SoftErpTheme.adapt(const Color(0xFFEF6C00)),
                 ),
               ],
             ),
@@ -643,10 +644,10 @@ class _ItemPipelineTraceabilityDialogState
                 if (orderNo != null || clientName != null) ...[
                   Row(
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.shopping_bag_outlined,
                         size: 14,
-                        color: Colors.blueGrey,
+                        color: SoftErpTheme.adaptInk(Colors.blueGrey),
                       ),
                       const SizedBox(width: 6),
                       Text(
@@ -684,31 +685,31 @@ class _ItemPipelineTraceabilityDialogState
                         inflow: '${rawInputKg.toStringAsFixed(0)} kg',
                         outflow: '${(rawInputKg * 0.95).toStringAsFixed(0)} kg',
                         efficiency: '95.0%',
-                        color: const Color(0xFF1976D2),
+                        color: SoftErpTheme.adapt(const Color(0xFF1976D2)),
                       ),
-                      const Icon(
+                      Icon(
                         Icons.arrow_forward_rounded,
                         size: 14,
-                        color: Colors.grey,
+                        color: SoftErpTheme.adaptInk(Colors.grey),
                       ),
                       _buildStageStep(
                         title: 'Stage 2 (Molding)',
                         inflow: '${(rawInputKg * 0.95).toStringAsFixed(0)} kg',
                         outflow: '${(rawInputKg * 0.85).toStringAsFixed(0)} kg',
                         efficiency: '89.5%',
-                        color: const Color(0xFF00897B),
+                        color: SoftErpTheme.adapt(const Color(0xFF00897B)),
                       ),
-                      const Icon(
+                      Icon(
                         Icons.arrow_forward_rounded,
                         size: 14,
-                        color: Colors.grey,
+                        color: SoftErpTheme.adaptInk(Colors.grey),
                       ),
                       _buildStageStep(
                         title: 'Stage 3 (Finishing)',
                         inflow: '${(rawInputKg * 0.85).toStringAsFixed(0)} kg',
                         outflow: '${goodOutputKg.toStringAsFixed(0)} kg',
                         efficiency: '${yieldPct.toStringAsFixed(1)}%',
-                        color: const Color(0xFF2E7D32),
+                        color: SoftErpTheme.adapt(const Color(0xFF2E7D32)),
                       ),
                     ],
                   ),

@@ -368,7 +368,7 @@ class _DevelopedForFormState extends State<DevelopedForForm> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        Text(
           'For',
           style: TextStyle(
             fontSize: 14,
@@ -419,7 +419,7 @@ class _DevelopedForFormState extends State<DevelopedForForm> {
           ],
         ),
         if (value.kind == DevelopedForKind.self)
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(top: 8),
             child: Text(
               'Developed in-house. No client or contractor is recorded.',
@@ -444,7 +444,7 @@ class _DevelopedForFormState extends State<DevelopedForForm> {
           width: 110,
           child: Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w600,
               color: SoftErpTheme.textPrimary,
@@ -526,15 +526,15 @@ class _DevelopedForFormState extends State<DevelopedForForm> {
       width: double.infinity,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFFF7F8FC),
+        color: SoftErpTheme.adaptFill(const Color(0xFFF7F8FC)),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE7E8F2)),
+        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE7E8F2))),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (rows.isEmpty)
-            const Text(
+            Text(
               'No contact is recorded against them yet.',
               style: TextStyle(
                 fontSize: 13.5,
@@ -552,7 +552,7 @@ class _DevelopedForFormState extends State<DevelopedForForm> {
                       width: 110,
                       child: Text(
                         row.$1,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
                           color: SoftErpTheme.textSecondary,
@@ -562,7 +562,7 @@ class _DevelopedForFormState extends State<DevelopedForForm> {
                     Expanded(
                       child: Text(
                         row.$2,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
                           color: SoftErpTheme.textPrimary,
@@ -575,7 +575,7 @@ class _DevelopedForFormState extends State<DevelopedForForm> {
           const SizedBox(height: 2),
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Read from their record, so one correction there fixes every '
                   'part developed for them.',
@@ -631,7 +631,7 @@ class _DevelopedForFormState extends State<DevelopedForForm> {
     final at = value.at;
     return Row(
       children: [
-        const SizedBox(
+        SizedBox(
           width: 110,
           child: Text(
             'Date & Time',
@@ -723,7 +723,7 @@ class DevelopedForSummary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (value.isEmpty) {
-      return const Text(
+      return Text(
         'Nobody has recorded who this part was developed for.',
         style: TextStyle(fontSize: 13.5, color: SoftErpTheme.textSecondary),
       );
@@ -757,7 +757,7 @@ class DevelopedForSummary extends StatelessWidget {
                   width: 120,
                   child: Text(
                     row.$1,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
                       color: SoftErpTheme.textSecondary,
@@ -767,7 +767,7 @@ class DevelopedForSummary extends StatelessWidget {
                 Expanded(
                   child: Text(
                     row.$2,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
                       color: SoftErpTheme.textPrimary,

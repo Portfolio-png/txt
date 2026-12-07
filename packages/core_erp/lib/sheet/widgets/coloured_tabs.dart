@@ -477,7 +477,7 @@ class _ColouredTabsState extends State<ColouredTabs>
               minimumSize: const Size(32, 32),
               fixedSize: const Size(32, 32),
             ),
-            icon: const Icon(
+            icon: Icon(
               Icons.add_rounded,
               size: 20,
               color: SoftErpTheme.textSecondary,
@@ -501,7 +501,7 @@ class _ColouredTabsState extends State<ColouredTabs>
       constraints: const BoxConstraints(minWidth: 260, maxWidth: 340),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: SoftErpTheme.border),
+        side: BorderSide(color: SoftErpTheme.border),
       ),
       color: SoftErpTheme.cardSurface,
       elevation: 8,
@@ -514,7 +514,7 @@ class _ColouredTabsState extends State<ColouredTabs>
             width: 280,
             child: Text(
               'OPEN ${widget.plural.toUpperCase()} ($count)',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
                 letterSpacing: 0.6,
@@ -544,7 +544,7 @@ class _ColouredTabsState extends State<ColouredTabs>
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
+            Icon(
               Icons.more_vert_rounded,
               size: 18,
               color: SoftErpTheme.textSecondary,
@@ -552,7 +552,7 @@ class _ColouredTabsState extends State<ColouredTabs>
             const SizedBox(width: 4),
             Text(
               '$count',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
                 color: SoftErpTheme.textSecondary,
@@ -589,7 +589,7 @@ class _ColouredTabsState extends State<ColouredTabs>
               fontSize: 13,
               fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
               color: selected
-                  ? SoftErpTheme.accent
+                  ? SoftErpTheme.accentInk
                   : SoftErpTheme.textSecondary,
             ),
           ),
@@ -612,7 +612,7 @@ class _ColouredTabsState extends State<ColouredTabs>
             const SizedBox(width: 6),
             Text(
               code,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
                 color: SoftErpTheme.textSecondary,
@@ -719,7 +719,7 @@ class _ColouredTabsState extends State<ColouredTabs>
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
                         color: selected
-                            ? SoftErpTheme.accent
+                            ? SoftErpTheme.accentInk
                             : SoftErpTheme.textSecondary,
                       ),
                     ),

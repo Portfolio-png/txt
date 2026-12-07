@@ -89,7 +89,7 @@ class NamingFormatEditor extends StatelessWidget {
         children: <Widget>[
           Row(
             children: <Widget>[
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Naming Format',
                   style: TextStyle(
@@ -108,7 +108,7 @@ class NamingFormatEditor extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 4),
-          const Text(
+          Text(
             'The name’s blocks in order. Move them with ← →, pick what joins two '
             'blocks (space, X, +, - or /), × takes one out.',
             style: TextStyle(fontSize: 14, color: SoftErpTheme.textSecondary),
@@ -130,7 +130,7 @@ class NamingFormatEditor extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
-          const Text(
+          Text(
             'Available Blocks (click + to include):',
             style: TextStyle(
               fontSize: 14,
@@ -140,7 +140,7 @@ class NamingFormatEditor extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           if (available.isEmpty)
-            const Text(
+            Text(
               'Every block is in the name.',
               style: TextStyle(fontSize: 14, color: SoftErpTheme.textSecondary),
             )
@@ -212,7 +212,7 @@ class _BlockChip extends StatelessWidget {
           Flexible(
             child: Text(
               label,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w700,
                 color: SoftErpTheme.textPrimary,
@@ -261,10 +261,10 @@ class _SeparatorPicker extends StatelessWidget {
         ),
         child: Text(
           value == NameSeparator.space ? '␣' : value.label,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.w800,
-            color: SoftErpTheme.accentDark,
+            color: SoftErpTheme.accentDarkInk,
           ),
         ),
       ),

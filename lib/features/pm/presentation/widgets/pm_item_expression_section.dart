@@ -165,7 +165,7 @@ class _PMItemExpressionSectionState extends State<PMItemExpressionSection> {
               padding: const EdgeInsets.only(bottom: 10),
               child: Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.subdirectory_arrow_right,
                     size: 15,
                     color: SoftErpTheme.textSecondary,
@@ -176,7 +176,7 @@ class _PMItemExpressionSectionState extends State<PMItemExpressionSection> {
                         ? 'Next value'
                         : 'Property ${progress.$1} of ${progress.$2}'
                               ' · ${nextProperty?.name ?? ''}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
                       color: SoftErpTheme.textPrimary,
@@ -186,7 +186,7 @@ class _PMItemExpressionSectionState extends State<PMItemExpressionSection> {
               ),
             ),
           if (suggestions.isEmpty)
-            const Text(
+            Text(
               'No matches — what you type becomes a new value.',
               style: TextStyle(
                 fontSize: 11.5,
@@ -199,7 +199,7 @@ class _PMItemExpressionSectionState extends State<PMItemExpressionSection> {
               width: double.infinity,
               constraints: const BoxConstraints(maxHeight: 190),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: SoftErpTheme.cardSurface,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: SoftErpTheme.border),
               ),
@@ -208,7 +208,7 @@ class _PMItemExpressionSectionState extends State<PMItemExpressionSection> {
                 padding: const EdgeInsets.symmetric(vertical: 4),
                 itemCount: suggestions.length,
                 separatorBuilder: (_, _) =>
-                    const Divider(height: 1, color: SoftErpTheme.border),
+                    Divider(height: 1, color: SoftErpTheme.border),
                 itemBuilder: (context, index) =>
                     _SuggestionRow(
                       suggestion: suggestions[index],
@@ -221,14 +221,14 @@ class _PMItemExpressionSectionState extends State<PMItemExpressionSection> {
             width: double.infinity,
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: const Color(0xFFFBFAFF),
+              color: SoftErpTheme.adaptFill(const Color(0xFFFBFAFF)),
               borderRadius: BorderRadius.circular(14),
               border: Border.all(color: SoftErpTheme.border),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'HOW IT READS',
                   style: TextStyle(
                     fontSize: 9.5,
@@ -245,7 +245,7 @@ class _PMItemExpressionSectionState extends State<PMItemExpressionSection> {
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.info_outline,
                           size: 13,
                           color: SoftErpTheme.warningText,
@@ -254,7 +254,7 @@ class _PMItemExpressionSectionState extends State<PMItemExpressionSection> {
                         Expanded(
                           child: Text(
                             warning,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
                               color: SoftErpTheme.warningText,
                             ),
@@ -289,7 +289,7 @@ class _PMItemExpressionSectionState extends State<PMItemExpressionSection> {
                 ),
                 if (_completed != null) ...[
                   const SizedBox(height: 16),
-                  const Text(
+                  Text(
                     'READY TO WRITE',
                     style: TextStyle(
                       fontSize: 9.5,
@@ -311,7 +311,7 @@ class _PMItemExpressionSectionState extends State<PMItemExpressionSection> {
                             '${plan.boundValueCount == 1 ? '' : 's'} · '
                             '${plan.newPropertyCount} new '
                             'propert${plan.newPropertyCount == 1 ? 'y' : 'ies'}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11.5,
                     color: SoftErpTheme.textSecondary,
                   ),
@@ -350,7 +350,7 @@ class _SuggestionRow extends StatelessWidget {
             const SizedBox(width: 10),
             Text(
               suggestion.label,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
                 color: SoftErpTheme.textPrimary,
@@ -361,7 +361,7 @@ class _SuggestionRow extends StatelessWidget {
               child: Text(
                 suggestion.detail,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 11.5,
                   color: SoftErpTheme.textSecondary,
                 ),

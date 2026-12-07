@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../production_pipelines/domain/material_batch.dart' show fmtQty;
 import '../../production_pipelines/domain/stock_source.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 /// Issuing a quantity of an item to a run node, when the item's stock sits
 /// under more than one barcode.
@@ -171,7 +172,7 @@ class _QuantitySourcesDialogState extends State<QuantitySourcesDialog> {
             : _loadError != null
             ? Text(
                 'Could not load the barcodes for this item.\n$_loadError',
-                style: const TextStyle(fontSize: 15, color: Color(0xFFB91C1C)),
+                style: TextStyle(fontSize: 15, color: SoftErpTheme.adaptInk(const Color(0xFFB91C1C))),
               )
             : _sources.isEmpty
             ? const Text(
@@ -263,8 +264,8 @@ class _QuantitySourcesDialogState extends State<QuantitySourcesDialog> {
             fontSize: 15,
             fontWeight: FontWeight.w600,
             color: problem == null
-                ? const Color(0xFF15803D)
-                : const Color(0xFFB45309),
+                ? SoftErpTheme.adaptInk(const Color(0xFF15803D))
+                : SoftErpTheme.adaptInk(const Color(0xFFB45309)),
           ),
         ),
       ],
@@ -280,8 +281,8 @@ class _QuantitySourcesDialogState extends State<QuantitySourcesDialog> {
     ].join('  ·  ');
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 10),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0)))),
       ),
       child: Row(
         children: [
@@ -293,10 +294,10 @@ class _QuantitySourcesDialogState extends State<QuantitySourcesDialog> {
                   source.name.isEmpty ? source.barcode : source.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFF0F172A),
+                    color: SoftErpTheme.adaptInk(const Color(0xFF0F172A)),
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -304,7 +305,7 @@ class _QuantitySourcesDialogState extends State<QuantitySourcesDialog> {
                   details,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 14, color: Color(0xFF475569)),
+                  style: TextStyle(fontSize: 14, color: SoftErpTheme.adaptInk(const Color(0xFF475569))),
                 ),
               ],
             ),
@@ -315,7 +316,7 @@ class _QuantitySourcesDialogState extends State<QuantitySourcesDialog> {
             child: Text(
               '${fmtQty(source.free)} ${source.uom} free',
               textAlign: TextAlign.right,
-              style: const TextStyle(fontSize: 14, color: Color(0xFF334155)),
+              style: TextStyle(fontSize: 14, color: SoftErpTheme.adaptInk(const Color(0xFF334155))),
             ),
           ),
           const SizedBox(width: 12),

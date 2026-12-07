@@ -185,12 +185,12 @@ class _MaterialsSubtitle extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.public, color: SoftErpTheme.accent, size: 20),
+                Icon(Icons.public, color: SoftErpTheme.accentInk, size: 20),
                 const SizedBox(width: 8),
                 Text(
                   'Global Materials Library',
                   style: body?.copyWith(
-                    color: SoftErpTheme.accent,
+                    color: SoftErpTheme.accentInk,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -251,7 +251,7 @@ class _MaterialCardGrid extends StatelessWidget {
           fallbackIcon: Icons.layers_outlined,
           badge: SoftPill(
             label: _categoryLabel(material.category),
-            background: Colors.white.withValues(alpha: 0.92),
+            background: SoftErpTheme.adaptFill(Colors.white).withValues(alpha: 0.92),
           ),
           details: [
             SoftEntityDetail(
@@ -296,7 +296,7 @@ class _MaterialTable extends StatelessWidget {
               flex: 3,
               child: Text(
                 material.name,
-                style: const TextStyle(
+                style: TextStyle(
                   fontWeight: FontWeight.w700,
                   color: SoftErpTheme.textPrimary,
                 ),
@@ -306,7 +306,7 @@ class _MaterialTable extends StatelessWidget {
               flex: 2,
               child: Text(
                 material.densityLabel,
-                style: const TextStyle(
+                style: TextStyle(
                   fontFeatures: [FontFeature.tabularFigures()],
                   color: SoftErpTheme.textPrimary,
                 ),
@@ -320,7 +320,7 @@ class _MaterialTable extends StatelessWidget {
               flex: 2,
               child: Text(
                 ReferenceSheet.weightLabel(material).split('→ ').last,
-                style: const TextStyle(
+                style: TextStyle(
                   fontFeatures: [FontFeature.tabularFigures()],
                   color: SoftErpTheme.textSecondary,
                 ),
@@ -351,18 +351,18 @@ class _MaterialsBanner extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: const Color(0xFFFEF2F2),
+        color: SoftErpTheme.adaptFill(const Color(0xFFFEF2F2)),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFFECACA)),
+        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFFECACA))),
       ),
       child: Row(
         children: [
-          const Icon(Icons.error_outline, size: 18, color: Color(0xFFB91C1C)),
+          Icon(Icons.error_outline, size: 18, color: SoftErpTheme.adaptInk(const Color(0xFFB91C1C))),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               message,
-              style: const TextStyle(color: Color(0xFFB91C1C), fontSize: 13),
+              style: TextStyle(color: SoftErpTheme.adaptInk(const Color(0xFFB91C1C)), fontSize: 13),
             ),
           ),
         ],
@@ -631,10 +631,10 @@ class _DensityReadout extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
-        color: isWarning ? const Color(0xFFFFF7ED) : const Color(0xFFF5F7FF),
+        color: isWarning ? SoftErpTheme.adaptFill(const Color(0xFFFFF7ED)) : SoftErpTheme.adapt(const Color(0xFFF5F7FF)),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: isWarning ? const Color(0xFFFDBA74) : SoftErpTheme.border,
+          color: isWarning ? SoftErpTheme.adapt(const Color(0xFFFDBA74)) : SoftErpTheme.border,
         ),
       ),
       child: Row(
@@ -644,7 +644,7 @@ class _DensityReadout extends StatelessWidget {
             isWarning ? Icons.warning_amber_rounded : Icons.scale_outlined,
             size: 18,
             color: isWarning
-                ? const Color(0xFFC2410C)
+                ? SoftErpTheme.adaptInk(const Color(0xFFC2410C))
                 : SoftErpTheme.textSecondary,
           ),
           const SizedBox(width: 10),
@@ -660,7 +660,7 @@ class _DensityReadout extends StatelessWidget {
                 fontSize: 13,
                 height: 1.45,
                 color: isWarning
-                    ? const Color(0xFFC2410C)
+                    ? SoftErpTheme.adaptInk(const Color(0xFFC2410C))
                     : SoftErpTheme.textSecondary,
               ),
             ),

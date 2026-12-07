@@ -21,7 +21,7 @@ import 'package:core_erp/features/inventory/data/repositories/inventory_reposito
 class FloorViewScreen extends StatefulWidget {
   const FloorViewScreen({
     super.key,
-    this.tokens = FloorOpsTokens.factoryMap,
+    FloorOpsTokens? tokens,
     this.shopFloorId,
     this.pipelineTemplates,
     this.reloadToken,
@@ -29,9 +29,11 @@ class FloorViewScreen extends StatefulWidget {
     this.onOpenPipeline,
     this.onOpenAlert,
     this.onOpenFloorSettings,
-  });
+  }) : _tokens = tokens;
 
-  final FloorOpsTokens tokens;
+  // Null = the factory map's tokens, read at build so they follow dark mode.
+  final FloorOpsTokens? _tokens;
+  FloorOpsTokens get tokens => _tokens ?? FloorOpsTokens.factoryMap;
   final String? shopFloorId;
   final List<PipelineTemplate>? pipelineTemplates;
   final Object? reloadToken;

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 class FASidebar extends StatelessWidget {
   const FASidebar({
@@ -15,12 +16,12 @@ class FASidebar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final sectionStyle = Theme.of(context).textTheme.bodySmall?.copyWith(
-      color: const Color(0xFFC3C3C3),
+      color: SoftErpTheme.adapt(const Color(0xFFC3C3C3)),
       fontSize: 14,
     );
 
     return Container(
-      color: const Color(0xFF13161F),
+      color: SoftErpTheme.adaptFill(const Color(0xFF13161F)),
       child: ListView(
         padding: const EdgeInsets.fromLTRB(10, 16, 10, 16),
         children: [
@@ -75,27 +76,27 @@ class _CompanyTile extends StatelessWidget {
       ),
       child: Row(
         children: [
-          const CircleAvatar(
+          CircleAvatar(
             radius: 12,
-            backgroundColor: Color(0xFF9D9BE9),
+            backgroundColor: SoftErpTheme.adaptFill(const Color(0xFF9D9BE9)),
             child: Icon(Icons.person, size: 15, color: Colors.black),
           ),
           if (!compact) ...[
             const SizedBox(width: 8),
-            const Expanded(
+            Expanded(
               child: Text(
                 'Shree Ganesh\nMetal Works',
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  color: Color(0xFFE6E6E6),
+                  color: SoftErpTheme.adaptInk(const Color(0xFFE6E6E6)),
                   fontSize: 14,
                   fontWeight: FontWeight.w400,
                   height: 1.1,
                 ),
               ),
             ),
-            const Icon(Icons.chevron_right, size: 20, color: Color(0xFFB4B4B4)),
+            Icon(Icons.chevron_right, size: 20, color: SoftErpTheme.adaptInk(const Color(0xFFB4B4B4))),
           ],
         ],
       ),
@@ -119,9 +120,9 @@ class _SidebarNavItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bgColor = isActive
-        ? const Color(0xFF6049E3)
-        : const Color(0xFF13161F);
-    final fgColor = isActive ? Colors.white : const Color(0xFFE3E3E3);
+        ? SoftErpTheme.adaptFill(const Color(0xFF6049E3))
+        : SoftErpTheme.adaptFill(const Color(0xFF13161F));
+    final fgColor = isActive ? Colors.white : SoftErpTheme.adapt(const Color(0xFFE3E3E3));
 
     return Material(
       color: Colors.transparent,

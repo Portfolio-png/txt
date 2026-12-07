@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../../production_pipelines/domain/pen_paper_baseline.dart';
 import '../../domain/item_definition.dart';
 import '../providers/items_provider.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 enum PipelineGraphView { materialFlow, massBreakdown, efficiencyYield }
 
@@ -165,8 +166,8 @@ class _ItemPipelineMetricsCardState extends State<ItemPipelineMetricsCard> {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF1E88E5), Color(0xFF1565C0)],
+                  gradient: LinearGradient(
+                    colors: [SoftErpTheme.adapt(const Color(0xFF1E88E5)), SoftErpTheme.adapt(const Color(0xFF1565C0))],
                   ),
                   borderRadius: BorderRadius.circular(10),
                 ),
@@ -210,24 +211,24 @@ class _ItemPipelineMetricsCardState extends State<ItemPipelineMetricsCard> {
                 value: '${netRecoveryPercent.toStringAsFixed(1)}%',
                 subtitle: 'End-to-End Good Yield',
                 icon: Icons.verified_rounded,
-                color: const Color(0xFF2E7D32),
-                backgroundColor: const Color(0xFFE8F5E9),
+                color: SoftErpTheme.adaptFill(const Color(0xFF2E7D32)),
+                backgroundColor: SoftErpTheme.adaptFill(const Color(0xFFE8F5E9)),
               );
               final card2 = _buildKpiCard(
                 label: 'Average Efficiency',
                 value: '${averageStageEfficiency.toStringAsFixed(1)}%',
                 subtitle: 'Across ${stages.length} Stages',
                 icon: Icons.trending_up_rounded,
-                color: const Color(0xFF1976D2),
-                backgroundColor: const Color(0xFFE3F2FD),
+                color: SoftErpTheme.adaptFill(const Color(0xFF1976D2)),
+                backgroundColor: SoftErpTheme.adaptFill(const Color(0xFFE3F2FD)),
               );
               final card3 = _buildKpiCard(
                 label: 'Total Scrap Loss',
                 value: '${totalScrap.toStringAsFixed(1)} kg',
                 subtitle: '${scrapPercent.toStringAsFixed(1)}% of Raw Inflow',
                 icon: Icons.delete_outline_rounded,
-                color: const Color(0xFFEF6C00),
-                backgroundColor: const Color(0xFFFFF3E0),
+                color: SoftErpTheme.adaptFill(const Color(0xFFEF6C00)),
+                backgroundColor: SoftErpTheme.adaptFill(const Color(0xFFFFF3E0)),
               );
               final card4 = _buildKpiCard(
                 label: 'Total Rejection',
@@ -235,8 +236,8 @@ class _ItemPipelineMetricsCardState extends State<ItemPipelineMetricsCard> {
                 subtitle:
                     '${rejectionPercent.toStringAsFixed(1)}% of Raw Inflow',
                 icon: Icons.warning_amber_rounded,
-                color: const Color(0xFFD32F2F),
-                backgroundColor: const Color(0xFFFFEBEE),
+                color: SoftErpTheme.adaptFill(const Color(0xFFD32F2F)),
+                backgroundColor: SoftErpTheme.adaptFill(const Color(0xFFFFEBEE)),
               );
 
               if (constraints.maxWidth >= 640) {
@@ -282,8 +283,8 @@ class _ItemPipelineMetricsCardState extends State<ItemPipelineMetricsCard> {
             padding: const EdgeInsets.all(4),
             decoration: BoxDecoration(
               color: theme.brightness == Brightness.dark
-                  ? Colors.grey.shade800
-                  : Colors.grey.shade100,
+                  ? SoftErpTheme.adaptInk(Colors.grey.shade800)
+                  : SoftErpTheme.adaptFill(Colors.grey.shade100),
               borderRadius: BorderRadius.circular(10),
             ),
             child: Row(
@@ -325,8 +326,8 @@ class _ItemPipelineMetricsCardState extends State<ItemPipelineMetricsCard> {
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 colors: theme.brightness == Brightness.dark
-                    ? [const Color(0xFF1E293B), const Color(0xFF0F172A)]
-                    : [const Color(0xFFF8FAFC), const Color(0xFFEEF2F6)],
+                    ? [SoftErpTheme.adaptFill(const Color(0xFF1E293B)), SoftErpTheme.adaptFill(const Color(0xFF0F172A))]
+                    : [SoftErpTheme.adaptFill(const Color(0xFFF8FAFC)), SoftErpTheme.adaptFill(const Color(0xFFEEF2F6))],
               ),
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
@@ -428,7 +429,7 @@ class _ItemPipelineMetricsCardState extends State<ItemPipelineMetricsCard> {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
         decoration: BoxDecoration(
-          color: isSelected ? Colors.white : Colors.transparent,
+          color: isSelected ? SoftErpTheme.cardSurface : Colors.transparent,
           borderRadius: BorderRadius.circular(8),
           boxShadow: isSelected
               ? [
@@ -447,8 +448,8 @@ class _ItemPipelineMetricsCardState extends State<ItemPipelineMetricsCard> {
               icon,
               size: 14,
               color: isSelected
-                  ? const Color(0xFF1E88E5)
-                  : Colors.grey.shade600,
+                  ? SoftErpTheme.adaptInk(const Color(0xFF1E88E5))
+                  : SoftErpTheme.adaptInk(Colors.grey.shade600),
             ),
             const SizedBox(width: 6),
             Flexible(
@@ -460,8 +461,8 @@ class _ItemPipelineMetricsCardState extends State<ItemPipelineMetricsCard> {
                   fontSize: 11,
                   fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                   color: isSelected
-                      ? const Color(0xFF1E88E5)
-                      : Colors.grey.shade700,
+                      ? SoftErpTheme.adaptInk(const Color(0xFF1E88E5))
+                      : SoftErpTheme.adaptInk(Colors.grey.shade700),
                 ),
               ),
             ),
@@ -563,11 +564,11 @@ class WholePipelineGarnishedPainter extends CustomPainter {
       totalWeightLossKg,
     ];
     final colors = [
-      const Color(0xFF1E88E5), // Blue
-      const Color(0xFF43A047), // Green
-      const Color(0xFFFB8C00), // Orange
-      const Color(0xFFE53935), // Red
-      const Color(0xFF8E24AA), // Purple
+      SoftErpTheme.adapt(const Color(0xFF1E88E5)), // Blue
+      SoftErpTheme.adapt(const Color(0xFF43A047)), // Green
+      SoftErpTheme.adapt(const Color(0xFFFB8C00)), // Orange
+      SoftErpTheme.adapt(const Color(0xFFE53935)), // Red
+      SoftErpTheme.adapt(const Color(0xFF8E24AA)), // Purple
     ];
 
     final colWidth = width / labels.length;
@@ -659,10 +660,10 @@ class WholePipelineGarnishedPainter extends CustomPainter {
       startAngle += sweepAngle;
     }
 
-    drawSegment(goodRatio, const Color(0xFF43A047)); // Green Good
-    drawSegment(scrapRatio, const Color(0xFFFB8C00)); // Orange Scrap
-    drawSegment(rejRatio, const Color(0xFFE53935)); // Red Rejection
-    drawSegment(lossRatio, const Color(0xFF8E24AA)); // Purple Loss
+    drawSegment(goodRatio, SoftErpTheme.adapt(const Color(0xFF43A047))); // Green Good
+    drawSegment(scrapRatio, SoftErpTheme.adapt(const Color(0xFFFB8C00))); // Orange Scrap
+    drawSegment(rejRatio, SoftErpTheme.adapt(const Color(0xFFE53935))); // Red Rejection
+    drawSegment(lossRatio, SoftErpTheme.adapt(const Color(0xFF8E24AA))); // Purple Loss
 
     // Center text in Donut
     final centerTp = TextPainter(
@@ -687,22 +688,22 @@ class WholePipelineGarnishedPainter extends CustomPainter {
     final items = [
       {
         'label': 'Good Yield (${(goodRatio * 100).toStringAsFixed(1)}%)',
-        'color': const Color(0xFF43A047),
+        'color': SoftErpTheme.adapt(const Color(0xFF43A047)),
         'kg': '${finalGoodOutputKg.toStringAsFixed(1)} kg',
       },
       {
         'label': 'Scrap Material (${(scrapRatio * 100).toStringAsFixed(1)}%)',
-        'color': const Color(0xFFFB8C00),
+        'color': SoftErpTheme.adapt(const Color(0xFFFB8C00)),
         'kg': '${totalScrapKg.toStringAsFixed(1)} kg',
       },
       {
         'label': 'Rejections (${(rejRatio * 100).toStringAsFixed(1)}%)',
-        'color': const Color(0xFFE53935),
+        'color': SoftErpTheme.adapt(const Color(0xFFE53935)),
         'kg': '${totalRejectionKg.toStringAsFixed(1)} kg',
       },
       {
         'label': 'Process Loss (${(lossRatio * 100).toStringAsFixed(1)}%)',
-        'color': const Color(0xFF8E24AA),
+        'color': SoftErpTheme.adapt(const Color(0xFF8E24AA)),
         'kg': '${totalWeightLossKg.toStringAsFixed(1)} kg',
       },
     ];
@@ -770,7 +771,7 @@ class WholePipelineGarnishedPainter extends CustomPainter {
     final avgY =
         topPad + height * (1 - (averageEfficiency / 100.0).clamp(0.0, 1.0));
     final dashPaint = Paint()
-      ..color = const Color(0xFF1E88E5)
+      ..color = SoftErpTheme.adapt(const Color(0xFF1E88E5))
       ..strokeWidth = 1.5
       ..style = PaintingStyle.stroke;
 
@@ -789,10 +790,10 @@ class WholePipelineGarnishedPainter extends CustomPainter {
       text: TextSpan(
         text:
             'Average Pipeline Efficiency (${averageEfficiency.toStringAsFixed(1)}%)',
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 10,
           fontWeight: FontWeight.bold,
-          color: Color(0xFF1E88E5),
+          color: SoftErpTheme.adaptInk(const Color(0xFF1E88E5)),
         ),
       ),
       textDirection: TextDirection.ltr,
@@ -819,7 +820,7 @@ class WholePipelineGarnishedPainter extends CustomPainter {
 
     // Draw Line
     final linePaint = Paint()
-      ..color = const Color(0xFF43A047)
+      ..color = SoftErpTheme.adapt(const Color(0xFF43A047))
       ..strokeWidth = 3
       ..style = PaintingStyle.stroke;
 
@@ -836,17 +837,17 @@ class WholePipelineGarnishedPainter extends CustomPainter {
     // Draw Node Points & Labels
     for (int i = 0; i < points.length; i++) {
       final pt = points[i];
-      final dotPaint = Paint()..color = const Color(0xFF2E7D32);
+      final dotPaint = Paint()..color = SoftErpTheme.adapt(const Color(0xFF2E7D32));
       canvas.drawCircle(pt, 5, dotPaint);
       canvas.drawCircle(pt, 2.5, Paint()..color = Colors.white);
 
       final valTp = TextPainter(
         text: TextSpan(
           text: '${stages[i].yieldPercentage.toStringAsFixed(1)}%',
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 9,
             fontWeight: FontWeight.bold,
-            color: Color(0xFF2E7D32),
+            color: SoftErpTheme.adaptInk(const Color(0xFF2E7D32)),
           ),
         ),
         textDirection: TextDirection.ltr,

@@ -54,7 +54,7 @@ class _MachineTelemetryScreenState extends State<MachineTelemetryScreen> {
     final avgOee = trackedCount > 0 ? totalOee / trackedCount : 0.0;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F5F9),
+      backgroundColor: SoftErpTheme.adaptFill(const Color(0xFFF4F5F9)),
       body: CustomScrollView(
         slivers: [
           SliverToBoxAdapter(
@@ -63,7 +63,7 @@ class _MachineTelemetryScreenState extends State<MachineTelemetryScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'Machine Telemetry',
                     style: TextStyle(
                       fontSize: 28,
@@ -72,7 +72,7 @@ class _MachineTelemetryScreenState extends State<MachineTelemetryScreen> {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  const Text(
+                  Text(
                     'Live view of factory OEE and machine states.',
                     style: TextStyle(
                       color: SoftErpTheme.textSecondary,
@@ -87,7 +87,7 @@ class _MachineTelemetryScreenState extends State<MachineTelemetryScreen> {
                           title: 'Factory OEE',
                           value: '${avgOee.toStringAsFixed(1)}%',
                           icon: Icons.speed,
-                          color: const Color(0xFF3B82F6),
+                          color: SoftErpTheme.adaptFill(const Color(0xFF3B82F6)),
                         ),
                       ),
                       const SizedBox(width: 16),
@@ -96,7 +96,7 @@ class _MachineTelemetryScreenState extends State<MachineTelemetryScreen> {
                           title: 'Machines Running',
                           value: '$runningCount / ${machines.length}',
                           icon: Icons.precision_manufacturing,
-                          color: const Color(0xFF22C55E),
+                          color: SoftErpTheme.adaptFill(const Color(0xFF22C55E)),
                         ),
                       ),
                       const SizedBox(width: 16),
@@ -105,7 +105,7 @@ class _MachineTelemetryScreenState extends State<MachineTelemetryScreen> {
                           title: 'Machines Down',
                           value: downCount.toString(),
                           icon: Icons.warning_amber_rounded,
-                          color: const Color(0xFFEF4444),
+                          color: SoftErpTheme.adaptFill(const Color(0xFFEF4444)),
                         ),
                       ),
                     ],
@@ -166,7 +166,7 @@ class _TelemetryKpiCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: SoftErpTheme.cardSurface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: SoftErpTheme.border),
         boxShadow: const [
@@ -193,7 +193,7 @@ class _TelemetryKpiCard extends StatelessWidget {
             children: [
               Text(
                 title,
-                style: const TextStyle(
+                style: TextStyle(
                   color: SoftErpTheme.textSecondary,
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
@@ -202,7 +202,7 @@ class _TelemetryKpiCard extends StatelessWidget {
               const SizedBox(height: 4),
               Text(
                 value,
-                style: const TextStyle(
+                style: TextStyle(
                   color: SoftErpTheme.textPrimary,
                   fontSize: 24,
                   fontWeight: FontWeight.bold,
@@ -230,13 +230,13 @@ class _MachineCard extends StatelessWidget {
   Color _getStateColor(TelemetryState state) {
     switch (state) {
       case TelemetryState.running:
-        return const Color(0xFF22C55E);
+        return SoftErpTheme.adapt(const Color(0xFF22C55E));
       case TelemetryState.idle:
       case TelemetryState.setup:
-        return const Color(0xFFEAB308);
+        return SoftErpTheme.adapt(const Color(0xFFEAB308));
       case TelemetryState.faulted:
       case TelemetryState.offline:
-        return const Color(0xFFEF4444);
+        return SoftErpTheme.adapt(const Color(0xFFEF4444));
     }
   }
 
@@ -262,7 +262,7 @@ class _MachineCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: SoftErpTheme.cardSurface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: SoftErpTheme.border),
         boxShadow: const [
@@ -285,7 +285,7 @@ class _MachineCard extends StatelessWidget {
                   children: [
                     Text(
                       machineName,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
                         color: SoftErpTheme.textPrimary,
@@ -295,7 +295,7 @@ class _MachineCard extends StatelessWidget {
                     ),
                     Text(
                       makeModel,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
                         color: SoftErpTheme.textSecondary,
                       ),
@@ -345,13 +345,13 @@ class _MachineCard extends StatelessWidget {
             children: [
               Text(
                 '${telemetry.oee.toStringAsFixed(1)}%',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 28,
                   fontWeight: FontWeight.bold,
                   color: SoftErpTheme.textPrimary,
                 ),
               ),
-              const Padding(
+              Padding(
                 padding: EdgeInsets.only(bottom: 6.0, left: 4.0),
                 child: Text(
                   'OEE',
@@ -392,7 +392,7 @@ class _ProgressBar extends StatelessWidget {
           children: [
             Text(
               label,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
                 color: SoftErpTheme.textSecondary,
                 fontWeight: FontWeight.w600,
@@ -400,7 +400,7 @@ class _ProgressBar extends StatelessWidget {
             ),
             Text(
               '${value.toStringAsFixed(1)}%',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
                 color: SoftErpTheme.textPrimary,
                 fontWeight: FontWeight.w700,
@@ -412,7 +412,7 @@ class _ProgressBar extends StatelessWidget {
         Container(
           height: 6,
           decoration: BoxDecoration(
-            color: const Color(0xFFF1F5F9),
+            color: SoftErpTheme.adaptFill(const Color(0xFFF1F5F9)),
             borderRadius: BorderRadius.circular(3),
           ),
           child: LayoutBuilder(
@@ -424,7 +424,7 @@ class _ProgressBar extends StatelessWidget {
                   curve: Curves.easeOutCubic,
                   width: constraints.maxWidth * (value / 100).clamp(0.0, 1.0),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF3B82F6),
+                    color: SoftErpTheme.adaptFill(const Color(0xFF3B82F6)),
                     borderRadius: BorderRadius.circular(3),
                   ),
                 ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../domain/node_blueprint.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 /// A one-line reading of a slot's state, tinted by [SlotTone].
 class SlotChip extends StatelessWidget {
@@ -172,10 +173,10 @@ class _ModePill<T> extends StatelessWidget {
             duration: const Duration(milliseconds: 130),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
-              color: selected ? style.background : const Color(0xFFFDFDFF),
+              color: selected ? style.background : SoftErpTheme.adaptFill(const Color(0xFFFDFDFF)),
               borderRadius: BorderRadius.circular(999),
               border: Border.all(
-                color: selected ? style.foreground : const Color(0xFFE6E8F4),
+                color: selected ? style.foreground : SoftErpTheme.border,
                 width: selected ? 1.4 : 1,
               ),
             ),
@@ -187,7 +188,7 @@ class _ModePill<T> extends StatelessWidget {
                   size: 14,
                   color: selected
                       ? style.foreground
-                      : const Color(0xFF9AA0B2),
+                      : SoftErpTheme.adaptInk(const Color(0xFF9AA0B2)),
                 ),
                 const SizedBox(width: 6),
                 Text(
@@ -197,7 +198,7 @@ class _ModePill<T> extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                     color: selected
                         ? style.foreground
-                        : const Color(0xFF6C7386),
+                        : SoftErpTheme.textSecondary,
                   ),
                 ),
               ],
@@ -248,13 +249,13 @@ class AssetChoicePicker extends StatelessWidget {
         width: double.infinity,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
         decoration: BoxDecoration(
-          color: const Color(0xFFFDEDEE),
+          color: SoftErpTheme.dangerBg,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: const Color(0xFFF6D6D8)),
+          border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFF6D6D8))),
         ),
         child: Text(
           emptyLabel,
-          style: const TextStyle(fontSize: 12, color: Color(0xFFC62828)),
+          style: TextStyle(fontSize: 12, color: SoftErpTheme.dangerText),
         ),
       );
     }
@@ -289,20 +290,20 @@ class _AssetChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final disabled = !choice.enabled;
     final background = disabled
-        ? const Color(0xFFF6F7FB)
+        ? SoftErpTheme.sectionSurface
         : selected
-        ? const Color(0xFFF1EEFF)
-        : const Color(0xFFFDFDFF);
+        ? SoftErpTheme.accentSurface
+        : SoftErpTheme.adaptFill(const Color(0xFFFDFDFF));
     final borderColor = disabled
-        ? const Color(0xFFE6E8F4)
+        ? SoftErpTheme.border
         : selected
-        ? const Color(0xFF4740B7)
-        : const Color(0xFFE6E8F4);
+        ? SoftErpTheme.accentDeeper
+        : SoftErpTheme.border;
     final titleColor = disabled
-        ? const Color(0xFF9AA0B2)
+        ? SoftErpTheme.adaptInk(const Color(0xFF9AA0B2))
         : selected
-        ? const Color(0xFF4740B7)
-        : const Color(0xFF303646);
+        ? SoftErpTheme.accentDeeper
+        : SoftErpTheme.textPrimary;
 
     final chip = InkWell(
       onTap: onTap,
@@ -318,10 +319,10 @@ class _AssetChip extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (disabled) ...[
-              const Icon(Icons.lock_outline, size: 12, color: Color(0xFF9AA0B2)),
+              Icon(Icons.lock_outline, size: 12, color: SoftErpTheme.adaptInk(const Color(0xFF9AA0B2))),
               const SizedBox(width: 5),
             ] else if (selected) ...[
-              const Icon(Icons.check, size: 12, color: Color(0xFF4740B7)),
+              Icon(Icons.check, size: 12, color: SoftErpTheme.accentDeeper),
               const SizedBox(width: 5),
             ],
             Text(
@@ -341,8 +342,8 @@ class _AssetChip extends StatelessWidget {
                   fontSize: 11,
                   height: 1.15,
                   color: disabled
-                      ? const Color(0xFFB0B5C4)
-                      : const Color(0xFF9AA0B2),
+                      ? SoftErpTheme.adaptInk(const Color(0xFFB0B5C4))
+                      : SoftErpTheme.adaptInk(const Color(0xFF9AA0B2)),
                 ),
               ),
             ],

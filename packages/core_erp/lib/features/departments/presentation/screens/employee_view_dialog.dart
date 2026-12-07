@@ -38,7 +38,7 @@ class EmployeeViewDialog extends StatelessWidget {
       child: Container(
         width: 800,
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: SoftErpTheme.cardSurface,
           borderRadius: BorderRadius.circular(24),
           boxShadow: SoftErpTheme.raisedShadow,
         ),
@@ -70,8 +70,8 @@ class EmployeeViewDialog extends StatelessWidget {
   Widget _buildHeader(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-      decoration: const BoxDecoration(
-        color: Color(0xFFF9FAFB),
+      decoration: BoxDecoration(
+        color: SoftErpTheme.adaptFill(const Color(0xFFF9FAFB)),
         border: Border(bottom: BorderSide(color: SoftErpTheme.border)),
       ),
       child: Row(
@@ -100,7 +100,7 @@ class EmployeeViewDialog extends StatelessWidget {
               children: [
                 Text(
                   employee.name,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w800,
                     color: SoftErpTheme.textPrimary,
@@ -109,7 +109,7 @@ class EmployeeViewDialog extends StatelessWidget {
                 if (employee.role.isNotEmpty)
                   Text(
                     employee.role,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14,
                       color: SoftErpTheme.textSecondary,
                       fontWeight: FontWeight.w500,
@@ -194,7 +194,7 @@ class EmployeeViewDialog extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
+        Text(
           'Personal Details',
           style: TextStyle(
             fontSize: 16,
@@ -229,7 +229,7 @@ class EmployeeViewDialog extends StatelessWidget {
         const SizedBox(height: 24),
         const Divider(),
         const SizedBox(height: 24),
-        const Text(
+        Text(
           'Engagement Details',
           style: TextStyle(
             fontSize: 16,
@@ -252,7 +252,7 @@ class EmployeeViewDialog extends StatelessWidget {
         if (employee.employmentType == 'freelancer' &&
             employee.barcodeId.isNotEmpty) ...[
           const SizedBox(height: 16),
-          const Text(
+          Text(
             'Barcode ID',
             style: TextStyle(
               fontSize: 12,
@@ -264,7 +264,7 @@ class EmployeeViewDialog extends StatelessWidget {
           Container(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: SoftErpTheme.cardSurface,
               borderRadius: BorderRadius.circular(16),
               border: Border.all(color: SoftErpTheme.border),
             ),
@@ -274,8 +274,9 @@ class EmployeeViewDialog extends StatelessWidget {
               width: double.infinity,
               height: 76,
               drawText: true,
-              style: const TextStyle(
-                color: SoftErpTheme.textPrimary,
+              style: TextStyle(
+                color: SoftErpTheme.barcodeInk,
+                backgroundColor: SoftErpTheme.barcodeBackground,
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
                 letterSpacing: 1.2,
@@ -286,7 +287,7 @@ class EmployeeViewDialog extends StatelessWidget {
         const SizedBox(height: 24),
         const Divider(),
         const SizedBox(height: 24),
-        const Text(
+        Text(
           'Identity Numbers',
           style: TextStyle(
             fontSize: 16,
@@ -321,7 +322,7 @@ class EmployeeViewDialog extends StatelessWidget {
         const SizedBox(height: 24),
         const Divider(),
         const SizedBox(height: 24),
-        const Text(
+        Text(
           'Bank Account',
           style: TextStyle(
             fontSize: 16,
@@ -363,7 +364,7 @@ class EmployeeViewDialog extends StatelessWidget {
             children: [
               Text(
                 label,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
                   color: SoftErpTheme.textSecondary,
                   fontWeight: FontWeight.w500,
@@ -372,7 +373,7 @@ class EmployeeViewDialog extends StatelessWidget {
               const SizedBox(height: 2),
               Text(
                 value,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 14,
                   color: SoftErpTheme.textPrimary,
                   fontWeight: FontWeight.w600,
@@ -389,7 +390,7 @@ class EmployeeViewDialog extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
+        Text(
           'Documents & Photos',
           style: TextStyle(
             fontSize: 16,
@@ -425,7 +426,7 @@ class EmployeeViewDialog extends StatelessWidget {
       children: [
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 13,
             color: SoftErpTheme.textSecondary,
             fontWeight: FontWeight.w600,
@@ -436,9 +437,9 @@ class EmployeeViewDialog extends StatelessWidget {
           width: double.infinity,
           height: 140,
           decoration: BoxDecoration(
-            color: const Color(0xFFF8FAFC),
+            color: SoftErpTheme.adaptFill(const Color(0xFFF8FAFC)),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: const Color(0xFFE2E8F0)),
+            border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
           ),
           clipBehavior: Clip.antiAlias,
           child: url.isNotEmpty
@@ -447,7 +448,7 @@ class EmployeeViewDialog extends StatelessWidget {
                   fit: BoxFit.cover,
                   errorBuilder: (context, error, stackTrace) => Icon(
                     fallbackIcon,
-                    color: const Color(0xFF94A3B8),
+                    color: SoftErpTheme.textMuted,
                     size: 40,
                   ),
                 )
@@ -457,14 +458,14 @@ class EmployeeViewDialog extends StatelessWidget {
                     children: [
                       Icon(
                         fallbackIcon,
-                        color: const Color(0xFFCBD5E1),
+                        color: SoftErpTheme.adaptInk(const Color(0xFFCBD5E1)),
                         size: 32,
                       ),
                       const SizedBox(height: 8),
-                      const Text(
+                      Text(
                         'Not uploaded',
                         style: TextStyle(
-                          color: Color(0xFF94A3B8),
+                          color: SoftErpTheme.textMuted,
                           fontSize: 12,
                           fontWeight: FontWeight.w500,
                         ),

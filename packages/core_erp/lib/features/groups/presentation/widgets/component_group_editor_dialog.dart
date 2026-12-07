@@ -20,6 +20,7 @@ import '../../../items/domain/item_form_sections.dart';
 import '../../../items/presentation/providers/items_provider.dart';
 import '../../../items/presentation/widgets/item_form_sections_dialog.dart';
 import '../group_picker_field.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 enum FocusedCard { none, details, sections, items, pipelines, machines, dies }
 
@@ -156,21 +157,21 @@ class _ComponentGroupEditorDialogState
   InputDecoration _selectDecoration({required String label}) {
     return InputDecoration(
       labelText: label,
-      labelStyle: const TextStyle(
+      labelStyle: TextStyle(
         fontFamily: 'Inter',
-        color: Color(0xFF6B7280),
+        color: SoftErpTheme.adaptInk(const Color(0xFF6B7280)),
         fontSize: 14,
       ),
       isDense: true,
       filled: true,
-      fillColor: const Color(0xFFF8FAFC),
+      fillColor: SoftErpTheme.adaptFill(const Color(0xFFF8FAFC)),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+        borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+        borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
       ),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
     );
@@ -179,9 +180,9 @@ class _ComponentGroupEditorDialogState
   Widget buildSummary(String text) {
     return Text(
       text,
-      style: const TextStyle(
+      style: TextStyle(
         fontFamily: 'Inter',
-        color: Color(0xFF6B7280),
+        color: SoftErpTheme.adaptInk(const Color(0xFF6B7280)),
         fontSize: 13,
       ),
       maxLines: 1,
@@ -325,9 +326,9 @@ class _ComponentGroupEditorDialogState
       controller: _nameController,
       focusNode: _nameFocus,
       textInputAction: TextInputAction.next,
-      style: const TextStyle(
+      style: TextStyle(
         fontFamily: 'Inter',
-        color: Color(0xFF111827),
+        color: SoftErpTheme.adaptInk(const Color(0xFF111827)),
         fontSize: 15,
         fontWeight: FontWeight.w600,
       ),
@@ -348,9 +349,9 @@ class _ComponentGroupEditorDialogState
       textInputAction: TextInputAction.done,
       maxLines: 3,
       minLines: 1,
-      style: const TextStyle(
+      style: TextStyle(
         fontFamily: 'Inter',
-        color: Color(0xFF111827),
+        color: SoftErpTheme.adaptInk(const Color(0xFF111827)),
         fontSize: 14,
       ),
       decoration: _selectDecoration(label: 'Description'),
@@ -401,7 +402,7 @@ class _ComponentGroupEditorDialogState
       body: SizedBox.expand(
         child: Container(
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: SoftErpTheme.cardSurface,
             borderRadius: BorderRadius.circular(16),
             boxShadow: [
               BoxShadow(
@@ -419,9 +420,9 @@ class _ComponentGroupEditorDialogState
               children: [
                 Container(
                   padding: const EdgeInsets.fromLTRB(24, 20, 16, 20),
-                  decoration: const BoxDecoration(
+                  decoration: BoxDecoration(
                     border: Border(
-                      bottom: BorderSide(color: Color(0xFFE2E2E2)),
+                      bottom: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFE2E2E2))),
                     ),
                   ),
                   child: Row(
@@ -434,19 +435,19 @@ class _ComponentGroupEditorDialogState
                               widget.group == null
                                   ? 'Create Component'
                                   : 'Edit Component',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontFamily: 'Inter',
-                                color: Color(0xFF111827),
+                                color: SoftErpTheme.adaptInk(const Color(0xFF111827)),
                                 fontSize: 18,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
                             const SizedBox(height: 4),
-                            const Text(
+                            Text(
                               'A sub-assembly whose items each carry their own pipeline, machines and dies.',
                               style: TextStyle(
                                 fontFamily: 'Inter',
-                                color: Color(0xFF6B7280),
+                                color: SoftErpTheme.adaptInk(const Color(0xFF6B7280)),
                                 fontSize: 13,
                               ),
                             ),
@@ -455,9 +456,9 @@ class _ComponentGroupEditorDialogState
                       ),
                       IconButton(
                         onPressed: () => Navigator.of(context).pop(),
-                        icon: const Icon(
+                        icon: Icon(
                           Icons.close,
-                          color: Color(0xFF9CA3AF),
+                          color: SoftErpTheme.adaptInk(const Color(0xFF9CA3AF)),
                           size: 20,
                         ),
                       ),
@@ -491,12 +492,12 @@ class _ComponentGroupEditorDialogState
                                 Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const Text(
+                                    Text(
                                       'Items created under this component group use these sections, '
                                       'overriding each user’s own default.',
                                       style: TextStyle(
                                         fontFamily: 'Inter',
-                                        color: Color(0xFF6B7280),
+                                        color: SoftErpTheme.adaptInk(const Color(0xFF6B7280)),
                                         fontSize: 12,
                                         fontWeight: FontWeight.w400,
                                       ),
@@ -649,8 +650,8 @@ class _ComponentGroupEditorDialogState
                 Container(
                   height: 61,
                   padding: const EdgeInsets.symmetric(horizontal: 24),
-                  decoration: const BoxDecoration(
-                    border: Border(top: BorderSide(color: Color(0xFFE2E2E2))),
+                  decoration: BoxDecoration(
+                    border: Border(top: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFE2E2E2)))),
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.end,
@@ -658,16 +659,16 @@ class _ComponentGroupEditorDialogState
                       OutlinedButton(
                         onPressed: () => Navigator.of(context).pop(),
                         style: OutlinedButton.styleFrom(
-                          side: const BorderSide(color: Color(0xFFDDDDDD)),
+                          side: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFDDDDDD))),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(4),
                           ),
                         ),
-                        child: const Text(
+                        child: Text(
                           'Close',
                           style: TextStyle(
                             fontFamily: 'Inter',
-                            color: Color(0xFF484848),
+                            color: SoftErpTheme.adaptInk(const Color(0xFF484848)),
                             fontWeight: FontWeight.w500,
                           ),
                         ),
@@ -678,7 +679,7 @@ class _ComponentGroupEditorDialogState
                             ? null
                             : () => _submit(context),
                         style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFF6049E3),
+                          backgroundColor: SoftErpTheme.adaptFill(const Color(0xFF6049E3)),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(4),
                           ),

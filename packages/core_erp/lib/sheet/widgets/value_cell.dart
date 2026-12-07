@@ -232,18 +232,18 @@ class _ValueCellState extends State<ValueCell> {
             border: widget.isHighlighted
                 ? Border.all(color: SoftErpTheme.successText, width: 2)
                 : Border(
-                    right: const BorderSide(color: SoftErpTheme.border),
-                    bottom: const BorderSide(color: SoftErpTheme.border),
+                    right: BorderSide(color: SoftErpTheme.border),
+                    bottom: BorderSide(color: SoftErpTheme.border),
                     top: isFocused
-                        ? const BorderSide(color: SoftErpTheme.accent, width: 2)
+                        ? BorderSide(color: SoftErpTheme.accent, width: 2)
                         : BorderSide.none,
                     left: error != null
-                        ? const BorderSide(
+                        ? BorderSide(
                             color: SoftErpTheme.dangerText,
                             width: 3,
                           )
                         : (widget.isSelected && widget.column.position == 0
-                              ? const BorderSide(
+                              ? BorderSide(
                                   color: SoftErpTheme.accent,
                                   width: 3,
                                 )
@@ -407,7 +407,7 @@ class _ValueCellState extends State<ValueCell> {
         child: Text(
           text.isEmpty ? '-' : text,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w700,
             color: SoftErpTheme.textPrimary,
@@ -424,7 +424,7 @@ class _ValueCellState extends State<ValueCell> {
           child: TextField(
             controller: _textController,
             focusNode: _focusNode,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w700,
               color: SoftErpTheme.textPrimary,
@@ -477,7 +477,7 @@ class _ValueCellState extends State<ValueCell> {
               ),
             ),
           ),
-          const Icon(
+          Icon(
             Icons.arrow_drop_down,
             size: 18,
             color: SoftErpTheme.borderStrong,
@@ -514,7 +514,7 @@ class _ValueCellState extends State<ValueCell> {
                 color: SoftErpTheme.successBg,
                 borderRadius: BorderRadius.circular(SoftErpTheme.radiusXs),
               ),
-              child: const Text(
+              child: Text(
                 'New',
                 style: TextStyle(
                   fontSize: 13,
@@ -523,7 +523,7 @@ class _ValueCellState extends State<ValueCell> {
                 ),
               ),
             ),
-          const Icon(
+          Icon(
             Icons.arrow_drop_down,
             size: 18,
             color: SoftErpTheme.textMuted,
@@ -543,7 +543,7 @@ class _ValueCellState extends State<ValueCell> {
         child: Text(
           text.isEmpty ? '-' : text,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w500,
             color: SoftErpTheme.textPrimary,
@@ -563,7 +563,7 @@ class _ValueCellState extends State<ValueCell> {
       child: TextField(
         controller: _textController,
         focusNode: _focusNode,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 14,
           fontWeight: FontWeight.w600,
           color: SoftErpTheme.textPrimary,
@@ -575,7 +575,7 @@ class _ValueCellState extends State<ValueCell> {
           hintText: widget.column.kind == ColumnKind.money
               ? '0.00'
               : 'Type here...',
-          hintStyle: const TextStyle(
+          hintStyle: TextStyle(
             fontSize: 14,
             color: SoftErpTheme.borderStrong,
           ),

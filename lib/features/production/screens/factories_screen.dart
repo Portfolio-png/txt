@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../data/repositories/production_repository.dart';
 import '../domain/factory.dart';
 import '../../production_pipelines/data/repositories/pipeline_run_repository.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 class FactoriesScreen extends StatefulWidget {
   const FactoriesScreen({super.key, required this.onFactorySelected});
@@ -195,9 +196,9 @@ class _FactoryMapCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(22),
         child: Ink(
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.86),
+            color: SoftErpTheme.adaptFill(Colors.white).withValues(alpha: 0.86),
             borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: const Color(0xFFE2E8F0)),
+            border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
             boxShadow: [
               BoxShadow(
                 color: Colors.black.withValues(alpha: 0.035),
@@ -222,13 +223,13 @@ class _FactoryMapCard extends StatelessWidget {
                             vertical: 6,
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFEFF6FF),
+                            color: SoftErpTheme.adaptFill(const Color(0xFFEFF6FF)),
                             borderRadius: BorderRadius.circular(999),
                           ),
                           child: Text(
                             factory.code.isEmpty ? 'FACTORY' : factory.code,
-                            style: const TextStyle(
-                              color: Color(0xFF3B82F6),
+                            style: TextStyle(
+                              color: SoftErpTheme.adaptInk(const Color(0xFF3B82F6)),
                               fontSize: 11,
                               fontWeight: FontWeight.w900,
                               letterSpacing: 0.2,
@@ -236,10 +237,10 @@ class _FactoryMapCard extends StatelessWidget {
                           ),
                         ),
                         const Spacer(),
-                        const Icon(
+                        Icon(
                           Icons.north_east_rounded,
                           size: 18,
-                          color: Color(0xFF64748B),
+                          color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                         ),
                       ],
                     ),
@@ -248,8 +249,8 @@ class _FactoryMapCard extends StatelessWidget {
                       factory.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Color(0xFF1E293B),
+                      style: TextStyle(
+                        color: SoftErpTheme.adaptInk(const Color(0xFF1E293B)),
                         fontSize: 20,
                         fontWeight: FontWeight.w900,
                       ),
@@ -259,8 +260,8 @@ class _FactoryMapCard extends StatelessWidget {
                       factory.location,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Color(0xFF64748B),
+                      style: TextStyle(
+                        color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
                       ),
@@ -298,7 +299,7 @@ class _MiniFactoryStat extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         decoration: BoxDecoration(
-          color: const Color(0xFFF1F5F9).withValues(alpha: 0.76),
+          color: SoftErpTheme.adaptFill(const Color(0xFFF1F5F9)).withValues(alpha: 0.76),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Column(
@@ -306,16 +307,16 @@ class _MiniFactoryStat extends StatelessWidget {
           children: [
             Text(
               value,
-              style: const TextStyle(
-                color: Color(0xFF1E293B),
+              style: TextStyle(
+                color: SoftErpTheme.adaptInk(const Color(0xFF1E293B)),
                 fontSize: 13,
                 fontWeight: FontWeight.w900,
               ),
             ),
             Text(
               label,
-              style: const TextStyle(
-                color: Color(0xFF64748B),
+              style: TextStyle(
+                color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                 fontSize: 10,
                 fontWeight: FontWeight.w700,
               ),
@@ -331,7 +332,7 @@ class _FactoryCardPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final line = Paint()
-      ..color = const Color(0xFFDADDD6).withValues(alpha: 0.42)
+      ..color = SoftErpTheme.adapt(const Color(0xFFDADDD6)).withValues(alpha: 0.42)
       ..strokeWidth = 1;
     for (var x = 0.0; x < size.width; x += 34) {
       canvas.drawLine(Offset(x, 0), Offset(x, size.height), line);
@@ -340,9 +341,9 @@ class _FactoryCardPainter extends CustomPainter {
       canvas.drawLine(Offset(0, y), Offset(size.width, y), line);
     }
 
-    final blockPaint = Paint()..color = const Color(0xFFE8EBE5);
+    final blockPaint = Paint()..color = SoftErpTheme.adapt(const Color(0xFFE8EBE5));
     final borderPaint = Paint()
-      ..color = const Color(0xFFCDD3CC)
+      ..color = SoftErpTheme.adapt(const Color(0xFFCDD3CC))
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1;
     final blocks = [
@@ -390,8 +391,8 @@ class _ProductionDirectoryShell extends StatelessWidget {
                   children: [
                     Text(
                       title,
-                      style: const TextStyle(
-                        color: Color(0xFF1E293B),
+                      style: TextStyle(
+                        color: SoftErpTheme.adaptInk(const Color(0xFF1E293B)),
                         fontSize: 24,
                         fontWeight: FontWeight.w900,
                       ),
@@ -399,8 +400,8 @@ class _ProductionDirectoryShell extends StatelessWidget {
                     const SizedBox(height: 4),
                     Text(
                       subtitle,
-                      style: const TextStyle(
-                        color: Color(0xFF64748B),
+                      style: TextStyle(
+                        color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
                       ),
@@ -443,23 +444,23 @@ class _ProductionEmptyState extends StatelessWidget {
         width: 440,
         padding: const EdgeInsets.all(28),
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.82),
+          color: SoftErpTheme.adaptFill(Colors.white).withValues(alpha: 0.82),
           borderRadius: BorderRadius.circular(26),
-          border: Border.all(color: const Color(0xFFE2E8F0)),
+          border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
+            Icon(
               Icons.map_outlined,
-              color: Color(0xFF3B82F6),
+              color: SoftErpTheme.adaptInk(const Color(0xFF3B82F6)),
               size: 38,
             ),
             const SizedBox(height: 14),
             Text(
               title,
-              style: const TextStyle(
-                color: Color(0xFF1E293B),
+              style: TextStyle(
+                color: SoftErpTheme.adaptInk(const Color(0xFF1E293B)),
                 fontSize: 20,
                 fontWeight: FontWeight.w900,
               ),
@@ -468,8 +469,8 @@ class _ProductionEmptyState extends StatelessWidget {
             Text(
               message,
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: Color(0xFF64748B),
+              style: TextStyle(
+                color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
                 height: 1.35,
@@ -503,8 +504,8 @@ class _ProductionLoading extends StatelessWidget {
           const SizedBox(height: 12),
           Text(
             label,
-            style: const TextStyle(
-              color: Color(0xFF64748B),
+            style: TextStyle(
+              color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
               fontSize: 13,
               fontWeight: FontWeight.w700,
             ),

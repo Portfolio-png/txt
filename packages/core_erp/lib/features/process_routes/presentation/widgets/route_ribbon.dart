@@ -43,7 +43,7 @@ class RouteRibbon extends StatelessWidget {
           children: [
             Text(
               heading,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
                 color: SoftErpTheme.textSecondary,
@@ -61,7 +61,7 @@ class RouteRibbon extends StatelessWidget {
           children: [
             for (var i = 0; i < current.steps.length; i += 1) ...[
               if (i > 0)
-                const Icon(
+                Icon(
                   Icons.chevron_right,
                   size: 18,
                   color: SoftErpTheme.textSecondary,
@@ -88,7 +88,7 @@ class _VersionPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final (label, colour) = switch (route.status) {
       RouteStatus.active => ('v${route.version}', SoftErpTheme.textSecondary),
-      RouteStatus.draft => ('v${route.version} draft', Colors.orange.shade700),
+      RouteStatus.draft => ('v${route.version} draft', SoftErpTheme.adaptInk(Colors.orange.shade700)),
       RouteStatus.retired => (
         'v${route.version} retired',
         SoftErpTheme.textSecondary,
@@ -137,7 +137,7 @@ class _StagePill extends StatelessWidget {
         children: [
           Text(
             '$seq',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w700,
               color: SoftErpTheme.textSecondary,
@@ -146,7 +146,7 @@ class _StagePill extends StatelessWidget {
           const SizedBox(width: 7),
           Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w600,
               color: SoftErpTheme.textPrimary,
@@ -157,13 +157,13 @@ class _StagePill extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: SoftErpTheme.cardSurface,
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(color: SoftErpTheme.border),
               ),
               child: Text(
                 customName,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                   color: SoftErpTheme.textPrimary,

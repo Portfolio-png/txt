@@ -370,7 +370,7 @@ class _ComponentLinksCardState extends State<_ComponentLinksCard> {
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: Text(
               'No ${_noun}s attached yet.',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
                 fontStyle: FontStyle.italic,
                 color: SoftErpTheme.textSecondary,
@@ -442,7 +442,7 @@ class _AttachedLinkRow extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: SoftErpTheme.cardSurface,
         borderRadius: BorderRadius.circular(9),
         border: Border.all(color: SoftErpTheme.border),
       ),
@@ -453,7 +453,7 @@ class _AttachedLinkRow extends StatelessWidget {
             height: 28,
             margin: const EdgeInsets.only(right: 10),
             decoration: BoxDecoration(
-              color: const Color(0xFFF1F5F9),
+              color: SoftErpTheme.adaptFill(const Color(0xFFF1F5F9)),
               borderRadius: BorderRadius.circular(6),
               image: photoUrl != null && photoUrl.isNotEmpty
                   ? DecorationImage(
@@ -475,7 +475,7 @@ class _AttachedLinkRow extends StatelessWidget {
                   link.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
                     color: SoftErpTheme.textPrimary,
@@ -487,7 +487,7 @@ class _AttachedLinkRow extends StatelessWidget {
                     link.subtitle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11,
                       color: SoftErpTheme.textSecondary,
                     ),
@@ -535,7 +535,7 @@ class _AddLinkButton extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: SoftErpTheme.cardSurface,
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
             color: SoftErpTheme.accent.withValues(alpha: 0.45),
@@ -550,19 +550,19 @@ class _AddLinkButton extends StatelessWidget {
                 child: CircularProgressIndicator(strokeWidth: 2),
               )
             else
-              const Icon(Icons.add, size: 16, color: SoftErpTheme.accentDeeper),
+              Icon(Icons.add, size: 16, color: SoftErpTheme.accentDeeper),
             const SizedBox(width: 9),
             Expanded(
               child: Text(
                 busy ? 'Saving…' : label,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                   color: SoftErpTheme.accentDeeper,
                 ),
               ),
             ),
-            const Icon(
+            Icon(
               Icons.keyboard_arrow_down_rounded,
               size: 18,
               color: SoftErpTheme.textSecondary,

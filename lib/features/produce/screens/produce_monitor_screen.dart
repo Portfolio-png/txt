@@ -16,6 +16,7 @@ import '../../production_pipelines/domain/pipeline_run.dart';
 import '../../production_pipelines/domain/pipeline_template.dart';
 import '../data/produce_inventory_repository.dart';
 import '../data/produce_sandbox_repository.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 /// The live monitor as Produce runs it: the real header, canvas, node terminal,
 /// action console and stock sidebar, rebased onto the sandbox.
@@ -116,7 +117,7 @@ class _ProduceMonitorContentState extends State<_ProduceMonitorContent> {
     final provider = context.watch<ProductionProvider>();
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: SoftErpTheme.adaptFill(const Color(0xFFF8FAFC)),
       body: SafeArea(
         child: Column(
           children: [
@@ -177,27 +178,27 @@ class _PreviewBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      color: const Color(0xFFFEF3C7),
+      color: SoftErpTheme.adaptFill(const Color(0xFFFEF3C7)),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       child: Row(
         children: [
           IconButton(
             icon: const Icon(Icons.arrow_back_rounded, size: 18),
             tooltip: 'Back to Produce',
-            color: const Color(0xFF92400E),
+            color: SoftErpTheme.adaptInk(const Color(0xFF92400E)),
             onPressed: () => Navigator.of(context).maybePop(),
           ),
           const SizedBox(width: 4),
-          const Icon(Icons.science_outlined, size: 16, color: Color(0xFF92400E)),
+          Icon(Icons.science_outlined, size: 16, color: SoftErpTheme.adaptInk(const Color(0xFF92400E))),
           const SizedBox(width: 8),
-          const Expanded(
+          Expanded(
             child: Text(
               'Produce preview — this monitor runs on sample data. Nothing you '
               'do here is saved, and no stock is moved.',
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
-                color: Color(0xFF92400E),
+                color: SoftErpTheme.adaptInk(const Color(0xFF92400E)),
               ),
             ),
           ),

@@ -86,7 +86,7 @@ class AppSettingsDialogState extends State<AppSettingsDialog> {
           ),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFFC0392B),
+              backgroundColor: SoftErpTheme.adaptFill(const Color(0xFFC0392B)),
             ),
             onPressed: () => Navigator.of(ctx).pop(true),
             child: const Text('Wipe & load'),
@@ -144,7 +144,7 @@ class AppSettingsDialogState extends State<AppSettingsDialog> {
   @override
   Widget build(BuildContext context) {
     return Dialog(
-      backgroundColor: Colors.white,
+      backgroundColor: SoftErpTheme.cardSurface,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 460),
@@ -188,14 +188,14 @@ class AppSettingsDialogState extends State<AppSettingsDialog> {
                             contentPadding: EdgeInsets.zero,
                             value: preferences.maintainStocks,
                             onChanged: preferences.toggleMaintainStocks,
-                            title: const Text(
+                            title: Text(
                               'Maintain Stocks',
                               style: TextStyle(
                                 color: SoftErpTheme.textPrimary,
                                 fontWeight: FontWeight.w800,
                               ),
                             ),
-                            subtitle: const Text(
+                            subtitle: Text(
                               'Turn off for typewriter challans that print documents without touching inventory.',
                               style: TextStyle(
                                 color: SoftErpTheme.textSecondary,
@@ -207,14 +207,14 @@ class AppSettingsDialogState extends State<AppSettingsDialog> {
                             contentPadding: EdgeInsets.zero,
                             value: preferences.enableTrading,
                             onChanged: preferences.toggleTrading,
-                            title: const Text(
+                            title: Text(
                               'Trading Mode',
                               style: TextStyle(
                                 color: SoftErpTheme.textPrimary,
                                 fontWeight: FontWeight.w800,
                               ),
                             ),
-                            subtitle: const Text(
+                            subtitle: Text(
                               'Enable direct buy/sell flow and standard retail/wholesale inventory stock.',
                               style: TextStyle(
                                 color: SoftErpTheme.textSecondary,
@@ -227,14 +227,14 @@ class AppSettingsDialogState extends State<AppSettingsDialog> {
                             contentPadding: EdgeInsets.zero,
                             value: preferences.enableManufacturing,
                             onChanged: preferences.toggleManufacturing,
-                            title: const Text(
+                            title: Text(
                               'Manufacturing Mode',
                               style: TextStyle(
                                 color: SoftErpTheme.textPrimary,
                                 fontWeight: FontWeight.w800,
                               ),
                             ),
-                            subtitle: const Text(
+                            subtitle: Text(
                               'Enable linkage to production runs, tracking raw material vs. finished goods.',
                               style: TextStyle(
                                 color: SoftErpTheme.textSecondary,
@@ -246,14 +246,14 @@ class AppSettingsDialogState extends State<AppSettingsDialog> {
                             contentPadding: EdgeInsets.zero,
                             value: preferences.enableServiceMode,
                             onChanged: preferences.toggleServiceMode,
-                            title: const Text(
+                            title: Text(
                               'Service (Job Work) Mode',
                               style: TextStyle(
                                 color: SoftErpTheme.textPrimary,
                                 fontWeight: FontWeight.w800,
                               ),
                             ),
-                            subtitle: const Text(
+                            subtitle: Text(
                               'Enable customer-owned stock receipt (Inward), printing/processing, and return.',
                               style: TextStyle(
                                 color: SoftErpTheme.textSecondary,

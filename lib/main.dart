@@ -6,6 +6,7 @@ import 'package:core_erp/core/services/config_service.dart';
 import 'package:core_erp/core/services/quit_guard.dart';
 import 'package:provider/provider.dart';
 import 'package:core_erp/core/navigation/app_navigation.dart';
+import 'package:core_erp/core/theme/paper_theme_mode.dart';
 import 'package:core_erp/core/theme/soft_erp_theme.dart';
 import 'package:http/http.dart' as http;
 
@@ -140,6 +141,13 @@ const _autoLoginPassword = String.fromEnvironment(
   defaultValue: 'Paper@12345',
 );
 
+// The PAPER_THEME dart-define (developer builds) is read here, so every entry
+// point honours it, the e2e harness included. Otherwise main() restores the
+// saved choice (Settings › Appearance), or follows the computer. Doc 17.
+const _themeOverride = String.fromEnvironment('PAPER_THEME');
+final PaperThemeMode _appThemeMode = PaperThemeMode(
+  initial: PaperThemeMode.parse(_themeOverride),
+)..observePlatform();
 
 /// One response cache for the whole app, shared by every repository.
 ///
@@ -162,12 +170,11 @@ ReplicaSyncService? get _replicaSync => ReplicaSession.instance.service;
 Future<void> startReplicaSync({
   required http.Client client,
   required String namespace,
-}) =>
-    ReplicaSession.instance.start(
-      client: client,
-      baseUrl: _apiBaseUrl,
-      namespace: namespace,
-    );
+}) => ReplicaSession.instance.start(
+  client: client,
+  baseUrl: _apiBaseUrl,
+  namespace: namespace,
+);
 
 final ConditionalCacheClient _httpCache = ConditionalCacheClient(
   inner: http.Client(),
@@ -196,6 +203,10 @@ Future<void> main() async {
   // never use.
   await AppPerformance.load();
 
+  // The saved Light/Dark/System choice, before the first frame so the app
+  // never opens in the wrong colours. PAPER_THEME (developer builds) wins.
+  await _appThemeMode.restore(override: _themeOverride);
+
   const clientId = String.fromEnvironment('CLIENT_ID', defaultValue: 'default');
   await ConfigService.instance.init(
     _resolveApiBaseUrl(),
@@ -211,62 +222,68 @@ Future<void> main() async {
   } catch (_) {}
   await DiagnosticsLog.instance.start(version: version);
 
-  await SentryFlutter.init((options) {
-    // The paper-desktop project (2026-11-25). Every client build until now
-    // was made with this empty, so Sentry was off and a client's crashes and
-    // hangs went nowhere. A DSN is a public client key, so it ships in the
-    // app; PAPER_SENTRY_DSN still overrides it. Debug runs (a developer's
-    // `flutter run`) send nothing.
-    const fromBuild = String.fromEnvironment('PAPER_SENTRY_DSN');
-    options.dsn = !kReleaseMode && !kProfileMode
-        ? ''
-        : (fromBuild.isNotEmpty ? fromBuild : _sentryDsn);
-    options.release = 'paper@$version';
-    options.environment = clientId;
-    // A UI thread blocked 2 s or more is reported as an App Hang (macOS and
-    // iOS) — the "hangs his PC" case.
-    options.enableAppHangTracking = true;
-    options.appHangTimeoutInterval = const Duration(seconds: 2);
-    // Replay records the screen: not on a desktop, where it is unsupported
-    // and was already cut back for the CPU it cost.
-    options.experimental.replay.sessionSampleRate = 0;
-    options.experimental.replay.onErrorSampleRate = 0;
-    options.tracesSampleRate = 0.05;
-    options.sendDefaultPii = false;
-    // print/debugPrint become breadcrumbs; none may carry a login token.
-    options.beforeBreadcrumb = (crumb, hint) {
-      if (crumb == null) return null;
-      final message = crumb.message ?? '';
-      if (message.contains('Bearer ') || message.startsWith('DC API')) {
-        return crumb.copyWith(message: _scrubToken(message));
+  await SentryFlutter.init(
+    (options) {
+      // The paper-desktop project (2026-11-25). Every client build until now
+      // was made with this empty, so Sentry was off and a client's crashes and
+      // hangs went nowhere. A DSN is a public client key, so it ships in the
+      // app; PAPER_SENTRY_DSN still overrides it. Debug runs (a developer's
+      // `flutter run`) send nothing.
+      const fromBuild = String.fromEnvironment('PAPER_SENTRY_DSN');
+      options.dsn = !kReleaseMode && !kProfileMode
+          ? ''
+          : (fromBuild.isNotEmpty ? fromBuild : _sentryDsn);
+      options.release = 'paper@$version';
+      options.environment = clientId;
+      // A UI thread blocked 2 s or more is reported as an App Hang (macOS and
+      // iOS) — the "hangs his PC" case.
+      options.enableAppHangTracking = true;
+      options.appHangTimeoutInterval = const Duration(seconds: 2);
+      // Replay records the screen: not on a desktop, where it is unsupported
+      // and was already cut back for the CPU it cost.
+      options.experimental.replay.sessionSampleRate = 0;
+      options.experimental.replay.onErrorSampleRate = 0;
+      options.tracesSampleRate = 0.05;
+      options.sendDefaultPii = false;
+      // print/debugPrint become breadcrumbs; none may carry a login token.
+      options.beforeBreadcrumb = (crumb, hint) {
+        if (crumb == null) return null;
+        final message = crumb.message ?? '';
+        if (message.contains('Bearer ') || message.startsWith('DC API')) {
+          return crumb.copyWith(message: _scrubToken(message));
+        }
+        return crumb;
+      };
+      // The local log rides along with every report, so one Sentry issue shows
+      // the memory and stalls that led up to it.
+      final logPath = DiagnosticsLog.instance.path;
+      if (logPath != null) {
+        options.addEventProcessor(_LogAttachmentProcessor(logPath));
       }
-      return crumb;
-    };
-    // The local log rides along with every report, so one Sentry issue shows
-    // the memory and stalls that led up to it.
-    final logPath = DiagnosticsLog.instance.path;
-    if (logPath != null) {
-      options.addEventProcessor(_LogAttachmentProcessor(logPath));
-    }
-  }, appRunner: () {
-    _logUncaughtErrors();
-    // `--dart-define=PAPER_SENTRY_SELFTEST=true` sends one message at start,
-    // to prove a build reaches Sentry before it goes to a client.
-    if (const bool.fromEnvironment('PAPER_SENTRY_SELFTEST')) {
-      unawaited(Sentry.captureMessage('Sentry self-test from paper@$version'));
-      DiagnosticsLog.instance.write('SELFTEST', 'sent to Sentry');
-    }
-    runApp(const MyApp());
-    // New Mac builds from this server (Sparkle). Release builds only: a
-    // developer's `flutter run` never replaces itself.
-    if (kReleaseMode && !_isDemoMode) {
-      unawaited(MacUpdates.instance.start(_apiBaseUrl));
-    }
-  });
+    },
+    appRunner: () {
+      _logUncaughtErrors();
+      // `--dart-define=PAPER_SENTRY_SELFTEST=true` sends one message at start,
+      // to prove a build reaches Sentry before it goes to a client.
+      if (const bool.fromEnvironment('PAPER_SENTRY_SELFTEST')) {
+        unawaited(
+          Sentry.captureMessage('Sentry self-test from paper@$version'),
+        );
+        DiagnosticsLog.instance.write('SELFTEST', 'sent to Sentry');
+      }
+      runApp(const MyApp());
+      // New Mac builds from this server (Sparkle). Release builds only: a
+      // developer's `flutter run` never replaces itself.
+      if (kReleaseMode && !_isDemoMode) {
+        unawaited(MacUpdates.instance.start(_apiBaseUrl));
+      }
+    },
+  );
 }
 
 /// The paper-desktop project's client key.
-const String _sentryDsn = 'https://0c485235dd3c51a389ed174ecf33f727@o4512486360023040.ingest.de.sentry.io/4512488768340048';
+const String _sentryDsn =
+    'https://0c485235dd3c51a389ed174ecf33f727@o4512486360023040.ingest.de.sentry.io/4512488768340048';
 
 String _scrubToken(String text) =>
     text.replaceAll(RegExp(r'Bearer [A-Za-z0-9._\-]+'), 'Bearer <hidden>');
@@ -308,7 +325,11 @@ class _LogAttachmentProcessor implements EventProcessor {
             ? bytes.sublist(bytes.length - 262144)
             : bytes;
         hint.attachments.add(
-          SentryAttachment.fromUint8List(tail, 'paper.log', contentType: 'text/plain'),
+          SentryAttachment.fromUint8List(
+            tail,
+            'paper.log',
+            contentType: 'text/plain',
+          ),
         );
       }
     } catch (_) {}
@@ -373,7 +394,9 @@ class _RealtimeSocketConnectorState extends State<_RealtimeSocketConnector>
       _reportedUserId = user?.id;
       DiagnosticsLog.instance.write(
         'USER',
-        user == null ? 'signed out' : 'signed in id=${user.id} role=${user.role}',
+        user == null
+            ? 'signed out'
+            : 'signed in id=${user.id} role=${user.role}',
       );
       Sentry.configureScope(
         (scope) => scope.setUser(
@@ -404,6 +427,7 @@ class MyApp extends StatelessWidget {
     this.dieRepository,
     this.departmentsRepository,
     this.demoModeOverride,
+    this.themeMode,
   });
 
   final AuthProvider? authProvider;
@@ -420,14 +444,20 @@ class MyApp extends StatelessWidget {
   final DieRepository? dieRepository;
   final DepartmentsRepository? departmentsRepository;
   final bool? demoModeOverride;
+  final PaperThemeMode? themeMode;
 
   bool get _effectiveDemoMode => demoModeOverride ?? _isDemoMode;
 
-  @override
-  Widget build(BuildContext context) {
+  /// The app theme from the live palette: rebuilt whenever [PaperThemeMode]
+  /// swaps it, so Material's own widgets turn dark with ours.
+  static ThemeData _paperTheme(Brightness brightness) {
     final base = ThemeData(
       useMaterial3: true,
-      colorScheme: ColorScheme.fromSeed(seedColor: SoftErpTheme.accent),
+      brightness: brightness,
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: SoftErpTheme.accent,
+        brightness: brightness,
+      ),
       scaffoldBackgroundColor: SoftErpTheme.canvas,
       fontFamily: 'Segoe UI',
       textTheme: const TextTheme(
@@ -438,58 +468,52 @@ class MyApp extends StatelessWidget {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: const Color(0xFFF8F7FC),
+        fillColor: SoftErpTheme.inputFill,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
           vertical: 14,
         ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(SoftErpTheme.radiusControl),
-          borderSide: const BorderSide(color: SoftErpTheme.border),
+          borderSide: BorderSide(color: SoftErpTheme.border),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(SoftErpTheme.radiusControl),
-          borderSide: const BorderSide(color: SoftErpTheme.border),
+          borderSide: BorderSide(color: SoftErpTheme.border),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(SoftErpTheme.radiusControl),
-          borderSide: const BorderSide(color: SoftErpTheme.accent, width: 1.5),
+          borderSide: BorderSide(color: SoftErpTheme.accent, width: 1.5),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(SoftErpTheme.radiusControl),
-          borderSide: const BorderSide(color: SoftErpTheme.dangerBg),
+          borderSide: BorderSide(color: SoftErpTheme.dangerBg),
         ),
         focusedErrorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(SoftErpTheme.radiusControl),
-          borderSide: const BorderSide(
-            color: SoftErpTheme.dangerText,
-            width: 1.5,
-          ),
+          borderSide: BorderSide(color: SoftErpTheme.dangerText, width: 1.5),
         ),
-        labelStyle: const TextStyle(
+        labelStyle: TextStyle(
           color: SoftErpTheme.textSecondary,
           fontWeight: FontWeight.w500,
           fontSize: 14,
         ),
-        hintStyle: const TextStyle(
-          color: SoftErpTheme.textSecondary,
-          fontSize: 14,
-        ),
+        hintStyle: TextStyle(color: SoftErpTheme.textSecondary, fontSize: 14),
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: Colors.white,
+        backgroundColor: SoftErpTheme.cardSurface,
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(18),
-          side: const BorderSide(color: SoftErpTheme.border),
+          side: BorderSide(color: SoftErpTheme.border),
         ),
-        titleTextStyle: const TextStyle(
+        titleTextStyle: TextStyle(
           fontSize: 20,
           fontWeight: FontWeight.w800,
           color: SoftErpTheme.textPrimary,
           fontFamily: 'Segoe UI',
         ),
-        contentTextStyle: const TextStyle(
+        contentTextStyle: TextStyle(
           fontSize: 14,
           color: SoftErpTheme.textSecondary,
           fontFamily: 'Segoe UI',
@@ -503,7 +527,7 @@ class MyApp extends StatelessWidget {
           foregroundColor: Colors.white,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(SoftErpTheme.radiusControl),
-            side: const BorderSide(color: SoftErpTheme.accentDark),
+            side: BorderSide(color: SoftErpTheme.accentDark),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
           textStyle: const TextStyle(
@@ -515,7 +539,7 @@ class MyApp extends StatelessWidget {
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: SoftErpTheme.accent,
+          foregroundColor: SoftErpTheme.accentInk,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(SoftErpTheme.radiusControl),
@@ -530,7 +554,7 @@ class MyApp extends StatelessWidget {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: SoftErpTheme.textPrimary,
-          side: const BorderSide(color: SoftErpTheme.border),
+          side: BorderSide(color: SoftErpTheme.border),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(SoftErpTheme.radiusControl),
           ),
@@ -558,9 +582,20 @@ class MyApp extends StatelessWidget {
         ),
       ),
     );
+    return base.copyWith(
+      textTheme: base.textTheme.apply(
+        bodyColor: SoftErpTheme.textPrimary,
+        displayColor: SoftErpTheme.textPrimary,
+      ),
+    );
+  }
 
+  @override
+  Widget build(BuildContext context) {
+    final mode = themeMode ?? _appThemeMode;
     return MultiProvider(
       providers: [
+        ChangeNotifierProvider<PaperThemeMode>.value(value: mode),
         if (authProvider != null)
           ChangeNotifierProvider<AuthProvider>.value(value: authProvider!)
         else
@@ -904,7 +939,10 @@ class MyApp extends StatelessWidget {
             useMockResponses: _effectiveDemoMode,
           ),
         ),
-        ChangeNotifierProxyProvider<SheetPropertyRepository, SheetPropertiesProvider>(
+        ChangeNotifierProxyProvider<
+          SheetPropertyRepository,
+          SheetPropertiesProvider
+        >(
           create: (context) => SheetPropertiesProvider(
             repository: context.read<SheetPropertyRepository>(),
           ),
@@ -985,49 +1023,47 @@ class MyApp extends StatelessWidget {
         ),
       ],
       child: _RealtimeSocketConnector(
-        child: MaterialApp(
-          navigatorKey: appNavigatorKey,
-          title: 'Paper',
-          debugShowCheckedModeBanner: false,
-          theme: base.copyWith(
-            textTheme: base.textTheme.apply(
-              bodyColor: SoftErpTheme.textPrimary,
-              displayColor: SoftErpTheme.textPrimary,
-            ),
-          ),
-          builder: (context, child) {
-            final app = child ?? const SizedBox();
-            // Debug only: the tool reads the element behind a pointer out of
-            // RenderObject.debugCreator, which a release build does not fill
-            // in. Gated here rather than inside, so release does not even
-            // carry the widget.
-            if (!kDebugMode) return app;
-            // The sink posts to the backend, which owns the file: this app is
-            // sandboxed on macOS and cannot write anywhere findable itself.
-            return MarkTool(
-              sink: MarkSink(
-                baseUrl: _apiBaseUrl,
-                client: _authClient(context.read<AuthProvider>()),
-              ),
-              child: app,
-            );
-          },
-          onGenerateRoute: (settings) {
-            if (settings.name != null &&
-                settings.name!.startsWith('/freelancer-portal')) {
-              final uri = Uri.parse(settings.name!);
-              final token = uri.queryParameters['token'] ?? '';
-              return MaterialPageRoute(
-                settings: settings,
-                builder: (_) => FreelancerPortalScreen(
-                  token: token,
-                  apiBaseUrl: _apiBaseUrl,
+        child: ListenableBuilder(
+          listenable: mode,
+          builder: (context, _) => MaterialApp(
+            navigatorKey: appNavigatorKey,
+            title: 'Paper',
+            debugShowCheckedModeBanner: false,
+            theme: _paperTheme(mode.brightness),
+            builder: (context, child) {
+              final app = child ?? const SizedBox();
+              // Debug only: the tool reads the element behind a pointer out of
+              // RenderObject.debugCreator, which a release build does not fill
+              // in. Gated here rather than inside, so release does not even
+              // carry the widget.
+              if (!kDebugMode) return app;
+              // The sink posts to the backend, which owns the file: this app is
+              // sandboxed on macOS and cannot write anywhere findable itself.
+              return MarkTool(
+                sink: MarkSink(
+                  baseUrl: _apiBaseUrl,
+                  client: _authClient(context.read<AuthProvider>()),
                 ),
+                child: app,
               );
-            }
-            return null;
-          },
-          home: _AuthGate(isDemoMode: _effectiveDemoMode),
+            },
+            onGenerateRoute: (settings) {
+              if (settings.name != null &&
+                  settings.name!.startsWith('/freelancer-portal')) {
+                final uri = Uri.parse(settings.name!);
+                final token = uri.queryParameters['token'] ?? '';
+                return MaterialPageRoute(
+                  settings: settings,
+                  builder: (_) => FreelancerPortalScreen(
+                    token: token,
+                    apiBaseUrl: _apiBaseUrl,
+                  ),
+                );
+              }
+              return null;
+            },
+            home: _AuthGate(isDemoMode: _effectiveDemoMode),
+          ),
         ),
       ),
     );
@@ -1167,8 +1203,6 @@ class MyApp extends StatelessWidget {
     );
   }
 
-
-
   OrderRepository _buildOrderRepository(AuthProvider auth) {
     final remote = ApiOrderRepository(
       client: _authClient(auth),
@@ -1300,17 +1334,23 @@ class _AuthGateState extends State<_AuthGate> {
     );
     _httpCache.namespace = namespace;
     // Raw material per die, kept here a month so a slow open still shows it.
-    DieRawPlanLocalStore.instance.namespace =
-        widget.isDemoMode ? null : namespace;
+    DieRawPlanLocalStore.instance.namespace = widget.isDemoMode
+        ? null
+        : namespace;
     // Opened before the providers load, so a warm replica answers their first
     // read instead of the network.
     if (!widget.isDemoMode) {
       // Writes made without the server, kept until it is back.
-      unawaited(OutboxSession.instance.start(
-        client: AuthenticatedHttpClient(tokenResolver: () => auth.token, inner: _httpCache),
-        baseUrl: _apiBaseUrl,
-        namespace: namespace,
-      ));
+      unawaited(
+        OutboxSession.instance.start(
+          client: AuthenticatedHttpClient(
+            tokenResolver: () => auth.token,
+            inner: _httpCache,
+          ),
+          baseUrl: _apiBaseUrl,
+          namespace: namespace,
+        ),
+      );
     }
     final replica = widget.isDemoMode
         ? Future<void>.value()
@@ -1330,10 +1370,12 @@ class _AuthGateState extends State<_AuthGate> {
     }
     // The Windows update feed is behind the login, so it is asked now (the
     // Mac's is public and asked at launch — MacUpdates).
-    unawaited(AutoUpdaterService.instance.checkWithServer(
-      _apiBaseUrl,
-      AuthenticatedHttpClient(tokenResolver: () => auth.token),
-    ));
+    unawaited(
+      AutoUpdaterService.instance.checkWithServer(
+        _apiBaseUrl,
+        AuthenticatedHttpClient(tokenResolver: () => auth.token),
+      ),
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       // The first load waits for the replica to catch up — a few seconds at
       // most — so it reads a current copy rather than the network (the copy

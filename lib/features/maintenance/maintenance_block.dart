@@ -146,9 +146,9 @@ class _MaintenanceBlockState extends State<MaintenanceBlock> {
                     color: SoftErpTheme.accent.withValues(alpha: 0.12),
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.build_circle_outlined,
-                    color: SoftErpTheme.accent,
+                    color: SoftErpTheme.accentInk,
                     size: 28,
                   ),
                 ),
@@ -166,8 +166,8 @@ class _MaintenanceBlockState extends State<MaintenanceBlock> {
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
                     color: due.isEmpty
-                        ? const Color(0xFF15803D)
-                        : const Color(0xFFB45309),
+                        ? SoftErpTheme.adaptInk(const Color(0xFF15803D))
+                        : SoftErpTheme.adaptInk(const Color(0xFFB45309)),
                   ),
                 ),
               ],
@@ -183,11 +183,11 @@ class _MaintenanceBlockState extends State<MaintenanceBlock> {
             ),
             const SizedBox(height: 12),
             if (due.isEmpty)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.symmetric(vertical: 12),
                 child: Row(
                   children: [
-                    Icon(Icons.check_circle_outline, color: Color(0xFF15803D)),
+                    Icon(Icons.check_circle_outline, color: SoftErpTheme.adaptInk(const Color(0xFF15803D))),
                     SizedBox(width: 10),
                     Text(
                       'No machine or die needs maintenance.',
@@ -206,7 +206,7 @@ class _MaintenanceBlockState extends State<MaintenanceBlock> {
                 padding: const EdgeInsets.only(top: 8),
                 child: Text(
                   'and ${due.length - 8} more',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
                     color: SoftErpTheme.textSecondary,
                   ),
@@ -223,22 +223,22 @@ class _MaintenanceBlockState extends State<MaintenanceBlock> {
   MaintenanceReason.overLife => (
     'Past stroke life',
     Icons.report_outlined,
-    const Color(0xFFB91C1C),
+    SoftErpTheme.adapt(const Color(0xFFB91C1C)),
   ),
   MaintenanceReason.needsRepair => (
     'Needs repair',
     Icons.handyman_outlined,
-    const Color(0xFFC2410C),
+    SoftErpTheme.adapt(const Color(0xFFC2410C)),
   ),
   MaintenanceReason.underMaintenance => (
     'Under maintenance',
     Icons.precision_manufacturing_outlined,
-    const Color(0xFFB45309),
+    SoftErpTheme.adapt(const Color(0xFFB45309)),
   ),
   MaintenanceReason.dueSoon => (
     'Due soon',
     Icons.schedule_outlined,
-    const Color(0xFF1D4ED8),
+    SoftErpTheme.adapt(const Color(0xFF1D4ED8)),
   ),
 };
 
@@ -255,7 +255,7 @@ class _Chip extends StatelessWidget {
       key: ValueKey<String>('maintenance-chip-${reason.name}'),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: on ? color.withValues(alpha: 0.10) : const Color(0xFFF1F5F9),
+        color: on ? color.withValues(alpha: 0.10) : SoftErpTheme.adapt(const Color(0xFFF1F5F9)),
         borderRadius: BorderRadius.circular(999),
       ),
       child: Row(
@@ -321,7 +321,7 @@ class _Row extends StatelessWidget {
                     '$kind · ${entry.detail}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13,
                       color: SoftErpTheme.textSecondary,
                     ),
@@ -337,7 +337,7 @@ class _Row extends StatelessWidget {
                 color: color,
               ),
             ),
-            const Icon(Icons.chevron_right, color: SoftErpTheme.textSecondary),
+            Icon(Icons.chevron_right, color: SoftErpTheme.textSecondary),
           ],
         ),
       ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../features/items/domain/item_definition.dart';
 import 'exact_item_variation_select_field.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 /// Asking a standalone production run what it is about to make.
 ///
@@ -101,7 +102,7 @@ class _OutputVariationDialogState extends State<OutputVariationDialog> {
               'variation of ${widget.outputName} it produces. Without it the run '
               'still finishes — it just will not put finished goods into '
               'inventory, because guessing would be worse.',
-              style: const TextStyle(fontSize: 13, color: Color(0xFF64748B)),
+              style: TextStyle(fontSize: 13, color: SoftErpTheme.adaptInk(const Color(0xFF64748B))),
             ),
             const SizedBox(height: 16),
             ExactItemVariationSelectField(

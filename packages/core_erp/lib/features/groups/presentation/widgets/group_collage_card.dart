@@ -121,7 +121,7 @@ class _GroupCollageCardState extends State<GroupCollageCard> {
                         widget.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: SoftErpTheme.textPrimary,
                           fontSize: 14,
                           fontWeight: FontWeight.w800,
@@ -135,7 +135,7 @@ class _GroupCollageCardState extends State<GroupCollageCard> {
                               _subtitle,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 color: SoftErpTheme.textSecondary,
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w600,
@@ -333,7 +333,7 @@ class _EmptyFace extends StatelessWidget {
       alignment: Alignment.center,
       child: Column(
         mainAxisSize: MainAxisSize.min,
-        children: const <Widget>[
+        children: <Widget>[
           Icon(
             Icons.grid_view_outlined,
             size: 22,
@@ -371,7 +371,7 @@ class _BasisChip extends StatelessWidget {
       ),
       child: Text(
         basis.label,
-        style: const TextStyle(
+        style: TextStyle(
           color: SoftErpTheme.textPrimary,
           fontSize: 10,
           fontWeight: FontWeight.w800,
@@ -392,12 +392,12 @@ class _OpenItemsButton extends StatelessWidget {
     return Tooltip(
       message: 'See the items in this group',
       child: Material(
-        color: Colors.white.withValues(alpha: 0.94),
+        color: SoftErpTheme.adaptFill(Colors.white).withValues(alpha: 0.94),
         borderRadius: BorderRadius.circular(999),
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(999),
-          child: const Padding(
+          child: Padding(
             padding: EdgeInsets.symmetric(horizontal: 10, vertical: 5),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -437,11 +437,11 @@ class _GroupMenuButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.white.withValues(alpha: 0.94),
+      color: SoftErpTheme.adaptFill(Colors.white).withValues(alpha: 0.94),
       borderRadius: BorderRadius.circular(999),
       child: PopupMenuButton<String>(
         tooltip: 'Group options',
-        icon: const Icon(
+        icon: Icon(
           Icons.more_vert,
           size: 16,
           color: SoftErpTheme.textPrimary,
@@ -459,7 +459,7 @@ class _GroupMenuButton extends StatelessWidget {
           if (value == 'edit') onEdit();
         },
         itemBuilder: (context) => [
-          const PopupMenuItem(
+          PopupMenuItem(
             value: 'edit',
             height: 38,
             child: Row(

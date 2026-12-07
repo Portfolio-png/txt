@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:core_erp/core/widgets/erp_form_dialog.dart';
 import 'package:flutter/material.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 /// The machine form as a sheet of paper in a folder (owner, 2026-11-30).
 ///
@@ -110,10 +111,10 @@ class _FolderRoute<T> extends PopupRoute<T> {
 }
 
 /// Folder colours, back and front, from the owner's picture.
-const Color _back = Color(0xFFE9A236);
-const Color _backDeep = Color(0xFFDD9428);
-const Color _front = Color(0xFFF6B93F);
-const Color _frontLight = Color(0xFFFBC85A);
+Color get _back => SoftErpTheme.adapt(const Color(0xFFE9A236));
+Color get _backDeep => SoftErpTheme.adapt(const Color(0xFFDD9428));
+Color get _front => SoftErpTheme.adapt(const Color(0xFFF6B93F));
+Color get _frontLight => SoftErpTheme.adapt(const Color(0xFFFBC85A));
 
 class _Folder extends StatefulWidget {
   const _Folder({
@@ -321,7 +322,7 @@ class _BackPainter extends CustomPainter {
     canvas.drawPath(
       path,
       Paint()
-        ..shader = const LinearGradient(
+        ..shader = LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [_back, _backDeep],
@@ -342,7 +343,7 @@ class _Front extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(18),
-        gradient: const LinearGradient(
+        gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [_frontLight, _front],
@@ -399,7 +400,7 @@ class _GrainPainter extends CustomPainter {
     canvas.drawRect(
       Offset.zero & size,
       Paint()
-        ..color = const Color(0xFFFFF8E8)
+        ..color = SoftErpTheme.adapt(const Color(0xFFFFF8E8))
         ..blendMode = BlendMode.multiply,
     );
     // Fibres: the same every time, so the paper does not shimmer.

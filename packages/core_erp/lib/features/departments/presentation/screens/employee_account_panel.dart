@@ -78,7 +78,7 @@ class _InfoCard extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontWeight: FontWeight.w700,
                     color: SoftErpTheme.textPrimary,
                     fontSize: 14,
@@ -87,7 +87,7 @@ class _InfoCard extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                   message,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: SoftErpTheme.textSecondary,
                     fontSize: 12.5,
                     height: 1.4,
@@ -212,7 +212,7 @@ class _CreateLoginCardState extends State<_CreateLoginCard> {
           else
             InputDecorator(
               decoration: _fieldDecoration('Access level'),
-              child: const Text(
+              child: Text(
                 'Staff',
                 style: TextStyle(fontSize: 14, color: SoftErpTheme.textPrimary),
               ),
@@ -221,7 +221,7 @@ class _CreateLoginCardState extends State<_CreateLoginCard> {
             const SizedBox(height: 12),
             Row(
               children: [
-                const Icon(
+                Icon(
                   Icons.pin_outlined,
                   size: 16,
                   color: SoftErpTheme.textSecondary,
@@ -229,7 +229,7 @@ class _CreateLoginCardState extends State<_CreateLoginCard> {
                 const SizedBox(width: 6),
                 Text(
                   'Mobile PIN will be $code (day + month of date of birth).',
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: SoftErpTheme.textSecondary,
                     fontSize: 12,
                   ),
@@ -254,7 +254,7 @@ class _CreateLoginCardState extends State<_CreateLoginCard> {
             ],
           ),
           if (templates.isEmpty)
-            const Text(
+            Text(
               'No presets yet — create one, or set per-module permissions '
               'right after the login is made.',
               style: TextStyle(fontSize: 12, color: SoftErpTheme.textSecondary),
@@ -283,7 +283,7 @@ class _CreateLoginCardState extends State<_CreateLoginCard> {
               ),
             ),
           const SizedBox(height: 4),
-          const Text(
+          Text(
             'After creating the login you can fine-tune per-module permissions '
             'from Permissions & access.',
             style: TextStyle(fontSize: 11.5, color: SoftErpTheme.textSecondary),
@@ -398,9 +398,9 @@ class _AccountControlsState extends State<_AccountControls> {
                       color: SoftErpTheme.accentSoft,
                       borderRadius: BorderRadius.circular(13),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.verified_user_outlined,
-                      color: SoftErpTheme.accentDark,
+                      color: SoftErpTheme.accentDarkInk,
                       size: 21,
                     ),
                   ),
@@ -411,7 +411,7 @@ class _AccountControlsState extends State<_AccountControls> {
                       children: [
                         Text(
                           login.email.isEmpty ? '(no email)' : login.email,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontWeight: FontWeight.w700,
                             color: SoftErpTheme.textPrimary,
                             fontSize: 14,
@@ -420,7 +420,7 @@ class _AccountControlsState extends State<_AccountControls> {
                         const SizedBox(height: 3),
                         Text(
                           _roleLabel(login.role),
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: SoftErpTheme.textSecondary,
                             fontSize: 12.5,
                             fontWeight: FontWeight.w500,
@@ -433,13 +433,13 @@ class _AccountControlsState extends State<_AccountControls> {
                     label: isActive ? 'ACTIVE' : 'DISABLED',
                     background: isActive
                         ? SoftErpTheme.successBg
-                        : const Color(0xFFFDECEC),
+                        : SoftErpTheme.adaptFill(const Color(0xFFFDECEC)),
                     textColor: isActive
                         ? SoftErpTheme.successText
-                        : const Color(0xFF8A2E2E),
+                        : SoftErpTheme.adaptInk(const Color(0xFF8A2E2E)),
                     borderColor: isActive
                         ? SoftErpTheme.successBg
-                        : const Color(0xFFF3C0C0),
+                        : SoftErpTheme.adapt(const Color(0xFFF3C0C0)),
                   ),
                 ],
               ),
@@ -708,9 +708,9 @@ Future<void> _showSessions(
                               .toString()
                               .split('.')
                               .first,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11,
-                            color: Color(0xFF6B7280),
+                            color: SoftErpTheme.adaptInk(const Color(0xFF6B7280)),
                           ),
                         ),
                       ),
@@ -799,7 +799,7 @@ Future<void> _confirmDeleteAccount(
                     );
                   }
                 : null,
-            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            style: FilledButton.styleFrom(backgroundColor: SoftErpTheme.adaptFill(Colors.red)),
             child: const Text('Delete account'),
           ),
         ],
@@ -837,14 +837,14 @@ InputDecoration _fieldDecoration(String label) {
   return InputDecoration(
     labelText: label,
     filled: true,
-    fillColor: const Color(0xFFF9FAFB),
+    fillColor: SoftErpTheme.adaptFill(const Color(0xFFF9FAFB)),
     border: OutlineInputBorder(
       borderRadius: BorderRadius.circular(8),
-      borderSide: const BorderSide(color: Color(0xFFD7DBE7)),
+      borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFD7DBE7))),
     ),
     enabledBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(8),
-      borderSide: const BorderSide(color: Color(0xFFD7DBE7)),
+      borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFD7DBE7))),
     ),
   );
 }

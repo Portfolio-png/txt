@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 class FATopBar extends StatelessWidget {
   const FATopBar({super.key, required this.compact});
@@ -12,13 +13,13 @@ class FATopBar extends StatelessWidget {
       children: [
         Container(
           height: 18,
-          color: const Color(0xFF6049E3),
+          color: SoftErpTheme.adaptFill(const Color(0xFF6049E3)),
           alignment: Alignment.centerRight,
           padding: const EdgeInsets.symmetric(horizontal: 10),
           child: _WindowControls(compact: compact),
         ),
         Container(
-          color: const Color(0xFFE3E3EA),
+          color: SoftErpTheme.adaptFill(const Color(0xFFE3E3EA)),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           child: Row(
             children: [
@@ -33,22 +34,22 @@ class FATopBar extends StatelessWidget {
               _ActionChip(
                 label: 'Notifications',
                 icon: Icons.notifications_none,
-                color: Colors.white,
-                textColor: const Color(0xFF3C3C3C),
+                color: SoftErpTheme.cardSurface,
+                textColor: SoftErpTheme.adaptInk(const Color(0xFF3C3C3C)),
               ),
               const SizedBox(width: 8),
               Container(
                 width: 82,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFAFFFA9),
+                  color: SoftErpTheme.adaptFill(const Color(0xFFAFFFA9)),
                   borderRadius: BorderRadius.circular(999),
                 ),
                 alignment: Alignment.center,
-                child: const Icon(
+                child: Icon(
                   Icons.cloud,
                   size: 24,
-                  color: Color(0xFF3BBE3D),
+                  color: SoftErpTheme.adaptInk(const Color(0xFF3BBE3D)),
                 ),
               ),
             ],
@@ -67,22 +68,22 @@ class _SearchInput extends StatelessWidget {
     return SizedBox(
       height: 24,
       child: TextField(
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 11,
-          color: Color(0xFF3C3C3C),
+          color: SoftErpTheme.adaptInk(const Color(0xFF3C3C3C)),
           height: 1.0,
         ),
-        cursorColor: const Color(0xFF5E5E5E),
+        cursorColor: SoftErpTheme.adaptInk(const Color(0xFF5E5E5E)),
         cursorWidth: 1.2,
         cursorHeight: 10,
         textAlignVertical: TextAlignVertical.center,
         decoration: InputDecoration(
           hintText: 'Search Company',
-          hintStyle: const TextStyle(fontSize: 11, color: Color(0xFF7D7D7D)),
-          prefixIcon: const Icon(
+          hintStyle: TextStyle(fontSize: 11, color: SoftErpTheme.adaptInk(const Color(0xFF7D7D7D))),
+          prefixIcon: Icon(
             Icons.search,
             size: 14,
-            color: Color(0xFF6E6E6E),
+            color: SoftErpTheme.adaptInk(const Color(0xFF6E6E6E)),
           ),
           prefixIconConstraints: const BoxConstraints(
             minWidth: 24,
@@ -91,14 +92,14 @@ class _SearchInput extends StatelessWidget {
           isDense: true,
           contentPadding: const EdgeInsets.only(top: 6, right: 10, bottom: 6),
           filled: true,
-          fillColor: const Color(0xFFF8F8F8),
+          fillColor: SoftErpTheme.adaptFill(const Color(0xFFF8F8F8)),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(6),
-            borderSide: const BorderSide(color: Color(0xFFD5D5D5)),
+            borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFD5D5D5))),
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(6),
-            borderSide: const BorderSide(color: Color(0xFFD5D5D5)),
+            borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFD5D5D5))),
           ),
         ),
       ),
@@ -148,7 +149,7 @@ class _ActionChip extends StatelessWidget {
       decoration: BoxDecoration(
         color: color,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE8E8E8)),
+        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE8E8E8))),
         boxShadow: const [
           BoxShadow(
             color: Color(0x14000000),

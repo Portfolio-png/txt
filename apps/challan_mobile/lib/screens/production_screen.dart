@@ -381,7 +381,7 @@ class ProductionScreen extends StatelessWidget {
                 builder: (context) => const InventoryStockScreen(),
               ));
             },
-            child: const Padding(
+            child: Padding(
               padding: EdgeInsets.symmetric(vertical: 8.0),
               child: Row(
                 children: [
@@ -412,11 +412,11 @@ class ProductionScreen extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(vertical: 8.0),
                     child: Row(
                       children: [
-                        const Icon(Icons.receipt_long, color: SoftErpTheme.accent),
+                        Icon(Icons.receipt_long, color: SoftErpTheme.accent),
                         const SizedBox(width: 8),
                         Text(
                           'Order ID: $orderId',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 16,
                             color: SoftErpTheme.accent,
                             decoration: TextDecoration.underline,
@@ -491,7 +491,7 @@ class ProductionScreen extends StatelessWidget {
             children: [
               Text(
                 'Stage ${currentIndex + 1}/${nodes.length}',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w800,
                   color: SoftErpTheme.accent,
@@ -507,7 +507,7 @@ class ProductionScreen extends StatelessWidget {
                   child: Text(
                     stageName,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
                       color: SoftErpTheme.accent,

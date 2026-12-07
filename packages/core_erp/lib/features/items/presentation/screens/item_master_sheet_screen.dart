@@ -1277,7 +1277,7 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
       width: double.infinity,
       height: 56,
       padding: const EdgeInsets.symmetric(horizontal: 16),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: SoftErpTheme.cardSurface,
         border: Border(bottom: BorderSide(color: SoftErpTheme.border)),
         boxShadow: SoftErpTheme.insetShadow,
@@ -1362,7 +1362,7 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
     ),
   );
 
-  Widget _crumbSep() => const Padding(
+  Widget _crumbSep() => Padding(
     padding: EdgeInsets.symmetric(horizontal: 6),
     child: Text(
       '›',
@@ -1536,7 +1536,7 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
       Container(
         key: const ValueKey<String>('raw_panel_closed'),
         width: 44,
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           color: SoftErpTheme.cardSurface,
           border: Border(left: BorderSide(color: SoftErpTheme.border)),
         ),
@@ -1554,7 +1554,7 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
               const KeyTipBadge(label: 'Alt+M'),
             ],
             const SizedBox(height: 8),
-            const RotatedBox(
+            RotatedBox(
               quarterTurns: 1,
               child: Text(
                 'Raw material',
@@ -1595,7 +1595,7 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
     return Container(
       key: const ValueKey<String>('raw_panel'),
       width: _rawPanelWidth,
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: SoftErpTheme.cardSurface,
         border: Border(left: BorderSide(color: SoftErpTheme.border)),
       ),
@@ -1669,7 +1669,7 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
             ),
           ),
           if (part == null)
-            const Padding(
+            Padding(
               padding: EdgeInsets.fromLTRB(
                 SheetStyle.cardPadding,
                 0,
@@ -1732,7 +1732,7 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
                   children: [
                     SheetStyle.iconTile(Icons.photo_library_outlined),
                     const SizedBox(width: 10),
-                    const Expanded(
+                    Expanded(
                       child: Text('Photos', style: SheetStyle.sectionTitle),
                     ),
                   ],
@@ -2033,7 +2033,7 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
     return Container(
       key: const ValueKey<String>('rail_collapsed'),
       width: 56,
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: SoftErpTheme.cardSurface,
         border: Border(right: BorderSide(color: SoftErpTheme.border)),
       ),
@@ -2057,7 +2057,7 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
                 icon: Icon(
                   section.icon,
                   color: _controller.activeSection == section.id
-                      ? SoftErpTheme.accent
+                      ? SoftErpTheme.accentInk
                       : SoftErpTheme.textSecondary,
                 ),
               ),
@@ -2261,7 +2261,7 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
       ),
       child: Row(
         children: [
-          const Icon(
+          Icon(
             Icons.account_tree_outlined,
             size: 18,
             color: SoftErpTheme.warningText,
@@ -2272,7 +2272,7 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
               saved
                   ? 'Section layout changed — save it so this part\'s client, dies and machines follow it.'
                   : 'Section layout changed — it is saved with the part.',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
                 color: SoftErpTheme.warningText,
               ),
@@ -2655,7 +2655,7 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
                     },
                   ),
                 ),
-                const Flexible(
+                Flexible(
                   child: Text(
                     'External party',
                     maxLines: 1,
@@ -2695,9 +2695,9 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
                   text: 'Developed For',
                   children: [
                     if (!_controller.isExternal)
-                      const TextSpan(
+                      TextSpan(
                         text: ' Self',
-                        style: TextStyle(color: SoftErpTheme.accent),
+                        style: TextStyle(color: SoftErpTheme.accentInk),
                       ),
                   ],
                 ),
@@ -2795,7 +2795,7 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
           children: [
             TextSpan(
               text: label,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
                 color: SoftErpTheme.textSecondary,
               ),
@@ -2805,7 +2805,7 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w800,
-                color: none ? SoftErpTheme.textMuted : SoftErpTheme.accent,
+                color: none ? SoftErpTheme.textMuted : SoftErpTheme.accentInk,
               ),
             ),
           ],
@@ -2837,7 +2837,7 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
 
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 10, 20, 10),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: SoftErpTheme.cardSurface,
         border: Border(bottom: BorderSide(color: SoftErpTheme.border)),
       ),
@@ -2870,14 +2870,14 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
               child: Text(
                 path,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
                   color: SoftErpTheme.textSecondary,
                 ),
               ),
             ),
-            const Padding(
+            Padding(
               padding: EdgeInsets.symmetric(horizontal: 6),
               child: Text('›', style: TextStyle(color: SoftErpTheme.textMuted)),
             ),
@@ -2899,10 +2899,10 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
             const SizedBox(width: 12),
             Text(
               code,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w800,
-                color: SoftErpTheme.accent,
+                color: SoftErpTheme.accentInk,
                 letterSpacing: 0.5,
               ),
             ),
@@ -3336,7 +3336,7 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
                       : 'slow connection, trying again in ${retryIn}s'}'
                   ' — read only until it answers.',
                   key: const ValueKey<String>('raw_loading_cached'),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
                     color: SoftErpTheme.textPrimary,
@@ -3370,7 +3370,7 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
                   child: CircularProgressIndicator(strokeWidth: 3.5),
                 ),
                 const SizedBox(height: 14),
-                const Text(
+                Text(
                   'Reading the saved raw material…',
                   textAlign: TextAlign.center,
                   style: TextStyle(
@@ -3387,7 +3387,7 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
                         : 'Slow connection — trying again in ${retryIn}s.',
                     key: const ValueKey<String>('raw_loading_retry'),
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
                       color: SoftErpTheme.textSecondary,
@@ -3793,7 +3793,7 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             // Both give way in a very narrow bar, the code last.
-            const Flexible(
+            Flexible(
               child: Text(
                 'Part code: ',
                 maxLines: 1,
@@ -3815,7 +3815,7 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
                   fontWeight: FontWeight.w800,
                   color: (code == null || code.isEmpty)
                       ? SoftErpTheme.textMuted
-                      : SoftErpTheme.accent,
+                      : SoftErpTheme.accentInk,
                 ),
               ),
             ),
@@ -5272,7 +5272,7 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
                 ? 'This part can be routed through the process stages.'
                 : 'Save the part to attach a route — you can lay out the '
                       'stages now.',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 14,
               color: SoftErpTheme.textSecondary,
             ),
@@ -5310,7 +5310,7 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
         children: [
           Text(
             heading,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w800,
               color: SoftErpTheme.warningText,
@@ -5319,7 +5319,7 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
           const SizedBox(height: 4),
           Text(
             detail,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 14,
               color: SoftErpTheme.warningText,
             ),
@@ -5493,7 +5493,7 @@ class _SummaryLine extends StatelessWidget {
           TextSpan(
             // A record's own name starts a new one: a wider gap before it.
             text: label == null ? '   |   ' : '  ·  ',
-            style: const TextStyle(color: SoftErpTheme.textMuted),
+            style: TextStyle(color: SoftErpTheme.textMuted),
           ),
         );
       }
@@ -5501,7 +5501,7 @@ class _SummaryLine extends StatelessWidget {
         spans.add(
           TextSpan(
             text: '$label ',
-            style: const TextStyle(
+            style: TextStyle(
               fontWeight: FontWeight.w600,
               color: SoftErpTheme.textSecondary,
             ),
@@ -5717,7 +5717,7 @@ class _AddPropertyDialogState extends State<_AddPropertyDialog> {
     );
   }
 
-  static const _heading = SheetStyle.subHeading;
+  static TextStyle get _heading => SheetStyle.subHeading;
 
   @override
   Widget build(BuildContext context) {
@@ -5746,7 +5746,7 @@ class _AddPropertyDialogState extends State<_AddPropertyDialog> {
                   onSubmitted: (_) => _submit(),
                 ),
                 const SizedBox(height: 20),
-                const Text('Answer type', style: _heading),
+                Text('Answer type', style: _heading),
                 const SizedBox(height: 8),
                 // Two equal rows rather than a Wrap: picking one never
                 // reflows the others.
@@ -5781,7 +5781,7 @@ class _AddPropertyDialogState extends State<_AddPropertyDialog> {
                         children: [
                           if (!_editing) ...[
                             const SizedBox(height: 12),
-                            const Text('Options', style: _heading),
+                            Text('Options', style: _heading),
                             const SizedBox(height: 8),
                           ],
                           TextField(
@@ -5887,7 +5887,7 @@ class _KindTile extends StatelessWidget {
             style: TextStyle(
               fontSize: 14,
               fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-              color: selected ? SoftErpTheme.accent : SoftErpTheme.textPrimary,
+              color: selected ? SoftErpTheme.accentInk : SoftErpTheme.textPrimary,
             ),
           ),
         ),
@@ -6170,7 +6170,7 @@ class _PartPhotosSectionState extends State<_PartPhotosSection> {
                   child: Image.network(
                     shown.viewUrl,
                     fit: BoxFit.contain,
-                    errorBuilder: (_, _, _) => const Center(
+                    errorBuilder: (_, _, _) => Center(
                       child: Icon(
                         Icons.broken_image_outlined,
                         size: 32,
@@ -6249,7 +6249,7 @@ class _PartPhotosSectionState extends State<_PartPhotosSection> {
               text,
               key: const ValueKey<String>('part_photos_note'),
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
                 color: SoftErpTheme.textSecondary,
               ),
@@ -6429,7 +6429,7 @@ class _RouteCard extends StatelessWidget {
     for (var i = 0; i < stages.length; i += 1) {
       if (i > 0) {
         chips.add(
-          const Icon(
+          Icon(
             Icons.arrow_forward_rounded,
             size: 16,
             color: SoftErpTheme.textSecondary,
@@ -6446,7 +6446,7 @@ class _RouteCard extends StatelessWidget {
           ),
           child: Text(
             '${i + 1}  ${stages[i]}',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w700,
               color: SoftErpTheme.textPrimary,
@@ -6468,7 +6468,7 @@ class _RouteCard extends StatelessWidget {
                 children: [
                   Text(
                     title,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w800,
                       color: SoftErpTheme.textPrimary,
@@ -6477,7 +6477,7 @@ class _RouteCard extends StatelessWidget {
                   if (detail != null)
                     Text(
                       detail!,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
                         color: SoftErpTheme.textSecondary,
@@ -6487,7 +6487,7 @@ class _RouteCard extends StatelessWidget {
               ),
               const SizedBox(height: 10),
               if (stages.isEmpty)
-                const Text(
+                Text(
                   'No stages yet.',
                   style: TextStyle(
                     fontSize: 14,

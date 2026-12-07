@@ -112,7 +112,7 @@ class _LegendItem extends StatelessWidget {
         const SizedBox(height: 6),
         Text(
           entry.meaning,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 11.5,
             height: 1.35,
             color: SoftErpTheme.textSecondary,

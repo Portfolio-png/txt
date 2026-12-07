@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../group_type_style.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 class GroupTypeIcons extends StatelessWidget {
   const GroupTypeIcons({
@@ -35,14 +36,14 @@ class GroupTypeIcons extends StatelessWidget {
               shape: BoxShape.circle,
               color: isSelected ? color.withOpacity(0.1) : Colors.transparent,
               border: Border.all(
-                color: isSelected ? color.withOpacity(0.5) : const Color(0xFFE2E8F0),
+                color: isSelected ? color.withOpacity(0.5) : SoftErpTheme.adapt(const Color(0xFFE2E8F0)),
                 width: 1,
               ),
             ),
             child: Icon(
               icon,
               size: 16,
-              color: isSelected ? color : const Color(0xFF94A3B8),
+              color: isSelected ? color : SoftErpTheme.textMuted,
             ),
           ),
         ),

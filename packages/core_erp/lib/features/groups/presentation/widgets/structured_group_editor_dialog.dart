@@ -23,6 +23,7 @@ import '../../../items/domain/item_definition.dart';
 import '../../../items/presentation/providers/items_provider.dart';
 import '../../../units/presentation/providers/units_provider.dart';
 import '../../../units/presentation/screens/units_screen.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 class StructuredGroupEditorDialog extends StatefulWidget {
   const StructuredGroupEditorDialog({
@@ -350,7 +351,7 @@ class _StructuredGroupEditorDialogState
         (_isEditMode && _linkedMaterial != null);
 
     return Material(
-      color: Colors.white,
+      color: SoftErpTheme.cardSurface,
       borderRadius: BorderRadius.circular(16),
       child: SizedBox(
         width: 1140,
@@ -363,9 +364,9 @@ class _StructuredGroupEditorDialogState
                 height: 76,
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(horizontal: 24),
-                decoration: const BoxDecoration(
-                  color: Color(0xFFFBFBFB),
-                  border: Border(bottom: BorderSide(color: Color(0xFFE7EBF0))),
+                decoration: BoxDecoration(
+                  color: SoftErpTheme.adaptFill(const Color(0xFFFBFBFB)),
+                  border: Border(bottom: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFE7EBF0)))),
                   borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
                 ),
                 child: Row(
@@ -378,7 +379,7 @@ class _StructuredGroupEditorDialogState
                           Text(
                             _isEditMode ? 'Edit Group' : 'Create Group',
                             style: _inventoryInterStyle(
-                              color: const Color(0xFF111827),
+                              color: SoftErpTheme.adaptInk(const Color(0xFF111827)),
                               size: 22,
                               weight: FontWeight.w700,
                             ),
@@ -389,7 +390,7 @@ class _StructuredGroupEditorDialogState
                                 ? 'Define the group, assign its unit, and optionally seed it with items or properties.'
                                 : 'Define the group, assign its parent, and set the master unit.',
                             style: _inventoryInterStyle(
-                              color: const Color(0xFF6B7280),
+                              color: SoftErpTheme.adaptInk(const Color(0xFF6B7280)),
                               size: 13,
                               weight: FontWeight.w400,
                             ),
@@ -410,14 +411,14 @@ class _StructuredGroupEditorDialogState
                   margin: const EdgeInsets.fromLTRB(24, 14, 24, 0),
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFEF2F2),
-                    border: Border.all(color: const Color(0xFFFECACA)),
+                    color: SoftErpTheme.adaptFill(const Color(0xFFFEF2F2)),
+                    border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFFECACA))),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
                     saveError,
                     style: _inventorySegoeStyle(
-                      color: const Color(0xFF991B1B),
+                      color: SoftErpTheme.adaptInk(const Color(0xFF991B1B)),
                       size: 13,
                       weight: FontWeight.w600,
                     ),
@@ -458,7 +459,7 @@ class _StructuredGroupEditorDialogState
                                 isCollapsed: true,
                               ),
                               style: _inventorySegoeStyle(
-                                color: const Color(0xFF3F3F3F),
+                                color: SoftErpTheme.adaptInk(const Color(0xFF3F3F3F)),
                                 size: 14,
                                 weight: FontWeight.w400,
                               ),
@@ -484,7 +485,7 @@ class _StructuredGroupEditorDialogState
                                   isCollapsed: true,
                                 ),
                                 style: _inventorySegoeStyle(
-                                  color: const Color(0xFF3F3F3F),
+                                  color: SoftErpTheme.adaptInk(const Color(0xFF3F3F3F)),
                                   size: 14,
                                   weight: FontWeight.w400,
                                 ),
@@ -561,10 +562,10 @@ class _StructuredGroupEditorDialogState
                               width: double.infinity,
                               padding: const EdgeInsets.all(16),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFF8FAFC),
+                                color: SoftErpTheme.adaptFill(const Color(0xFFF8FAFC)),
                                 borderRadius: BorderRadius.circular(14),
                                 border: Border.all(
-                                  color: const Color(0xFFE2E8F0),
+                                  color: SoftErpTheme.adapt(const Color(0xFFE2E8F0)),
                                 ),
                               ),
                               child: Wrap(
@@ -608,16 +609,16 @@ class _StructuredGroupEditorDialogState
                             width: double.infinity,
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFFFFBEB),
+                              color: SoftErpTheme.adaptFill(const Color(0xFFFFFBEB)),
                               borderRadius: BorderRadius.circular(12),
                               border: Border.all(
-                                color: const Color(0xFFFDE68A),
+                                color: SoftErpTheme.warningBorder,
                               ),
                             ),
                             child: Text(
                               'This legacy group has no linked inventory record yet. Structure and properties are read-only in this edit.',
                               style: _inventoryInterStyle(
-                                color: const Color(0xFF92400E),
+                                color: SoftErpTheme.adaptInk(const Color(0xFF92400E)),
                                 size: 12,
                                 weight: FontWeight.w500,
                               ),
@@ -701,7 +702,7 @@ class _StructuredGroupEditorDialogState
                                       Text(
                                         'Loading inherited properties...',
                                         style: _inventoryInterStyle(
-                                          color: const Color(0xFF64748B),
+                                          color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                                           size: 13,
                                           weight: FontWeight.w500,
                                         ),
@@ -714,7 +715,7 @@ class _StructuredGroupEditorDialogState
                                   Text(
                                     'Retained (hidden)',
                                     style: _inventoryInterStyle(
-                                      color: const Color(0xFF334155),
+                                      color: SoftErpTheme.adaptInk(const Color(0xFF334155)),
                                       size: 14,
                                       weight: FontWeight.w600,
                                     ),
@@ -726,7 +727,7 @@ class _StructuredGroupEditorDialogState
                                     'values. Add a property back with the same '
                                     'name to start collecting it again.',
                                     style: _inventoryInterStyle(
-                                      color: const Color(0xFF6B7280),
+                                      color: SoftErpTheme.adaptInk(const Color(0xFF6B7280)),
                                       size: 12,
                                       weight: FontWeight.w400,
                                     ),
@@ -736,10 +737,10 @@ class _StructuredGroupEditorDialogState
                                     width: double.infinity,
                                     padding: const EdgeInsets.all(14),
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFFF8FAFC),
+                                      color: SoftErpTheme.adaptFill(const Color(0xFFF8FAFC)),
                                       borderRadius: BorderRadius.circular(14),
                                       border: Border.all(
-                                        color: const Color(0xFFE2E8F0),
+                                        color: SoftErpTheme.adapt(const Color(0xFFE2E8F0)),
                                       ),
                                     ),
                                     child: Wrap(
@@ -764,7 +765,7 @@ class _StructuredGroupEditorDialogState
                                   Text(
                                     'Inherited Properties',
                                     style: _inventoryInterStyle(
-                                      color: const Color(0xFF334155),
+                                      color: SoftErpTheme.adaptInk(const Color(0xFF334155)),
                                       size: 14,
                                       weight: FontWeight.w600,
                                     ),
@@ -774,10 +775,10 @@ class _StructuredGroupEditorDialogState
                                     width: double.infinity,
                                     padding: const EdgeInsets.all(14),
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFFF8FAFC),
+                                      color: SoftErpTheme.adaptFill(const Color(0xFFF8FAFC)),
                                       borderRadius: BorderRadius.circular(14),
                                       border: Border.all(
-                                        color: const Color(0xFFE2E8F0),
+                                        color: SoftErpTheme.adapt(const Color(0xFFE2E8F0)),
                                       ),
                                     ),
                                     child: Wrap(
@@ -827,7 +828,7 @@ class _StructuredGroupEditorDialogState
                                 Text(
                                   'Properties',
                                   style: _inventoryInterStyle(
-                                    color: const Color(0xFF334155),
+                                    color: SoftErpTheme.adaptInk(const Color(0xFF334155)),
                                     size: 14,
                                     weight: FontWeight.w600,
                                   ),
@@ -849,7 +850,7 @@ class _StructuredGroupEditorDialogState
                                             isCollapsed: true,
                                           ),
                                           style: _inventorySegoeStyle(
-                                            color: const Color(0xFF3F3F3F),
+                                            color: SoftErpTheme.adaptInk(const Color(0xFF3F3F3F)),
                                             size: 14,
                                             weight: FontWeight.w400,
                                           ),
@@ -875,8 +876,8 @@ class _StructuredGroupEditorDialogState
                                       child: OutlinedButton(
                                         onPressed: _addPropertyChip,
                                         style: OutlinedButton.styleFrom(
-                                          side: const BorderSide(
-                                            color: Color(0xFFDDDDDD),
+                                          side: BorderSide(
+                                            color: SoftErpTheme.adapt(const Color(0xFFDDDDDD)),
                                           ),
                                           padding: const EdgeInsets.symmetric(
                                             horizontal: 14,
@@ -890,7 +891,7 @@ class _StructuredGroupEditorDialogState
                                         child: Text(
                                           '+ Add',
                                           style: _inventoryInterStyle(
-                                            color: const Color(0xFF484848),
+                                            color: SoftErpTheme.adaptInk(const Color(0xFF484848)),
                                             size: 14,
                                             weight: FontWeight.w500,
                                           ),
@@ -907,10 +908,10 @@ class _StructuredGroupEditorDialogState
                                   ),
                                   padding: const EdgeInsets.all(14),
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFFF8FAFC),
+                                    color: SoftErpTheme.adaptFill(const Color(0xFFF8FAFC)),
                                     borderRadius: BorderRadius.circular(14),
                                     border: Border.all(
-                                      color: const Color(0xFFE2E8F0),
+                                      color: SoftErpTheme.adapt(const Color(0xFFE2E8F0)),
                                     ),
                                   ),
                                   child:
@@ -922,7 +923,7 @@ class _StructuredGroupEditorDialogState
                                               ? 'No properties added yet. Pick a seed item or add properties manually.'
                                               : 'No properties added yet. These seed items have no structured properties.',
                                           style: _inventoryInterStyle(
-                                            color: const Color(0xFF94A3B8),
+                                            color: SoftErpTheme.textMuted,
                                             size: 13,
                                             weight: FontWeight.w400,
                                           ),
@@ -1036,9 +1037,9 @@ class _StructuredGroupEditorDialogState
                 height: 61,
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(horizontal: 24),
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  border: Border(top: BorderSide(color: Color(0xFFE2E2E2))),
+                decoration: BoxDecoration(
+                  color: SoftErpTheme.cardSurface,
+                  border: Border(top: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFE2E2E2)))),
                   borderRadius: BorderRadius.vertical(
                     bottom: Radius.circular(16),
                   ),
@@ -1059,15 +1060,15 @@ class _StructuredGroupEditorDialogState
                             Icons.delete_outline_rounded,
                             size: 18,
                             color: _isSystemGroup
-                                ? const Color(0xFF9CA3AF)
-                                : const Color(0xFFDC2626),
+                                ? SoftErpTheme.adaptInk(const Color(0xFF9CA3AF))
+                                : SoftErpTheme.adaptInk(const Color(0xFFDC2626)),
                           ),
                           label: Text(
                             'Delete group',
                             style: _inventoryInterStyle(
                               color: _isSystemGroup
-                                  ? const Color(0xFF9CA3AF)
-                                  : const Color(0xFFDC2626),
+                                  ? SoftErpTheme.adaptInk(const Color(0xFF9CA3AF))
+                                  : SoftErpTheme.adaptInk(const Color(0xFFDC2626)),
                               size: 14,
                               weight: FontWeight.w500,
                             ),
@@ -1079,7 +1080,7 @@ class _StructuredGroupEditorDialogState
                     OutlinedButton(
                       onPressed: _cancel,
                       style: OutlinedButton.styleFrom(
-                        side: const BorderSide(color: Color(0xFFDDDDDD)),
+                        side: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFDDDDDD))),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(4),
                         ),
@@ -1091,7 +1092,7 @@ class _StructuredGroupEditorDialogState
                       child: Text(
                         'Cancel',
                         style: _inventoryInterStyle(
-                          color: const Color(0xFF484848),
+                          color: SoftErpTheme.adaptInk(const Color(0xFF484848)),
                           size: 14,
                           weight: FontWeight.w500,
                         ),
@@ -1103,7 +1104,7 @@ class _StructuredGroupEditorDialogState
                           ? null
                           : () => _submit(context),
                       style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFF6049E3),
+                        backgroundColor: SoftErpTheme.adaptFill(const Color(0xFF6049E3)),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(4),
                         ),
@@ -1688,22 +1689,22 @@ InputDecoration _selectDecoration({required String label, String? helper}) {
     labelText: label,
     helperText: helper,
     filled: true,
-    fillColor: Colors.white,
+    fillColor: SoftErpTheme.cardSurface,
     contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
     border: OutlineInputBorder(
       borderRadius: BorderRadius.circular(14),
-      borderSide: const BorderSide(color: Color(0xFFD8E0EA)),
+      borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFD8E0EA))),
     ),
     enabledBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(14),
-      borderSide: const BorderSide(color: Color(0xFFD8E0EA)),
+      borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFD8E0EA))),
     ),
     focusedBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(14),
-      borderSide: const BorderSide(color: Color(0xFF6049E3)),
+      borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFF6049E3))),
     ),
     helperStyle: _inventoryInterStyle(
-      color: const Color(0xFF6B7280),
+      color: SoftErpTheme.adaptInk(const Color(0xFF6B7280)),
       size: 12,
       weight: FontWeight.w400,
     ),
@@ -1731,9 +1732,9 @@ class _CreateGroupSurfaceCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: SoftErpTheme.cardSurface,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
         boxShadow: const [
           BoxShadow(
             color: Color(0x140F172A),
@@ -1751,7 +1752,7 @@ class _CreateGroupSurfaceCard extends StatelessWidget {
               Text(
                 title,
                 style: _inventoryInterStyle(
-                  color: const Color(0xFF111827),
+                  color: SoftErpTheme.adaptInk(const Color(0xFF111827)),
                   size: 18,
                   weight: FontWeight.w700,
                 ),
@@ -1779,25 +1780,25 @@ class _CreateGroupField extends StatelessWidget {
       decoration: InputDecoration(
         labelText: label,
         filled: true,
-        fillColor: Colors.white,
+        fillColor: SoftErpTheme.cardSurface,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
           vertical: 14,
         ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFFD8E0EA)),
+          borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFD8E0EA))),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFFD8E0EA)),
+          borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFD8E0EA))),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFF6049E3)),
+          borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFF6049E3))),
         ),
         floatingLabelStyle: _inventorySegoeStyle(
-          color: const Color(0xFF6B7280),
+          color: SoftErpTheme.adaptInk(const Color(0xFF6B7280)),
           size: 12,
           weight: FontWeight.w400,
         ),
@@ -1828,19 +1829,19 @@ class _PropertyChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final background = switch (tone) {
-      _PropertyChipTone.neutral => const Color(0xFFF8FAFC),
-      _PropertyChipTone.seed => const Color(0xFFEEF2FF),
-      _PropertyChipTone.manual => const Color(0xFFF5F3FF),
+      _PropertyChipTone.neutral => SoftErpTheme.adapt(const Color(0xFFF8FAFC)),
+      _PropertyChipTone.seed => SoftErpTheme.adapt(const Color(0xFFEEF2FF)),
+      _PropertyChipTone.manual => SoftErpTheme.adapt(const Color(0xFFF5F3FF)),
     };
     final border = switch (tone) {
-      _PropertyChipTone.neutral => const Color(0xFFD8E0EA),
-      _PropertyChipTone.seed => const Color(0xFFC7D2FE),
-      _PropertyChipTone.manual => const Color(0xFFD8B4FE),
+      _PropertyChipTone.neutral => SoftErpTheme.adapt(const Color(0xFFD8E0EA)),
+      _PropertyChipTone.seed => SoftErpTheme.adapt(const Color(0xFFC7D2FE)),
+      _PropertyChipTone.manual => SoftErpTheme.adapt(const Color(0xFFD8B4FE)),
     };
     final textColor = switch (tone) {
-      _PropertyChipTone.neutral => const Color(0xFF334155),
-      _PropertyChipTone.seed => const Color(0xFF4338CA),
-      _PropertyChipTone.manual => const Color(0xFF7C3AED),
+      _PropertyChipTone.neutral => SoftErpTheme.adapt(const Color(0xFF334155)),
+      _PropertyChipTone.seed => SoftErpTheme.adapt(const Color(0xFF4338CA)),
+      _PropertyChipTone.manual => SoftErpTheme.adapt(const Color(0xFF7C3AED)),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -1865,7 +1866,7 @@ class _PropertyChip extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.8),
+                color: SoftErpTheme.adaptFill(Colors.white).withValues(alpha: 0.8),
                 borderRadius: BorderRadius.circular(999),
               ),
               child: Text(
@@ -1912,10 +1913,10 @@ class _SeedPropertyToggleChip extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
-          color: enabled ? const Color(0xFFEEF2FF) : const Color(0xFFF8FAFC),
+          color: enabled ? SoftErpTheme.adaptFill(const Color(0xFFEEF2FF)) : SoftErpTheme.adapt(const Color(0xFFF8FAFC)),
           borderRadius: BorderRadius.circular(999),
           border: Border.all(
-            color: enabled ? const Color(0xFFC7D2FE) : const Color(0xFFD8E0EA),
+            color: enabled ? SoftErpTheme.adapt(const Color(0xFFC7D2FE)) : SoftErpTheme.adapt(const Color(0xFFD8E0EA)),
           ),
         ),
         child: Row(
@@ -1925,8 +1926,8 @@ class _SeedPropertyToggleChip extends StatelessWidget {
               label,
               style: _inventoryInterStyle(
                 color: enabled
-                    ? const Color(0xFF4338CA)
-                    : const Color(0xFF64748B),
+                    ? SoftErpTheme.adaptInk(const Color(0xFF4338CA))
+                    : SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                 size: 13,
                 weight: FontWeight.w600,
               ),
@@ -1937,8 +1938,8 @@ class _SeedPropertyToggleChip extends StatelessWidget {
                 badge!,
                 style: _inventoryInterStyle(
                   color: enabled
-                      ? const Color(0xFF4338CA)
-                      : const Color(0xFF94A3B8),
+                      ? SoftErpTheme.adaptInk(const Color(0xFF4338CA))
+                      : SoftErpTheme.textMuted,
                   size: 11,
                   weight: FontWeight.w700,
                 ),

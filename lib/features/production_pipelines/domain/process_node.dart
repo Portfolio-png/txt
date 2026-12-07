@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'barcode_input.dart';
 import 'pipeline_item_endpoint.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 const Object _unset = Object();
 
@@ -200,18 +201,18 @@ class ProcessNode {
       case 'ready':
       case 'done':
       case 'completed':
-        return const Color(0xFF16A34A);
+        return SoftErpTheme.adapt(const Color(0xFF16A34A));
       case 'blocked':
       case 'failed':
       case 'reversed':
-        return const Color(0xFFDC2626);
+        return SoftErpTheme.adapt(const Color(0xFFDC2626));
       case 'active':
       case 'running':
-        return const Color(0xFF2563EB);
+        return SoftErpTheme.adapt(const Color(0xFF2563EB));
       case 'skipped':
-        return const Color(0xFF94A3B8);
+        return SoftErpTheme.textMuted;
       default:
-        return const Color(0xFFF59E0B);
+        return SoftErpTheme.adapt(const Color(0xFFF59E0B));
     }
   }
 

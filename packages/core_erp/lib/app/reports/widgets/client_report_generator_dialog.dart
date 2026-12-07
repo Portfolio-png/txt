@@ -1287,7 +1287,7 @@ class _SelectionPane extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 4),
-                      const Text(
+                      Text(
                         'Select deliveries and receptions.',
                         style: TextStyle(color: SoftErpTheme.textSecondary),
                       ),
@@ -1319,18 +1319,18 @@ class _SelectionPane extends StatelessWidget {
                 fillColor: SoftErpTheme.cardSurfaceAlt,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: SoftErpTheme.border),
+                  borderSide: BorderSide(color: SoftErpTheme.border),
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: SoftErpTheme.border),
+                  borderSide: BorderSide(color: SoftErpTheme.border),
                 ),
                 contentPadding: const EdgeInsets.symmetric(horizontal: 14),
               ),
             ),
           ),
           const SizedBox(height: 12),
-          const TabBar(
+          TabBar(
             tabs: [
               Tab(text: 'Deliveries'),
               Tab(text: 'Receptions'),
@@ -1481,7 +1481,7 @@ class _ChallanSelectionRowState extends State<_ChallanSelectionRow> {
                             const SizedBox(height: 2),
                             Text(
                               widget.challan.customerName,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontWeight: FontWeight.w600,
                                 fontSize: 12,
                                 color: SoftErpTheme.textPrimary,
@@ -1490,7 +1490,7 @@ class _ChallanSelectionRowState extends State<_ChallanSelectionRow> {
                             const SizedBox(height: 2),
                             Text(
                               _date(widget.challan.date),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 color: SoftErpTheme.textSecondary,
                                 fontSize: 11,
                               ),
@@ -1506,7 +1506,7 @@ class _ChallanSelectionRowState extends State<_ChallanSelectionRow> {
                                   color: SoftErpTheme.border,
                                   borderRadius: BorderRadius.circular(4),
                                 ),
-                                child: const Text(
+                                child: Text(
                                   'USED IN REPORT',
                                   style: TextStyle(
                                     fontSize: 8,
@@ -1525,7 +1525,7 @@ class _ChallanSelectionRowState extends State<_ChallanSelectionRow> {
                         child: Text(
                           'Qty ${_fmt(quantity)}\nWt ${_fmt(weight)}',
                           textAlign: TextAlign.end,
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: SoftErpTheme.textSecondary,
                             fontSize: 12,
                             height: 1.35,
@@ -1541,7 +1541,7 @@ class _ChallanSelectionRowState extends State<_ChallanSelectionRow> {
         ),
         if (_expanded) ...[
           if (widget.challan.items.isEmpty)
-            const Padding(
+            Padding(
               padding: EdgeInsets.fromLTRB(50, 0, 14, 12),
               child: Align(
                 alignment: Alignment.centerLeft,
@@ -1592,13 +1592,13 @@ class _ChallanSelectionRowState extends State<_ChallanSelectionRow> {
                     horizontal: 8,
                     vertical: 4,
                   ),
-                  decoration: const BoxDecoration(
+                  decoration: BoxDecoration(
                     color: SoftErpTheme.dangerBg,
                     borderRadius: BorderRadius.only(
                       bottomLeft: Radius.circular(10),
                     ),
                   ),
-                  child: const Text(
+                  child: Text(
                     'STOCK: OFF',
                     style: TextStyle(
                       fontSize: 9,
@@ -1634,7 +1634,7 @@ class _OrderItemPreviewRow extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(
+          Icon(
             Icons.inventory_2_outlined,
             size: 16,
             color: SoftErpTheme.textSecondary,
@@ -1657,7 +1657,7 @@ class _OrderItemPreviewRow extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     item.note.trim(),
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: SoftErpTheme.textSecondary,
                       fontSize: 11,
                       fontStyle: FontStyle.italic,
@@ -1715,7 +1715,7 @@ class _TinyInfoPill extends StatelessWidget {
       ),
       child: Text(
         '$label $value',
-        style: const TextStyle(
+        style: TextStyle(
           color: SoftErpTheme.textSecondary,
           fontSize: 11,
           fontWeight: FontWeight.w700,
@@ -1776,7 +1776,7 @@ class _PreviewPane extends StatelessWidget {
                   ),
                   child: Row(
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.warning_amber_rounded,
                         color: SoftErpTheme.dangerText,
                         size: 20,
@@ -1785,7 +1785,7 @@ class _PreviewPane extends StatelessWidget {
                       Expanded(
                         child: Text(
                           'Select at least one delivery or reception challan.',
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: SoftErpTheme.dangerText,
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
@@ -1817,12 +1817,12 @@ class _PreviewPane extends StatelessWidget {
               const SizedBox(height: 8),
               Text(
                 'Previewing ${challan.challanNo} for ${challan.customerName}.',
-                style: const TextStyle(color: SoftErpTheme.textSecondary),
+                style: TextStyle(color: SoftErpTheme.textSecondary),
               ),
             ],
           ),
         ),
-        const Divider(height: 1, color: SoftErpTheme.border),
+        Divider(height: 1, color: SoftErpTheme.border),
         Expanded(
           child: challan.items.isEmpty
               ? const _PaneMessage(
@@ -1860,7 +1860,7 @@ class _PreviewPane extends StatelessWidget {
                                   const SizedBox(height: 4),
                                   Text(
                                     item.note.trim(),
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       color: SoftErpTheme.textSecondary,
                                       fontSize: 12,
                                       fontStyle: FontStyle.italic,
@@ -1874,7 +1874,7 @@ class _PreviewPane extends StatelessWidget {
                           Text(
                             'Qty ${item.quantityPcs.isEmpty ? '0' : item.quantityPcs}\nWt ${item.weight.isEmpty ? '0' : item.weight}',
                             textAlign: TextAlign.end,
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: SoftErpTheme.textSecondary,
                               height: 1.4,
                             ),
@@ -1921,7 +1921,7 @@ class _PaneMessage extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               message,
-              style: const TextStyle(color: SoftErpTheme.textSecondary),
+              style: TextStyle(color: SoftErpTheme.textSecondary),
               textAlign: TextAlign.center,
             ),
           ],
@@ -2041,14 +2041,14 @@ class _ReportOptionsDialogState extends State<_ReportOptionsDialog> {
                       ),
                     ),
                     const SizedBox(height: 6),
-                    const Text(
+                    Text(
                       'Configure waste deduction and identification options.',
                       style: TextStyle(color: SoftErpTheme.textSecondary),
                     ),
                   ],
                 ),
               ),
-              const Divider(height: 1, color: SoftErpTheme.border),
+              Divider(height: 1, color: SoftErpTheme.border),
               Padding(
                 padding: const EdgeInsets.all(24),
                 child: Column(
@@ -2084,13 +2084,13 @@ class _ReportOptionsDialogState extends State<_ReportOptionsDialog> {
                         ),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(10),
-                          borderSide: const BorderSide(
+                          borderSide: BorderSide(
                             color: SoftErpTheme.border,
                           ),
                         ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(10),
-                          borderSide: const BorderSide(
+                          borderSide: BorderSide(
                             color: SoftErpTheme.border,
                           ),
                         ),
@@ -2118,13 +2118,13 @@ class _ReportOptionsDialogState extends State<_ReportOptionsDialog> {
                         ),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(10),
-                          borderSide: const BorderSide(
+                          borderSide: BorderSide(
                             color: SoftErpTheme.border,
                           ),
                         ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(10),
-                          borderSide: const BorderSide(
+                          borderSide: BorderSide(
                             color: SoftErpTheme.border,
                           ),
                         ),
@@ -2152,13 +2152,13 @@ class _ReportOptionsDialogState extends State<_ReportOptionsDialog> {
                         ),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(10),
-                          borderSide: const BorderSide(
+                          borderSide: BorderSide(
                             color: SoftErpTheme.border,
                           ),
                         ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(10),
-                          borderSide: const BorderSide(
+                          borderSide: BorderSide(
                             color: SoftErpTheme.border,
                           ),
                         ),
@@ -2167,7 +2167,7 @@ class _ReportOptionsDialogState extends State<_ReportOptionsDialog> {
                   ],
                 ),
               ),
-              const Divider(height: 1, color: SoftErpTheme.border),
+              Divider(height: 1, color: SoftErpTheme.border),
               Padding(
                 padding: const EdgeInsets.all(24),
                 child: Row(

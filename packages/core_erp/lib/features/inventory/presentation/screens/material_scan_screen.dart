@@ -13,6 +13,7 @@ import '../../../../core/widgets/app_section_title.dart';
 import 'package:core_erp/core/widgets/material_barcode_toolkit.dart';
 import '../../domain/material_record.dart';
 import '../providers/inventory_provider.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 class MaterialScanScreen extends StatefulWidget {
   const MaterialScanScreen({super.key, this.popOnSuccess = false});
@@ -322,15 +323,15 @@ class _AndroidScannerLayout extends StatelessWidget {
             top: 16,
             right: 16,
             child: Material(
-              color: Colors.white,
+              color: SoftErpTheme.cardSurface,
               elevation: 1,
               shadowColor: const Color(0x146A74B8),
               borderRadius: BorderRadius.circular(12),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
-                side: const BorderSide(color: Color(0xFFE6E8F4)),
+                side: BorderSide(color: SoftErpTheme.border),
               ),
-              child: const Padding(
+              child: Padding(
                 padding: EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -346,7 +347,7 @@ class _AndroidScannerLayout extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
-                        color: Color(0xFF303646),
+                        color: SoftErpTheme.textPrimary,
                       ),
                     ),
                   ],
@@ -432,7 +433,7 @@ class _ManualLookupPane extends StatelessWidget {
             'Desktop and web use manual lookup only. Android uses the camera scanner.',
             style: Theme.of(
               context,
-            ).textTheme.bodyMedium?.copyWith(color: const Color(0xFF6B7280)),
+            ).textTheme.bodyMedium?.copyWith(color: SoftErpTheme.adapt(const Color(0xFF6B7280))),
           ),
           const SizedBox(height: 16),
           TextField(
@@ -456,8 +457,8 @@ class _ManualLookupPane extends StatelessWidget {
             const SizedBox(height: 14),
             Text(
               error,
-              style: const TextStyle(
-                color: Color(0xFFB91C1C),
+              style: TextStyle(
+                color: SoftErpTheme.adaptInk(const Color(0xFFB91C1C)),
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -500,7 +501,7 @@ class _LookupFailurePane extends StatelessWidget {
               Text(
                 message,
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: const Color(0xFF6B7280),
+                  color: SoftErpTheme.adapt(const Color(0xFF6B7280)),
                 ),
               ),
               const SizedBox(height: 12),
@@ -588,10 +589,10 @@ class _ScanResultPane extends StatelessWidget {
           const SizedBox(height: 10),
           Text(
             'Scanned ${result.scanCount} times',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 24,
               fontWeight: FontWeight.w800,
-              color: Color(0xFF6C63FF),
+              color: SoftErpTheme.adaptInk(const Color(0xFF6C63FF)),
             ),
           ),
           const SizedBox(height: 12),
@@ -599,7 +600,7 @@ class _ScanResultPane extends StatelessWidget {
             'Every successful lookup increments the count and stores a history event.',
             style: Theme.of(
               context,
-            ).textTheme.bodyMedium?.copyWith(color: const Color(0xFF6B7280)),
+            ).textTheme.bodyMedium?.copyWith(color: SoftErpTheme.adapt(const Color(0xFF6B7280))),
           ),
         ],
       ),

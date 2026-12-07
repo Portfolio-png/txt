@@ -153,7 +153,7 @@ class _PipelineBuilderScreenState extends State<PipelineBuilderScreen> {
     final selectedNode = provider.selectedNode;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFEFF3F1),
+      backgroundColor: SoftErpTheme.adaptFill(const Color(0xFFEFF3F1)),
       body: Focus(
         focusNode: _focusNode,
         autofocus: true,
@@ -264,19 +264,19 @@ class _PipelineBuilderScreenState extends State<PipelineBuilderScreen> {
 
             leftPropertiesPanel ??= Container(
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: SoftErpTheme.cardSurface,
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
+                border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
               ),
               padding: const EdgeInsets.all(24),
-              child: const Center(
+              child: Center(
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Icon(
                       Icons.info_outline_rounded,
                       size: 36,
-                      color: Color(0xFF94A3B8),
+                      color: SoftErpTheme.textMuted,
                     ),
                     SizedBox(height: 12),
                     Text(
@@ -284,7 +284,7 @@ class _PipelineBuilderScreenState extends State<PipelineBuilderScreen> {
                       style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.bold,
-                        color: Color(0xFF1E293B),
+                        color: SoftErpTheme.adaptInk(const Color(0xFF1E293B)),
                       ),
                     ),
                     SizedBox(height: 6),
@@ -293,7 +293,7 @@ class _PipelineBuilderScreenState extends State<PipelineBuilderScreen> {
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 12,
-                        color: Color(0xFF64748B),
+                        color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                         height: 1.3,
                       ),
                     ),
@@ -312,9 +312,9 @@ class _PipelineBuilderScreenState extends State<PipelineBuilderScreen> {
             final middleFlowchartPanel = FocusTraversalGroup(
               child: Container(
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: SoftErpTheme.cardSurface,
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                  border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
                 ),
                 child: Stack(
                   children: [
@@ -456,7 +456,7 @@ class _PipelineBuilderScreenState extends State<PipelineBuilderScreen> {
                     bottom: compact ? 396 : null,
                     right: 0,
                     child: Material(
-                      color: Colors.white,
+                      color: SoftErpTheme.cardSurface,
                       elevation: 3,
                       shadowColor: const Color(0x33000000),
                       borderRadius: const BorderRadius.horizontal(
@@ -478,10 +478,10 @@ class _PipelineBuilderScreenState extends State<PipelineBuilderScreen> {
                           ),
                           child: Transform.flip(
                             flipX: true,
-                            child: const Icon(
+                            child: Icon(
                               Icons.menu_rounded,
                               size: 20,
-                              color: Color(0xFF1E293B),
+                              color: SoftErpTheme.adaptInk(const Color(0xFF1E293B)),
                             ),
                           ),
                         ),
@@ -504,9 +504,9 @@ class _PipelineBuilderScreenState extends State<PipelineBuilderScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: SoftErpTheme.cardSurface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.03),
@@ -522,35 +522,35 @@ class _PipelineBuilderScreenState extends State<PipelineBuilderScreen> {
             icon: Icons.add_rounded,
             tooltip: 'Add next step',
             onPressed: () => provider.addNextStepFromSelection(units: units),
-            color: const Color(0xFF3B82F6),
+            color: SoftErpTheme.adaptInk(const Color(0xFF3B82F6)),
           ),
           const SizedBox(height: 8),
           _ActionIcon(
             icon: Icons.link_rounded,
             tooltip: 'Connect from this block',
             onPressed: () => provider.beginConnecting(nodeId),
-            color: const Color(0xFF64748B),
+            color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
           ),
           const SizedBox(height: 8),
           _ActionIcon(
             icon: Icons.copy_rounded,
             tooltip: 'Duplicate block',
             onPressed: provider.duplicateSelectedNode,
-            color: const Color(0xFF10B981),
+            color: SoftErpTheme.adaptInk(const Color(0xFF10B981)),
           ),
           const SizedBox(height: 8),
           _ActionIcon(
             icon: Icons.link_off_rounded,
             tooltip: 'Disconnect block',
             onPressed: provider.disconnectSelectedNode,
-            color: const Color(0xFF64748B),
+            color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
           ),
           const SizedBox(height: 8),
           _ActionIcon(
             icon: Icons.delete_outline_rounded,
             tooltip: 'Delete block',
             onPressed: provider.deleteSelectedNode,
-            color: Colors.red,
+            color: SoftErpTheme.adaptInk(Colors.red),
           ),
         ],
       ),
@@ -640,9 +640,9 @@ class _CanvasQuickTools extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(6),
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.92),
+          color: SoftErpTheme.adaptFill(Colors.white).withValues(alpha: 0.92),
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: const Color(0xFFE2E8F0)),
+          border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.045),
@@ -698,7 +698,7 @@ class _CanvasToolButton extends StatelessWidget {
         child: SizedBox(
           width: 34,
           height: 34,
-          child: Icon(icon, color: const Color(0xFF1E293B), size: 18),
+          child: Icon(icon, color: SoftErpTheme.adaptInk(const Color(0xFF1E293B)), size: 18),
         ),
       ),
     );
@@ -739,9 +739,9 @@ class _PipelineControlPanel extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.86),
+        color: SoftErpTheme.adaptFill(Colors.white).withValues(alpha: 0.86),
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: const Color(0xFFD9DEDA)),
+        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFD9DEDA))),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.035),
@@ -754,19 +754,19 @@ class _PipelineControlPanel extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               'Pipeline Control',
               style: TextStyle(
-                color: Color(0xFF1E293B),
+                color: SoftErpTheme.adaptInk(const Color(0xFF1E293B)),
                 fontSize: 18,
                 fontWeight: FontWeight.w900,
               ),
             ),
             const SizedBox(height: 4),
-            const Text(
+            Text(
               'Build the route sequence, then start it from this canvas.',
               style: TextStyle(
-                color: Color(0xFF64748B),
+                color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
                 height: 1.3,
@@ -818,10 +818,10 @@ class _PipelineControlPanel extends StatelessWidget {
     required int looseNodeCount,
   }) {
     if (nodeCount == 0) {
-      return const _RouteReadiness(
+      return _RouteReadiness(
         label: 'Not started',
         message: 'Add the first process step to begin this route.',
-        color: Color(0xFF94A09C),
+        color: SoftErpTheme.adapt(const Color(0xFF94A09C)),
         progress: 0.08,
       );
     }
@@ -830,14 +830,14 @@ class _PipelineControlPanel extends StatelessWidget {
         label: 'Needs routing',
         message:
             '$looseNodeCount unconnected step${looseNodeCount == 1 ? '' : 's'} need flow links.',
-        color: const Color(0xFFB7791F),
+        color: SoftErpTheme.adapt(const Color(0xFFB7791F)),
         progress: 0.52,
       );
     }
-    return const _RouteReadiness(
+    return _RouteReadiness(
       label: 'Ready to run',
       message: 'The pipeline has a connected route sequence.',
-      color: Color(0xFF2F8069),
+      color: SoftErpTheme.adapt(const Color(0xFF2F8069)),
       progress: 0.92,
     );
   }
@@ -912,15 +912,15 @@ class _ReadinessCard extends StatelessWidget {
             child: LinearProgressIndicator(
               value: readiness.progress,
               minHeight: 6,
-              backgroundColor: Colors.white.withValues(alpha: 0.72),
+              backgroundColor: SoftErpTheme.adaptFill(Colors.white).withValues(alpha: 0.72),
               valueColor: AlwaysStoppedAnimation(readiness.color),
             ),
           ),
           const SizedBox(height: 9),
           Text(
             readiness.message,
-            style: const TextStyle(
-              color: Color(0xFF6A7572),
+            style: TextStyle(
+              color: SoftErpTheme.adaptInk(const Color(0xFF6A7572)),
               fontSize: 11,
               fontWeight: FontWeight.w700,
               height: 1.3,
@@ -943,21 +943,21 @@ class _ConnectionModeCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: const Color(0xFFEFF6FF),
+        color: SoftErpTheme.adaptFill(const Color(0xFFEFF6FF)),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFBFDBFE)),
+        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFBFDBFE))),
       ),
       child: Row(
         children: [
-          const Icon(Icons.link_rounded, size: 17, color: Color(0xFF2563EB)),
+          Icon(Icons.link_rounded, size: 17, color: SoftErpTheme.adaptInk(const Color(0xFF2563EB))),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               'Tap a target block to connect from $nodeName.',
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: Color(0xFF1D4ED8),
+              style: TextStyle(
+                color: SoftErpTheme.adaptInk(const Color(0xFF1D4ED8)),
                 fontSize: 11,
                 fontWeight: FontWeight.w800,
                 height: 1.25,
@@ -982,7 +982,7 @@ class _PanelMetric extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
         decoration: BoxDecoration(
-          color: const Color(0xFFF0F1EC).withValues(alpha: 0.82),
+          color: SoftErpTheme.adaptFill(const Color(0xFFF0F1EC)).withValues(alpha: 0.82),
           borderRadius: BorderRadius.circular(14),
         ),
         child: Column(
@@ -990,16 +990,16 @@ class _PanelMetric extends StatelessWidget {
           children: [
             Text(
               value,
-              style: const TextStyle(
-                color: Color(0xFF1E293B),
+              style: TextStyle(
+                color: SoftErpTheme.adaptInk(const Color(0xFF1E293B)),
                 fontSize: 16,
                 fontWeight: FontWeight.w900,
               ),
             ),
             Text(
               label,
-              style: const TextStyle(
-                color: Color(0xFF64748B),
+              style: TextStyle(
+                color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                 fontSize: 10,
                 fontWeight: FontWeight.w700,
               ),
@@ -1026,8 +1026,8 @@ class _PanelSectionTitle extends StatelessWidget {
             title,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: Color(0xFF1E293B),
+            style: TextStyle(
+              color: SoftErpTheme.adaptInk(const Color(0xFF1E293B)),
               fontSize: 13,
               fontWeight: FontWeight.w900,
             ),
@@ -1040,8 +1040,8 @@ class _PanelSectionTitle extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.end,
-            style: const TextStyle(
-              color: Color(0xFF64748B),
+            style: TextStyle(
+              color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
               fontSize: 10,
               fontWeight: FontWeight.w800,
             ),
@@ -1061,14 +1061,14 @@ class _EmptySelectionCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
+        color: SoftErpTheme.adaptFill(const Color(0xFFF8FAFC)),
         borderRadius: BorderRadius.circular(17),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
       ),
-      child: const Text(
+      child: Text(
         'Select a block on the canvas. A small toolbar will appear on the block for common actions.',
         style: TextStyle(
-          color: Color(0xFF64748B),
+          color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
           fontSize: 12,
           fontWeight: FontWeight.w700,
           height: 1.35,
@@ -1089,9 +1089,9 @@ class _SelectedNodeCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
+        color: SoftErpTheme.adaptFill(const Color(0xFFF8FAFC)),
         borderRadius: BorderRadius.circular(17),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1100,8 +1100,8 @@ class _SelectedNodeCard extends StatelessWidget {
             node.name,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: Color(0xFF1E293B),
+            style: TextStyle(
+              color: SoftErpTheme.adaptInk(const Color(0xFF1E293B)),
               fontSize: 15,
               fontWeight: FontWeight.w900,
             ),
@@ -1109,8 +1109,8 @@ class _SelectedNodeCard extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             '${node.processType} · Stage ${node.stageIndex + 1} / Lane ${node.laneIndex + 1}',
-            style: const TextStyle(
-              color: Color(0xFF64748B),
+            style: TextStyle(
+              color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
               fontSize: 11,
               fontWeight: FontWeight.w700,
             ),
@@ -1142,10 +1142,10 @@ class _SelectedNodeCard extends StatelessWidget {
                   : '${node.outputItem!.itemName} (${node.outputItem!.unitLabel})',
             ),
           const SizedBox(height: 10),
-          const Text(
+          Text(
             'Use the floating toolbar on the selected block. Double-click the block to edit details.',
             style: TextStyle(
-              color: Color(0xFF64748B),
+              color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
               fontSize: 11,
               fontWeight: FontWeight.w700,
               height: 1.3,
@@ -1177,8 +1177,8 @@ class _NodeFact extends StatelessWidget {
             width: 64,
             child: Text(
               label,
-              style: const TextStyle(
-                color: Color(0xFF64748B),
+              style: TextStyle(
+                color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                 fontSize: 10,
                 fontWeight: FontWeight.w800,
               ),
@@ -1189,8 +1189,8 @@ class _NodeFact extends StatelessWidget {
               value.trim().isEmpty ? '-' : value,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: Color(0xFF1E293B),
+              style: TextStyle(
+                color: SoftErpTheme.adaptInk(const Color(0xFF1E293B)),
                 fontSize: 11,
                 fontWeight: FontWeight.w800,
               ),
@@ -1337,9 +1337,9 @@ class _BuilderHeader extends StatelessWidget {
           'Delete Pipeline',
           style: TextStyle(fontWeight: FontWeight.bold),
         ),
-        content: const Text(
+        content: Text(
           'Are you sure you want to delete this pipeline template? This action cannot be undone and will permanently delete it from this floor.',
-          style: TextStyle(fontSize: 13, color: Color(0xFF475569)),
+          style: TextStyle(fontSize: 13, color: SoftErpTheme.adaptInk(const Color(0xFF475569))),
         ),
         actions: [
           AppButton(
@@ -1348,7 +1348,7 @@ class _BuilderHeader extends StatelessWidget {
             onPressed: () => Navigator.pop(context, false),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Colors.redAccent),
+            style: FilledButton.styleFrom(backgroundColor: SoftErpTheme.adaptFill(Colors.redAccent)),
             onPressed: () => Navigator.pop(context, true),
             child: const Text('Delete'),
           ),
@@ -1404,20 +1404,20 @@ class _BuilderHeader extends StatelessWidget {
     );
 
     return Material(
-      color: Colors.white,
+      color: SoftErpTheme.cardSurface,
       elevation: 0,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-        decoration: const BoxDecoration(
-          border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0)))),
         ),
         child: Row(
           children: [
             if (onBack != null) ...[
               IconButton(
-                icon: const Icon(
+                icon: Icon(
                   Icons.arrow_back_rounded,
-                  color: Color(0xFF64748B),
+                  color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                 ),
                 onPressed: onBack,
                 tooltip: 'Back',
@@ -1428,7 +1428,7 @@ class _BuilderHeader extends StatelessWidget {
               width: 32,
               height: 32,
               decoration: BoxDecoration(
-                color: const Color(0xFF1E293B),
+                color: SoftErpTheme.adaptFill(const Color(0xFF1E293B)),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: const Icon(
@@ -1445,10 +1445,10 @@ class _BuilderHeader extends StatelessWidget {
                     : provider.template.name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w800,
-                  color: Color(0xFF1E293B),
+                  color: SoftErpTheme.adaptInk(const Color(0xFF1E293B)),
                 ),
               ),
             ),
@@ -1479,9 +1479,9 @@ class _BuilderHeader extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 PopupMenuButton<String>(
-                  icon: const Icon(
+                  icon: Icon(
                     Icons.more_vert_rounded,
-                    color: Color(0xFF64748B),
+                    color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                   ),
                   tooltip: 'More options',
                   position: PopupMenuPosition.under,
@@ -1496,7 +1496,7 @@ class _BuilderHeader extends StatelessWidget {
                       _deletePipeline(context);
                     }
                   },
-                  itemBuilder: (context) => const [
+                  itemBuilder: (context) => [
                     PopupMenuItem(
                       value: 'details',
                       child: Row(
@@ -1539,13 +1539,13 @@ class _BuilderHeader extends StatelessWidget {
                           Icon(
                             Icons.delete_forever_rounded,
                             size: 18,
-                            color: Colors.redAccent,
+                            color: SoftErpTheme.adaptInk(Colors.redAccent),
                           ),
                           SizedBox(width: 10),
                           Expanded(
                             child: Text(
                               'Delete Pipeline',
-                              style: TextStyle(color: Colors.redAccent),
+                              style: TextStyle(color: SoftErpTheme.adaptInk(Colors.redAccent)),
                             ),
                           ),
                         ],
@@ -1827,25 +1827,25 @@ InputDecoration _softSearchDecoration({
     helperText: helper,
     filled: true,
     fillColor: SoftErpTheme.cardSurfaceAlt,
-    labelStyle: const TextStyle(
+    labelStyle: TextStyle(
       color: SoftErpTheme.textSecondary,
       fontWeight: FontWeight.w700,
     ),
-    helperStyle: const TextStyle(
+    helperStyle: TextStyle(
       color: SoftErpTheme.textSecondary,
       fontWeight: FontWeight.w600,
     ),
     border: OutlineInputBorder(
       borderRadius: BorderRadius.circular(12),
-      borderSide: const BorderSide(color: SoftErpTheme.border),
+      borderSide: BorderSide(color: SoftErpTheme.border),
     ),
     enabledBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(12),
-      borderSide: const BorderSide(color: SoftErpTheme.border),
+      borderSide: BorderSide(color: SoftErpTheme.border),
     ),
     focusedBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(12),
-      borderSide: const BorderSide(color: SoftErpTheme.accent, width: 1.4),
+      borderSide: BorderSide(color: SoftErpTheme.accent, width: 1.4),
     ),
   );
 }
@@ -1895,7 +1895,7 @@ class _ItemEndpointDropdown extends StatelessWidget {
   final List<GroupDefinition> groups;
   final ValueChanged<_EndpointPick> onChanged;
 
-  static const Color _groupColor = Color(0xFF7C6BFF);
+  static Color get _groupColor => SoftErpTheme.adapt(const Color(0xFF7C6BFF));
 
   @override
   Widget build(BuildContext context) {
@@ -2297,7 +2297,7 @@ class _GitGraphCanvas extends StatelessWidget {
     final lMax = math.max(3, maxLaneIndex + 2);
 
     return DecoratedBox(
-      decoration: const BoxDecoration(color: Color(0xFFF8FAFC)),
+      decoration: BoxDecoration(color: SoftErpTheme.adaptFill(const Color(0xFFF8FAFC))),
       child: GestureDetector(
         onTap: provider.clearSelection,
         child: InteractiveViewer(
@@ -2376,19 +2376,19 @@ class _GitGraphCanvas extends StatelessWidget {
                               stageLabels[s].toUpperCase(),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontWeight: FontWeight.w700,
                                 fontSize: 13,
                                 letterSpacing: 0.5,
-                                color: Color(0xFF64748B),
+                                color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                               ),
                             ),
                           ),
                           const SizedBox(width: 4),
-                          const Icon(
+                          Icon(
                             Icons.edit,
                             size: 14,
-                            color: Color(0xFF64748B),
+                            color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                           ),
                         ],
                       ),
@@ -2408,20 +2408,20 @@ class _GitGraphCanvas extends StatelessWidget {
                     ),
                     child: Container(
                       decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.5),
+                        color: SoftErpTheme.adaptFill(Colors.white).withValues(alpha: 0.5),
                         border: Border.all(
-                          color: const Color(0xFF94A3B8).withValues(alpha: 0.5),
+                          color: SoftErpTheme.textMuted.withValues(alpha: 0.5),
                           width: 2,
                         ),
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      child: const Center(
+                      child: Center(
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Icon(
                               Icons.add_rounded,
-                              color: Color(0xFF94A3B8),
+                              color: SoftErpTheme.textMuted,
                               size: 32,
                             ),
                             SizedBox(height: 8),
@@ -2429,7 +2429,7 @@ class _GitGraphCanvas extends StatelessWidget {
                               'Add first step\n(e.g. Raw Material Input)',
                               textAlign: TextAlign.center,
                               style: TextStyle(
-                                color: Color(0xFF64748B),
+                                color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -2548,9 +2548,9 @@ class _NodeCanvasToolbar extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(5),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: SoftErpTheme.cardSurface,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: const Color(0xFFE2E8F0)),
+          border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.08),
@@ -2616,8 +2616,8 @@ class _CanvasNodeAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = destructive
-        ? const Color(0xFFDC2626)
-        : const Color(0xFF475569);
+        ? SoftErpTheme.adapt(const Color(0xFFDC2626))
+        : SoftErpTheme.adapt(const Color(0xFF475569));
     return Tooltip(
       message: tooltip,
       waitDuration: const Duration(milliseconds: 350),
@@ -2646,9 +2646,9 @@ class _HintBadge extends StatelessWidget {
       height: 22,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: const Color(0xFF6049E3),
+        color: SoftErpTheme.adaptFill(const Color(0xFF6049E3)),
         shape: BoxShape.circle,
-        border: Border.all(color: Colors.white, width: 2),
+        border: Border.all(color: SoftErpTheme.cardSurface, width: 2),
         boxShadow: const [
           BoxShadow(
             color: Color(0x336049E3),
@@ -2692,9 +2692,9 @@ class _FlowStageBlock extends StatelessWidget {
     final dotColor = palette.isEndpoint
         ? palette.accent
         : switch (node.status.toLowerCase()) {
-            'running' || 'active' => const Color(0xFF10B981),
-            'setup' || 'idle' => const Color(0xFFF59E0B),
-            _ => const Color(0xFF94A3B8),
+            'running' || 'active' => SoftErpTheme.adapt(const Color(0xFF10B981)),
+            'setup' || 'idle' => SoftErpTheme.adapt(const Color(0xFFF59E0B)),
+            _ => SoftErpTheme.textMuted,
           };
 
     final isValid =
@@ -2703,13 +2703,13 @@ class _FlowStageBlock extends StatelessWidget {
         node.outputItem != null;
     final isHighlighted = isSelected || emphasized;
     final borderColor = !isValid
-        ? Colors.red
+        ? SoftErpTheme.adapt(Colors.red)
         : (isSelected
-              ? const Color(0xFF3B82F6)
+              ? SoftErpTheme.adapt(const Color(0xFF3B82F6))
               : (emphasized
                     ? (target
-                          ? const Color(0xFF10B981)
-                          : const Color(0xFFF59E0B))
+                          ? SoftErpTheme.adapt(const Color(0xFF10B981))
+                          : SoftErpTheme.adapt(const Color(0xFFF59E0B)))
                     : palette.border));
 
     final container = Container(
@@ -2796,9 +2796,9 @@ class _FlowStageBlock extends StatelessWidget {
                               if (node.outputItem == null)
                                 'Missing Output Item',
                             ].join('\n'),
-                            child: const Icon(
+                            child: Icon(
                               Icons.warning_amber_rounded,
-                              color: Colors.red,
+                              color: SoftErpTheme.adaptInk(Colors.red),
                               size: 16,
                             ),
                           ),
@@ -2834,30 +2834,30 @@ class _FlowStagePalette {
   final Color subtitle;
   final bool isEndpoint;
 
-  static const _normal = _FlowStagePalette(
-    fill: Colors.white,
-    border: Color(0xFFE2E8F0),
-    accent: Color(0xFF94A3B8),
-    title: Color(0xFF1E293B),
-    subtitle: Color(0xFF64748B),
+  static _FlowStagePalette get _normal => _FlowStagePalette(
+    fill: SoftErpTheme.cardSurface,
+    border: SoftErpTheme.adapt(const Color(0xFFE2E8F0)),
+    accent: SoftErpTheme.textMuted,
+    title: SoftErpTheme.adaptInk(const Color(0xFF1E293B)),
+    subtitle: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
     isEndpoint: false,
   );
 
-  static const _input = _FlowStagePalette(
-    fill: Color(0xFFDBEAFE),
-    border: Color(0xFF60A5FA),
-    accent: Color(0xFF2563EB),
-    title: Color(0xFF1E3A8A),
-    subtitle: Color(0xFF1D4ED8),
+  static _FlowStagePalette get _input => _FlowStagePalette(
+    fill: SoftErpTheme.adaptFill(const Color(0xFFDBEAFE)),
+    border: SoftErpTheme.adapt(const Color(0xFF60A5FA)),
+    accent: SoftErpTheme.adapt(const Color(0xFF2563EB)),
+    title: SoftErpTheme.adaptInk(const Color(0xFF1E3A8A)),
+    subtitle: SoftErpTheme.adaptInk(const Color(0xFF1D4ED8)),
     isEndpoint: true,
   );
 
-  static const _output = _FlowStagePalette(
-    fill: Color(0xFFD1FAE5),
-    border: Color(0xFF34D399),
-    accent: Color(0xFF059669),
-    title: Color(0xFF064E3B),
-    subtitle: Color(0xFF047857),
+  static _FlowStagePalette get _output => _FlowStagePalette(
+    fill: SoftErpTheme.adaptFill(const Color(0xFFD1FAE5)),
+    border: SoftErpTheme.adapt(const Color(0xFF34D399)),
+    accent: SoftErpTheme.adapt(const Color(0xFF059669)),
+    title: SoftErpTheme.adaptInk(const Color(0xFF064E3B)),
+    subtitle: SoftErpTheme.adaptInk(const Color(0xFF047857)),
     isEndpoint: true,
   );
 
@@ -2973,7 +2973,7 @@ class _UnifiedMachineFieldState extends State<_UnifiedMachineField> {
               value: 'group_${g.id}',
               label: '${g.name} (Group)',
               searchText: 'group ${g.name}',
-              highlightColor: const Color(0xFFE4C17C),
+              highlightColor: SoftErpTheme.adaptFill(const Color(0xFFE4C17C)),
             ),
           ),
       ...machines
@@ -2983,7 +2983,7 @@ class _UnifiedMachineFieldState extends State<_UnifiedMachineField> {
               value: 'machine_${m.id}',
               label: '${m.name} (Machine)',
               searchText: 'machine ${m.name}',
-              highlightColor: const Color(0xFFE4C17C),
+              highlightColor: SoftErpTheme.adaptFill(const Color(0xFFE4C17C)),
             ),
           ),
       if (currentValue != null &&
@@ -3474,9 +3474,9 @@ class _NodePropertiesPanelState extends State<_NodePropertiesPanel> {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: SoftErpTheme.cardSurface,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.04),
@@ -3492,19 +3492,19 @@ class _NodePropertiesPanelState extends State<_NodePropertiesPanel> {
           children: [
             Row(
               children: [
-                const Icon(
+                Icon(
                   Icons.edit_note_rounded,
-                  color: Color(0xFF3B82F6),
+                  color: SoftErpTheme.adaptInk(const Color(0xFF3B82F6)),
                   size: 24,
                 ),
                 const SizedBox(width: 8),
-                const Expanded(
+                Expanded(
                   child: Text(
                     'Step Properties',
                     style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w900,
-                      color: Color(0xFF1E293B),
+                      color: SoftErpTheme.adaptInk(const Color(0xFF1E293B)),
                     ),
                   ),
                 ),
@@ -4052,20 +4052,20 @@ class _FlowchartSequencePanelState extends State<_FlowchartSequencePanel> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.route_outlined, size: 48, color: Color(0xFFCBD5E1)),
+            Icon(Icons.route_outlined, size: 48, color: SoftErpTheme.adaptInk(const Color(0xFFCBD5E1))),
             const SizedBox(height: 16),
-            const Text(
+            Text(
               'Pipeline Control',
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.bold,
-                color: Color(0xFF1E293B),
+                color: SoftErpTheme.adaptInk(const Color(0xFF1E293B)),
               ),
             ),
             const SizedBox(height: 8),
             Text(
               'Add your first process step to get started.',
-              style: TextStyle(fontSize: 13, color: Color(0xFF64748B)),
+              style: TextStyle(fontSize: 13, color: SoftErpTheme.adaptInk(const Color(0xFF64748B))),
             ),
             const SizedBox(height: 16),
             AppButton(
@@ -4096,18 +4096,18 @@ class _FlowchartSequencePanelState extends State<_FlowchartSequencePanel> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
+              Text(
                 'Pipeline Control',
                 style: TextStyle(
-                  color: Color(0xFF1E293B),
+                  color: SoftErpTheme.adaptInk(const Color(0xFF1E293B)),
                   fontSize: 18,
                   fontWeight: FontWeight.w900,
                 ),
               ),
               Text(
                 '${nodes.length} Steps · ${template.flows.length} Links',
-                style: const TextStyle(
-                  color: Color(0xFF64748B),
+                style: TextStyle(
+                  color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                 ),
@@ -4138,11 +4138,11 @@ class _FlowchartSequencePanelState extends State<_FlowchartSequencePanel> {
                   ),
                 ),
                 if (_canScrollUp)
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.symmetric(vertical: 4),
                     child: Icon(
                       Icons.more_horiz_rounded,
-                      color: Color(0xFF94A3B8),
+                      color: SoftErpTheme.textMuted,
                       size: 24,
                     ),
                   ),
@@ -4171,11 +4171,11 @@ class _FlowchartSequencePanelState extends State<_FlowchartSequencePanel> {
                         ),
                 ),
                 if (_canScrollDown)
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.symmetric(vertical: 4),
                     child: Icon(
                       Icons.more_horiz_rounded,
-                      color: Color(0xFF94A3B8),
+                      color: SoftErpTheme.textMuted,
                       size: 24,
                     ),
                   ),
@@ -4258,7 +4258,7 @@ class _FlowchartSequencePanelState extends State<_FlowchartSequencePanel> {
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
                 color: candidateData.isNotEmpty
-                    ? Colors.blue.withValues(alpha: 0.1)
+                    ? SoftErpTheme.adaptInk(Colors.blue).withValues(alpha: 0.1)
                     : Colors.transparent,
                 borderRadius: BorderRadius.circular(12),
               ),
@@ -4298,18 +4298,18 @@ class _FlowchartSequencePanelState extends State<_FlowchartSequencePanel> {
     final isInput = lowerName.contains('input');
     final isOutput = lowerName.contains('output');
 
-    Color bgColor = const Color(0xFFF1F5F9);
-    Color textColor = const Color(0xFF334155);
-    Color iconColor = const Color(0xFF64748B);
+    Color bgColor = SoftErpTheme.adaptFill(const Color(0xFFF1F5F9));
+    Color textColor = SoftErpTheme.adaptInk(const Color(0xFF334155));
+    Color iconColor = SoftErpTheme.adaptInk(const Color(0xFF64748B));
 
     if (isInput) {
-      bgColor = const Color(0xFFDCFCE7); // green-100
-      textColor = const Color(0xFF14532D); // green-900
-      iconColor = const Color(0xFF166534); // green-800
+      bgColor = SoftErpTheme.adaptFill(const Color(0xFFDCFCE7)); // green-100
+      textColor = SoftErpTheme.adaptInk(const Color(0xFF14532D)); // green-900
+      iconColor = SoftErpTheme.adaptInk(const Color(0xFF166534)); // green-800
     } else if (isOutput) {
-      bgColor = const Color(0xFFF3E8FF); // purple-100
-      textColor = const Color(0xFF581C87); // purple-900
-      iconColor = const Color(0xFF6B21A8); // purple-800
+      bgColor = SoftErpTheme.adaptFill(const Color(0xFFF3E8FF)); // purple-100
+      textColor = SoftErpTheme.adaptInk(const Color(0xFF581C87)); // purple-900
+      iconColor = SoftErpTheme.adaptInk(const Color(0xFF6B21A8)); // purple-800
     }
 
     return Container(
@@ -4441,7 +4441,7 @@ class _FlowchartSequencePanelState extends State<_FlowchartSequencePanel> {
           if (isSplit || isMerge)
             Icon(
               isSplit ? Icons.call_split_rounded : Icons.merge_type_rounded,
-              color: const Color(0xFFCBD5E1),
+              color: SoftErpTheme.adaptInk(const Color(0xFFCBD5E1)),
               size: 32,
             )
           else
@@ -4449,7 +4449,7 @@ class _FlowchartSequencePanelState extends State<_FlowchartSequencePanel> {
               width: 2,
               height: 32,
               decoration: BoxDecoration(
-                color: const Color(0xFFCBD5E1),
+                color: SoftErpTheme.adaptFill(const Color(0xFFCBD5E1)),
                 borderRadius: BorderRadius.circular(1),
               ),
             ),
@@ -4510,19 +4510,19 @@ class _AssemblySummary extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(14, 13, 14, 14),
       decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
+        color: SoftErpTheme.adaptFill(const Color(0xFFF8FAFC)),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFD8E0EA)),
+        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFD8E0EA))),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.call_merge_rounded,
                 size: 16,
-                color: Color(0xFF64748B),
+                color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
               ),
               const SizedBox(width: 7),
               Text('Assembled from', style: _panelLabelStyle),
@@ -4547,17 +4547,17 @@ class _AssemblySummary extends StatelessWidget {
                       vertical: 6,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: SoftErpTheme.cardSurface,
                       borderRadius: BorderRadius.circular(999),
-                      border: Border.all(color: const Color(0xFFD8E0EA)),
+                      border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFD8E0EA))),
                     ),
                     child: Text(
                       name,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: 'Inter',
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: Color(0xFF334155),
+                        color: SoftErpTheme.adaptInk(const Color(0xFF334155)),
                       ),
                     ),
                   ),
@@ -4576,19 +4576,19 @@ class _AssemblySummary extends StatelessWidget {
   }
 }
 
-const TextStyle _panelLabelStyle = TextStyle(
+TextStyle get _panelLabelStyle => TextStyle(
   fontFamily: 'Inter',
   fontSize: 13,
   fontWeight: FontWeight.w700,
-  color: Color(0xFF334155),
+  color: SoftErpTheme.adaptInk(const Color(0xFF334155)),
 );
 
-const TextStyle _panelHintStyle = TextStyle(
+TextStyle get _panelHintStyle => TextStyle(
   fontFamily: 'Inter',
   fontSize: 11.5,
   height: 1.4,
   fontWeight: FontWeight.w400,
-  color: Color(0xFF64748B),
+  color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
 );
 
 /// Marks a stage as assembly work. An Assembly node is what the backend
@@ -4604,7 +4604,7 @@ class _AssemblyStepToggle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: value ? const Color(0xFFF1F0FE) : const Color(0xFFF8FAFC),
+      color: value ? SoftErpTheme.adaptFill(const Color(0xFFF1F0FE)) : SoftErpTheme.adaptFill(const Color(0xFFF8FAFC)),
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
@@ -4614,7 +4614,7 @@ class _AssemblyStepToggle extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color: value ? const Color(0xFFC7C2F7) : const Color(0xFFD8E0EA),
+              color: value ? SoftErpTheme.adapt(const Color(0xFFC7C2F7)) : SoftErpTheme.adapt(const Color(0xFFD8E0EA)),
             ),
           ),
           child: Row(
@@ -4623,8 +4623,8 @@ class _AssemblyStepToggle extends StatelessWidget {
                 Icons.handyman_outlined,
                 size: 18,
                 color: value
-                    ? const Color(0xFF6049E3)
-                    : const Color(0xFF94A3B8),
+                    ? SoftErpTheme.adaptInk(const Color(0xFF6049E3))
+                    : SoftErpTheme.textMuted,
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -4639,12 +4639,12 @@ class _AssemblyStepToggle extends StatelessWidget {
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
                         color: value
-                            ? const Color(0xFF312E81)
-                            : const Color(0xFF0F172A),
+                            ? SoftErpTheme.adaptInk(const Color(0xFF312E81))
+                            : SoftErpTheme.adaptInk(const Color(0xFF0F172A)),
                       ),
                     ),
                     const SizedBox(height: 3),
-                    const Text(
+                    Text(
                       'Opens a job in the Jobs tab when production reaches '
                       'this stage, so it can be assigned to workers.',
                       style: TextStyle(
@@ -4652,7 +4652,7 @@ class _AssemblyStepToggle extends StatelessWidget {
                         fontSize: 11.5,
                         height: 1.35,
                         fontWeight: FontWeight.w400,
-                        color: Color(0xFF64748B),
+                        color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                       ),
                     ),
                   ],
@@ -4662,7 +4662,7 @@ class _AssemblyStepToggle extends StatelessWidget {
               Switch(
                 value: value,
                 onChanged: onChanged,
-                activeThumbColor: const Color(0xFF6049E3),
+                activeThumbColor: SoftErpTheme.adapt(const Color(0xFF6049E3)),
               ),
             ],
           ),
@@ -4707,9 +4707,9 @@ class _QuickAddPanelState extends State<_QuickAddPanel> {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: SoftErpTheme.cardSurface,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -4718,13 +4718,13 @@ class _QuickAddPanelState extends State<_QuickAddPanel> {
             padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
             child: Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Text(
                     'Quick Actions',
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w800,
-                      color: Color(0xFF1E293B),
+                      color: SoftErpTheme.adaptInk(const Color(0xFF1E293B)),
                     ),
                   ),
                 ),
@@ -4732,9 +4732,9 @@ class _QuickAddPanelState extends State<_QuickAddPanel> {
                   IconButton(
                     icon: Transform.flip(
                       flipX: true,
-                      child: const Icon(
+                      child: Icon(
                         Icons.menu_open_rounded,
-                        color: Color(0xFF64748B),
+                        color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                         size: 20,
                       ),
                     ),
@@ -4744,19 +4744,19 @@ class _QuickAddPanelState extends State<_QuickAddPanel> {
               ],
             ),
           ),
-          const Divider(height: 1, color: Color(0xFFF1F5F9)),
+          Divider(height: 1, color: SoftErpTheme.adapt(const Color(0xFFF1F5F9))),
           Expanded(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'Common Materials',
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
-                      color: Color(0xFF64748B),
+                      color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -4771,18 +4771,18 @@ class _QuickAddPanelState extends State<_QuickAddPanel> {
                     ],
                   ),
                   const SizedBox(height: 24),
-                  const Text(
+                  Text(
                     'Batch Add Flow',
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
-                      color: Color(0xFF64748B),
+                      color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                     ),
                   ),
                   const SizedBox(height: 4),
-                  const Text(
+                  Text(
                     'Select processes in order to generate a sequence.',
-                    style: TextStyle(fontSize: 11, color: Color(0xFF94A3B8)),
+                    style: TextStyle(fontSize: 11, color: SoftErpTheme.textMuted),
                   ),
                   const SizedBox(height: 8),
                   ..._availableProcesses.map((process) {
@@ -4797,8 +4797,8 @@ class _QuickAddPanelState extends State<_QuickAddPanel> {
                               ? FontWeight.bold
                               : FontWeight.w600,
                           color: isSelected
-                              ? const Color(0xFF1E293B)
-                              : const Color(0xFF64748B),
+                              ? SoftErpTheme.adaptInk(const Color(0xFF1E293B))
+                              : SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                         ),
                       ),
                       leading: Container(
@@ -4806,12 +4806,12 @@ class _QuickAddPanelState extends State<_QuickAddPanel> {
                         height: 24,
                         decoration: BoxDecoration(
                           color: isSelected
-                              ? const Color(0xFF3B82F6)
+                              ? SoftErpTheme.adapt(const Color(0xFF3B82F6))
                               : Colors.transparent,
                           border: Border.all(
                             color: isSelected
-                                ? const Color(0xFF3B82F6)
-                                : const Color(0xFFCBD5E1),
+                                ? SoftErpTheme.adapt(const Color(0xFF3B82F6))
+                                : SoftErpTheme.adapt(const Color(0xFFCBD5E1)),
                             width: 1.5,
                           ),
                           shape: BoxShape.circle,
@@ -4874,7 +4874,7 @@ class _QuickMaterialChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return ActionChip(
       label: Text(label, style: const TextStyle(fontSize: 11)),
-      backgroundColor: const Color(0xFFF1F5F9),
+      backgroundColor: SoftErpTheme.adaptFill(const Color(0xFFF1F5F9)),
       side: BorderSide.none,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       onPressed: () {},
@@ -5119,9 +5119,9 @@ class _HoverFlowInsertButtonState extends State<_HoverFlowInsertButton> {
         duration: const Duration(milliseconds: 150),
         child: Container(
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: SoftErpTheme.cardSurface,
             shape: BoxShape.circle,
-            border: Border.all(color: const Color(0xFFE2E8F0)),
+            border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
           ),
           child: InkWell(
             onTap: () {
@@ -5131,12 +5131,12 @@ class _HoverFlowInsertButtonState extends State<_HoverFlowInsertButton> {
               );
             },
             borderRadius: BorderRadius.circular(12),
-            child: const Padding(
+            child: Padding(
               padding: EdgeInsets.all(4.0),
               child: Icon(
                 Icons.add_rounded,
                 size: 14,
-                color: Color(0xFF64748B),
+                color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
               ),
             ),
           ),

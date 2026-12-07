@@ -190,7 +190,7 @@ class _PieceBarcodeBottomSheetState extends State<PieceBarcodeBottomSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
+          Text(
             'Sheet Barcodes',
             style: TextStyle(
               fontSize: 20,

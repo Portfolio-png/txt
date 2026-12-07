@@ -174,7 +174,7 @@ class _VariationPathSelectorWidgetState
                   child: Text(
                     '$selectedStepCount out of $totalSelectableSteps selected',
                     style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      color: SoftErpTheme.accent,
+                      color: SoftErpTheme.accentInk,
                       fontWeight: FontWeight.w800,
                       fontSize: isTablet ? 14.0 : 12.0,
                     ),
@@ -228,8 +228,8 @@ class _VariationPathSelectorWidgetState
                               summaryLabel: _selectionSummaryLabel(),
                             ),
                           )
-                          ? Colors.red
-                          : Colors.grey,
+                          ? SoftErpTheme.adaptInk(Colors.red)
+                          : SoftErpTheme.adaptInk(Colors.grey),
                       size: isTablet ? 28.0 : 24.0,
                     ),
                   ),
@@ -275,7 +275,7 @@ class _VariationPathSelectorWidgetState
                 vertical: isTablet ? 18.0 : 14.0,
               ),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: SoftErpTheme.cardSurface,
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(color: SoftErpTheme.border),
               ),
@@ -417,7 +417,7 @@ class _VariationPathSelectorWidgetState
                       const SizedBox(width: 4),
                       Text(
                         isCustomTile ? 'Custom' : 'New',
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: SoftErpTheme.textSecondary,
                           fontWeight: FontWeight.w600,
                           fontSize: 14,
@@ -463,7 +463,7 @@ class _VariationPathSelectorWidgetState
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: isSelected
-                        ? SoftErpTheme.accent
+                        ? SoftErpTheme.accentInk
                         : SoftErpTheme.textPrimary,
                     fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                     fontSize: 14,
@@ -489,7 +489,7 @@ class _VariationPathSelectorWidgetState
         hintText: 'Select value',
         hintStyle: TextStyle(fontSize: isTablet ? 16.0 : 14.0),
         filled: true,
-        fillColor: Colors.white,
+        fillColor: SoftErpTheme.cardSurface,
         isDense: true,
         contentPadding: EdgeInsets.symmetric(
           horizontal: isTablet ? 18.0 : 14.0,
@@ -828,10 +828,10 @@ class _VariationPathSelectorWidgetState
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: SoftErpTheme.cardSurface,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: isComplete ? SoftErpTheme.border : const Color(0xFFFCA5A5),
+          color: isComplete ? SoftErpTheme.border : SoftErpTheme.adapt(const Color(0xFFFCA5A5)),
         ),
       ),
       child: Column(
@@ -852,7 +852,7 @@ class _VariationPathSelectorWidgetState
                 Icon(
                   Icons.error_outline_rounded,
                   size: isTablet ? 16.0 : 14.0,
-                  color: const Color(0xFFEF4444),
+                  color: SoftErpTheme.adaptInk(const Color(0xFFEF4444)),
                 ),
               ],
             ],
@@ -1160,7 +1160,7 @@ class _NumericStepFieldState extends State<_NumericStepField> {
         hintText: 'Enter value',
         hintStyle: TextStyle(fontSize: isTablet ? 16.0 : 14.0),
         filled: true,
-        fillColor: Colors.white,
+        fillColor: SoftErpTheme.cardSurface,
         isDense: true,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
@@ -1324,7 +1324,7 @@ class _GaugeStepFieldState extends State<_GaugeStepField> {
                               ? FontWeight.w700
                               : FontWeight.w500,
                           color: isSelected
-                              ? SoftErpTheme.accent
+                              ? SoftErpTheme.accentInk
                               : SoftErpTheme.textPrimary,
                         ),
                       ),
@@ -1369,7 +1369,7 @@ class _GaugeStepFieldState extends State<_GaugeStepField> {
             fontSize: 12,
             fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
             color: isSelected
-                ? SoftErpTheme.accent
+                ? SoftErpTheme.accentInk
                 : SoftErpTheme.textSecondary,
           ),
         ),
@@ -1410,7 +1410,7 @@ class _GaugeStepFieldState extends State<_GaugeStepField> {
                         fontSize: fontSize,
                         fontWeight: FontWeight.w700,
                         color: hasGauge
-                            ? SoftErpTheme.accent
+                            ? SoftErpTheme.accentInk
                             : SoftErpTheme.textSecondary,
                       ),
                     ),
@@ -1418,7 +1418,7 @@ class _GaugeStepFieldState extends State<_GaugeStepField> {
                       Icons.arrow_drop_down_rounded,
                       size: 18,
                       color: hasGauge
-                          ? SoftErpTheme.accent
+                          ? SoftErpTheme.accentInk
                           : SoftErpTheme.textSecondary,
                     ),
                   ],
@@ -1438,7 +1438,7 @@ class _GaugeStepFieldState extends State<_GaugeStepField> {
                   hintText: 'Value',
                   hintStyle: TextStyle(fontSize: fontSize),
                   filled: true,
-                  fillColor: Colors.white,
+                  fillColor: SoftErpTheme.cardSurface,
                   isDense: true,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),

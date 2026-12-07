@@ -133,7 +133,7 @@ class _OrderInsightsViewState extends State<OrderInsightsView> {
         if (!widget.fulfilmentLoaded) ...[
           const SizedBox(height: 10),
           Row(
-            children: const [
+            children: [
               SizedBox(
                 width: 13,
                 height: 13,
@@ -235,7 +235,7 @@ class _OrderInsightsViewState extends State<OrderInsightsView> {
           icon: const Icon(Icons.arrow_back_rounded, size: 17),
           label: const Text('Order Book'),
           style: TextButton.styleFrom(
-            foregroundColor: SoftErpTheme.accent,
+            foregroundColor: SoftErpTheme.accentInk,
             textStyle: const TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w700,
@@ -357,7 +357,7 @@ class _OrderInsightRow extends StatelessWidget {
                   children: [
                     Text(
                       title,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: SoftErpTheme.textPrimary,
                         fontSize: 14.5,
                         fontWeight: FontWeight.w800,
@@ -366,7 +366,7 @@ class _OrderInsightRow extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       caption,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: SoftErpTheme.textSecondary,
                         fontSize: 11.5,
                         height: 1.35,
@@ -383,7 +383,7 @@ class _OrderInsightRow extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: 18),
               child: Text(
                 emptyMessage,
-                style: const TextStyle(
+                style: TextStyle(
                   color: SoftErpTheme.textSecondary,
                   fontSize: 12.5,
                   fontStyle: FontStyle.italic,
@@ -504,7 +504,7 @@ class _OrderInsightCard extends StatelessWidget {
                   child: Text(
                     order.orderNo,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: SoftErpTheme.textPrimary,
                       fontSize: 13.5,
                       fontWeight: FontWeight.w800,
@@ -520,7 +520,7 @@ class _OrderInsightCard extends StatelessWidget {
               order.clientName,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 color: SoftErpTheme.textSecondary,
                 fontSize: 11.5,
                 fontWeight: FontWeight.w600,
@@ -531,7 +531,7 @@ class _OrderInsightCard extends StatelessWidget {
               order.itemName,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 color: SoftErpTheme.textPrimary,
                 fontSize: 12.5,
                 fontWeight: FontWeight.w600,
@@ -541,7 +541,7 @@ class _OrderInsightCard extends StatelessWidget {
             const Spacer(),
             Row(
               children: [
-                const Icon(
+                Icon(
                   Icons.event_outlined,
                   size: 13,
                   color: SoftErpTheme.textSecondary,
@@ -550,7 +550,7 @@ class _OrderInsightCard extends StatelessWidget {
                 Expanded(
                   child: Text(
                     '${_date(order.createdAt)}  ·  ${age}d old',
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: SoftErpTheme.textSecondary,
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
@@ -559,7 +559,7 @@ class _OrderInsightCard extends StatelessWidget {
                 ),
                 Text(
                   '${order.quantity} ${order.unitSymbol}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: SoftErpTheme.textPrimary,
                     fontSize: 11.5,
                     fontWeight: FontWeight.w800,
@@ -768,7 +768,7 @@ class _FulfilmentBar extends StatelessWidget {
                 const SizedBox(width: 8),
                 Text(
                   '${_qty(delivered)} out',
-                  style: const TextStyle(color: SoftErpTheme.textPrimary),
+                  style: TextStyle(color: SoftErpTheme.textPrimary),
                 ),
               ],
             ],

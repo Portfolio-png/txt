@@ -495,7 +495,7 @@ class _StageReconciliationDialogState extends State<StageReconciliationDialog> {
                       widget.batchLabel == null
                           ? 'Reconcile "${widget.node.name}"'
                           : 'Reconcile "${widget.node.name}" · ${widget.batchLabel}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.w800,
                         color: SoftErpTheme.textPrimary,
@@ -594,11 +594,11 @@ class _StageReconciliationDialogState extends State<StageReconciliationDialog> {
                       ],
                     ),
                     const SizedBox(height: 14),
-                    const Text(
+                    Text(
                       'Leftover material will be sent to original inventory stock.',
                       style: TextStyle(
                         fontSize: 12.5,
-                        color: Color(0xFF64748B),
+                        color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                         fontWeight: FontWeight.w600,
                         height: 1.35,
                       ),
@@ -607,10 +607,10 @@ class _StageReconciliationDialogState extends State<StageReconciliationDialog> {
                     if (_errorText != null) ...[
                       Text(
                         _errorText!,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w700,
-                          color: Color(0xFFDC2626),
+                          color: SoftErpTheme.adaptInk(const Color(0xFFDC2626)),
                         ),
                       ),
                       const SizedBox(height: 10),
@@ -642,7 +642,7 @@ class _StageReconciliationDialogState extends State<StageReconciliationDialog> {
 
     if (_inline) {
       return Material(
-        color: Colors.white,
+        color: SoftErpTheme.cardSurface,
         borderRadius: BorderRadius.circular(16),
         elevation: 2,
         child: Padding(
@@ -694,21 +694,21 @@ class _QtyField extends StatelessWidget {
         labelText: label,
         helperText: helperText,
         helperMaxLines: 2,
-        helperStyle: const TextStyle(
+        helperStyle: TextStyle(
           fontSize: 11,
-          color: Color(0xFF94A3B8),
+          color: SoftErpTheme.textMuted,
           fontWeight: FontWeight.w600,
         ),
         isDense: true,
         filled: true,
-        fillColor: enabled ? const Color(0xFFF8FAFC) : const Color(0xFFF1F5F9),
+        fillColor: enabled ? SoftErpTheme.adaptFill(const Color(0xFFF8FAFC)) : SoftErpTheme.adaptFill(const Color(0xFFF1F5F9)),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+          borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+          borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
         ),
       ),
     );
@@ -738,23 +738,23 @@ class _TimeField extends StatelessWidget {
           labelText: label,
           isDense: true,
           filled: true,
-          fillColor: const Color(0xFFF8FAFC),
+          fillColor: SoftErpTheme.adaptFill(const Color(0xFFF8FAFC)),
           suffixIcon: const Icon(Icons.schedule_rounded, size: 18),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+            borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+            borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
           ),
         ),
         child: Text(
           value,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 13.5,
             fontWeight: FontWeight.w600,
-            color: Color(0xFF1E293B),
+            color: SoftErpTheme.adaptInk(const Color(0xFF1E293B)),
           ),
         ),
       ),
@@ -786,13 +786,13 @@ class _SidebarSection extends StatelessWidget {
         collapsedShape: const Border(),
         tilePadding: const EdgeInsets.symmetric(horizontal: 16),
         childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        leading: Icon(icon, size: 18, color: const Color(0xFF64748B)),
+        leading: Icon(icon, size: 18, color: SoftErpTheme.adaptInk(const Color(0xFF64748B))),
         title: Text(
           title,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w800,
-            color: Color(0xFF0F172A),
+            color: SoftErpTheme.adaptInk(const Color(0xFF0F172A)),
             letterSpacing: 0.3,
           ),
         ),

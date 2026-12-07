@@ -454,7 +454,7 @@ class _InsightsTabState extends State<_InsightsTab> {
               children: [
                 Text(
                   'Runs (${filtered.length})',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
                     color: SoftErpTheme.textPrimary,
@@ -474,7 +474,7 @@ class _InsightsTabState extends State<_InsightsTab> {
                       style: TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.w700,
-                        color: SoftErpTheme.accent,
+                        color: SoftErpTheme.accentInk,
                       ),
                     ),
                   ),
@@ -787,7 +787,7 @@ class _InsightsToolbar extends StatelessWidget {
                   color: SoftErpTheme.accent.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: Icon(Icons.close_rounded, size: 14, color: SoftErpTheme.accent),
+                child: Icon(Icons.close_rounded, size: 14, color: SoftErpTheme.accentInk),
               ),
             ),
           ),
@@ -838,7 +838,7 @@ class _SearchFilterButton extends StatelessWidget {
               Icon(
                 icon,
                 size: 13,
-                color: isActive ? SoftErpTheme.accent : SoftErpTheme.textSecondary,
+                color: isActive ? SoftErpTheme.accentInk : SoftErpTheme.textSecondary,
               ),
               const SizedBox(width: 6),
               ConstrainedBox(
@@ -849,7 +849,7 @@ class _SearchFilterButton extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: isActive ? FontWeight.w700 : FontWeight.w600,
-                    color: isActive ? SoftErpTheme.accent : SoftErpTheme.textPrimary,
+                    color: isActive ? SoftErpTheme.accentInk : SoftErpTheme.textPrimary,
                   ),
                 ),
               ),
@@ -857,7 +857,7 @@ class _SearchFilterButton extends StatelessWidget {
               Icon(
                 Icons.keyboard_arrow_down_rounded,
                 size: 14,
-                color: isActive ? SoftErpTheme.accent : SoftErpTheme.textSecondary,
+                color: isActive ? SoftErpTheme.accentInk : SoftErpTheme.textSecondary,
               ),
             ],
           ),
@@ -997,13 +997,13 @@ class _DateSearchFilterDialogState extends State<_DateSearchFilterDialog> {
               autofocus: true,
               style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
               decoration: InputDecoration(
-                icon: const Icon(
+                icon: Icon(
                   Icons.search_rounded,
                   size: 18,
                   color: SoftErpTheme.textSecondary,
                 ),
                 hintText: 'Type shorthand (e.g. -12d, 14d, 1m, 15/08/2026)...',
-                hintStyle: const TextStyle(
+                hintStyle: TextStyle(
                   fontSize: 13,
                   color: SoftErpTheme.textSecondary,
                 ),
@@ -1031,38 +1031,38 @@ class _DateSearchFilterDialogState extends State<_DateSearchFilterDialog> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(
-                color: const Color(0xFF10B981).withValues(alpha: 0.1),
+                color: SoftErpTheme.adaptFill(const Color(0xFF10B981)).withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(
-                  color: const Color(0xFF10B981).withValues(alpha: 0.3),
+                  color: SoftErpTheme.adapt(const Color(0xFF10B981)).withValues(alpha: 0.3),
                 ),
               ),
               child: Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.check_circle_rounded,
                     size: 16,
-                    color: Color(0xFF10B981),
+                    color: SoftErpTheme.adaptInk(const Color(0xFF10B981)),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       'Resolved: ${_liveResolved!.label}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
-                        color: Color(0xFF065F46),
+                        color: SoftErpTheme.adaptInk(const Color(0xFF065F46)),
                       ),
                     ),
                   ),
                   GestureDetector(
                     onTap: () => Navigator.of(context).pop(_liveResolved),
-                    child: const Text(
+                    child: Text(
                       'Select ➔',
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w800,
-                        color: Color(0xFF047857),
+                        color: SoftErpTheme.adaptInk(const Color(0xFF047857)),
                       ),
                     ),
                   ),
@@ -1072,7 +1072,7 @@ class _DateSearchFilterDialogState extends State<_DateSearchFilterDialog> {
             const SizedBox(height: 12),
           ],
 
-          const Text(
+          Text(
             'Presets & Shortcuts',
             style: TextStyle(
               fontSize: 11,
@@ -1105,7 +1105,7 @@ class _DateSearchFilterDialogState extends State<_DateSearchFilterDialog> {
                               : Icons.date_range_outlined,
                           size: 16,
                           color: isSelected
-                              ? SoftErpTheme.accent
+                              ? SoftErpTheme.accentInk
                               : SoftErpTheme.textSecondary,
                         ),
                         const SizedBox(width: 10),
@@ -1117,16 +1117,16 @@ class _DateSearchFilterDialogState extends State<_DateSearchFilterDialog> {
                               fontWeight:
                                   isSelected ? FontWeight.w700 : FontWeight.w500,
                               color: isSelected
-                                  ? SoftErpTheme.accent
+                                  ? SoftErpTheme.accentInk
                                   : SoftErpTheme.textPrimary,
                             ),
                           ),
                         ),
                         if (isSelected)
-                          const Icon(
+                          Icon(
                             Icons.check_rounded,
                             size: 16,
-                            color: SoftErpTheme.accent,
+                            color: SoftErpTheme.accentInk,
                           ),
                       ],
                     ),
@@ -1274,7 +1274,7 @@ class _KpiRow extends StatelessWidget {
                 value: recoveryLabel,
                 sub: 'Good out / raw in',
                 icon: Icons.recycling_rounded,
-                color: const Color(0xFF10B981),
+                color: SoftErpTheme.adaptFill(const Color(0xFF10B981)),
               ),
             ),
             const SizedBox(width: 8),
@@ -1287,7 +1287,7 @@ class _KpiRow extends StatelessWidget {
                     : '—',
                 sub: filterSub,
                 icon: Icons.delete_sweep_outlined,
-                color: const Color(0xFFF59E0B),
+                color: SoftErpTheme.adaptFill(const Color(0xFFF59E0B)),
               ),
             ),
             const SizedBox(width: 8),
@@ -1300,7 +1300,7 @@ class _KpiRow extends StatelessWidget {
                     : '—',
                 sub: filterSub,
                 icon: Icons.block_rounded,
-                color: const Color(0xFFEF4444),
+                color: SoftErpTheme.adaptFill(const Color(0xFFEF4444)),
               ),
             ),
           ],
@@ -1360,7 +1360,7 @@ class _KpiCard extends StatelessWidget {
             child: Text(
               value,
               key: ValueKey('val_$value'),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.w800,
                 color: SoftErpTheme.textPrimary,
@@ -1371,7 +1371,7 @@ class _KpiCard extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11.5,
               fontWeight: FontWeight.w700,
               color: SoftErpTheme.textPrimary,
@@ -1446,7 +1446,7 @@ class _InsightRunCard extends StatelessWidget {
             margin: const EdgeInsets.only(top: 5),
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: isCompleted ? Colors.grey.shade400 : SoftErpTheme.accent,
+              color: isCompleted ? SoftErpTheme.adaptFill(Colors.grey.shade400) : SoftErpTheme.accent,
             ),
           ),
           const SizedBox(width: 10),
@@ -1461,7 +1461,7 @@ class _InsightRunCard extends StatelessWidget {
                     Expanded(
                       child: Text(
                         run.orderNo != null ? 'Order: ${run.orderNo}' : 'Ad-hoc Run',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
                           color: SoftErpTheme.textPrimary,
@@ -1475,7 +1475,7 @@ class _InsightRunCard extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   'Pipeline: $templateName${run.clientName != null ? '  ·  ${run.clientName}' : ''}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
                     color: SoftErpTheme.textSecondary,
                   ),
@@ -1490,37 +1490,37 @@ class _InsightRunCard extends StatelessWidget {
                       _MetricChip(
                         label: 'Raw In',
                         value: '${rawIn.toStringAsFixed(1)} kg',
-                        color: const Color(0xFF6366F1),
+                        color: SoftErpTheme.adaptFill(const Color(0xFF6366F1)),
                       ),
                       const SizedBox(width: 6),
                       _MetricChip(
                         label: 'Good Out',
                         value: '${goodOut.toStringAsFixed(1)} kg',
-                        color: const Color(0xFF10B981),
+                        color: SoftErpTheme.adaptFill(const Color(0xFF10B981)),
                       ),
                       const SizedBox(width: 6),
                       if (scrapOut > 0)
                         _MetricChip(
                           label: 'Scrap',
                           value: '${scrapOut.toStringAsFixed(1)} kg',
-                          color: const Color(0xFFF59E0B),
+                          color: SoftErpTheme.adaptFill(const Color(0xFFF59E0B)),
                         ),
                       if (scrapOut > 0) const SizedBox(width: 6),
                       if (rejOut > 0)
                         _MetricChip(
                           label: 'Rejection',
                           value: '${rejOut.toStringAsFixed(1)} kg',
-                          color: const Color(0xFFEF4444),
+                          color: SoftErpTheme.adaptFill(const Color(0xFFEF4444)),
                         ),
                       if (rejOut > 0) const SizedBox(width: 6),
                       _MetricChip(
                         label: 'Recovery',
                         value: '${recovery.toStringAsFixed(1)}%',
                         color: recovery >= 80
-                            ? const Color(0xFF10B981)
+                            ? SoftErpTheme.adaptFill(const Color(0xFF10B981))
                             : recovery >= 60
-                                ? const Color(0xFFF59E0B)
-                                : const Color(0xFFEF4444),
+                                ? SoftErpTheme.adaptFill(const Color(0xFFF59E0B))
+                                : SoftErpTheme.adaptFill(const Color(0xFFEF4444)),
                       ),
                     ] else
                       Text(
@@ -1626,10 +1626,10 @@ class _StageDots extends StatelessWidget {
       children: [
         Text(
           'Stages $doneCount/${statuses.length}:',
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 10.5,
             fontWeight: FontWeight.w600,
-            color: Color(0xFF64748B),
+            color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
           ),
         ),
         const SizedBox(width: 8),
@@ -1683,9 +1683,9 @@ class _RunCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         child: Ink(
           decoration: BoxDecoration(
-            color: isStalled ? Colors.amber.shade50 : SoftErpTheme.cardSurface,
+            color: isStalled ? SoftErpTheme.adaptFill(Colors.amber.shade50) : SoftErpTheme.cardSurface,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: isStalled ? Colors.amber.shade400 : SoftErpTheme.border),
+            border: Border.all(color: isStalled ? SoftErpTheme.adaptInk(Colors.amber.shade400) : SoftErpTheme.border),
           ),
           child: Padding(
             padding: const EdgeInsets.all(16),
@@ -1709,7 +1709,7 @@ class _RunCard extends StatelessWidget {
                                       ? 'Order: ${run.orderNo}'
                                       : 'Ad-hoc Run',
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 16,
                                     fontWeight: FontWeight.bold,
                                     color: SoftErpTheme.textPrimary,
@@ -1737,7 +1737,7 @@ class _RunCard extends StatelessWidget {
                           Text(
                             'Pipeline: $templateName',
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 14,
                               color: SoftErpTheme.textPrimary,
                               fontWeight: FontWeight.w500,
@@ -1757,8 +1757,8 @@ class _RunCard extends StatelessWidget {
                     const SizedBox(width: 16),
                     Expanded(flex: 4, child: _buildTimeline(context)),
                     IconButton(
-                      icon: const Icon(Icons.delete_outline_rounded,
-                          color: Colors.redAccent),
+                      icon: Icon(Icons.delete_outline_rounded,
+                          color: SoftErpTheme.adaptInk(Colors.redAccent)),
                       tooltip: 'Delete production run',
                       onPressed: onDelete,
                     ),
@@ -1769,21 +1769,21 @@ class _RunCard extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
-                      color: Colors.amber.shade100,
+                      color: SoftErpTheme.adaptFill(Colors.amber.shade100),
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.warning_amber_rounded,
-                            size: 14, color: Colors.orange),
+                        Icon(Icons.warning_amber_rounded,
+                            size: 14, color: SoftErpTheme.adaptInk(Colors.orange)),
                         const SizedBox(width: 6),
                         Text(
                           stalledMessage!,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
-                            color: Colors.orange,
+                            color: SoftErpTheme.adaptInk(Colors.orange),
                           ),
                         ),
                       ],
@@ -1818,21 +1818,21 @@ class _RunCard extends StatelessWidget {
       children: [
         Row(
           children: [
-            const Text(
+            Text(
               'Pipeline Progress:',
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.bold,
-                color: Color(0xFF64748B),
+                color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
               ),
             ),
             const SizedBox(width: 6),
             Text(
               '$doneCount/${statuses.length}',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
-                color: Color(0xFF94A3B8),
+                color: SoftErpTheme.textMuted,
               ),
             ),
           ],
@@ -1866,17 +1866,17 @@ class _LabeledField extends StatelessWidget {
       children: [
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 11,
             fontWeight: FontWeight.bold,
-            color: Color(0xFF64748B),
+            color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
           ),
         ),
         const SizedBox(height: 6),
         Text(
           value,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 13,
             color: SoftErpTheme.textPrimary,
             fontWeight: FontWeight.w500,
@@ -1897,10 +1897,12 @@ class _RunFlowPainter extends CustomPainter {
   static const double gap = 22.0;
 
   static Color _statusColor(NodeRunStatus status) => switch (status) {
-        NodeRunStatus.done => const Color(0xFF48C7A4),
+        NodeRunStatus.done => SoftErpTheme.adapt(const Color(0xFF48C7A4)),
         NodeRunStatus.active => SoftErpTheme.accent,
-        NodeRunStatus.skipped => const Color(0xFF94A3B8),
-        NodeRunStatus.pending => const Color(0xFFCBD5E1),
+        NodeRunStatus.skipped => SoftErpTheme.textMuted,
+        NodeRunStatus.pending => SoftErpTheme.isDark
+            ? SoftErpTheme.textMuted
+            : const Color(0xFFCBD5E1),
       };
 
   @override
@@ -1915,14 +1917,16 @@ class _RunFlowPainter extends CustomPainter {
         dotAt(i),
         dotAt(i + 1),
         Paint()
-          ..color = done ? const Color(0xFF48C7A4) : const Color(0xFFE2DFEA)
+          ..color = done ? SoftErpTheme.adapt(const Color(0xFF48C7A4)) : (SoftErpTheme.isDark
+                  ? SoftErpTheme.borderStrong
+                  : const Color(0xFFE2DFEA))
           ..strokeWidth = 3
           ..strokeCap = StrokeCap.round,
       );
     }
 
     final ringPaint = Paint()
-      ..color = Colors.white
+      ..color = SoftErpTheme.cardSurface
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2;
     for (var i = 0; i < statuses.length; i++) {
@@ -1949,9 +1953,9 @@ class _StatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = isActive ? SoftErpTheme.accent : Colors.grey.shade600;
+    final color = isActive ? SoftErpTheme.accentInk : SoftErpTheme.adaptInk(Colors.grey.shade600);
     final bgColor =
-        isActive ? SoftErpTheme.accent.withValues(alpha: 0.1) : Colors.grey.shade200;
+        isActive ? SoftErpTheme.accent.withValues(alpha: 0.1) : SoftErpTheme.adaptFill(Colors.grey.shade200);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -2008,8 +2012,8 @@ class _TemplateSelectionDialog extends StatelessWidget {
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(color: SoftErpTheme.border),
                     ),
-                    child: const Icon(Icons.account_tree_outlined,
-                        size: 20, color: SoftErpTheme.accent),
+                    child: Icon(Icons.account_tree_outlined,
+                        size: 20, color: SoftErpTheme.accentInk),
                   ),
                   const SizedBox(width: 14),
                   Expanded(
@@ -2020,7 +2024,7 @@ class _TemplateSelectionDialog extends StatelessWidget {
                         Text(
                           t.name,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w700,
                             color: SoftErpTheme.textPrimary,
@@ -2029,7 +2033,7 @@ class _TemplateSelectionDialog extends StatelessWidget {
                         const SizedBox(height: 3),
                         Text(
                           '${t.nodes.length} stages',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w500,
                             color: SoftErpTheme.textSecondary,
@@ -2038,7 +2042,7 @@ class _TemplateSelectionDialog extends StatelessWidget {
                       ],
                     ),
                   ),
-                  const Icon(Icons.chevron_right_rounded,
+                  Icon(Icons.chevron_right_rounded,
                       color: SoftErpTheme.textSecondary),
                 ],
               ),
@@ -2065,7 +2069,7 @@ class _DeleteRunConfirm extends StatelessWidget {
         alignment: Alignment.centerLeft,
         child: Text(
           'Delete the production run for "$label"?',
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w500,
             color: SoftErpTheme.textPrimary,
@@ -2086,7 +2090,7 @@ class _DeleteRunConfirm extends StatelessWidget {
             child: ElevatedButton(
               onPressed: () => Navigator.of(context).pop(true),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFEF4444),
+                backgroundColor: SoftErpTheme.adaptFill(const Color(0xFFEF4444)),
                 foregroundColor: Colors.white,
                 elevation: 1.5,
                 shape: RoundedRectangleBorder(

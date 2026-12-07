@@ -12,6 +12,7 @@ import '../widgets/multi_pipeline_canvas.dart';
 import '../widgets/monitor_action_console.dart';
 import '../widgets/floor_node_terminal.dart';
 import '../widgets/inventory_sidebar.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 class LiveProductionMonitorScreen extends StatelessWidget {
   const LiveProductionMonitorScreen({super.key});
@@ -66,7 +67,7 @@ class _LiveMonitorContentState extends State<_LiveMonitorContent> {
     final runProvider = context.read<ProductionRunProvider>();
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: SoftErpTheme.adaptFill(const Color(0xFFF8FAFC)),
       body: SafeArea(
         child: Row(
           children: [

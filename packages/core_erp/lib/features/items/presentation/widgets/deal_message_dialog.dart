@@ -305,7 +305,7 @@ class _DealMessageDialogState extends State<DealMessageDialog> {
               ),
               child: Text(
                 _error!,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 14,
                   color: SoftErpTheme.dangerText,
                   fontWeight: FontWeight.w600,
@@ -369,7 +369,7 @@ class _DealMessageDialogState extends State<DealMessageDialog> {
             _isEmail
                 ? 'Send opens your mail app with this filled in — check it there and send.'
                 : 'Send opens WhatsApp with this message to the number — check it there and send.',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 14,
               color: SoftErpTheme.textSecondary,
             ),
@@ -415,7 +415,7 @@ class _FromLine extends StatelessWidget {
       decoration: const InputDecoration(labelText: 'From', enabled: false),
       child: Text(
         text,
-        style: const TextStyle(fontSize: 15, color: SoftErpTheme.textPrimary),
+        style: TextStyle(fontSize: 15, color: SoftErpTheme.textPrimary),
       ),
     );
   }

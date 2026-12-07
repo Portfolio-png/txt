@@ -68,7 +68,7 @@ class _ItemFinderSelectorDialogState extends State<ItemFinderSelectorDialog> {
   Widget _buildHeader() {
     return Row(
       children: [
-        const Text(
+        Text(
           'Select Item',
           style: TextStyle(
             fontSize: 20,
@@ -217,13 +217,13 @@ class _ItemFinderSelectorDialogState extends State<ItemFinderSelectorDialog> {
           decoration: BoxDecoration(
             border: Border.all(color: SoftErpTheme.border),
             borderRadius: BorderRadius.circular(12),
-            color: Colors.white,
+            color: SoftErpTheme.cardSurface,
           ),
           child: ListView.separated(
             controller: _horizontalScrollController,
             scrollDirection: Axis.horizontal,
             itemCount: columns.length,
-            separatorBuilder: (context, index) => const VerticalDivider(
+            separatorBuilder: (context, index) => VerticalDivider(
               width: 1,
               thickness: 1,
               color: SoftErpTheme.border,
@@ -249,7 +249,7 @@ class _ItemFinderSelectorDialogState extends State<ItemFinderSelectorDialog> {
     required List<ItemDefinition> variations,
   }) {
     if (groups.isEmpty && items.isEmpty) {
-      return const Center(
+      return Center(
         child: Text(
           'Empty',
           style: TextStyle(color: SoftErpTheme.textSecondary),
@@ -276,7 +276,7 @@ class _ItemFinderSelectorDialogState extends State<ItemFinderSelectorDialog> {
       dense: true,
       selected: isSelected,
       selectedTileColor: SoftErpTheme.accentSoft,
-      leading: const Icon(
+      leading: Icon(
         Icons.folder_outlined,
         color: SoftErpTheme.textSecondary,
         size: 20,
@@ -288,11 +288,11 @@ class _ItemFinderSelectorDialogState extends State<ItemFinderSelectorDialog> {
         style: TextStyle(
           fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
           color: isSelected
-              ? SoftErpTheme.accentDark
+              ? SoftErpTheme.accentDarkInk
               : SoftErpTheme.textPrimary,
         ),
       ),
-      trailing: const Icon(
+      trailing: Icon(
         Icons.chevron_right_rounded,
         size: 16,
         color: SoftErpTheme.textSecondary,
@@ -328,7 +328,7 @@ class _ItemFinderSelectorDialogState extends State<ItemFinderSelectorDialog> {
       selectedTileColor: SoftErpTheme.accentSoft,
       leading: Icon(
         isBase ? Icons.inventory_2_outlined : Icons.bubble_chart_outlined,
-        color: SoftErpTheme.accent,
+        color: SoftErpTheme.accentInk,
         size: 20,
       ),
       title: Text(
@@ -338,12 +338,12 @@ class _ItemFinderSelectorDialogState extends State<ItemFinderSelectorDialog> {
         style: TextStyle(
           fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
           color: isSelected
-              ? SoftErpTheme.accentDark
+              ? SoftErpTheme.accentDarkInk
               : SoftErpTheme.textPrimary,
         ),
       ),
       trailing: hasVariations
-          ? const Icon(
+          ? Icon(
               Icons.chevron_right_rounded,
               size: 16,
               color: SoftErpTheme.textSecondary,
@@ -458,12 +458,12 @@ class _ItemFinderSelectorDialogState extends State<ItemFinderSelectorDialog> {
       decoration: BoxDecoration(
         border: Border.all(color: SoftErpTheme.border),
         borderRadius: BorderRadius.circular(12),
-        color: Colors.white,
+        color: SoftErpTheme.cardSurface,
       ),
       child: ListView(
         children: [
           if (matchingGroupDefinitions.isNotEmpty) ...[
-            const Padding(
+            Padding(
               padding: EdgeInsets.all(12),
               child: Text(
                 'Groups',
@@ -479,7 +479,7 @@ class _ItemFinderSelectorDialogState extends State<ItemFinderSelectorDialog> {
                 title: Text(g.name),
                 subtitle: Text(
                   _getFullPathForGroup(g, allGroupDefinitions),
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: SoftErpTheme.textSecondary,
                     fontSize: 12,
                   ),
@@ -495,7 +495,7 @@ class _ItemFinderSelectorDialogState extends State<ItemFinderSelectorDialog> {
             const Divider(height: 1),
           ],
           if (matchingBase.isNotEmpty) ...[
-            const Padding(
+            Padding(
               padding: EdgeInsets.all(12),
               child: Text(
                 'Base Items',
@@ -511,7 +511,7 @@ class _ItemFinderSelectorDialogState extends State<ItemFinderSelectorDialog> {
                 title: Text(i.displayName.isNotEmpty ? i.displayName : i.name),
                 subtitle: Text(
                   _getFullPathForItem(i, allGroupDefinitions, baseItems),
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: SoftErpTheme.textSecondary,
                     fontSize: 12,
                   ),
@@ -533,7 +533,7 @@ class _ItemFinderSelectorDialogState extends State<ItemFinderSelectorDialog> {
             const Divider(height: 1),
           ],
           if (matchingVars.isNotEmpty) ...[
-            const Padding(
+            Padding(
               padding: EdgeInsets.all(12),
               child: Text(
                 'Variations',
@@ -549,7 +549,7 @@ class _ItemFinderSelectorDialogState extends State<ItemFinderSelectorDialog> {
                 title: Text(i.displayName.isNotEmpty ? i.displayName : i.name),
                 subtitle: Text(
                   _getFullPathForItem(i, allGroupDefinitions, baseItems),
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: SoftErpTheme.textSecondary,
                     fontSize: 12,
                   ),

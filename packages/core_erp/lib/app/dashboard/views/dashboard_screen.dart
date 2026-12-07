@@ -27,7 +27,7 @@ class DashboardScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             'Welcome to Paper ERP. System is live.',
             style: TextStyle(color: SoftErpTheme.textSecondary, fontSize: 16),
           ),
@@ -107,7 +107,7 @@ class _DashboardActionCard extends StatelessWidget {
                     color: SoftErpTheme.accent.withValues(alpha: 0.12),
                     shape: BoxShape.circle,
                   ),
-                  child: Icon(icon, color: SoftErpTheme.accent, size: 32),
+                  child: Icon(icon, color: SoftErpTheme.accentInk, size: 32),
                 ),
                 const SizedBox(height: 24),
                 Text(
@@ -120,7 +120,7 @@ class _DashboardActionCard extends StatelessWidget {
                 const SizedBox(height: 10),
                 Text(
                   description,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: SoftErpTheme.textSecondary,
                     height: 1.45,
                   ),

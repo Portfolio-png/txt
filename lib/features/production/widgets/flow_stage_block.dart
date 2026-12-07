@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../production_pipelines/domain/process_node.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 class FlowStageBlock extends StatelessWidget {
   const FlowStageBlock({
@@ -25,11 +26,11 @@ class FlowStageBlock extends StatelessWidget {
     final dotColor = palette.isEndpoint
         ? palette.accent
         : switch (node.status.toLowerCase()) {
-            'running' || 'active' || 'done' || 'completed' => const Color(0xFF10B981),
-            'setup' || 'idle' => const Color(0xFFF59E0B),
-            'reversed' => const Color(0xFFEF4444),
-            'skipped' => const Color(0xFF94A3B8),
-            _ => const Color(0xFF94A3B8),
+            'running' || 'active' || 'done' || 'completed' => SoftErpTheme.adapt(const Color(0xFF10B981)),
+            'setup' || 'idle' => SoftErpTheme.adapt(const Color(0xFFF59E0B)),
+            'reversed' => SoftErpTheme.adapt(const Color(0xFFEF4444)),
+            'skipped' => SoftErpTheme.textMuted,
+            _ => SoftErpTheme.textMuted,
           };
 
     final isValid =
@@ -39,17 +40,17 @@ class FlowStageBlock extends StatelessWidget {
     final hasError = !isValid;
     final isHighlighted = isSelected || emphasized;
     final borderColor = hasError
-        ? Colors.orange
+        ? SoftErpTheme.adapt(Colors.orange)
         : (isSelected
-            ? const Color(0xFF3B82F6)
+            ? SoftErpTheme.adapt(const Color(0xFF3B82F6))
             : (emphasized
                 ? (target
-                    ? const Color(0xFF10B981)
-                    : const Color(0xFFF59E0B))
+                    ? SoftErpTheme.adapt(const Color(0xFF10B981))
+                    : SoftErpTheme.adapt(const Color(0xFFF59E0B)))
                 : palette.border));
 
     final backgroundColor = hasError
-        ? Colors.orange.withValues(alpha: 0.05)
+        ? SoftErpTheme.adaptFill(Colors.orange).withValues(alpha: 0.05)
         : palette.fill;
 
     return Container(
@@ -136,9 +137,9 @@ class FlowStageBlock extends StatelessWidget {
                               if (node.outputItem == null)
                                 'Missing Output Item',
                             ].join('\n'),
-                            child: const Icon(
+                            child: Icon(
                               Icons.warning_amber_rounded,
-                              color: Colors.orange,
+                              color: SoftErpTheme.adaptInk(Colors.orange),
                               size: 16,
                             ),
                           ),
@@ -174,41 +175,41 @@ class FlowStagePalette {
 
   static FlowStagePalette forNode(ProcessNode node) {
     if (node.status.toLowerCase() == 'reversed') {
-      return const FlowStagePalette(
-        fill: Color(0xFFFEF2F2),
-        border: Color(0xFFFCA5A5),
-        accent: Color(0xFFEF4444),
-        title: Color(0xFF991B1B),
-        subtitle: Color(0xFFB91C1C),
+      return FlowStagePalette(
+        fill: SoftErpTheme.adaptFill(const Color(0xFFFEF2F2)),
+        border: SoftErpTheme.adapt(const Color(0xFFFCA5A5)),
+        accent: SoftErpTheme.adapt(const Color(0xFFEF4444)),
+        title: SoftErpTheme.adaptInk(const Color(0xFF991B1B)),
+        subtitle: SoftErpTheme.adaptInk(const Color(0xFFB91C1C)),
         isEndpoint: false,
       );
     }
     if (node.status.toLowerCase() == 'skipped') {
-      return const FlowStagePalette(
-        fill: Color(0xFFF1F5F9),
-        border: Color(0xFFCBD5E1),
-        accent: Color(0xFF94A3B8),
-        title: Color(0xFF64748B),
-        subtitle: Color(0xFF94A3B8),
+      return FlowStagePalette(
+        fill: SoftErpTheme.adaptFill(const Color(0xFFF1F5F9)),
+        border: SoftErpTheme.adapt(const Color(0xFFCBD5E1)),
+        accent: SoftErpTheme.textMuted,
+        title: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
+        subtitle: SoftErpTheme.textMuted,
         isEndpoint: false,
       );
     }
     if (!node.isIntermediate) {
-      return const FlowStagePalette(
-        fill: Color(0xFFF0FDF4),
-        border: Color(0xFFBBF7D0),
-        accent: Color(0xFF22C55E),
-        title: Color(0xFF166534),
-        subtitle: Color(0xFF15803D),
+      return FlowStagePalette(
+        fill: SoftErpTheme.adaptFill(const Color(0xFFF0FDF4)),
+        border: SoftErpTheme.adapt(const Color(0xFFBBF7D0)),
+        accent: SoftErpTheme.adapt(const Color(0xFF22C55E)),
+        title: SoftErpTheme.adaptInk(const Color(0xFF166534)),
+        subtitle: SoftErpTheme.adaptInk(const Color(0xFF15803D)),
         isEndpoint: true,
       );
     }
-    return const FlowStagePalette(
-      fill: Colors.white,
-      border: Color(0xFFE2E8F0),
-      accent: Color(0xFF94A3B8),
-      title: Color(0xFF1E293B),
-      subtitle: Color(0xFF64748B),
+    return FlowStagePalette(
+      fill: SoftErpTheme.cardSurface,
+      border: SoftErpTheme.adapt(const Color(0xFFE2E8F0)),
+      accent: SoftErpTheme.textMuted,
+      title: SoftErpTheme.adaptInk(const Color(0xFF1E293B)),
+      subtitle: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
       isEndpoint: false,
     );
   }

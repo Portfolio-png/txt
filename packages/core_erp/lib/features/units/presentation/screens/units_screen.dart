@@ -89,16 +89,16 @@ class _UnitsScreenState extends State<UnitsScreen> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.public,
-                    color: SoftErpTheme.accent,
+                    color: SoftErpTheme.accentInk,
                     size: 20,
                   ),
                   const SizedBox(width: 8),
                   Text(
                     'Global Units Library',
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: SoftErpTheme.accent,
+                      color: SoftErpTheme.accentInk,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -320,12 +320,12 @@ class _UnitsTableState extends State<_UnitsTable> {
                               ? Icons.folder_rounded
                               : Icons.folder_open_rounded,
                           size: 18,
-                          color: SoftErpTheme.accent,
+                          color: SoftErpTheme.accentInk,
                         ),
                         const SizedBox(width: 8),
                         Text(
                           familyName,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontWeight: FontWeight.w800,
                             color: SoftErpTheme.textPrimary,
                             fontSize: 14,
@@ -338,13 +338,13 @@ class _UnitsTableState extends State<_UnitsTable> {
                             vertical: 2,
                           ),
                           decoration: BoxDecoration(
-                            color: Colors.white,
+                            color: SoftErpTheme.cardSurface,
                             borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: const Color(0xFFE2E8F0)),
+                            border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
                           ),
                           child: Text(
                             '${familyUnits.length} unit${familyUnits.length == 1 ? '' : 's'}',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w600,
                               color: SoftErpTheme.textSecondary,
@@ -477,9 +477,9 @@ class _UnitRow extends StatelessWidget {
           flex: 1,
           child: SoftStatusPill(
             label: 'Active',
-            background: const Color(0xFFECFDF5),
-            textColor: const Color(0xFF0F766E),
-            borderColor: const Color(0xFFBFEAD8),
+            background: SoftErpTheme.adaptFill(const Color(0xFFECFDF5)),
+            textColor: SoftErpTheme.adaptInk(const Color(0xFF0F766E)),
+            borderColor: SoftErpTheme.adapt(const Color(0xFFBFEAD8)),
           ),
         ),
         Expanded(
@@ -762,7 +762,7 @@ class _UnitEditorSheetState extends State<_UnitEditorSheet> {
           Text(
             'Define the base unit for this family:',
             style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              color: const Color(0xFF64748B),
+              color: SoftErpTheme.adapt(const Color(0xFF64748B)),
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -809,7 +809,7 @@ class _UnitEditorSheetState extends State<_UnitEditorSheet> {
               icon: const Icon(Icons.close_rounded, size: 18),
               label: const Text('Cancel creating base unit'),
               style: TextButton.styleFrom(
-                foregroundColor: const Color(0xFF64748B),
+                foregroundColor: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
               ),
             ),
           ),
@@ -827,7 +827,7 @@ class _UnitEditorSheetState extends State<_UnitEditorSheet> {
             Text(
               'Units in the same family can be used interchangeably anywhere that family is allowed.',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: const Color(0xFF475569),
+                color: SoftErpTheme.adapt(const Color(0xFF475569)),
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -872,10 +872,10 @@ class _UnitEditorSheetState extends State<_UnitEditorSheet> {
                 children: [
                   Text(
                     u.displayLabel,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontWeight: FontWeight.w600,
                       fontSize: 13,
-                      color: Color(0xFF1E293B),
+                      color: SoftErpTheme.adaptInk(const Color(0xFF1E293B)),
                     ),
                   ),
                   const Spacer(),
@@ -883,9 +883,9 @@ class _UnitEditorSheetState extends State<_UnitEditorSheet> {
                     u.isBaseUnit
                         ? 'Base unit'
                         : '${u.conversionFactor}x of base',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13,
-                      color: Color(0xFF64748B),
+                      color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                     ),
                   ),
                 ],
@@ -930,7 +930,7 @@ class _UnitEditorSheetState extends State<_UnitEditorSheet> {
     );
 
     return Material(
-      color: Colors.white,
+      color: SoftErpTheme.cardSurface,
       borderRadius: BorderRadius.circular(isNarrow ? 28 : 32),
       child: SafeArea(
         top: false,
@@ -948,9 +948,9 @@ class _UnitEditorSheetState extends State<_UnitEditorSheet> {
                     20,
                     isCreateMode ? 18 : 24,
                   ),
-                  decoration: const BoxDecoration(
+                  decoration: BoxDecoration(
                     border: Border(
-                      bottom: BorderSide(color: Color(0xFFE6EAF4)),
+                      bottom: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFE6EAF4))),
                     ),
                   ),
                   child: Row(
@@ -962,8 +962,8 @@ class _UnitEditorSheetState extends State<_UnitEditorSheet> {
                           height: 52,
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(18),
-                            gradient: const LinearGradient(
-                              colors: [Color(0xFF6C63FF), Color(0xFF8B5CF6)],
+                            gradient: LinearGradient(
+                              colors: [SoftErpTheme.adapt(const Color(0xFF6C63FF)), SoftErpTheme.adapt(const Color(0xFF8B5CF6))],
                               begin: Alignment.topLeft,
                               end: Alignment.bottomRight,
                             ),
@@ -1001,7 +1001,7 @@ class _UnitEditorSheetState extends State<_UnitEditorSheet> {
                               style: Theme.of(context).textTheme.headlineSmall
                                   ?.copyWith(
                                     fontWeight: FontWeight.w800,
-                                    color: const Color(0xFF1E293B),
+                                    color: SoftErpTheme.adapt(const Color(0xFF1E293B)),
                                     fontSize: isCreateMode ? 18 : null,
                                   ),
                             ),
@@ -1013,7 +1013,7 @@ class _UnitEditorSheetState extends State<_UnitEditorSheet> {
                                     : 'Shape how this unit appears in forms, where it belongs, and how it converts inside a broader unit family.',
                                 style: Theme.of(context).textTheme.titleMedium
                                     ?.copyWith(
-                                      color: const Color(0xFF667085),
+                                      color: SoftErpTheme.adapt(const Color(0xFF667085)),
                                       height: 1.45,
                                     ),
                               ),
@@ -1027,9 +1027,9 @@ class _UnitEditorSheetState extends State<_UnitEditorSheet> {
                             widget.onCancel ??
                             () => Navigator.of(context).maybePop(),
                         style: IconButton.styleFrom(
-                          backgroundColor: const Color(0xFFF8FAFC),
-                          foregroundColor: const Color(0xFF334155),
-                          side: const BorderSide(color: Color(0xFFD9E2F2)),
+                          backgroundColor: SoftErpTheme.adaptFill(const Color(0xFFF8FAFC)),
+                          foregroundColor: SoftErpTheme.adaptInk(const Color(0xFF334155)),
+                          side: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFD9E2F2))),
                         ),
                         icon: const Icon(Icons.close_rounded),
                       ),
@@ -1111,9 +1111,9 @@ class _UnitEditorSheetState extends State<_UnitEditorSheet> {
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.fromLTRB(28, 18, 28, 28),
-                  decoration: const BoxDecoration(
-                    color: Color(0xFFFCFCFF),
-                    border: Border(top: BorderSide(color: Color(0xFFE7EAF3))),
+                  decoration: BoxDecoration(
+                    color: SoftErpTheme.adaptFill(const Color(0xFFFCFCFF)),
+                    border: Border(top: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFE7EAF3)))),
                   ),
                   child: Wrap(
                     alignment: isCreateMode
@@ -1131,7 +1131,7 @@ class _UnitEditorSheetState extends State<_UnitEditorSheet> {
                               : 'Changes apply anywhere this unit is available.',
                           style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(
-                                color: const Color(0xFF64748B),
+                                color: SoftErpTheme.adapt(const Color(0xFF64748B)),
                                 fontWeight: FontWeight.w600,
                               ),
                         ),
@@ -1375,22 +1375,22 @@ class _UnitTextField extends StatelessWidget {
         labelText: label,
         helperText: helper.isNotEmpty ? helper : null,
         filled: true,
-        fillColor: readOnly ? const Color(0xFFF3F4F6) : const Color(0xFFF9FAFB),
+        fillColor: readOnly ? SoftErpTheme.adaptFill(const Color(0xFFF3F4F6)) : SoftErpTheme.adaptFill(const Color(0xFFF9FAFB)),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 18,
           vertical: 18,
         ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: Color(0xFFD7DBE7)),
+          borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFD7DBE7))),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: Color(0xFFD7DBE7)),
+          borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFD7DBE7))),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: Color(0xFF6C63FF), width: 1.4),
+          borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFF6C63FF)), width: 1.4),
         ),
       ),
       validator: (value) {
@@ -1427,13 +1427,13 @@ class _PreviewCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFFF8FAFF), Color(0xFFF7F7FF)],
+        gradient: LinearGradient(
+          colors: [SoftErpTheme.adapt(const Color(0xFFF8FAFF)), SoftErpTheme.adapt(const Color(0xFFF7F7FF))],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1446,22 +1446,22 @@ class _PreviewCard extends StatelessWidget {
                   vertical: 6,
                 ),
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.82),
+                  color: SoftErpTheme.adaptFill(Colors.white).withValues(alpha: 0.82),
                   borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: const Color(0xFFDCE3F1)),
+                  border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFDCE3F1))),
                 ),
                 child: Text(
                   'Preview',
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: const Color(0xFF5B5BD6),
+                    color: SoftErpTheme.adapt(const Color(0xFF5B5BD6)),
                     fontWeight: FontWeight.w800,
                   ),
                 ),
               ),
               const Spacer(),
-              const Icon(
+              Icon(
                 Icons.visibility_outlined,
-                color: Color(0xFF94A3B8),
+                color: SoftErpTheme.textMuted,
                 size: 18,
               ),
             ],
@@ -1471,9 +1471,9 @@ class _PreviewCard extends StatelessWidget {
             width: double.infinity,
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.82),
+              color: SoftErpTheme.adaptFill(Colors.white).withValues(alpha: 0.82),
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: const Color(0xFFE2E8F0)),
+              border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1481,7 +1481,7 @@ class _PreviewCard extends StatelessWidget {
                 Text(
                   '12 $previewSymbol',
                   style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    color: const Color(0xFF1E293B),
+                    color: SoftErpTheme.adapt(const Color(0xFF1E293B)),
                     fontWeight: FontWeight.w800,
                   ),
                 ),
@@ -1489,7 +1489,7 @@ class _PreviewCard extends StatelessWidget {
                 Text(
                   '$previewName ($previewSymbol)',
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    color: const Color(0xFF475569),
+                    color: SoftErpTheme.adapt(const Color(0xFF475569)),
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -1536,22 +1536,22 @@ class _ConversionField extends StatelessWidget {
         labelText: 'Conversion to group base',
         helperText: helper,
         filled: true,
-        fillColor: readOnly ? const Color(0xFFF3F4F6) : const Color(0xFFF9FAFB),
+        fillColor: readOnly ? SoftErpTheme.adaptFill(const Color(0xFFF3F4F6)) : SoftErpTheme.adaptFill(const Color(0xFFF9FAFB)),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 18,
           vertical: 18,
         ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: Color(0xFFD7DBE7)),
+          borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFD7DBE7))),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: Color(0xFFD7DBE7)),
+          borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFD7DBE7))),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: Color(0xFF6C63FF), width: 1.4),
+          borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFF6C63FF)), width: 1.4),
         ),
       ),
       validator: (value) {
@@ -1596,23 +1596,23 @@ class _UnitGroupField extends StatelessWidget {
             labelText: label,
             helperText: helper.isNotEmpty ? helper : null,
             filled: true,
-            fillColor: const Color(0xFFF9FAFB),
+            fillColor: SoftErpTheme.adaptFill(const Color(0xFFF9FAFB)),
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 18,
               vertical: 18,
             ),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(16),
-              borderSide: const BorderSide(color: Color(0xFFD7DBE7)),
+              borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFD7DBE7))),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(16),
-              borderSide: const BorderSide(color: Color(0xFFD7DBE7)),
+              borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFD7DBE7))),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(16),
-              borderSide: const BorderSide(
-                color: Color(0xFF6C63FF),
+              borderSide: BorderSide(
+                color: SoftErpTheme.adapt(const Color(0xFF6C63FF)),
                 width: 1.4,
               ),
             ),
@@ -1636,9 +1636,9 @@ class _UnitGroupField extends StatelessWidget {
                         vertical: 6,
                       ),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF3F4F6),
+                        color: SoftErpTheme.adaptFill(const Color(0xFFF3F4F6)),
                         borderRadius: BorderRadius.circular(999),
-                        border: Border.all(color: const Color(0xFFE5E7EB)),
+                        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE5E7EB))),
                       ),
                       child: Text(
                         name,
@@ -1691,7 +1691,7 @@ class _UnitGroupingSection extends StatelessWidget {
           'Unit type',
           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
             fontWeight: FontWeight.w700,
-            color: const Color(0xFF374151),
+            color: SoftErpTheme.adapt(const Color(0xFF374151)),
           ),
         ),
         const SizedBox(height: 12),
@@ -1769,7 +1769,7 @@ class _UnitGroupingSection extends StatelessWidget {
                 icon: const Icon(Icons.add_circle_outline_rounded, size: 18),
                 label: const Text('Create a new base unit'),
                 style: TextButton.styleFrom(
-                  foregroundColor: const Color(0xFF6C63FF),
+                  foregroundColor: SoftErpTheme.adaptInk(const Color(0xFF6C63FF)),
                 ),
               ),
             ),
@@ -1787,19 +1787,19 @@ class _UnitGroupingSection extends StatelessWidget {
       labelText: label,
       helperText: helper.isNotEmpty ? helper : null,
       filled: true,
-      fillColor: const Color(0xFFF9FAFB),
+      fillColor: SoftErpTheme.adaptFill(const Color(0xFFF9FAFB)),
       contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: Color(0xFFD7DBE7)),
+        borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFD7DBE7))),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: Color(0xFFD7DBE7)),
+        borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFD7DBE7))),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: Color(0xFF6C63FF), width: 1.4),
+        borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFF6C63FF)), width: 1.4),
       ),
     );
   }
@@ -1834,10 +1834,10 @@ class _ModeChip extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: selected ? const Color(0xFFEEF2FF) : const Color(0xFFF8FAFC),
+          color: selected ? SoftErpTheme.adaptFill(const Color(0xFFEEF2FF)) : SoftErpTheme.adapt(const Color(0xFFF8FAFC)),
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: selected ? const Color(0xFF6C63FF) : const Color(0xFFD7DBE7),
+            color: selected ? SoftErpTheme.adapt(const Color(0xFF6C63FF)) : SoftErpTheme.adapt(const Color(0xFFD7DBE7)),
           ),
         ),
         child: Row(
@@ -1847,16 +1847,16 @@ class _ModeChip extends StatelessWidget {
               icon,
               size: 18,
               color: selected
-                  ? const Color(0xFF5145E5)
-                  : const Color(0xFF64748B),
+                  ? SoftErpTheme.adaptInk(const Color(0xFF5145E5))
+                  : SoftErpTheme.adaptInk(const Color(0xFF64748B)),
             ),
             const SizedBox(width: 8),
             Text(
               label,
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 color: selected
-                    ? const Color(0xFF4338CA)
-                    : const Color(0xFF0F172A),
+                    ? SoftErpTheme.adapt(const Color(0xFF4338CA))
+                    : SoftErpTheme.adapt(const Color(0xFF0F172A)),
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -1886,9 +1886,9 @@ class _EditorSectionCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: const Color(0xFFFBFCFF),
+        color: SoftErpTheme.adaptFill(const Color(0xFFFBFCFF)),
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: const Color(0xFFE5EAF5)),
+        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE5EAF5))),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1900,10 +1900,10 @@ class _EditorSectionCard extends StatelessWidget {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEEF2FF),
+                  color: SoftErpTheme.adaptFill(const Color(0xFFEEF2FF)),
                   borderRadius: BorderRadius.circular(14),
                 ),
-                child: Icon(icon, color: const Color(0xFF5145E5), size: 20),
+                child: Icon(icon, color: SoftErpTheme.adaptInk(const Color(0xFF5145E5)), size: 20),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -1913,7 +1913,7 @@ class _EditorSectionCard extends StatelessWidget {
                     Text(
                       title,
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        color: const Color(0xFF1E293B),
+                        color: SoftErpTheme.adapt(const Color(0xFF1E293B)),
                         fontWeight: FontWeight.w800,
                       ),
                     ),
@@ -1921,7 +1921,7 @@ class _EditorSectionCard extends StatelessWidget {
                     Text(
                       subtitle,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: const Color(0xFF667085),
+                        color: SoftErpTheme.adapt(const Color(0xFF667085)),
                         height: 1.45,
                       ),
                     ),
@@ -1949,19 +1949,19 @@ class _DialogEyebrow extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.78),
+        color: SoftErpTheme.adaptFill(Colors.white).withValues(alpha: 0.78),
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: const Color(0xFFD9E2F2)),
+        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFD9E2F2))),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 14, color: const Color(0xFF5145E5)),
+          Icon(icon, size: 14, color: SoftErpTheme.adaptInk(const Color(0xFF5145E5))),
           const SizedBox(width: 6),
           Text(
             label,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: const Color(0xFF4F46E5),
+              color: SoftErpTheme.adapt(const Color(0xFF4F46E5)),
               fontWeight: FontWeight.w800,
             ),
           ),
@@ -1982,9 +1982,9 @@ class _PreviewMetaPill extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.86),
+        color: SoftErpTheme.adaptFill(Colors.white).withValues(alpha: 0.86),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFDCE3F1)),
+        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFDCE3F1))),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1993,7 +1993,7 @@ class _PreviewMetaPill extends StatelessWidget {
           Text(
             label,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: const Color(0xFF64748B),
+              color: SoftErpTheme.adapt(const Color(0xFF64748B)),
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -2001,7 +2001,7 @@ class _PreviewMetaPill extends StatelessWidget {
           Text(
             value,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: const Color(0xFF1E293B),
+              color: SoftErpTheme.adapt(const Color(0xFF1E293B)),
               fontWeight: FontWeight.w800,
             ),
           ),
@@ -2034,8 +2034,8 @@ class _WarningText extends StatelessWidget {
       message,
       style: Theme.of(context).textTheme.bodySmall?.copyWith(
         color: warning == UnitDuplicateWarning.nameAndSymbol
-            ? const Color(0xFFB91C1C)
-            : const Color(0xFF92400E),
+            ? SoftErpTheme.adapt(const Color(0xFFB91C1C))
+            : SoftErpTheme.adapt(const Color(0xFF92400E)),
         fontWeight: FontWeight.w600,
       ),
     );
@@ -2054,16 +2054,16 @@ class _UnitsMessageBanner extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: isError ? const Color(0xFFFEF2F2) : const Color(0xFFECFDF5),
+        color: isError ? SoftErpTheme.adaptFill(const Color(0xFFFEF2F2)) : SoftErpTheme.adapt(const Color(0xFFECFDF5)),
         borderRadius: BorderRadius.circular(8),
         border: Border.all(
-          color: isError ? const Color(0xFFFECACA) : const Color(0xFFA7F3D0),
+          color: isError ? SoftErpTheme.adapt(const Color(0xFFFECACA)) : SoftErpTheme.adapt(const Color(0xFFA7F3D0)),
         ),
       ),
       child: Text(
         message,
         style: TextStyle(
-          color: isError ? const Color(0xFFB91C1C) : const Color(0xFF047857),
+          color: isError ? SoftErpTheme.adaptInk(const Color(0xFFB91C1C)) : SoftErpTheme.adaptInk(const Color(0xFF047857)),
           fontWeight: FontWeight.w600,
         ),
       ),

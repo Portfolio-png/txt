@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 class SalaryStructureDesigner extends StatefulWidget {
   final int employeeId;
@@ -179,7 +180,7 @@ class _SalaryStructureDesignerState extends State<SalaryStructureDesigner> {
                     child: ListTile(
                       leading: Icon(
                         isEarning ? Icons.add_circle : Icons.remove_circle,
-                        color: isEarning ? Colors.green : Colors.red,
+                        color: isEarning ? SoftErpTheme.adaptInk(Colors.green) : SoftErpTheme.adaptInk(Colors.red),
                       ),
                       title: Text(c['name']),
                       trailing: Row(
@@ -190,9 +191,9 @@ class _SalaryStructureDesignerState extends State<SalaryStructureDesigner> {
                             style: const TextStyle(fontWeight: FontWeight.bold),
                           ),
                           IconButton(
-                            icon: const Icon(
+                            icon: Icon(
                               Icons.delete,
-                              color: Colors.grey,
+                              color: SoftErpTheme.adaptInk(Colors.grey),
                               size: 20,
                             ),
                             onPressed: () {

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:core_erp/core/widgets/app_card.dart';
 import 'package:core_erp/core/widgets/app_section_title.dart';
 import '../barcode/material_barcode_toolkit.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 class PMBarcodeSection extends StatelessWidget {
   const PMBarcodeSection({super.key});
@@ -42,16 +43,16 @@ class PMBarcodeSection extends StatelessWidget {
                   Expanded(
                     child: AppCard(
                       padding: const EdgeInsets.all(18),
-                      backgroundColor: const Color(0xFFF8F7FF),
-                      borderColor: const Color(0xFFE0DEFF),
+                      backgroundColor: SoftErpTheme.adaptFill(const Color(0xFFF8F7FF)),
+                      borderColor: SoftErpTheme.adapt(const Color(0xFFE0DEFF)),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
-                        children: const [
+                        children: [
                           Text(
                             'Reference components',
                             style: TextStyle(
                               fontWeight: FontWeight.w700,
-                              color: Color(0xFF111827),
+                              color: SoftErpTheme.adaptInk(const Color(0xFF111827)),
                             ),
                           ),
                           SizedBox(height: 14),
@@ -62,7 +63,7 @@ class PMBarcodeSection extends StatelessWidget {
                           Text(
                             'Docs path: lib/features/pm/BARCODE_TOOLKIT.md',
                             style: TextStyle(
-                              color: Color(0xFF6B7280),
+                              color: SoftErpTheme.adaptInk(const Color(0xFF6B7280)),
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -106,20 +107,20 @@ class _BarcodeToolkitDocCard extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.only(top: 5),
                     child: Icon(
                       Icons.circle,
                       size: 8,
-                      color: Color(0xFF6C63FF),
+                      color: SoftErpTheme.adaptInk(const Color(0xFF6C63FF)),
                     ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
                       item,
-                      style: const TextStyle(
-                        color: Color(0xFF374151),
+                      style: TextStyle(
+                        color: SoftErpTheme.adaptInk(const Color(0xFF374151)),
                         fontWeight: FontWeight.w600,
                       ),
                     ),

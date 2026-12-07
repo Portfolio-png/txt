@@ -69,13 +69,13 @@ class _RivetPainter extends CustomPainter {
   /// Copper for Bimetal and Copper (a bimetal rivet is copper under its
   /// silver), aluminium grey for Aluminium, plain steel while none is picked.
   (Color, Color) get _metal => switch (rivetType.trim().toLowerCase()) {
-    'bimetal' || 'copper' => (const Color(0xFFC77B4A), const Color(0xFF8E4E2A)),
+    'bimetal' || 'copper' => (SoftErpTheme.adapt(const Color(0xFFC77B4A)), SoftErpTheme.adapt(const Color(0xFF8E4E2A))),
     'aluminium' ||
-    'aluminum' => (const Color(0xFFC9CED6), const Color(0xFF8D949E)),
-    _ => (const Color(0xFF8C929C), const Color(0xFF5F6570)),
+    'aluminum' => (SoftErpTheme.adapt(const Color(0xFFC9CED6)), SoftErpTheme.adapt(const Color(0xFF8D949E))),
+    _ => (SoftErpTheme.adapt(const Color(0xFF8C929C)), SoftErpTheme.adapt(const Color(0xFF5F6570))),
   };
-  static const Color _silver = Color(0xFFE9EBF0);
-  static const Color _line = Color(0xFF4B5263);
+  static Color get _silver => SoftErpTheme.adaptFill(const Color(0xFFE9EBF0));
+  static Color get _line => SoftErpTheme.adapt(const Color(0xFF4B5263));
 
   Color _ink(RivetDimension dim) =>
       focused == dim ? SoftErpTheme.accent : _line;
@@ -370,7 +370,7 @@ class _RivetPainter extends CustomPainter {
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: lit ? FontWeight.w800 : FontWeight.w600,
-                  color: lit ? SoftErpTheme.accent : SoftErpTheme.textSecondary,
+                  color: lit ? SoftErpTheme.accentInk : SoftErpTheme.textSecondary,
                 ),
               ),
               TextSpan(
@@ -379,7 +379,7 @@ class _RivetPainter extends CustomPainter {
                   fontSize: 16,
                   fontWeight: FontWeight.w800,
                   color: lit
-                      ? SoftErpTheme.accentDark
+                      ? SoftErpTheme.accentDarkInk
                       : SoftErpTheme.textPrimary,
                 ),
               ),

@@ -330,7 +330,7 @@ class _Body extends StatelessWidget {
         if (description.isNotEmpty) ...<Widget>[
           Text(
             description,
-            style: const TextStyle(
+            style: TextStyle(
               color: SoftErpTheme.textSecondary,
               fontSize: 13,
               height: 1.45,
@@ -408,7 +408,7 @@ class _Fact extends StatelessWidget {
         children: <Widget>[
           Text(
             label.toUpperCase(),
-            style: const TextStyle(
+            style: TextStyle(
               color: SoftErpTheme.textSecondary,
               fontSize: 9.5,
               fontWeight: FontWeight.w800,
@@ -418,7 +418,7 @@ class _Fact extends StatelessWidget {
           const SizedBox(height: 3),
           Text(
             value,
-            style: const TextStyle(
+            style: TextStyle(
               color: SoftErpTheme.textPrimary,
               fontSize: 14,
               fontWeight: FontWeight.w800,
@@ -455,14 +455,14 @@ class _Breadcrumb extends StatelessWidget {
                 style: TextStyle(
                   color: onOpenGroup == null
                       ? SoftErpTheme.textSecondary
-                      : SoftErpTheme.accent,
+                      : SoftErpTheme.accentInk,
                   fontSize: 11.5,
                   fontWeight: FontWeight.w700,
                 ),
               ),
             ),
           ),
-          const Icon(
+          Icon(
             Icons.chevron_right_rounded,
             size: 14,
             color: SoftErpTheme.textSecondary,
@@ -491,7 +491,7 @@ class _Properties extends StatelessWidget {
           : '${overview.properties.length} in total, '
                 '${inherited.length} inherited',
       child: overview.properties.isEmpty
-          ? const Text(
+          ? Text(
               'Properties added to this group become fields on every item '
               'filed under it, and on every group beneath it.',
               style: TextStyle(
@@ -545,7 +545,7 @@ class _PropertyChip extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             if (inherited) ...<Widget>[
-              const Icon(
+              Icon(
                 Icons.subdirectory_arrow_right_rounded,
                 size: 13,
                 color: SoftErpTheme.textSecondary,
@@ -566,10 +566,10 @@ class _PropertyChip extends StatelessWidget {
             ),
             if (property.mandatory) ...<Widget>[
               const SizedBox(width: 4),
-              const Text(
+              Text(
                 '*',
                 style: TextStyle(
-                  color: Color(0xFFB91C1C),
+                  color: SoftErpTheme.adaptInk(const Color(0xFFB91C1C)),
                   fontSize: 13,
                   fontWeight: FontWeight.w900,
                 ),
@@ -646,7 +646,7 @@ class _ItemsState extends State<_Items> {
       title: overview.itemSource.label,
       subtitle: overview.itemSource.explanation,
       child: items.isEmpty
-          ? const Text(
+          ? Text(
               'Nothing in this group yet.',
               style: TextStyle(
                 color: SoftErpTheme.textSecondary,
@@ -705,7 +705,7 @@ class _ItemRow extends StatelessWidget {
       child: Row(
         children: <Widget>[
           if (isNested) ...<Widget>[
-            const Icon(
+            Icon(
               Icons.subdirectory_arrow_right_rounded,
               size: 16,
               color: SoftErpTheme.textSecondary,
@@ -736,7 +736,7 @@ class _ItemRow extends StatelessWidget {
                     _meta,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: SoftErpTheme.textSecondary,
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
@@ -820,7 +820,7 @@ class _VariantToggle extends StatelessWidget {
               const SizedBox(width: 4),
               Text(
                 label,
-                style: const TextStyle(
+                style: TextStyle(
                   color: SoftErpTheme.entityVariant,
                   fontSize: 11.5,
                   fontWeight: FontWeight.w700,
@@ -852,7 +852,7 @@ class _Thumb extends StatelessWidget {
       ),
       child: Text(
         item.name.isEmpty ? '?' : item.name.substring(0, 1).toUpperCase(),
-        style: const TextStyle(
+        style: TextStyle(
           color: SoftErpTheme.textSecondary,
           fontSize: 13,
           fontWeight: FontWeight.w800,
@@ -884,13 +884,13 @@ class _ErrorBanner extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: const Color(0xFFFEF2F2),
+        color: SoftErpTheme.adaptFill(const Color(0xFFFEF2F2)),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFFECACA)),
+        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFFECACA))),
       ),
       child: Text(
         message,
-        style: const TextStyle(color: Color(0xFFB91C1C), fontSize: 13),
+        style: TextStyle(color: SoftErpTheme.adaptInk(const Color(0xFFB91C1C)), fontSize: 13),
       ),
     );
   }
@@ -913,7 +913,7 @@ class _ComponentWorkflowTable extends StatelessWidget {
       title: 'Component Workflow',
       subtitle: 'Pipelines and attachments assigned to these items.',
       child: items.isEmpty
-          ? const Padding(
+          ? Padding(
               padding: EdgeInsets.symmetric(vertical: 24),
               child: Center(
                 child: Text(
@@ -966,7 +966,7 @@ class _WorkflowItemHierarchy extends StatelessWidget {
             isLast: !hasPipeline && !hasAttachments,
             content: Text(
               item.name,
-              style: const TextStyle(
+              style: TextStyle(
                 color: SoftErpTheme.textPrimary,
                 fontSize: 14,
                 fontWeight: FontWeight.w800,
@@ -1074,7 +1074,7 @@ class _AttachmentList extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: 4),
               child: Text(
                 name,
-                style: const TextStyle(
+                style: TextStyle(
                   color: SoftErpTheme.textPrimary,
                   fontSize: 13,
                   fontWeight: FontWeight.w500,

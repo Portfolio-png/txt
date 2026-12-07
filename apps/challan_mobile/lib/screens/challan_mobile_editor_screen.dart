@@ -158,7 +158,7 @@ class _ChallanMobileEditorScreenState extends State<ChallanMobileEditorScreen> w
                   const SizedBox(height: 24),
                   Text(
                     existingItem == null ? 'Set Quantity' : 'Edit Quantity',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 24.0, 
                       fontWeight: FontWeight.w900,
                       color: SoftErpTheme.textPrimary,
@@ -174,7 +174,7 @@ class _ChallanMobileEditorScreenState extends State<ChallanMobileEditorScreen> w
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text(
+                        Text(
                           'Quantity (Pcs)', 
                           style: TextStyle(
                             fontSize: 16.0,
@@ -190,7 +190,7 @@ class _ChallanMobileEditorScreenState extends State<ChallanMobileEditorScreen> w
                             const SizedBox(width: 20),
                             Text(
                               '$qty', 
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 24.0, 
                                 fontWeight: FontWeight.bold,
                                 color: SoftErpTheme.textPrimary,
@@ -211,17 +211,17 @@ class _ChallanMobileEditorScreenState extends State<ChallanMobileEditorScreen> w
                     children: [
                       Expanded(
                         child: TextField(
-                          style: const TextStyle(fontSize: 18.0, fontWeight: FontWeight.w600, color: SoftErpTheme.textPrimary),
+                          style: TextStyle(fontSize: 18.0, fontWeight: FontWeight.w600, color: SoftErpTheme.textPrimary),
                           decoration: InputDecoration(
                             labelText: 'Weight${unitName.isNotEmpty ? ' ($unitName)' : ''}',
-                            labelStyle: const TextStyle(color: SoftErpTheme.textSecondary, fontWeight: FontWeight.normal),
+                            labelStyle: TextStyle(color: SoftErpTheme.textSecondary, fontWeight: FontWeight.normal),
                             filled: true,
                             fillColor: SoftErpTheme.shellSurface,
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(20),
                               borderSide: BorderSide.none,
                             ),
-                            prefixIcon: const Icon(Icons.scale, color: SoftErpTheme.accent),
+                            prefixIcon: Icon(Icons.scale, color: SoftErpTheme.accent),
                             contentPadding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 20.0),
                           ),
                           keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -336,7 +336,7 @@ class _ChallanMobileEditorScreenState extends State<ChallanMobileEditorScreen> w
                   ),
                 ),
               ),
-              const Padding(
+              Padding(
                 padding: EdgeInsets.symmetric(vertical: 24.0),
                 child: Text(
                   'Select Product', 
@@ -368,14 +368,14 @@ class _ChallanMobileEditorScreenState extends State<ChallanMobileEditorScreen> w
                             color: SoftErpTheme.accent.withOpacity(0.1),
                             shape: BoxShape.circle,
                           ),
-                          child: const Icon(Icons.inventory_2_rounded, color: SoftErpTheme.accent),
+                          child: Icon(Icons.inventory_2_rounded, color: SoftErpTheme.accent),
                         ),
                         title: Text(
                           item.displayName, 
                           style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16.0)
                         ),
-                        subtitle: Text('ID: ${item.id}', style: const TextStyle(color: SoftErpTheme.textSecondary)),
-                        trailing: const Icon(Icons.chevron_right, color: SoftErpTheme.textSecondary),
+                        subtitle: Text('ID: ${item.id}', style: TextStyle(color: SoftErpTheme.textSecondary)),
+                        trailing: Icon(Icons.chevron_right, color: SoftErpTheme.textSecondary),
                         onTap: () => Navigator.of(ctx).pop(item),
                       ),
                     );
@@ -862,7 +862,7 @@ class _ChallanMobileEditorScreenState extends State<ChallanMobileEditorScreen> w
   InputDecoration _glassInputDecoration(String label, IconData icon) {
     return InputDecoration(
       labelText: label,
-      labelStyle: const TextStyle(color: SoftErpTheme.textSecondary, fontWeight: FontWeight.w600),
+      labelStyle: TextStyle(color: SoftErpTheme.textSecondary, fontWeight: FontWeight.w600),
       prefixIcon: Icon(icon, color: SoftErpTheme.accent),
       filled: true,
       fillColor: SoftErpTheme.shellSurface,
@@ -872,7 +872,7 @@ class _ChallanMobileEditorScreenState extends State<ChallanMobileEditorScreen> w
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: SoftErpTheme.accent, width: 2),
+        borderSide: BorderSide(color: SoftErpTheme.accent, width: 2),
       ),
       contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
     );
@@ -980,7 +980,7 @@ class _ChallanMobileEditorScreenState extends State<ChallanMobileEditorScreen> w
                               onTap: () => _reselectMainItem(idx),
                               child: Text(
                                 item.particulars, 
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontWeight: FontWeight.w800, 
                                   fontSize: 16.0, 
                                   color: SoftErpTheme.accent,
@@ -996,7 +996,7 @@ class _ChallanMobileEditorScreenState extends State<ChallanMobileEditorScreen> w
                                 item.variationPathLabel.isEmpty 
                                     ? item.particulars
                                     : '${item.particulars} - ${item.variationPathLabel}', 
-                                style: const TextStyle(
+                                style: TextStyle(
                                   color: SoftErpTheme.accent, 
                                   fontSize: 13.0,
                                   decoration: TextDecoration.underline,
@@ -1032,7 +1032,7 @@ class _ChallanMobileEditorScreenState extends State<ChallanMobileEditorScreen> w
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           IconButton(
-                            icon: const Icon(Icons.qr_code_2_rounded, color: SoftErpTheme.accent, size: 24),
+                            icon: Icon(Icons.qr_code_2_rounded, color: SoftErpTheme.accent, size: 24),
                             onPressed: () => _handleBarcodeTap(item, idx),
                             tooltip: 'Print Barcode Tags',
                           ),
@@ -1093,7 +1093,7 @@ class _ChallanMobileEditorScreenState extends State<ChallanMobileEditorScreen> w
         }
       ),
       body: _isSaving 
-        ? const Center(child: CircularProgressIndicator(color: SoftErpTheme.accent))
+        ? Center(child: CircularProgressIndicator(color: SoftErpTheme.accent))
         : Form(
             key: _formKey,
             child: CustomScrollView(
@@ -1140,7 +1140,7 @@ class _ChallanMobileEditorScreenState extends State<ChallanMobileEditorScreen> w
                       padding: const EdgeInsets.only(right: 12.0),
                       child: Center(
                         child: IconButton(
-                          icon: const Icon(Icons.camera_alt_rounded, color: SoftErpTheme.textPrimary),
+                          icon: Icon(Icons.camera_alt_rounded, color: SoftErpTheme.textPrimary),
                           style: IconButton.styleFrom(
                             backgroundColor: Colors.white,
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -1189,7 +1189,7 @@ class _ChallanMobileEditorScreenState extends State<ChallanMobileEditorScreen> w
                                 borderRadius: BorderRadius.circular(12),
                                 boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 10)]
                               ),
-                              child: const Row(
+                              child: Row(
                                 children: [
                                   Icon(Icons.check_circle_rounded, color: SoftErpTheme.accent, size: 18),
                                   SizedBox(width: 8),
@@ -1229,17 +1229,17 @@ class _ChallanMobileEditorScreenState extends State<ChallanMobileEditorScreen> w
                                       color: SoftErpTheme.accent.withOpacity(0.1),
                                       borderRadius: BorderRadius.circular(12),
                                     ),
-                                    child: const Icon(Icons.business_center_rounded, color: SoftErpTheme.accent, size: 20),
+                                    child: Icon(Icons.business_center_rounded, color: SoftErpTheme.accent, size: 20),
                                   ),
                                   const SizedBox(width: 16),
-                                  const Text('Party Details', style: TextStyle(fontSize: 20.0, fontWeight: FontWeight.w900, color: SoftErpTheme.textPrimary)),
+                                  Text('Party Details', style: TextStyle(fontSize: 20.0, fontWeight: FontWeight.w900, color: SoftErpTheme.textPrimary)),
                                 ],
                               ),
                               const SizedBox(height: 24),
                               if (widget.lockedType == null) ...[
                                 DropdownButtonFormField<ChallanType>(
                                   value: _type,
-                                  icon: const Icon(Icons.keyboard_arrow_down_rounded, color: SoftErpTheme.accent),
+                                  icon: Icon(Icons.keyboard_arrow_down_rounded, color: SoftErpTheme.accent),
                                   decoration: _glassInputDecoration('Document Type', Icons.document_scanner_rounded),
                                   items: const [
                                     DropdownMenuItem(value: ChallanType.delivery, child: Text('DELIVERY CHALLAN', style: TextStyle(fontWeight: FontWeight.w700))),
@@ -1252,7 +1252,7 @@ class _ChallanMobileEditorScreenState extends State<ChallanMobileEditorScreen> w
                               if (_type == ChallanType.delivery)
                                 DropdownButtonFormField<int>(
                                   value: _selectedClientId,
-                                  icon: const Icon(Icons.keyboard_arrow_down_rounded, color: SoftErpTheme.accent),
+                                  icon: Icon(Icons.keyboard_arrow_down_rounded, color: SoftErpTheme.accent),
                                   decoration: _glassInputDecoration('Select Client', Icons.person_rounded),
                                   items: clients.map((c) => DropdownMenuItem(value: c.id, child: Text(c.name, style: const TextStyle(fontWeight: FontWeight.w600)))).toList(),
                                   onChanged: (v) => setState(() => _selectedClientId = v),
@@ -1267,7 +1267,7 @@ class _ChallanMobileEditorScreenState extends State<ChallanMobileEditorScreen> w
                               else
                                 DropdownButtonFormField<int>(
                                   value: _selectedVendorId,
-                                  icon: const Icon(Icons.keyboard_arrow_down_rounded, color: SoftErpTheme.accent),
+                                  icon: Icon(Icons.keyboard_arrow_down_rounded, color: SoftErpTheme.accent),
                                   decoration: _glassInputDecoration('Select Supplier', Icons.storefront_rounded),
                                   items: vendors.map((v) => DropdownMenuItem(value: v.id, child: Text(v.name, style: const TextStyle(fontWeight: FontWeight.w600)))).toList(),
                                   onChanged: (v) => setState(() => _selectedVendorId = v),
@@ -1327,7 +1327,7 @@ class _ChallanMobileEditorScreenState extends State<ChallanMobileEditorScreen> w
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Text('Items (${_items.length})', style: const TextStyle(fontSize: 20.0, fontWeight: FontWeight.w900, color: SoftErpTheme.textPrimary)),
+                                Text('Items (${_items.length})', style: TextStyle(fontSize: 20.0, fontWeight: FontWeight.w900, color: SoftErpTheme.textPrimary)),
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                                   decoration: BoxDecoration(
@@ -1378,7 +1378,7 @@ class _ChallanMobileEditorScreenState extends State<ChallanMobileEditorScreen> w
                         const SizedBox(height: 24),
                         
                         if (_attachedImages.isNotEmpty) ...[
-                          const Text('Photos', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: SoftErpTheme.textPrimary)),
+                          Text('Photos', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: SoftErpTheme.textPrimary)),
                           const SizedBox(height: 12),
                           SizedBox(
                             height: 100,
@@ -1426,7 +1426,7 @@ class _ChallanMobileEditorScreenState extends State<ChallanMobileEditorScreen> w
                             controller: _notesController,
                             maxLines: 3,
                             style: const TextStyle(fontWeight: FontWeight.w500),
-                            decoration: const InputDecoration(
+                            decoration: InputDecoration(
                               labelText: 'Additional Notes (Optional)',
                               labelStyle: TextStyle(color: SoftErpTheme.textSecondary, fontWeight: FontWeight.w600),
                               alignLabelWithHint: true,

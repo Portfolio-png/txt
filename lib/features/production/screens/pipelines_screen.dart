@@ -743,25 +743,25 @@ InputDecoration _softInputDecoration({required String label, String? helper}) {
     helperText: helper,
     filled: true,
     fillColor: SoftErpTheme.cardSurfaceAlt,
-    labelStyle: const TextStyle(
+    labelStyle: TextStyle(
       color: SoftErpTheme.textSecondary,
       fontWeight: FontWeight.w700,
     ),
-    helperStyle: const TextStyle(
+    helperStyle: TextStyle(
       color: SoftErpTheme.textSecondary,
       fontWeight: FontWeight.w600,
     ),
     border: OutlineInputBorder(
       borderRadius: BorderRadius.circular(12),
-      borderSide: const BorderSide(color: SoftErpTheme.border),
+      borderSide: BorderSide(color: SoftErpTheme.border),
     ),
     enabledBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(12),
-      borderSide: const BorderSide(color: SoftErpTheme.border),
+      borderSide: BorderSide(color: SoftErpTheme.border),
     ),
     focusedBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(12),
-      borderSide: const BorderSide(color: SoftErpTheme.accent, width: 1.4),
+      borderSide: BorderSide(color: SoftErpTheme.accent, width: 1.4),
     ),
   );
 }
@@ -964,7 +964,7 @@ class _PipelineListHeader extends StatelessWidget {
       height: 54,
       padding: const EdgeInsets.symmetric(horizontal: 22),
       decoration: BoxDecoration(
-        color: const Color(0xFFE9EEF9).withValues(alpha: 0.86),
+        color: SoftErpTheme.adaptFill(const Color(0xFFE9EEF9)).withValues(alpha: 0.86),
         borderRadius: BorderRadius.circular(22),
       ),
       child: const Row(
@@ -996,8 +996,8 @@ class _PipelineHeaderCell extends StatelessWidget {
         label,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: const TextStyle(
-          color: Color(0xFF1E293B),
+        style: TextStyle(
+          color: SoftErpTheme.adaptInk(const Color(0xFF1E293B)),
           fontSize: 12,
           fontWeight: FontWeight.w900,
         ),
@@ -1059,9 +1059,9 @@ class _PipelineTemplateCard extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: 86),
           padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.92),
+            color: SoftErpTheme.adaptFill(Colors.white).withValues(alpha: 0.92),
             borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: const Color(0xFFE5EAF4)),
+            border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE5EAF4))),
             boxShadow: const [
               BoxShadow(
                 color: Color(0x0C000000),
@@ -1098,8 +1098,8 @@ class _PipelineTemplateCard extends StatelessWidget {
                                 : template.name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Color(0xFF1E293B),
+                            style: TextStyle(
+                              color: SoftErpTheme.adaptInk(const Color(0xFF1E293B)),
                               fontSize: 15,
                               fontWeight: FontWeight.w900,
                             ),
@@ -1111,8 +1111,8 @@ class _PipelineTemplateCard extends StatelessWidget {
                                 : template.description,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Color(0xFF64748B),
+                            style: TextStyle(
+                              color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
                             ),
@@ -1131,8 +1131,8 @@ class _PipelineTemplateCard extends StatelessWidget {
                   children: [
                     Text(
                       routeText,
-                      style: const TextStyle(
-                        color: Color(0xFF64748B),
+                      style: TextStyle(
+                        color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                         fontSize: 13,
                         fontWeight: FontWeight.w500,
                       ),
@@ -1143,8 +1143,8 @@ class _PipelineTemplateCard extends StatelessWidget {
                         miniFlow,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Color(0xFF94A3B8),
+                        style: TextStyle(
+                          color: SoftErpTheme.textMuted,
                           fontSize: 11,
                         ),
                       ),
@@ -1170,7 +1170,7 @@ class _PipelineTemplateCard extends StatelessWidget {
                     if (showManagementActions) ...[
                       if (onDelete != null)
                         IconButton(
-                          icon: const Icon(
+                          icon: Icon(
                             Icons.delete_outline,
                             size: 20,
                             color: SoftErpTheme.dangerText,
@@ -1179,7 +1179,7 @@ class _PipelineTemplateCard extends StatelessWidget {
                           tooltip: 'Delete Pipeline',
                         ),
                       IconButton(
-                        icon: const Icon(
+                        icon: Icon(
                           Icons.copy,
                           size: 20,
                           color: SoftErpTheme.textSecondary,
@@ -1188,7 +1188,7 @@ class _PipelineTemplateCard extends StatelessWidget {
                         tooltip: 'Duplicate Pipeline',
                       ),
                       IconButton(
-                        icon: const Icon(
+                        icon: Icon(
                           Icons.edit_rounded,
                           size: 20,
                           color: SoftErpTheme.textSecondary,
@@ -1237,9 +1237,9 @@ class _ItemRouteCard extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: 86),
       padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.92),
+        color: SoftErpTheme.adaptFill(Colors.white).withValues(alpha: 0.92),
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: const Color(0xFFE5EAF4)),
+        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE5EAF4))),
         boxShadow: const [
           BoxShadow(
             color: Color(0x0C000000),
@@ -1258,12 +1258,12 @@ class _ItemRouteCard extends StatelessWidget {
                   width: 44,
                   height: 44,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFEFF6FF),
+                    color: SoftErpTheme.adaptFill(const Color(0xFFEFF6FF)),
                     borderRadius: BorderRadius.circular(14),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.route_rounded,
-                    color: Color(0xFF1D4ED8),
+                    color: SoftErpTheme.adaptInk(const Color(0xFF1D4ED8)),
                     size: 22,
                   ),
                 ),
@@ -1277,8 +1277,8 @@ class _ItemRouteCard extends StatelessWidget {
                         name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Color(0xFF1E293B),
+                        style: TextStyle(
+                          color: SoftErpTheme.adaptInk(const Color(0xFF1E293B)),
                           fontSize: 16,
                           fontWeight: FontWeight.w900,
                         ),
@@ -1288,8 +1288,8 @@ class _ItemRouteCard extends StatelessWidget {
                         'Item route · version ${route.version}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Color(0xFF64748B),
+                        style: TextStyle(
+                          color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
                         ),
@@ -1306,8 +1306,8 @@ class _ItemRouteCard extends StatelessWidget {
               chain.isEmpty ? 'No stages yet' : chain,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: Color(0xFF475569),
+              style: TextStyle(
+                color: SoftErpTheme.adaptInk(const Color(0xFF475569)),
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
               ),
@@ -1323,7 +1323,7 @@ class _ItemRouteCard extends StatelessWidget {
               active: route.isActive,
             ),
           ),
-          const Expanded(
+          Expanded(
             flex: 2,
             child: Align(
               alignment: Alignment.centerRight,
@@ -1332,7 +1332,7 @@ class _ItemRouteCard extends StatelessWidget {
                 child: Text(
                   'From the item sheet',
                   style: TextStyle(
-                    color: Color(0xFF64748B),
+                    color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
                   ),
@@ -1372,8 +1372,8 @@ class _PipelineMetricCell extends StatelessWidget {
         value,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: const TextStyle(
-          color: Color(0xFF1E293B),
+        style: TextStyle(
+          color: SoftErpTheme.adaptInk(const Color(0xFF1E293B)),
           fontSize: 14,
           fontWeight: FontWeight.w900,
         ),
@@ -1393,16 +1393,16 @@ class _PipelineStatusBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
       decoration: BoxDecoration(
-        color: active ? const Color(0xFFEFF6FF) : const Color(0xFFF1F5F9),
+        color: active ? SoftErpTheme.adaptFill(const Color(0xFFEFF6FF)) : SoftErpTheme.adapt(const Color(0xFFF1F5F9)),
         borderRadius: BorderRadius.circular(999),
         border: Border.all(
-          color: active ? const Color(0xFFBFDBFE) : const Color(0xFFE2E8F0),
+          color: active ? SoftErpTheme.adapt(const Color(0xFFBFDBFE)) : SoftErpTheme.adapt(const Color(0xFFE2E8F0)),
         ),
       ),
       child: Text(
         label,
         style: TextStyle(
-          color: active ? const Color(0xFF1D4ED8) : const Color(0xFF64748B),
+          color: active ? SoftErpTheme.adaptInk(const Color(0xFF1D4ED8)) : SoftErpTheme.adaptInk(const Color(0xFF64748B)),
           fontSize: 11,
           fontWeight: FontWeight.w900,
         ),
@@ -1423,7 +1423,7 @@ class _PipelineCardPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final gridPaint = Paint()
-      ..color = const Color(0xFFE2E8F0).withValues(alpha: 0.34)
+      ..color = SoftErpTheme.adapt(const Color(0xFFE2E8F0)).withValues(alpha: 0.34)
       ..strokeWidth = 1;
     for (var x = 0.0; x < size.width; x += 32) {
       canvas.drawLine(Offset(x, 0), Offset(x, size.height), gridPaint);
@@ -1433,7 +1433,7 @@ class _PipelineCardPainter extends CustomPainter {
     }
 
     final routePaint = Paint()
-      ..color = const Color(0xFF3B82F6).withValues(alpha: 0.42)
+      ..color = SoftErpTheme.adapt(const Color(0xFF3B82F6)).withValues(alpha: 0.42)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 4
       ..strokeCap = StrokeCap.round;
@@ -1457,10 +1457,10 @@ class _PipelineCardPainter extends CustomPainter {
 
     final nodePaint = Paint()
       ..color = nodeCount > 0
-          ? const Color(0xFF3B82F6)
-          : const Color(0xFFCBD5E1);
+          ? SoftErpTheme.adapt(const Color(0xFF3B82F6))
+          : SoftErpTheme.adapt(const Color(0xFFCBD5E1));
     final ringPaint = Paint()
-      ..color = const Color(0xFFFFFFFF)
+      ..color = SoftErpTheme.cardSurface
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2;
     for (final point in [
@@ -1475,7 +1475,7 @@ class _PipelineCardPainter extends CustomPainter {
 
     if (flowCount == 0) {
       final draftPaint = Paint()
-        ..color = const Color(0xFFF4B860).withValues(alpha: 0.26)
+        ..color = SoftErpTheme.adapt(const Color(0xFFF4B860)).withValues(alpha: 0.26)
         ..style = PaintingStyle.fill;
       canvas.drawCircle(
         Offset(size.width * 0.72, size.height * 0.30),
@@ -1485,7 +1485,7 @@ class _PipelineCardPainter extends CustomPainter {
       canvas.drawCircle(
         Offset(size.width * 0.72, size.height * 0.30),
         5,
-        Paint()..color = const Color(0xFFD78D18),
+        Paint()..color = SoftErpTheme.adapt(const Color(0xFFD78D18)),
       );
     }
   }
@@ -1526,8 +1526,8 @@ class _PipelineLibraryShell extends StatelessWidget {
                   children: [
                     Text(
                       title,
-                      style: const TextStyle(
-                        color: Color(0xFF1E293B),
+                      style: TextStyle(
+                        color: SoftErpTheme.adaptInk(const Color(0xFF1E293B)),
                         fontSize: 24,
                         fontWeight: FontWeight.w900,
                       ),
@@ -1535,8 +1535,8 @@ class _PipelineLibraryShell extends StatelessWidget {
                     const SizedBox(height: 4),
                     Text(
                       subtitle,
-                      style: const TextStyle(
-                        color: Color(0xFF64748B),
+                      style: TextStyle(
+                        color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
                       ),
@@ -1580,24 +1580,24 @@ class _PipelineEmptyState extends StatelessWidget {
         width: 460,
         padding: const EdgeInsets.all(28),
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.82),
+          color: SoftErpTheme.adaptFill(Colors.white).withValues(alpha: 0.82),
           borderRadius: BorderRadius.circular(26),
-          border: Border.all(color: const Color(0xFFE2E8F0)),
+          border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
+            Icon(
               Icons.account_tree_rounded,
-              color: Color(0xFF3B82F6),
+              color: SoftErpTheme.adaptInk(const Color(0xFF3B82F6)),
               size: 38,
             ),
             const SizedBox(height: 14),
             Text(
               title,
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: Color(0xFF1E293B),
+              style: TextStyle(
+                color: SoftErpTheme.adaptInk(const Color(0xFF1E293B)),
                 fontSize: 20,
                 fontWeight: FontWeight.w900,
               ),
@@ -1606,8 +1606,8 @@ class _PipelineEmptyState extends StatelessWidget {
             Text(
               message,
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: Color(0xFF64748B),
+              style: TextStyle(
+                color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
                 height: 1.35,
@@ -1643,8 +1643,8 @@ class _PipelineLoading extends StatelessWidget {
           const SizedBox(height: 12),
           Text(
             label,
-            style: const TextStyle(
-              color: Color(0xFF64748B),
+            style: TextStyle(
+              color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
               fontSize: 13,
               fontWeight: FontWeight.w700,
             ),
@@ -1808,7 +1808,7 @@ class _DeleteTemplateConfirm extends StatelessWidget {
         alignment: Alignment.centerLeft,
         child: Text(
           'Delete "$name"?',
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w500,
             color: SoftErpTheme.textPrimary,
@@ -1829,7 +1829,7 @@ class _DeleteTemplateConfirm extends StatelessWidget {
             child: ElevatedButton(
               onPressed: () => Navigator.of(context).pop(true),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFEF4444),
+                backgroundColor: SoftErpTheme.adaptFill(const Color(0xFFEF4444)),
                 foregroundColor: Colors.white,
                 elevation: 1.5,
                 shape: RoundedRectangleBorder(

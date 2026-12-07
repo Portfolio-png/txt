@@ -79,7 +79,7 @@ class _DepartmentsScreenState extends State<DepartmentsScreen> {
           messages: [
             if (provider.errorMessage != null)
               SoftSurface(
-                color: const Color(0xFFFEF2F2),
+                color: SoftErpTheme.adaptFill(const Color(0xFFFEF2F2)),
                 radius: 12,
                 elevated: false,
                 showBorder: true,
@@ -89,8 +89,8 @@ class _DepartmentsScreenState extends State<DepartmentsScreen> {
                 ),
                 child: Text(
                   provider.errorMessage!,
-                  style: const TextStyle(
-                    color: Color(0xFFB91C1C),
+                  style: TextStyle(
+                    color: SoftErpTheme.adaptInk(const Color(0xFFB91C1C)),
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -216,7 +216,7 @@ class _RosterMetricTile extends StatelessWidget {
                   value,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: SoftErpTheme.textPrimary,
                     fontSize: 19,
                     fontWeight: FontWeight.w800,
@@ -227,7 +227,7 @@ class _RosterMetricTile extends StatelessWidget {
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: SoftErpTheme.textSecondary,
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
@@ -372,13 +372,13 @@ class _DepartmentList extends StatelessWidget {
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(color: SoftErpTheme.border),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.person_outline_rounded,
                       color: SoftErpTheme.textSecondary,
                     ),
                   ),
                   const SizedBox(width: 14),
-                  const Expanded(
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -443,7 +443,7 @@ class _DepartmentList extends StatelessWidget {
                 SoftStatusPill(
                   label: '$visibleCount',
                   background: SoftErpTheme.accentSoft,
-                  textColor: SoftErpTheme.accentDark,
+                  textColor: SoftErpTheme.accentDarkInk,
                   borderColor: SoftErpTheme.accentSoft,
                 ),
                 const SizedBox(width: 6),
@@ -567,7 +567,7 @@ class _EmployeePanel extends StatelessWidget {
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(color: SoftErpTheme.border),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.person_outline_rounded,
                     color: SoftErpTheme.textSecondary,
                   ),
@@ -581,7 +581,7 @@ class _EmployeePanel extends StatelessWidget {
                   children: [
                     Text(
                       isUnassigned ? 'Unassigned' : selectedDept!.name,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: SoftErpTheme.textPrimary,
                         fontSize: 18,
                         fontWeight: FontWeight.w700,
@@ -589,7 +589,7 @@ class _EmployeePanel extends StatelessWidget {
                     ),
                     if (isUnassigned) ...[
                       const SizedBox(height: 3),
-                      const Text(
+                      Text(
                         'Employees not yet assigned to a department.',
                         style: TextStyle(
                           color: SoftErpTheme.textSecondary,
@@ -600,7 +600,7 @@ class _EmployeePanel extends StatelessWidget {
                       const SizedBox(height: 3),
                       Text(
                         selectedDept.description,
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: SoftErpTheme.textSecondary,
                           fontWeight: FontWeight.w500,
                         ),
@@ -717,9 +717,9 @@ class _RosterSearchPanel extends StatelessWidget {
                   color: SoftErpTheme.accentSoft,
                   borderRadius: BorderRadius.circular(14),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.manage_search_rounded,
-                  color: SoftErpTheme.accentDark,
+                  color: SoftErpTheme.accentDarkInk,
                 ),
               ),
               const SizedBox(width: 12),
@@ -727,7 +727,7 @@ class _RosterSearchPanel extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       'Roster search',
                       style: TextStyle(
                         color: SoftErpTheme.textPrimary,
@@ -737,7 +737,7 @@ class _RosterSearchPanel extends StatelessWidget {
                     ),
                     Text(
                       '${employees.length} people match the active filters',
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: SoftErpTheme.textSecondary,
                         fontWeight: FontWeight.w600,
                       ),
@@ -816,12 +816,12 @@ class _FreelancerBarcodeLane extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
               Icon(
                 Icons.qr_code_scanner_rounded,
                 size: 18,
-                color: SoftErpTheme.accentDark,
+                color: SoftErpTheme.accentDarkInk,
               ),
               SizedBox(width: 8),
               Text(
@@ -879,8 +879,8 @@ class _EmployeeRow extends StatelessWidget {
               backgroundColor: SoftErpTheme.accentSoft,
               child: Text(
                 emp.name.isNotEmpty ? emp.name[0].toUpperCase() : '?',
-                style: const TextStyle(
-                  color: SoftErpTheme.accentDark,
+                style: TextStyle(
+                  color: SoftErpTheme.accentDarkInk,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -931,7 +931,7 @@ class _EmployeeRow extends StatelessWidget {
             SoftIconButton(
               icon: Icons.delete_outline,
               tooltip: 'Delete',
-              iconColor: const Color(0xFFB91C1C),
+              iconColor: SoftErpTheme.adaptInk(const Color(0xFFB91C1C)),
               onTap: () async {
                 final ok = await showConfirmDialog(
                   context,
@@ -1019,9 +1019,9 @@ class _DeptAvatar extends StatelessWidget {
               url,
               fit: BoxFit.cover,
               errorBuilder: (_, _, _) =>
-                  const Icon(Icons.business, color: SoftErpTheme.textSecondary),
+                  Icon(Icons.business, color: SoftErpTheme.textSecondary),
             )
-          : const Icon(Icons.business, color: SoftErpTheme.textSecondary),
+          : Icon(Icons.business, color: SoftErpTheme.textSecondary),
     );
   }
 }
@@ -1061,7 +1061,7 @@ class _PeopleSkeleton extends StatelessWidget {
     return Container(
       height: height,
       decoration: BoxDecoration(
-        color: const Color(0xFFEFF0F6),
+        color: SoftErpTheme.adaptFill(const Color(0xFFEFF0F6)),
         borderRadius: BorderRadius.circular(SoftErpTheme.radiusLg),
         border: Border.all(color: SoftErpTheme.border),
       ),

@@ -379,8 +379,8 @@ class _IssueCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = issue.isError
-        ? const Color(0xFFD64545)
-        : const Color(0xFFB8860B);
+        ? SoftErpTheme.adapt(const Color(0xFFD64545))
+        : SoftErpTheme.adapt(const Color(0xFFB8860B));
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
       decoration: BoxDecoration(
@@ -406,7 +406,7 @@ class _IssueCard extends StatelessWidget {
                   'References a missing ${issue.brokenLabel} (via ${issue.brokenField})',
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: SoftErpTheme.textSecondary,
                     fontSize: 12.5,
                     fontWeight: FontWeight.w500,
@@ -455,7 +455,7 @@ class _TrashCard extends StatelessWidget {
       ),
       child: Row(
         children: [
-          const Icon(
+          Icon(
             Icons.restore_from_trash_outlined,
             color: SoftErpTheme.textSecondary,
             size: 22,
@@ -471,7 +471,7 @@ class _TrashCard extends StatelessWidget {
                   '${record.tableName} · deleted by ${record.deletedBy}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: SoftErpTheme.textSecondary,
                     fontSize: 12.5,
                     fontWeight: FontWeight.w500,
@@ -524,9 +524,9 @@ class _DeleteRequestCard extends StatelessWidget {
       ),
       child: Row(
         children: [
-          const Icon(
+          Icon(
             Icons.delete_forever_outlined,
-            color: Color(0xFFD64545),
+            color: SoftErpTheme.adaptInk(const Color(0xFFD64545)),
             size: 22,
           ),
           const SizedBox(width: 14),
@@ -540,7 +540,7 @@ class _DeleteRequestCard extends StatelessWidget {
                   parts.join(' · '),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: SoftErpTheme.textSecondary,
                     fontSize: 12.5,
                     fontWeight: FontWeight.w500,
@@ -569,7 +569,7 @@ class _CountPill extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       '$errors error${errors == 1 ? '' : 's'} · $warnings warning${warnings == 1 ? '' : 's'}',
-      style: const TextStyle(
+      style: TextStyle(
         color: SoftErpTheme.textSecondary,
         fontSize: 12.5,
         fontWeight: FontWeight.w600,
@@ -589,19 +589,19 @@ class _Banner extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: const Color(0xFFFDECEC),
+        color: SoftErpTheme.adaptFill(const Color(0xFFFDECEC)),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFF3C0C0)),
+        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFF3C0C0))),
       ),
       child: Row(
         children: [
-          const Icon(Icons.error_outline, color: Color(0xFFD64545), size: 18),
+          Icon(Icons.error_outline, color: SoftErpTheme.adaptInk(const Color(0xFFD64545)), size: 18),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               message,
-              style: const TextStyle(
-                color: Color(0xFF8A2E2E),
+              style: TextStyle(
+                color: SoftErpTheme.adaptInk(const Color(0xFF8A2E2E)),
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
               ),
@@ -633,7 +633,7 @@ class _EmployeeAlertCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
           color: alert.missingLogin
-              ? const Color(0xFFFDE68A)
+              ? SoftErpTheme.warningBorder
               : SoftErpTheme.border,
         ),
         boxShadow: SoftErpTheme.raisedShadow,
@@ -652,8 +652,8 @@ class _EmployeeAlertCard extends StatelessWidget {
                 backgroundColor: SoftErpTheme.accentSoft,
                 child: Text(
                   emp.name.isNotEmpty ? emp.name[0].toUpperCase() : '?',
-                  style: const TextStyle(
-                    color: SoftErpTheme.accentDark,
+                  style: TextStyle(
+                    color: SoftErpTheme.accentDarkInk,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -670,7 +670,7 @@ class _EmployeeAlertCard extends StatelessWidget {
                             emp.name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w700,
                               color: SoftErpTheme.textPrimary,
@@ -689,7 +689,7 @@ class _EmployeeAlertCard extends StatelessWidget {
                           ),
                           child: Text(
                             departmentLabel,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w600,
                               color: SoftErpTheme.textSecondary,
@@ -711,12 +711,12 @@ class _EmployeeAlertCard extends StatelessWidget {
                             ),
                             decoration: BoxDecoration(
                               color: field == 'Login'
-                                  ? const Color(0xFFFEF3C7)
+                                  ? SoftErpTheme.adapt(const Color(0xFFFEF3C7))
                                   : SoftErpTheme.cardSurfaceAlt,
                               borderRadius: BorderRadius.circular(999),
                               border: Border.all(
                                 color: field == 'Login'
-                                    ? const Color(0xFFF59E0B)
+                                    ? SoftErpTheme.adapt(const Color(0xFFF59E0B))
                                     : SoftErpTheme.border,
                               ),
                             ),
@@ -726,7 +726,7 @@ class _EmployeeAlertCard extends StatelessWidget {
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w700,
                                 color: field == 'Login'
-                                    ? const Color(0xFF92400E)
+                                    ? SoftErpTheme.adaptInk(const Color(0xFF92400E))
                                     : SoftErpTheme.textSecondary,
                               ),
                             ),

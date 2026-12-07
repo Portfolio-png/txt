@@ -111,18 +111,18 @@ class _SetOrderPickerDialogState extends State<SetOrderPickerDialog> {
               fillColor: SoftErpTheme.cardSurfaceAlt,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
-                borderSide: const BorderSide(color: SoftErpTheme.border),
+                borderSide: BorderSide(color: SoftErpTheme.border),
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
-                borderSide: const BorderSide(color: SoftErpTheme.border),
+                borderSide: BorderSide(color: SoftErpTheme.border),
               ),
             ),
           ),
           const SizedBox(height: 12),
           Expanded(
             child: visible.isEmpty
-                ? const Center(
+                ? Center(
                     child: Text(
                       'No sets match.',
                       style: TextStyle(color: SoftErpTheme.textSecondary),
@@ -167,7 +167,7 @@ class _SetOrderPickerDialogState extends State<SetOrderPickerDialog> {
                                       : Icons.radio_button_unchecked_rounded,
                                   size: 17,
                                   color: isSelected
-                                      ? SoftErpTheme.accent
+                                      ? SoftErpTheme.accentInk
                                       : SoftErpTheme.textSecondary,
                                 ),
                                 const SizedBox(width: 10),
@@ -188,7 +188,7 @@ class _SetOrderPickerDialogState extends State<SetOrderPickerDialog> {
                                   '${set.lines.length} line'
                                   '${set.lines.length == 1 ? '' : 's'} · '
                                   '${set.totalItemCount} units',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     color: SoftErpTheme.textSecondary,
                                     fontSize: 11.5,
                                     fontWeight: FontWeight.w600,
@@ -226,11 +226,11 @@ class _SetOrderPickerDialogState extends State<SetOrderPickerDialog> {
                         : formatIndianNumber(multiplier),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(10),
-                      borderSide: const BorderSide(color: SoftErpTheme.border),
+                      borderSide: BorderSide(color: SoftErpTheme.border),
                     ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(10),
-                      borderSide: const BorderSide(color: SoftErpTheme.border),
+                      borderSide: BorderSide(color: SoftErpTheme.border),
                     ),
                   ),
                 ),
@@ -245,7 +245,7 @@ class _SetOrderPickerDialogState extends State<SetOrderPickerDialog> {
                       '${selected.lines.length == 1 ? '' : 's'}, '
                       '${formatIndianNumber(selected.totalItemCount * multiplier)} '
                       'units in total.',
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: SoftErpTheme.textSecondary,
                         fontSize: 12,
                         height: 1.4,
@@ -400,7 +400,7 @@ class _SetLinePropertiesDialogState extends State<SetLinePropertiesDialog> {
                             ? request.item.name
                             : request.item.displayName,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: SoftErpTheme.textPrimary,
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
@@ -426,7 +426,7 @@ class _SetLinePropertiesDialogState extends State<SetLinePropertiesDialog> {
                 const SizedBox(width: 10),
                 Text(
                   '×${request.quantity}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: SoftErpTheme.textSecondary,
                     fontSize: 12,
                     fontWeight: FontWeight.w800,

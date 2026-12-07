@@ -83,7 +83,7 @@ class _OfflineBannerState extends State<OfflineBanner> {
                 padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
                 child: Row(
                   children: <Widget>[
-                    const Icon(Icons.cloud_off_outlined, size: 20, color: SoftErpTheme.warningText),
+                    Icon(Icons.cloud_off_outlined, size: 20, color: SoftErpTheme.warningText),
                     const SizedBox(width: 10),
                     Expanded(
                       child: ValueListenableBuilder<DateTime?>(
@@ -93,7 +93,7 @@ class _OfflineBannerState extends State<OfflineBanner> {
                               ? 'Offline. Changes made elsewhere will show when the connection is back.'
                               : 'Offline. Showing what this phone last synced at ${_clock(at)}.',
                           key: const ValueKey<String>('offline_banner_text'),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
                             color: SoftErpTheme.warningText,

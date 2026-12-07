@@ -24,6 +24,7 @@ import 'package:core_erp/core/navigation/app_navigation.dart';
 import 'package:core_erp/features/clients/presentation/providers/clients_provider.dart';
 import 'package:core_erp/features/clients/domain/client_definition.dart';
 import 'package:core_erp/features/clients/presentation/screens/clients_screen.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 class _MutableProperty {
   _MutableProperty({
@@ -492,11 +493,11 @@ class _DieEditorSheetState extends State<DieEditorSheet> {
                                   'die-client-field',
                                 ),
                                 value: _clientId,
-                                decoration: const InputDecoration(
+                                decoration: InputDecoration(
                                   labelText: 'Client (Optional)',
                                   helperText: 'Associated customer',
                                   filled: true,
-                                  fillColor: Color(0xFFF9FAFB),
+                                  fillColor: SoftErpTheme.adaptFill(const Color(0xFFF9FAFB)),
                                 ),
                                 dialogTitle: 'Select Client',
                                 options: [
@@ -587,7 +588,7 @@ class _DieEditorSheetState extends State<DieEditorSheet> {
                                 (g) => SearchableSelectOption<int>(
                                   value: g.id,
                                   label: g.name,
-                                  highlightColor: const Color(0xFFE4C17C),
+                                  highlightColor: SoftErpTheme.adaptFill(const Color(0xFFE4C17C)),
                                 ),
                               )
                               .toList(),
@@ -619,10 +620,10 @@ class _DieEditorSheetState extends State<DieEditorSheet> {
                                     _compatibleMachineGroupIds.remove(id);
                                   });
                                 },
-                                deleteIconColor: Colors.redAccent,
-                                backgroundColor: const Color(0xFFEFF6FF),
-                                labelStyle: const TextStyle(
-                                  color: Color(0xFF1E3A8A),
+                                deleteIconColor: SoftErpTheme.adaptInk(Colors.redAccent),
+                                backgroundColor: SoftErpTheme.adaptFill(const Color(0xFFEFF6FF)),
+                                labelStyle: TextStyle(
+                                  color: SoftErpTheme.adaptInk(const Color(0xFF1E3A8A)),
                                   fontWeight: FontWeight.w600,
                                 ),
                               );
@@ -695,7 +696,7 @@ class _DieEditorSheetState extends State<DieEditorSheet> {
                             child: Text(
                               'No custom fields added yet.',
                               style: TextStyle(
-                                color: Colors.grey[600],
+                                color: SoftErpTheme.adaptInk(Colors.grey[600]!),
                                 fontSize: 13,
                               ),
                             ),
@@ -720,19 +721,19 @@ class _DieEditorSheetState extends State<DieEditorSheet> {
                                             hintText:
                                                 'e.g. Tonnage, Location, etc.',
                                             filled: true,
-                                            fillColor: const Color(0xFFF9FAFB),
+                                            fillColor: SoftErpTheme.adaptFill(const Color(0xFFF9FAFB)),
                                             border: OutlineInputBorder(
                                               borderRadius:
                                                   BorderRadius.circular(8),
-                                              borderSide: const BorderSide(
-                                                color: Color(0xFFD7DBE7),
+                                              borderSide: BorderSide(
+                                                color: SoftErpTheme.adapt(const Color(0xFFD7DBE7)),
                                               ),
                                             ),
                                             enabledBorder: OutlineInputBorder(
                                               borderRadius:
                                                   BorderRadius.circular(8),
-                                              borderSide: const BorderSide(
-                                                color: Color(0xFFD7DBE7),
+                                              borderSide: BorderSide(
+                                                color: SoftErpTheme.adapt(const Color(0xFFD7DBE7)),
                                               ),
                                             ),
                                           ),
@@ -754,10 +755,10 @@ class _DieEditorSheetState extends State<DieEditorSheet> {
                                                 'die-custom-property-type-$index',
                                               ),
                                               value: prop.type,
-                                              decoration: const InputDecoration(
+                                              decoration: InputDecoration(
                                                 labelText: 'Field Type',
                                                 filled: true,
-                                                fillColor: Color(0xFFF9FAFB),
+                                                fillColor: SoftErpTheme.adaptFill(const Color(0xFFF9FAFB)),
                                               ),
                                               dialogTitle: 'Field Type',
                                               options: const [
@@ -788,9 +789,9 @@ class _DieEditorSheetState extends State<DieEditorSheet> {
                                             ),
                                       ),
                                       IconButton(
-                                        icon: const Icon(
+                                        icon: Icon(
                                           Icons.delete_outline,
-                                          color: Colors.redAccent,
+                                          color: SoftErpTheme.adaptInk(Colors.redAccent),
                                         ),
                                         onPressed: () =>
                                             _removeCustomProperty(index),
@@ -814,15 +815,15 @@ class _DieEditorSheetState extends State<DieEditorSheet> {
                                               border: OutlineInputBorder(
                                                 borderRadius:
                                                     BorderRadius.circular(8),
-                                                borderSide: const BorderSide(
-                                                  color: Color(0xFFD7DBE7),
+                                                borderSide: BorderSide(
+                                                  color: SoftErpTheme.adapt(const Color(0xFFD7DBE7)),
                                                 ),
                                               ),
                                               enabledBorder: OutlineInputBorder(
                                                 borderRadius:
                                                     BorderRadius.circular(8),
-                                                borderSide: const BorderSide(
-                                                  color: Color(0xFFD7DBE7),
+                                                borderSide: BorderSide(
+                                                  color: SoftErpTheme.adapt(const Color(0xFFD7DBE7)),
                                                 ),
                                               ),
                                             ),
@@ -847,10 +848,10 @@ class _DieEditorSheetState extends State<DieEditorSheet> {
                                               'die-custom-property-unit-$index',
                                             ),
                                             value: prop.unitId,
-                                            decoration: const InputDecoration(
+                                            decoration: InputDecoration(
                                               labelText: 'Unit (Optional)',
                                               filled: true,
-                                              fillColor: Color(0xFFF9FAFB),
+                                              fillColor: SoftErpTheme.adaptFill(const Color(0xFFF9FAFB)),
                                             ),
                                             dialogTitle: 'Select Unit',
                                             options: [
@@ -893,15 +894,15 @@ class _DieEditorSheetState extends State<DieEditorSheet> {
                                               border: OutlineInputBorder(
                                                 borderRadius:
                                                     BorderRadius.circular(8),
-                                                borderSide: const BorderSide(
-                                                  color: Color(0xFFD7DBE7),
+                                                borderSide: BorderSide(
+                                                  color: SoftErpTheme.adapt(const Color(0xFFD7DBE7)),
                                                 ),
                                               ),
                                               enabledBorder: OutlineInputBorder(
                                                 borderRadius:
                                                     BorderRadius.circular(8),
-                                                borderSide: const BorderSide(
-                                                  color: Color(0xFFD7DBE7),
+                                                borderSide: BorderSide(
+                                                  color: SoftErpTheme.adapt(const Color(0xFFD7DBE7)),
                                                 ),
                                               ),
                                             ),
@@ -936,15 +937,15 @@ class _DieEditorSheetState extends State<DieEditorSheet> {
                                               border: OutlineInputBorder(
                                                 borderRadius:
                                                     BorderRadius.circular(8),
-                                                borderSide: const BorderSide(
-                                                  color: Color(0xFFD7DBE7),
+                                                borderSide: BorderSide(
+                                                  color: SoftErpTheme.adapt(const Color(0xFFD7DBE7)),
                                                 ),
                                               ),
                                               enabledBorder: OutlineInputBorder(
                                                 borderRadius:
                                                     BorderRadius.circular(8),
-                                                borderSide: const BorderSide(
-                                                  color: Color(0xFFD7DBE7),
+                                                borderSide: BorderSide(
+                                                  color: SoftErpTheme.adapt(const Color(0xFFD7DBE7)),
                                                 ),
                                               ),
                                             ),
@@ -968,10 +969,10 @@ class _DieEditorSheetState extends State<DieEditorSheet> {
                                                 )
                                                 ? prop.value
                                                 : null,
-                                            decoration: const InputDecoration(
+                                            decoration: InputDecoration(
                                               labelText: 'Select Value',
                                               filled: true,
-                                              fillColor: Color(0xFFF9FAFB),
+                                              fillColor: SoftErpTheme.adaptFill(const Color(0xFFF9FAFB)),
                                             ),
                                             dialogTitle: 'Select Value',
                                             options: prop.options.map((opt) {
@@ -1027,19 +1028,19 @@ class _DieEditorSheetState extends State<DieEditorSheet> {
                           width: double.infinity,
                           padding: const EdgeInsets.all(16),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF8FAFC),
+                            color: SoftErpTheme.adaptFill(const Color(0xFFF8FAFC)),
                             border: Border.all(
-                              color: const Color(0xFFE2E8F0),
+                              color: SoftErpTheme.adapt(const Color(0xFFE2E8F0)),
                               style: BorderStyle.solid,
                             ),
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Column(
                             children: [
-                              const Icon(
+                              Icon(
                                 Icons.collections_outlined,
                                 size: 32,
-                                color: Color(0xFF94A3B8),
+                                color: SoftErpTheme.textMuted,
                               ),
                               const SizedBox(height: 8),
                               // A photo is filed against the die's id, and a
@@ -1075,7 +1076,7 @@ class _DieEditorSheetState extends State<DieEditorSheet> {
                                   decoration: BoxDecoration(
                                     borderRadius: BorderRadius.circular(8),
                                     border: Border.all(
-                                      color: const Color(0xFFE2E8F0),
+                                      color: SoftErpTheme.adapt(const Color(0xFFE2E8F0)),
                                     ),
                                   ),
                                   child: ClipRRect(
@@ -1083,10 +1084,10 @@ class _DieEditorSheetState extends State<DieEditorSheet> {
                                     child: Image.network(
                                       url,
                                       fit: BoxFit.cover,
-                                      errorBuilder: (_, _, _) => const Icon(
+                                      errorBuilder: (_, _, _) => Icon(
                                         Icons.broken_image,
                                         size: 24,
-                                        color: Colors.grey,
+                                        color: SoftErpTheme.adaptInk(Colors.grey),
                                       ),
                                     ),
                                   ),
@@ -1107,9 +1108,9 @@ class _DieEditorSheetState extends State<DieEditorSheet> {
                                 ),
                                 const SizedBox(width: 8),
                                 IconButton(
-                                  icon: const Icon(
+                                  icon: Icon(
                                     Icons.remove_circle_outline,
-                                    color: Colors.red,
+                                    color: SoftErpTheme.adaptInk(Colors.red),
                                   ),
                                   onPressed: () => _removePhoto(index),
                                 ),
@@ -1474,7 +1475,7 @@ class _DieEditorSheetState extends State<DieEditorSheet> {
     if (savedDie == null && mounted) {
       final error =
           context.read<DiesProvider>().errorMessage ?? 'Failed to save die';
-      showAppSnack(SnackBar(content: Text(error), backgroundColor: Colors.red));
+      showAppSnack(SnackBar(content: Text(error), backgroundColor: SoftErpTheme.adaptFill(Colors.red)));
       return;
     }
 
@@ -1533,14 +1534,14 @@ class _DieTextField extends StatelessWidget {
         labelText: label,
         helperText: helper,
         filled: true,
-        fillColor: const Color(0xFFF9FAFB),
+        fillColor: SoftErpTheme.adaptFill(const Color(0xFFF9FAFB)),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(color: Color(0xFFD7DBE7)),
+          borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFD7DBE7))),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(color: Color(0xFFD7DBE7)),
+          borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFD7DBE7))),
         ),
       ),
       validator: (value) {

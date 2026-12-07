@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/hr_provider.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 /// HR & Payroll module: one screen, five tabs (Payroll runs, Salary structures,
 /// Attendance, Leave, Statutory). Consumes the raw-row HR API via [HrProvider].
@@ -75,14 +76,14 @@ class _ErrorBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: const Color(0xFFFDECEA),
+      color: SoftErpTheme.adaptFill(const Color(0xFFFDECEA)),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         child: Row(
           children: [
-            const Icon(Icons.error_outline, color: Color(0xFFB3261E), size: 20),
+            Icon(Icons.error_outline, color: SoftErpTheme.adaptInk(const Color(0xFFB3261E)), size: 20),
             const SizedBox(width: 10),
-            Expanded(child: Text(message, style: const TextStyle(color: Color(0xFFB3261E)))),
+            Expanded(child: Text(message, style: TextStyle(color: SoftErpTheme.adaptInk(const Color(0xFFB3261E))))),
             IconButton(icon: const Icon(Icons.close, size: 18), onPressed: onDismiss),
           ],
         ),
@@ -259,9 +260,9 @@ class _StatusChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = switch (status) {
-      'processed' => const Color(0xFF1E90FF),
-      'finalized' => const Color(0xFF32CD32),
-      _ => const Color(0xFFFFA500),
+      'processed' => SoftErpTheme.adapt(const Color(0xFF1E90FF)),
+      'finalized' => SoftErpTheme.adapt(const Color(0xFF32CD32)),
+      _ => SoftErpTheme.adapt(const Color(0xFFFFA500)),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -316,7 +317,7 @@ class _RunDetailsDialog extends StatelessWidget {
                                           title: Text((l['label'] as String?)?.isNotEmpty == true ? l['label'] as String : 'Component ${l['component_id']}'),
                                           trailing: Text(
                                             '${l['is_deduction'] == 1 ? '-' : ''}${_money(l['amount'])}',
-                                            style: TextStyle(color: l['is_deduction'] == 1 ? Colors.red : Colors.green.shade700),
+                                            style: TextStyle(color: l['is_deduction'] == 1 ? SoftErpTheme.adaptInk(Colors.red) : SoftErpTheme.adaptInk(Colors.green.shade700)),
                                           ),
                                         ))
                                     .toList(),
@@ -810,12 +811,12 @@ class _LeaveTabState extends State<_LeaveTab> {
                                       children: [
                                         IconButton(
                                           tooltip: 'Approve',
-                                          icon: const Icon(Icons.check, color: Colors.green),
+                                          icon: Icon(Icons.check, color: SoftErpTheme.adaptInk(Colors.green)),
                                           onPressed: () => _decide(r['id'] as int, 'approved'),
                                         ),
                                         IconButton(
                                           tooltip: 'Reject',
-                                          icon: const Icon(Icons.close, color: Colors.red),
+                                          icon: Icon(Icons.close, color: SoftErpTheme.adaptInk(Colors.red)),
                                           onPressed: () => _decide(r['id'] as int, 'rejected'),
                                         ),
                                       ],

@@ -131,7 +131,7 @@ class SoftMasterToolbar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SoftSurface(
-      color: const Color(0x80FFFFFF),
+      color: SoftErpTheme.veil,
       radius: SoftErpTheme.radiusLg,
       elevated: false,
       strongBorder: true,
@@ -177,7 +177,7 @@ class SoftSegmentedFilter<T> extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: const Color(0xFFF2F3F8),
+        color: SoftErpTheme.adaptFill(const Color(0xFFF2F3F8)),
         borderRadius: BorderRadius.circular(999),
         border: Border.all(color: SoftErpTheme.border),
         boxShadow: SoftErpTheme.insetShadow,
@@ -265,7 +265,7 @@ class _SoftSegmentButton<T> extends StatelessWidget {
                     style: TextStyle(
                       color: isSelected
                           ? Colors.white
-                          : SoftErpTheme.accentDark,
+                          : SoftErpTheme.accentDarkInk,
                       fontSize: 11.5,
                       fontWeight: FontWeight.w800,
                     ),
@@ -302,22 +302,22 @@ class SoftMasterSearchField extends StatelessWidget {
           hintText: hintText,
           prefixIcon: const Icon(Icons.search_rounded, size: 20),
           filled: true,
-          fillColor: const Color(0xFFF8F9FD),
+          fillColor: SoftErpTheme.shellSurface,
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 16,
             vertical: 14,
           ),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(18),
-            borderSide: const BorderSide(color: SoftErpTheme.border),
+            borderSide: BorderSide(color: SoftErpTheme.border),
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(18),
-            borderSide: const BorderSide(color: SoftErpTheme.border),
+            borderSide: BorderSide(color: SoftErpTheme.border),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(18),
-            borderSide: const BorderSide(color: SoftErpTheme.accent),
+            borderSide: BorderSide(color: SoftErpTheme.accent),
           ),
         ),
       ),
@@ -390,7 +390,7 @@ class SoftMasterHeaderStrip extends StatelessWidget {
       height: 52,
       padding: const EdgeInsets.symmetric(horizontal: 20),
       decoration: BoxDecoration(
-        color: const Color(0xFFEEF0F9),
+        color: SoftErpTheme.adaptFill(const Color(0xFFEEF0F9)),
         borderRadius: BorderRadius.circular(22),
         border: Border.all(color: SoftErpTheme.borderStrong),
       ),
@@ -403,7 +403,7 @@ class SoftMasterHeaderStrip extends StatelessWidget {
                   column.label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: SoftErpTheme.textPrimary,
                     fontSize: 13.5,
                     fontWeight: FontWeight.w600,
@@ -450,7 +450,7 @@ class SoftMasterRow extends StatelessWidget {
       isSelected: isHighlighted,
       selectedColor: SoftErpTheme.accentSoft,
       baseColor: SoftErpTheme.cardSurface,
-      hoverColor: const Color(0xFFFDFDFF),
+      hoverColor: SoftErpTheme.adaptFill(const Color(0xFFFDFDFF)),
       child: Padding(
         padding: padding,
         child: Row(children: children),
@@ -470,7 +470,7 @@ class SoftActionLink extends StatelessWidget {
     return TextButton(
       onPressed: onTap,
       style: TextButton.styleFrom(
-        foregroundColor: SoftErpTheme.accentDark,
+        foregroundColor: SoftErpTheme.accentDarkInk,
         backgroundColor: onTap == null
             ? SoftErpTheme.cardSurfaceAlt
             : SoftErpTheme.accentSoft,
@@ -558,7 +558,7 @@ class SoftViewToggleButton extends StatelessWidget {
               const SizedBox(width: 10),
               Text(
                 isGridView ? 'List View' : 'Card View',
-                style: const TextStyle(
+                style: TextStyle(
                   color: SoftErpTheme.textPrimary,
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
@@ -714,7 +714,7 @@ class _SoftEntityCardState extends State<SoftEntityCard> {
                               widget.title,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 color: SoftErpTheme.textPrimary,
                                 fontSize: 13.5,
                                 fontWeight: FontWeight.w800,
@@ -726,7 +726,7 @@ class _SoftEntityCardState extends State<SoftEntityCard> {
                                 widget.subtitle,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   color: SoftErpTheme.textSecondary,
                                   fontSize: 11.5,
                                   fontWeight: FontWeight.w600,
@@ -741,7 +741,7 @@ class _SoftEntityCardState extends State<SoftEntityCard> {
                                   '+$hidden more — hover for details',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     color: SoftErpTheme.textSecondary,
                                     fontSize: 10.5,
                                     fontStyle: FontStyle.italic,
@@ -771,13 +771,13 @@ class _SoftEntityCardState extends State<SoftEntityCard> {
       fontWeight: FontWeight.w800,
       height: 1.4,
     );
-    const body = TextStyle(
-      color: Color(0xFFE2E8F0),
+    final body = TextStyle(
+      color: SoftErpTheme.adaptInk(const Color(0xFFE2E8F0)),
       fontSize: 11.5,
       height: 1.5,
     );
-    const label = TextStyle(
-      color: Color(0xFF94A3B8),
+    final label = TextStyle(
+      color: SoftErpTheme.textMuted,
       fontSize: 11,
       height: 1.5,
     );
@@ -811,7 +811,7 @@ class _SoftEntityCardState extends State<SoftEntityCard> {
               detail.value,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 color: SoftErpTheme.textSecondary,
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
@@ -825,11 +825,11 @@ class _SoftEntityCardState extends State<SoftEntityCard> {
 
   Widget _fallback() {
     return DecoratedBox(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xFFFDFBF6), Color(0xFFF1F5F9)],
+          colors: [SoftErpTheme.adaptFill(const Color(0xFFFDFBF6)), SoftErpTheme.adaptFill(const Color(0xFFF1F5F9))],
         ),
       ),
       child: Center(
@@ -844,8 +844,8 @@ class _SoftEntityCardState extends State<SoftEntityCard> {
             const SizedBox(height: 6),
             Text(
               _token,
-              style: const TextStyle(
-                color: SoftErpTheme.accentDark,
+              style: TextStyle(
+                color: SoftErpTheme.accentDarkInk,
                 fontSize: 20,
                 fontWeight: FontWeight.w800,
               ),

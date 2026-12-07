@@ -234,15 +234,15 @@ InputDecoration _decoration(String label, {Widget? suffix}) {
   return InputDecoration(
     labelText: label,
     filled: true,
-    fillColor: const Color(0xFFF9FAFB),
+    fillColor: SoftErpTheme.adaptFill(const Color(0xFFF9FAFB)),
     suffixIcon: suffix,
     border: OutlineInputBorder(
       borderRadius: BorderRadius.circular(8),
-      borderSide: const BorderSide(color: Color(0xFFD7DBE7)),
+      borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFD7DBE7))),
     ),
     enabledBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(8),
-      borderSide: const BorderSide(color: Color(0xFFD7DBE7)),
+      borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFD7DBE7))),
     ),
   );
 }
@@ -307,7 +307,7 @@ class _DepartmentEmployeesPicker extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
+          Text(
             'Add existing employees on the go — moves them into this department without creating duplicates.',
             style: TextStyle(
               color: SoftErpTheme.textSecondary,
@@ -347,7 +347,7 @@ class _DepartmentEmployeesPicker extends StatelessWidget {
           ],
           const SizedBox(height: 10),
           if (all.isEmpty)
-            const Padding(
+            Padding(
               padding: EdgeInsets.symmetric(vertical: 12),
               child: Text(
                 'No existing employees yet. You can add employees first or after creating this department.',
@@ -358,7 +358,7 @@ class _DepartmentEmployeesPicker extends StatelessWidget {
               ),
             )
           else if (matches.isEmpty)
-            const Padding(
+            Padding(
               padding: EdgeInsets.symmetric(vertical: 12),
               child: Text(
                 'No employees match that search.',
@@ -403,7 +403,7 @@ class _DepartmentEmployeesPicker extends StatelessWidget {
                     ),
                     subtitle: Text(
                       subtitle,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
                         color: SoftErpTheme.textSecondary,
                       ),
@@ -550,9 +550,9 @@ class _DepartmentImagePickerFieldState
           width: 56,
           height: 56,
           decoration: BoxDecoration(
-            color: const Color(0xFFF1F5F9),
+            color: SoftErpTheme.adaptFill(const Color(0xFFF1F5F9)),
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: const Color(0xFFE2E8F0)),
+            border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
           ),
           clipBehavior: Clip.antiAlias,
           child: url.isNotEmpty
@@ -560,9 +560,9 @@ class _DepartmentImagePickerFieldState
                   url,
                   fit: BoxFit.cover,
                   errorBuilder: (_, _, _) =>
-                      const Icon(Icons.image, color: Color(0xFF94A3B8)),
+                      Icon(Icons.image, color: SoftErpTheme.textMuted),
                 )
-              : const Icon(Icons.image, color: Color(0xFF94A3B8)),
+              : Icon(Icons.image, color: SoftErpTheme.textMuted),
         ),
         const SizedBox(width: 12),
         Expanded(

@@ -148,7 +148,7 @@ class MiniTable extends StatelessWidget {
             Container(
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 color: SoftErpTheme.sectionSurface,
                 borderRadius: BorderRadius.vertical(
                   top: Radius.circular(SoftErpTheme.radiusSm - 1),
@@ -166,7 +166,7 @@ class MiniTable extends StatelessWidget {
                       title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w800,
                         color: SoftErpTheme.textSecondary,
@@ -192,10 +192,10 @@ class MiniTable extends StatelessWidget {
                             SoftErpTheme.radiusXs,
                           ),
                         ),
-                        child: const Icon(
+                        child: Icon(
                           Icons.add_rounded,
                           size: 13,
-                          color: SoftErpTheme.accent,
+                          color: SoftErpTheme.accentInk,
                         ),
                       ),
                     ),
@@ -215,7 +215,7 @@ class MiniTable extends StatelessWidget {
                       Container(
                         width: metrics.gutterWidth,
                         height: metrics.headerHeight,
-                        decoration: const BoxDecoration(
+                        decoration: BoxDecoration(
                           border: Border(
                             right: BorderSide(color: SoftErpTheme.border),
                             bottom: BorderSide(color: SoftErpTheme.border),
@@ -234,7 +234,7 @@ class MiniTable extends StatelessWidget {
                           width: metrics.gutterWidth,
                           height: metrics.rowHeight,
                           alignment: Alignment.center,
-                          decoration: const BoxDecoration(
+                          decoration: BoxDecoration(
                             border: Border(
                               right: BorderSide(color: SoftErpTheme.border),
                               bottom: BorderSide(color: SoftErpTheme.border),

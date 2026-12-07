@@ -26,6 +26,7 @@ import 'batch_chip.dart';
 import 'node_batch_tray.dart';
 import 'floor_toast.dart';
 import '../domain/utils/stage_input_resolver.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 class PipelineCanvas extends StatefulWidget {
   const PipelineCanvas({
@@ -55,15 +56,15 @@ class _PipelineCanvasState extends State<PipelineCanvas> {
   PipelineRun? _lastRun;
   // Live cross-client sync: periodically pull server truth for this run.
   Timer? _pollTimer;
-  static const Duration _pollInterval = Duration(seconds: 4);
+  static final Duration _pollInterval = Duration(seconds: 4);
   // A stage already marked done warns once on re-entry; double-tapping again
   // (while armed) overrides and reopens its actions.
   String? _overrideArmedNodeId;
 
-  static const double nodeWidth = 160;
-  static const double nodeHeight = 52;
-  static const double columnWidth = 240;
-  static const double rowHeight = 112;
+  static final double nodeWidth = 160;
+  static final double nodeHeight = 52;
+  static final double columnWidth = 240;
+  static final double rowHeight = 112;
 
   @override
   void initState() {
@@ -185,19 +186,19 @@ class _PipelineCanvasState extends State<PipelineCanvas> {
         ),
         content: Text(
           'Are you sure you want to remove barcode "${input.barcode}" from step "${node.name}"?\nThis will return the assigned quantity back to inventory.',
-          style: const TextStyle(fontSize: 13, color: Color(0xFF475569)),
+          style: TextStyle(fontSize: 13, color: SoftErpTheme.adaptInk(const Color(0xFF475569))),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text(
+            child: Text(
               'Cancel',
-              style: TextStyle(color: Color(0xFF64748B)),
+              style: TextStyle(color: SoftErpTheme.adaptInk(const Color(0xFF64748B))),
             ),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            style: TextButton.styleFrom(foregroundColor: SoftErpTheme.adaptInk(Colors.red)),
             child: const Text(
               'Remove',
               style: TextStyle(fontWeight: FontWeight.bold),
@@ -242,9 +243,9 @@ class _PipelineCanvasState extends State<PipelineCanvas> {
       width: nodeWidth,
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: SoftErpTheme.cardSurface,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.04),
@@ -259,19 +260,19 @@ class _PipelineCanvasState extends State<PipelineCanvas> {
         children: [
           Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.qr_code_2_rounded,
                 size: 14,
-                color: Color(0xFF64748B),
+                color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
               ),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
                   input.barcode,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w600,
-                    color: Color(0xFF475569),
+                    color: SoftErpTheme.adaptInk(const Color(0xFF475569)),
                     fontFamily: 'monospace',
                   ),
                   overflow: TextOverflow.ellipsis,
@@ -286,10 +287,10 @@ class _PipelineCanvasState extends State<PipelineCanvas> {
               if (input.quantity != null)
                 Text(
                   '${input.quantity} ${input.unit ?? ''}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFF0F172A),
+                    color: SoftErpTheme.adaptInk(const Color(0xFF0F172A)),
                   ),
                 )
               else
@@ -305,7 +306,7 @@ class _PipelineCanvasState extends State<PipelineCanvas> {
                   const SizedBox(width: 4),
                   _TinyIconButton(
                     icon: Icons.delete_outline_rounded,
-                    color: Colors.redAccent,
+                    color: SoftErpTheme.adaptInk(Colors.redAccent),
                     onTap: () => _handleDeleteStock(node, input),
                     tooltip: 'Remove stock',
                   ),
@@ -815,10 +816,10 @@ class _PipelineCanvasState extends State<PipelineCanvas> {
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Text('Revert this move?'),
-        content: const Text(
+        content: Text(
           'The lot returns to the previous stage and the inventory it booked '
           '(consume / yield / leftover / scrap) is reversed.',
-          style: TextStyle(fontSize: 13, color: Color(0xFF475569)),
+          style: TextStyle(fontSize: 13, color: SoftErpTheme.adaptInk(const Color(0xFF475569))),
         ),
         actions: [
           TextButton(
@@ -975,9 +976,9 @@ class _PipelineCanvasState extends State<PipelineCanvas> {
                 children: [
                   DecoratedBox(
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
+                  color: SoftErpTheme.adaptFill(const Color(0xFFF8FAFC)),
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                  border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
                 ),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(16),
@@ -1017,11 +1018,11 @@ class _PipelineCanvasState extends State<PipelineCanvas> {
                                 stageLabels[s].toUpperCase(),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontWeight: FontWeight.w900,
                                   fontSize: 13,
                                   letterSpacing: 0.5,
-                                  color: Color(0xFF64748B),
+                                  color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                                 ),
                               ),
                             ),
@@ -1315,10 +1316,10 @@ class _PipelineMetricsBarState extends State<_PipelineMetricsBar> {
   double _stallMin = 30; // a batch idle this long flags a stall
   double _lowStock = 100; // input ATP amber below this, red at <= 0
 
-  static const _green = Color(0xFF10B981);
-  static const _amber = Color(0xFFEAB308); // warning (yellow)
-  static const _red = Color(0xFFCA8A04); // worst case — amber, no red
-  static const _grey = Color(0xFF94A3B8);
+  static Color get _green => SoftErpTheme.adapt(const Color(0xFF10B981));
+  static Color get _amber => SoftErpTheme.adapt(const Color(0xFFEAB308)); // warning (yellow)
+  static Color get _red => SoftErpTheme.adapt(const Color(0xFFCA8A04)); // worst case — amber, no red
+  static Color get _grey => SoftErpTheme.textMuted;
 
   static String _dur(Duration? d) {
     if (d == null) return '—';
@@ -1372,9 +1373,9 @@ class _PipelineMetricsBarState extends State<_PipelineMetricsBar> {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: SoftErpTheme.cardSurface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
       ),
       child: Column(
         children: [
@@ -1400,7 +1401,7 @@ class _PipelineMetricsBarState extends State<_PipelineMetricsBar> {
             ],
           ),
           if (_open) ...[
-            const Divider(height: 26, color: Color(0xFFE2E8F0)),
+            Divider(height: 26, color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
             _thresholdsRow(),
             const SizedBox(height: 14),
             _insights(context, stages, inFlight, elapsed, done, total),
@@ -1511,7 +1512,7 @@ class _PipelineMetricsBarState extends State<_PipelineMetricsBar> {
         _sectionLabel('STOCK'),
         const SizedBox(height: 8),
         if (stockCards.isEmpty)
-          const Text(
+          Text(
             'No input materials yet.',
             style: TextStyle(
               fontSize: 12,
@@ -1568,7 +1569,7 @@ class _PipelineMetricsBarState extends State<_PipelineMetricsBar> {
       borderRadius: BorderRadius.circular(6),
       child: Padding(
         padding: const EdgeInsets.all(2),
-        child: Icon(i, size: 16, color: const Color(0xFF64748B)),
+        child: Icon(i, size: 16, color: SoftErpTheme.adaptInk(const Color(0xFF64748B))),
       ),
     );
     return Row(
@@ -1576,7 +1577,7 @@ class _PipelineMetricsBarState extends State<_PipelineMetricsBar> {
       children: [
         Text(
           '$label  ',
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 11,
             fontWeight: FontWeight.w700,
             color: _grey,
@@ -1587,10 +1588,10 @@ class _PipelineMetricsBarState extends State<_PipelineMetricsBar> {
           padding: const EdgeInsets.symmetric(horizontal: 4),
           child: Text(
             '${value.toInt()}$suffix',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12.5,
               fontWeight: FontWeight.w800,
-              color: Color(0xFF1E293B),
+              color: SoftErpTheme.adaptInk(const Color(0xFF1E293B)),
             ),
           ),
         ),
@@ -1601,7 +1602,7 @@ class _PipelineMetricsBarState extends State<_PipelineMetricsBar> {
 
   Widget _sectionLabel(String t) => Text(
     t,
-    style: const TextStyle(
+    style: TextStyle(
       fontSize: 10,
       fontWeight: FontWeight.w800,
       letterSpacing: 0.7,
@@ -1613,9 +1614,9 @@ class _PipelineMetricsBarState extends State<_PipelineMetricsBar> {
     child: Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: const Color(0xFFFBFCFE),
+        color: SoftErpTheme.adaptFill(const Color(0xFFFBFCFE)),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1634,10 +1635,10 @@ class _PipelineMetricsBarState extends State<_PipelineMetricsBar> {
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFF475569),
+                    color: SoftErpTheme.adaptInk(const Color(0xFF475569)),
                   ),
                 ),
               ),
@@ -1651,14 +1652,14 @@ class _PipelineMetricsBarState extends State<_PipelineMetricsBar> {
             style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w900,
-              color: color == _green ? const Color(0xFF1E293B) : color,
+              color: color == _green ? SoftErpTheme.adaptInk(const Color(0xFF1E293B)) : color,
             ),
           ),
           Text(
             sub,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 10.5,
               fontWeight: FontWeight.w600,
               color: _grey,
@@ -1672,7 +1673,7 @@ class _PipelineMetricsBarState extends State<_PipelineMetricsBar> {
   Widget _divider() => Container(
     width: 1,
     height: 28,
-    color: const Color(0xFFE2E8F0),
+    color: SoftErpTheme.adaptFill(const Color(0xFFE2E8F0)),
     margin: const EdgeInsets.symmetric(horizontal: 16),
   );
 
@@ -1683,7 +1684,7 @@ class _PipelineMetricsBarState extends State<_PipelineMetricsBar> {
       children: [
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 10,
             fontWeight: FontWeight.w800,
             color: _grey,
@@ -1695,10 +1696,10 @@ class _PipelineMetricsBarState extends State<_PipelineMetricsBar> {
           value,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 14.5,
             fontWeight: FontWeight.w800,
-            color: Color(0xFF1E293B),
+            color: SoftErpTheme.adaptInk(const Color(0xFF1E293B)),
           ),
         ),
       ],
@@ -1714,9 +1715,9 @@ class _InsightsToggle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const accent = Color(0xFF4F46E5);
+    final accent = SoftErpTheme.adapt(const Color(0xFF4F46E5));
     return Material(
-      color: open ? accent : const Color(0xFFF1F5F9),
+      color: open ? accent : SoftErpTheme.adaptFill(const Color(0xFFF1F5F9)),
       borderRadius: BorderRadius.circular(999),
       child: InkWell(
         onTap: onTap,
@@ -1731,7 +1732,7 @@ class _InsightsToggle extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
-                  color: open ? Colors.white : const Color(0xFF475569),
+                  color: open ? Colors.white : SoftErpTheme.adaptInk(const Color(0xFF475569)),
                 ),
               ),
               const SizedBox(width: 2),
@@ -1740,7 +1741,7 @@ class _InsightsToggle extends StatelessWidget {
                     ? Icons.keyboard_arrow_up_rounded
                     : Icons.keyboard_arrow_down_rounded,
                 size: 17,
-                color: open ? Colors.white : const Color(0xFF64748B),
+                color: open ? Colors.white : SoftErpTheme.adaptInk(const Color(0xFF64748B)),
               ),
             ],
           ),
@@ -1812,7 +1813,7 @@ class _StockAssignQtyDialogState extends State<StockAssignQtyDialog> {
         width: 380,
         padding: const EdgeInsets.all(24),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: SoftErpTheme.cardSurface,
           borderRadius: BorderRadius.circular(16),
         ),
         child: Column(
@@ -1824,22 +1825,22 @@ class _StockAssignQtyDialogState extends State<StockAssignQtyDialog> {
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFEFF6FF),
+                    color: SoftErpTheme.adaptFill(const Color(0xFFEFF6FF)),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.assignment_turned_in_rounded,
-                    color: Color(0xFF2563EB),
+                    color: SoftErpTheme.adaptInk(const Color(0xFF2563EB)),
                     size: 20,
                   ),
                 ),
                 const SizedBox(width: 12),
-                const Text(
+                Text(
                   'Assign Stock Quantity',
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w800,
-                    color: Color(0xFF1E293B),
+                    color: SoftErpTheme.adaptInk(const Color(0xFF1E293B)),
                   ),
                 ),
               ],
@@ -1847,9 +1848,9 @@ class _StockAssignQtyDialogState extends State<StockAssignQtyDialog> {
             const SizedBox(height: 16),
             Text(
               'Assigning ${widget.material.name} (${widget.material.barcode}) to stage "${widget.nodeName}".',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
-                color: Color(0xFF64748B),
+                color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                 height: 1.4,
               ),
             ),
@@ -1857,20 +1858,20 @@ class _StockAssignQtyDialogState extends State<StockAssignQtyDialog> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
+                Text(
                   'Available Stock:',
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
-                    color: Color(0xFF475569),
+                    color: SoftErpTheme.adaptInk(const Color(0xFF475569)),
                   ),
                 ),
                 Text(
                   '${widget.material.onHand} ${widget.material.unit}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w800,
-                    color: Color(0xFF1E293B),
+                    color: SoftErpTheme.adaptInk(const Color(0xFF1E293B)),
                   ),
                 ),
               ],
@@ -1882,22 +1883,22 @@ class _StockAssignQtyDialogState extends State<StockAssignQtyDialog> {
                 decimal: true,
               ),
               autofocus: true,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w600,
-                color: Color(0xFF1E293B),
+                color: SoftErpTheme.adaptInk(const Color(0xFF1E293B)),
               ),
               decoration: InputDecoration(
                 labelText: 'Quantity to Assign',
-                labelStyle: const TextStyle(
-                  color: Color(0xFF64748B),
+                labelStyle: TextStyle(
+                  color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                   fontSize: 13,
                 ),
                 errorText: _errorText,
                 suffixText: widget.material.unit,
-                suffixStyle: const TextStyle(
+                suffixStyle: TextStyle(
                   fontWeight: FontWeight.w600,
-                  color: Color(0xFF64748B),
+                  color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                 ),
                 contentPadding: const EdgeInsets.symmetric(
                   horizontal: 16,
@@ -1905,12 +1906,12 @@ class _StockAssignQtyDialogState extends State<StockAssignQtyDialog> {
                 ),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(10),
-                  borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                  borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFCBD5E1))),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(10),
-                  borderSide: const BorderSide(
-                    color: Color(0xFF2563EB),
+                  borderSide: BorderSide(
+                    color: SoftErpTheme.adapt(const Color(0xFF2563EB)),
                     width: 2,
                   ),
                 ),
@@ -1932,10 +1933,10 @@ class _StockAssignQtyDialogState extends State<StockAssignQtyDialog> {
                       borderRadius: BorderRadius.circular(8),
                     ),
                   ),
-                  child: const Text(
+                  child: Text(
                     'Cancel',
                     style: TextStyle(
-                      color: Color(0xFF64748B),
+                      color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                       fontWeight: FontWeight.w600,
                       fontSize: 14,
                     ),
@@ -1945,7 +1946,7 @@ class _StockAssignQtyDialogState extends State<StockAssignQtyDialog> {
                 ElevatedButton(
                   onPressed: _submit,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2563EB),
+                    backgroundColor: SoftErpTheme.adaptFill(const Color(0xFF2563EB)),
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(
                       horizontal: 20,
@@ -2038,7 +2039,7 @@ class _StockEditQtyDialogState extends State<_StockEditQtyDialog> {
         width: 380,
         padding: const EdgeInsets.all(24),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: SoftErpTheme.cardSurface,
           borderRadius: BorderRadius.circular(16),
         ),
         child: Column(
@@ -2050,22 +2051,22 @@ class _StockEditQtyDialogState extends State<_StockEditQtyDialog> {
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFEFF6FF),
+                    color: SoftErpTheme.adaptFill(const Color(0xFFEFF6FF)),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.edit_rounded,
-                    color: Color(0xFF2563EB),
+                    color: SoftErpTheme.adaptInk(const Color(0xFF2563EB)),
                     size: 20,
                   ),
                 ),
                 const SizedBox(width: 12),
-                const Text(
+                Text(
                   'Edit Stock Quantity',
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w800,
-                    color: Color(0xFF1E293B),
+                    color: SoftErpTheme.adaptInk(const Color(0xFF1E293B)),
                   ),
                 ),
               ],
@@ -2073,9 +2074,9 @@ class _StockEditQtyDialogState extends State<_StockEditQtyDialog> {
             const SizedBox(height: 16),
             Text(
               'Editing quantity of ${widget.material.name} (${widget.material.barcode}) assigned to stage "${widget.nodeName}".',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
-                color: Color(0xFF64748B),
+                color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                 height: 1.4,
               ),
             ),
@@ -2083,20 +2084,20 @@ class _StockEditQtyDialogState extends State<_StockEditQtyDialog> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
+                Text(
                   'Total Available Stock:',
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
-                    color: Color(0xFF475569),
+                    color: SoftErpTheme.adaptInk(const Color(0xFF475569)),
                   ),
                 ),
                 Text(
                   '$maxAllowed ${widget.material.unit}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w800,
-                    color: Color(0xFF1E293B),
+                    color: SoftErpTheme.adaptInk(const Color(0xFF1E293B)),
                   ),
                 ),
               ],
@@ -2108,22 +2109,22 @@ class _StockEditQtyDialogState extends State<_StockEditQtyDialog> {
                 decimal: true,
               ),
               autofocus: true,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w600,
-                color: Color(0xFF1E293B),
+                color: SoftErpTheme.adaptInk(const Color(0xFF1E293B)),
               ),
               decoration: InputDecoration(
                 labelText: 'Quantity',
-                labelStyle: const TextStyle(
-                  color: Color(0xFF64748B),
+                labelStyle: TextStyle(
+                  color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                   fontSize: 13,
                 ),
                 errorText: _errorText,
                 suffixText: widget.material.unit,
-                suffixStyle: const TextStyle(
+                suffixStyle: TextStyle(
                   fontWeight: FontWeight.w600,
-                  color: Color(0xFF64748B),
+                  color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                 ),
                 contentPadding: const EdgeInsets.symmetric(
                   horizontal: 16,
@@ -2131,12 +2132,12 @@ class _StockEditQtyDialogState extends State<_StockEditQtyDialog> {
                 ),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(10),
-                  borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                  borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFCBD5E1))),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(10),
-                  borderSide: const BorderSide(
-                    color: Color(0xFF2563EB),
+                  borderSide: BorderSide(
+                    color: SoftErpTheme.adapt(const Color(0xFF2563EB)),
                     width: 2,
                   ),
                 ),
@@ -2158,10 +2159,10 @@ class _StockEditQtyDialogState extends State<_StockEditQtyDialog> {
                       borderRadius: BorderRadius.circular(8),
                     ),
                   ),
-                  child: const Text(
+                  child: Text(
                     'Cancel',
                     style: TextStyle(
-                      color: Color(0xFF64748B),
+                      color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                       fontWeight: FontWeight.w600,
                       fontSize: 14,
                     ),
@@ -2171,7 +2172,7 @@ class _StockEditQtyDialogState extends State<_StockEditQtyDialog> {
                 ElevatedButton(
                   onPressed: _submit,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2563EB),
+                    backgroundColor: SoftErpTheme.adaptFill(const Color(0xFF2563EB)),
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(
                       horizontal: 20,
@@ -2216,7 +2217,7 @@ class _StageActionCircles extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.white,
+      color: SoftErpTheme.cardSurface,
       elevation: 3,
       borderRadius: BorderRadius.circular(40),
       child: Padding(
@@ -2227,42 +2228,42 @@ class _StageActionCircles extends StatelessWidget {
             Icon(
               Icons.account_tree_rounded,
               size: 16,
-              color: const Color(0xFF2563EB).withValues(alpha: 0.9),
+              color: SoftErpTheme.adaptInk(const Color(0xFF2563EB)).withValues(alpha: 0.9),
             ),
             const SizedBox(width: 6),
             Text(
               title,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w800,
-                color: Color(0xFF1E293B),
+                color: SoftErpTheme.adaptInk(const Color(0xFF1E293B)),
               ),
             ),
             const SizedBox(width: 10),
             _circle(
               Icons.play_arrow_rounded,
-              const Color(0xFF2563EB),
+              SoftErpTheme.adapt(const Color(0xFF2563EB)),
               'Start stage',
               onStart,
             ),
             const SizedBox(width: 8),
             _circle(
               Icons.check_circle_outline_rounded,
-              const Color(0xFF10B981),
+              SoftErpTheme.adapt(const Color(0xFF10B981)),
               'Mark done',
               onMarkDone,
             ),
             const SizedBox(width: 8),
             _circle(
               Icons.skip_next_rounded,
-              const Color(0xFF64748B),
+              SoftErpTheme.adapt(const Color(0xFF64748B)),
               'Skip stage',
               onSkip,
             ),
             const SizedBox(width: 4),
             _circle(
               Icons.close_rounded,
-              const Color(0xFF94A3B8),
+              SoftErpTheme.textMuted,
               'Close',
               onClose,
               size: 30,
@@ -2314,12 +2315,12 @@ class _BatchActionCircles extends StatelessWidget {
   final VoidCallback onRevert;
   final VoidCallback onClose;
 
-  static const Color _blue = Color(0xFF2563EB);
+  static Color get _blue => SoftErpTheme.adapt(const Color(0xFF2563EB));
 
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: const Color(0xFFEFF4FF),
+      color: SoftErpTheme.adaptFill(const Color(0xFFEFF4FF)),
       elevation: 3,
       borderRadius: BorderRadius.circular(40),
       child: Padding(
@@ -2327,11 +2328,11 @@ class _BatchActionCircles extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.inventory_2_rounded, size: 16, color: _blue),
+            Icon(Icons.inventory_2_rounded, size: 16, color: _blue),
             const SizedBox(width: 6),
             Text(
               label,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w800,
                 color: _blue,
@@ -2347,14 +2348,14 @@ class _BatchActionCircles extends StatelessWidget {
             const SizedBox(width: 8),
             _circle(
               Icons.undo_rounded,
-              const Color(0xFFD97706),
+              SoftErpTheme.adapt(const Color(0xFFD97706)),
               'Revert last move',
               onRevert,
             ),
             const SizedBox(width: 4),
             _circle(
               Icons.close_rounded,
-              const Color(0xFF94A3B8),
+              SoftErpTheme.textMuted,
               'Close',
               onClose,
               size: 30,
@@ -2375,7 +2376,7 @@ class _BatchActionCircles extends StatelessWidget {
     return Tooltip(
       message: tooltip,
       child: Material(
-        color: Colors.white,
+        color: SoftErpTheme.cardSurface,
         shape: const CircleBorder(),
         child: InkWell(
           customBorder: const CircleBorder(),
@@ -2395,13 +2396,15 @@ class _TinyIconButton extends StatelessWidget {
   const _TinyIconButton({
     required this.icon,
     required this.onTap,
-    this.color = const Color(0xFF64748B),
+    Color? color,
     this.tooltip,
-  });
+  }) : _color = color;
 
   final IconData icon;
   final VoidCallback onTap;
-  final Color color;
+  // Null = slate ink, read at build so it follows dark mode.
+  final Color? _color;
+  Color get color => _color ?? SoftErpTheme.adapt(const Color(0xFF64748B));
   final String? tooltip;
 
   @override
@@ -2413,7 +2416,7 @@ class _TinyIconButton extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.all(4),
           decoration: BoxDecoration(
-            color: const Color(0xFFF1F5F9),
+            color: SoftErpTheme.adaptFill(const Color(0xFFF1F5F9)),
             borderRadius: BorderRadius.circular(4),
           ),
           child: Icon(icon, size: 12, color: color),

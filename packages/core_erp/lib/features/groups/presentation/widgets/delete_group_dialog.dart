@@ -8,6 +8,7 @@ import '../../../items/domain/item_definition.dart';
 import '../../../items/presentation/providers/items_provider.dart';
 import '../../domain/group_definition.dart';
 import '../providers/groups_provider.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 /// Sentinel dropdown value meaning "delete this item" (group ids are positive).
 const int _kDeleteChoice = -1;
@@ -189,7 +190,7 @@ class _DeleteGroupDialogState extends State<DeleteGroupDialog> {
             Expanded(
               child: Text(
                 _progress!,
-                style: const TextStyle(fontSize: 13, color: Color(0xFF64748B)),
+                style: TextStyle(fontSize: 13, color: SoftErpTheme.adaptInk(const Color(0xFF64748B))),
               ),
             ),
           ],
@@ -311,15 +312,15 @@ class _ItemRow extends StatelessWidget {
                 if (inUse)
                   Text(
                     'In use (${item.usageCount}) · relocate only',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
-                      color: Color(0xFFB45309),
+                      color: SoftErpTheme.adaptInk(const Color(0xFFB45309)),
                     ),
                   )
                 else
-                  const Text(
+                  Text(
                     'Not used · can be deleted',
-                    style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                    style: TextStyle(fontSize: 12, color: SoftErpTheme.adaptInk(const Color(0xFF64748B))),
                   ),
               ],
             ),

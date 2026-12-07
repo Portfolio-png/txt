@@ -80,13 +80,13 @@ class _TrackPanelState extends State<TrackPanel> {
         if (widget.showHeader) ...[
           Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.timeline_rounded,
                 size: 18,
                 color: SoftErpTheme.textSecondary,
               ),
               const SizedBox(width: 8),
-              const Text(
+              Text(
                 'Track',
                 style: TextStyle(
                   fontWeight: FontWeight.w800,
@@ -160,13 +160,13 @@ class _TrackError extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 16),
       child: Column(
         children: [
-          const Icon(
+          Icon(
             Icons.lock_outline,
             size: 26,
             color: SoftErpTheme.textSecondary,
           ),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             'This history could not be loaded.',
             style: TextStyle(
               fontSize: 14.5,
@@ -178,7 +178,7 @@ class _TrackError extends StatelessWidget {
           Text(
             message,
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
               color: SoftErpTheme.textSecondary,
             ),
@@ -197,7 +197,7 @@ class _TrackEmpty extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 22, horizontal: 16),
       alignment: Alignment.center,
-      child: const Column(
+      child: Column(
         children: [
           Icon(
             Icons.history_toggle_off_outlined,
@@ -241,7 +241,7 @@ class _TrackTile extends StatelessWidget {
       case 'deleted':
         return (
           icon: Icons.remove_circle_outline,
-          color: const Color(0xFFD64545),
+          color: SoftErpTheme.adapt(const Color(0xFFD64545)),
           verb: 'Deleted',
         );
       // Two rows are written for one link, one on each record, so this tile
@@ -308,7 +308,7 @@ class _TrackTile extends StatelessWidget {
               children: [
                 Text(
                   _title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontWeight: FontWeight.w700,
                     fontSize: 14.5,
                     color: SoftErpTheme.textPrimary,
@@ -317,7 +317,7 @@ class _TrackTile extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   _subtitle(),
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: SoftErpTheme.textSecondary,
                     fontSize: 13,
                   ),
@@ -375,14 +375,14 @@ class _ChangeLine extends StatelessWidget {
       padding: const EdgeInsets.only(top: 2),
       child: RichText(
         text: TextSpan(
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 13,
             color: SoftErpTheme.textSecondary,
           ),
           children: [
             TextSpan(
               text: '${change.field}: ',
-              style: const TextStyle(
+              style: TextStyle(
                 fontWeight: FontWeight.w700,
                 color: SoftErpTheme.textPrimary,
               ),
@@ -465,7 +465,7 @@ Future<void> _showTrackShell(
   return showDialog<void>(
     context: context,
     builder: (dialogContext) => Dialog(
-      backgroundColor: Colors.white,
+      backgroundColor: SoftErpTheme.cardSurface,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 560, maxHeight: 640),
@@ -480,7 +480,7 @@ Future<void> _showTrackShell(
                   Expanded(
                     child: Text(
                       title,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontWeight: FontWeight.w800,
                         fontSize: 16,
                         color: SoftErpTheme.textPrimary,

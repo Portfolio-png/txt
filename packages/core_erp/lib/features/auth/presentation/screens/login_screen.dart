@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/auth_provider.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -62,7 +63,7 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F5F9),
+      backgroundColor: SoftErpTheme.adaptFill(const Color(0xFFF4F5F9)),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 420),
@@ -72,8 +73,8 @@ class _LoginScreenState extends State<LoginScreen> {
               Container(
                 padding: const EdgeInsets.all(28),
                 decoration: BoxDecoration(
-                  color: Colors.white,
-                  border: Border.all(color: const Color(0xFFE0E4EC)),
+                  color: SoftErpTheme.cardSurface,
+                  border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE0E4EC))),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Form(
@@ -87,13 +88,13 @@ class _LoginScreenState extends State<LoginScreen> {
                         style: Theme.of(context).textTheme.headlineSmall
                             ?.copyWith(
                               fontWeight: FontWeight.w800,
-                              color: const Color(0xFF111827),
+                              color: SoftErpTheme.adapt(const Color(0xFF111827)),
                             ),
                       ),
                       const SizedBox(height: 8),
-                      const Text(
+                      Text(
                         'Sign in with your admin or user account.',
-                        style: TextStyle(color: Color(0xFF6B7280)),
+                        style: TextStyle(color: SoftErpTheme.adaptInk(const Color(0xFF6B7280))),
                       ),
                       const SizedBox(height: 20),
                       SegmentedButton<bool>(
@@ -159,7 +160,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         const SizedBox(height: 14),
                         Text(
                           auth.errorMessage!,
-                          style: const TextStyle(color: Color(0xFFB42318)),
+                          style: TextStyle(color: SoftErpTheme.adaptInk(const Color(0xFFB42318))),
                         ),
                       ],
                       const SizedBox(height: 22),
@@ -176,11 +177,11 @@ class _LoginScreenState extends State<LoginScreen> {
                             : const Text('Sign in'),
                       ),
                       const SizedBox(height: 12),
-                      const Text(
+                      Text(
                         'Local dev default: super@paper.local / Paper@12345. Production uses the configured bootstrap account.',
                         style: TextStyle(
                           fontSize: 12,
-                          color: Color(0xFF6B7280),
+                          color: SoftErpTheme.adaptInk(const Color(0xFF6B7280)),
                         ),
                       ),
                     ],
@@ -191,8 +192,8 @@ class _LoginScreenState extends State<LoginScreen> {
               Container(
                 padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFCFCFD),
-                  border: Border.all(color: const Color(0xFFE0E4EC)),
+                  color: SoftErpTheme.adaptFill(const Color(0xFFFCFCFD)),
+                  border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE0E4EC))),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Column(
@@ -202,13 +203,13 @@ class _LoginScreenState extends State<LoginScreen> {
                       'Quick Login',
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w700,
-                        color: const Color(0xFF111827),
+                        color: SoftErpTheme.adapt(const Color(0xFF111827)),
                       ),
                     ),
                     const SizedBox(height: 6),
-                    const Text(
+                    Text(
                       'Select a credentials shortcut to log in immediately.',
-                      style: TextStyle(fontSize: 13, color: Color(0xFF6B7280)),
+                      style: TextStyle(fontSize: 13, color: SoftErpTheme.adaptInk(const Color(0xFF6B7280))),
                     ),
                     const SizedBox(height: 14),
                     Row(
@@ -222,9 +223,9 @@ class _LoginScreenState extends State<LoginScreen> {
                             child: Container(
                               padding: const EdgeInsets.all(12),
                               decoration: BoxDecoration(
-                                color: Colors.white,
+                                color: SoftErpTheme.cardSurface,
                                 border: Border.all(
-                                  color: const Color(0xFFE5E7EB),
+                                  color: SoftErpTheme.adapt(const Color(0xFFE5E7EB)),
                                 ),
                                 borderRadius: BorderRadius.circular(8),
                               ),
@@ -233,10 +234,10 @@ class _LoginScreenState extends State<LoginScreen> {
                                 children: [
                                   Row(
                                     children: [
-                                      const Icon(
+                                      Icon(
                                         Icons.computer_rounded,
                                         size: 14,
-                                        color: Colors.blue,
+                                        color: SoftErpTheme.adaptInk(Colors.blue),
                                       ),
                                       const SizedBox(width: 4),
                                       Text(
@@ -244,28 +245,28 @@ class _LoginScreenState extends State<LoginScreen> {
                                         style: TextStyle(
                                           fontWeight: FontWeight.w700,
                                           fontSize: 12,
-                                          color: Colors.blue.shade800,
+                                          color: SoftErpTheme.adaptInk(Colors.blue.shade800),
                                         ),
                                       ),
                                     ],
                                   ),
                                   const SizedBox(height: 6),
-                                  const Text(
+                                  Text(
                                     'super@paper.local',
                                     style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,
-                                      color: Color(0xFF111827),
+                                      color: SoftErpTheme.adaptInk(const Color(0xFF111827)),
                                     ),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                   const SizedBox(height: 2),
-                                  const Text(
+                                  Text(
                                     'Local Sandbox',
                                     style: TextStyle(
                                       fontSize: 10,
-                                      color: Color(0xFF6B7280),
+                                      color: SoftErpTheme.adaptInk(const Color(0xFF6B7280)),
                                     ),
                                   ),
                                 ],
@@ -283,9 +284,9 @@ class _LoginScreenState extends State<LoginScreen> {
                             child: Container(
                               padding: const EdgeInsets.all(12),
                               decoration: BoxDecoration(
-                                color: Colors.white,
+                                color: SoftErpTheme.cardSurface,
                                 border: Border.all(
-                                  color: const Color(0xFFE5E7EB),
+                                  color: SoftErpTheme.adapt(const Color(0xFFE5E7EB)),
                                 ),
                                 borderRadius: BorderRadius.circular(8),
                               ),
@@ -294,10 +295,10 @@ class _LoginScreenState extends State<LoginScreen> {
                                 children: [
                                   Row(
                                     children: [
-                                      const Icon(
+                                      Icon(
                                         Icons.cloud_queue_rounded,
                                         size: 14,
-                                        color: Colors.teal,
+                                        color: SoftErpTheme.adaptInk(Colors.teal),
                                       ),
                                       const SizedBox(width: 4),
                                       Text(
@@ -305,28 +306,28 @@ class _LoginScreenState extends State<LoginScreen> {
                                         style: TextStyle(
                                           fontWeight: FontWeight.w700,
                                           fontSize: 12,
-                                          color: Colors.teal.shade800,
+                                          color: SoftErpTheme.adaptInk(Colors.teal.shade800),
                                         ),
                                       ),
                                     ],
                                   ),
                                   const SizedBox(height: 6),
-                                  const Text(
+                                  Text(
                                     'tangriine@gmail.com',
                                     style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,
-                                      color: Color(0xFF111827),
+                                      color: SoftErpTheme.adaptInk(const Color(0xFF111827)),
                                     ),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                   const SizedBox(height: 2),
-                                  const Text(
+                                  Text(
                                     'AWS — enter password',
                                     style: TextStyle(
                                       fontSize: 10,
-                                      color: Color(0xFF6B7280),
+                                      color: SoftErpTheme.adaptInk(const Color(0xFF6B7280)),
                                     ),
                                   ),
                                 ],

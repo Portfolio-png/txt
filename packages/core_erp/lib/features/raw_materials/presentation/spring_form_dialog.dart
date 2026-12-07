@@ -693,7 +693,7 @@ class _SpringFormDialogState extends State<SpringFormDialog> {
               const SizedBox.shrink(),
             ),
             const SizedBox(height: 14),
-            const Text(
+            Text(
               'Known by its photo: add it on the left. No sizes.',
               style: TextStyle(fontSize: 14, color: SoftErpTheme.textSecondary),
             ),
@@ -738,7 +738,7 @@ class _DrawingPane extends StatelessWidget {
         children: <Widget>[
           photo ?? SpringDrawing(kind: kind, values: marks, focused: focused),
           const SizedBox(height: 14),
-          const Text(
+          Text(
             'ITEM NAME',
             style: TextStyle(
               fontSize: 13,
@@ -751,7 +751,7 @@ class _DrawingPane extends StatelessWidget {
           SelectableText(
             name,
             key: const ValueKey<String>('spring-name-preview'),
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.w800,
               color: SoftErpTheme.textPrimary,
@@ -773,17 +773,17 @@ class _DrawingPane extends StatelessWidget {
                 ),
                 child: Text(
                   'Code ${code.trim()}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w800,
-                    color: SoftErpTheme.accentDark,
+                    color: SoftErpTheme.accentDarkInk,
                   ),
                 ),
               ),
             ),
           ],
           const SizedBox(height: 8),
-          const Text(
+          Text(
             'Built from the blocks in Naming Format. It changes as you type.',
             style: TextStyle(fontSize: 14, color: SoftErpTheme.textSecondary),
           ),
@@ -900,12 +900,12 @@ class _PhotoHint extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Icon(icon, size: 48, color: SoftErpTheme.accent),
+          Icon(icon, size: 48, color: SoftErpTheme.accentInk),
           const SizedBox(height: 12),
           Text(
             text,
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w600,
               color: SoftErpTheme.textSecondary,
@@ -928,7 +928,7 @@ class _SectionTitle extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 10),
       child: Text(
         text,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 16,
           fontWeight: FontWeight.w800,
           color: SoftErpTheme.textPrimary,
@@ -954,7 +954,7 @@ class _ErrorBanner extends StatelessWidget {
       ),
       child: Row(
         children: <Widget>[
-          const Icon(
+          Icon(
             Icons.error_outline_rounded,
             color: SoftErpTheme.dangerText,
           ),
@@ -962,7 +962,7 @@ class _ErrorBanner extends StatelessWidget {
           Expanded(
             child: Text(
               message,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
                 color: SoftErpTheme.dangerText,
                 fontWeight: FontWeight.w600,

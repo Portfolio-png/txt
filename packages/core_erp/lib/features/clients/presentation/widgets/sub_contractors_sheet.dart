@@ -6,6 +6,7 @@ import '../../domain/client_definition.dart';
 import '../../domain/sub_contractor_definition.dart';
 import '../../domain/sub_contractor_inputs.dart';
 import '../providers/sub_contractors_provider.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 class SubContractorsSheet extends StatefulWidget {
   const SubContractorsSheet({super.key, required this.client, this.onSelect});
@@ -92,8 +93,8 @@ class _SubContractorsSheetState extends State<SubContractorsSheet> {
       constraints: BoxConstraints(
         maxHeight: MediaQuery.of(context).size.height * 0.85,
       ),
-      decoration: const BoxDecoration(
-        color: Colors.white,
+      decoration: BoxDecoration(
+        color: SoftErpTheme.cardSurface,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       child: Column(
@@ -107,20 +108,20 @@ class _SubContractorsSheetState extends State<SubContractorsSheet> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
+                      Text(
                         'Sub-contractors',
                         style: TextStyle(
                           fontSize: 24,
                           fontWeight: FontWeight.bold,
-                          color: Color(0xFF1E293B),
+                          color: SoftErpTheme.adaptInk(const Color(0xFF1E293B)),
                         ),
                       ),
                       const SizedBox(height: 4),
                       Text(
                         'for ${widget.client.name}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 14,
-                          color: Color(0xFF64748B),
+                          color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                         ),
                       ),
                     ],
@@ -129,7 +130,7 @@ class _SubContractorsSheetState extends State<SubContractorsSheet> {
                 IconButton(
                   onPressed: () => Navigator.pop(context),
                   icon: const Icon(Icons.close),
-                  color: const Color(0xFF64748B),
+                  color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                 ),
               ],
             ),
@@ -199,9 +200,9 @@ class _SubContractorsSheetState extends State<SubContractorsSheet> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Text(
+                        Text(
                           'No sub-contractors found',
-                          style: TextStyle(color: Color(0xFF64748B)),
+                          style: TextStyle(color: SoftErpTheme.adaptInk(const Color(0xFF64748B))),
                         ),
                         const SizedBox(height: 16),
                         AppButton(
@@ -222,7 +223,7 @@ class _SubContractorsSheetState extends State<SubContractorsSheet> {
                         margin: const EdgeInsets.only(bottom: 12),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
-                          side: const BorderSide(color: Color(0xFFE2E8F0)),
+                          side: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
                         ),
                         child: ListTile(
                           onTap: widget.onSelect != null
@@ -239,9 +240,9 @@ class _SubContractorsSheetState extends State<SubContractorsSheet> {
                             ].join(' • '),
                           ),
                           trailing: IconButton(
-                            icon: const Icon(
+                            icon: Icon(
                               Icons.delete_outline,
-                              color: Colors.red,
+                              color: SoftErpTheme.adaptInk(Colors.red),
                             ),
                             onPressed: () async {
                               final confirm = await showDialog<bool>(
@@ -261,7 +262,7 @@ class _SubContractorsSheetState extends State<SubContractorsSheet> {
                                       onPressed: () =>
                                           Navigator.pop(context, true),
                                       style: TextButton.styleFrom(
-                                        foregroundColor: Colors.red,
+                                        foregroundColor: SoftErpTheme.adaptInk(Colors.red),
                                       ),
                                       child: const Text('Delete'),
                                     ),

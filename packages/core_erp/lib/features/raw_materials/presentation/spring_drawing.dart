@@ -76,9 +76,9 @@ class _SpringPainter extends CustomPainter {
   final Map<SpringMark, String> values;
   final SpringMark? focused;
 
-  static const Color _steel = Color(0xFFB7BEC8);
-  static const Color _steelDark = Color(0xFF6E7681);
-  static const Color _line = Color(0xFF4B5263);
+  static Color get _steel => SoftErpTheme.adaptFill(const Color(0xFFB7BEC8));
+  static Color get _steelDark => SoftErpTheme.adaptFill(const Color(0xFF6E7681));
+  static Color get _line => SoftErpTheme.adapt(const Color(0xFF4B5263));
 
   Size _canvas = Size.zero;
 
@@ -440,7 +440,7 @@ class _SpringPainter extends CustomPainter {
       textDirection: TextDirection.ltr,
       text: TextSpan(
         text: text,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 13,
           fontWeight: FontWeight.w800,
           letterSpacing: 0.6,
@@ -470,7 +470,7 @@ class _SpringPainter extends CustomPainter {
             style: TextStyle(
               fontSize: 14,
               fontWeight: lit ? FontWeight.w800 : FontWeight.w600,
-              color: lit ? SoftErpTheme.accent : SoftErpTheme.textSecondary,
+              color: lit ? SoftErpTheme.accentInk : SoftErpTheme.textSecondary,
             ),
           ),
           TextSpan(
@@ -478,7 +478,7 @@ class _SpringPainter extends CustomPainter {
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w800,
-              color: lit ? SoftErpTheme.accentDark : SoftErpTheme.textPrimary,
+              color: lit ? SoftErpTheme.accentDarkInk : SoftErpTheme.textPrimary,
             ),
           ),
         ],

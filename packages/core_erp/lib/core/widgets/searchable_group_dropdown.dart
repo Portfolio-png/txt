@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../features/groups/domain/group_definition.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 /// A form field that opens a search-enabled overlay dialog to pick a group.
 /// Replaces the default [DropdownButtonFormField] for group selection.
@@ -62,9 +63,9 @@ class _SearchableGroupDropdownState extends State<SearchableGroupDropdown> {
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
             decoration: BoxDecoration(
-              color: const Color(0xFFF9FAFB),
+              color: SoftErpTheme.adaptFill(const Color(0xFFF9FAFB)),
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: const Color(0xFFD7DBE7)),
+              border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFD7DBE7))),
             ),
             child: Row(
               children: [
@@ -74,15 +75,15 @@ class _SearchableGroupDropdownState extends State<SearchableGroupDropdown> {
                     style: TextStyle(
                       fontSize: 16,
                       color: widget.selectedId == null
-                          ? const Color(0xFF9CA3AF)
-                          : const Color(0xFF111827),
+                          ? SoftErpTheme.adaptInk(const Color(0xFF9CA3AF))
+                          : SoftErpTheme.adaptInk(const Color(0xFF111827)),
                     ),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                const Icon(
+                Icon(
                   Icons.arrow_drop_down_rounded,
-                  color: Color(0xFF6B7280),
+                  color: SoftErpTheme.adaptInk(const Color(0xFF6B7280)),
                 ),
               ],
             ),
@@ -93,7 +94,7 @@ class _SearchableGroupDropdownState extends State<SearchableGroupDropdown> {
             padding: const EdgeInsets.only(left: 12, top: 4),
             child: Text(
               widget.helperText!,
-              style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280)),
+              style: TextStyle(fontSize: 12, color: SoftErpTheme.adaptInk(const Color(0xFF6B7280))),
             ),
           ),
         // Invisible FormField to hook into form validation
@@ -172,12 +173,12 @@ class _GroupPickerDialogState extends State<_GroupPickerDialog> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'Select Group',
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
-                      color: Color(0xFF111827),
+                      color: SoftErpTheme.adaptInk(const Color(0xFF111827)),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -189,7 +190,7 @@ class _GroupPickerDialogState extends State<_GroupPickerDialog> {
                       hintText: 'Search groups…',
                       prefixIcon: const Icon(Icons.search_rounded, size: 18),
                       filled: true,
-                      fillColor: const Color(0xFFF3F4F6),
+                      fillColor: SoftErpTheme.adaptFill(const Color(0xFFF3F4F6)),
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 14,
                         vertical: 10,
@@ -219,12 +220,12 @@ class _GroupPickerDialogState extends State<_GroupPickerDialog> {
                       ).pop(const _GroupPickResult(null)),
                     ),
                   if (filtered.isEmpty)
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.all(24),
                       child: Center(
                         child: Text(
                           'No groups match your search.',
-                          style: TextStyle(color: Color(0xFF6B7280)),
+                          style: TextStyle(color: SoftErpTheme.adaptInk(const Color(0xFF6B7280))),
                         ),
                       ),
                     )
@@ -277,16 +278,16 @@ class _GroupPickerItem extends StatelessWidget {
         style: TextStyle(
           fontSize: 14,
           fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-          color: const Color(0xFF111827),
+          color: SoftErpTheme.adaptInk(const Color(0xFF111827)),
         ),
       ),
       trailing: isSelected
-          ? const Icon(Icons.check_rounded, size: 18, color: Color(0xFF2563EB))
+          ? Icon(Icons.check_rounded, size: 18, color: SoftErpTheme.adaptInk(const Color(0xFF2563EB)))
           : null,
       dense: true,
       onTap: onTap,
       selected: isSelected,
-      selectedTileColor: const Color(0xFFEFF6FF),
+      selectedTileColor: SoftErpTheme.adaptFill(const Color(0xFFEFF6FF)),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
     );
   }

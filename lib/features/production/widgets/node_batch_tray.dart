@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../production_pipelines/domain/material_batch.dart';
 import 'batch_chip.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 class NodeBatchTray extends StatelessWidget {
   const NodeBatchTray({
@@ -75,7 +76,7 @@ class _BatchStackState extends State<BatchStack> {
       width: widget.width,
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-        color: const Color(0xFFE2E8F0), // Slate 200
+        color: SoftErpTheme.adaptFill(const Color(0xFFE2E8F0)), // Slate 200
         borderRadius: BorderRadius.circular(6), // Smooth outer border radius
       ),
       child: Column(
@@ -94,7 +95,7 @@ class _BatchStackState extends State<BatchStack> {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF0EA5E9), // The blue color
+                  color: SoftErpTheme.adaptFill(const Color(0xFF0EA5E9)), // The blue color
                   borderRadius: BorderRadius.circular(4), // Slightly rounded inner block
                 ),
                 child: Row(

@@ -345,7 +345,7 @@ class _PMItemMasterDetailScreenState extends State<PMItemMasterDetailScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
-        backgroundColor: isError ? const Color(0xFFDC2626) : const Color(0xFF059669),
+        backgroundColor: isError ? SoftErpTheme.adaptFill(const Color(0xFFDC2626)) : SoftErpTheme.adaptFill(const Color(0xFF059669)),
         behavior: SnackBarBehavior.floating,
         duration: const Duration(seconds: 2),
       ),
@@ -556,7 +556,7 @@ class _PMItemMasterDetailScreenState extends State<PMItemMasterDetailScreen> {
         actions: [
           TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFDC2626), foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(backgroundColor: SoftErpTheme.adaptFill(const Color(0xFFDC2626)), foregroundColor: Colors.white),
             onPressed: () {
               Navigator.of(ctx).pop();
               final deletedCode = active.partCode;
@@ -778,7 +778,7 @@ class _PMItemMasterDetailScreenState extends State<PMItemMasterDetailScreen> {
         actions: [
           TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFDC2626), foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(backgroundColor: SoftErpTheme.adaptFill(const Color(0xFFDC2626)), foregroundColor: Colors.white),
             onPressed: () {
               Navigator.of(ctx).pop();
               final name = active.companyName;
@@ -1074,7 +1074,7 @@ class _PMItemMasterDetailScreenState extends State<PMItemMasterDetailScreen> {
         actions: [
           TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFDC2626), foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(backgroundColor: SoftErpTheme.adaptFill(const Color(0xFFDC2626)), foregroundColor: Colors.white),
             onPressed: () {
               Navigator.of(ctx).pop();
               final name = record.headerTitle;
@@ -1316,7 +1316,7 @@ class _PMItemMasterDetailScreenState extends State<PMItemMasterDetailScreen> {
         actions: [
           TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFDC2626), foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(backgroundColor: SoftErpTheme.adaptFill(const Color(0xFFDC2626)), foregroundColor: Colors.white),
             onPressed: () {
               Navigator.of(ctx).pop();
               final name = record.headerTitle;
@@ -1346,7 +1346,7 @@ class _PMItemMasterDetailScreenState extends State<PMItemMasterDetailScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               'Inserts a new classification level directly before the Part Name:',
               style: TextStyle(fontSize: 12, color: SoftErpTheme.textSecondary),
             ),
@@ -1487,7 +1487,7 @@ class _PMItemMasterDetailScreenState extends State<PMItemMasterDetailScreen> {
         child: Focus(
           autofocus: true,
           child: Scaffold(
-            backgroundColor: const Color(0xFFF4F6F9),
+            backgroundColor: SoftErpTheme.adaptFill(const Color(0xFFF4F6F9)),
             body: Column(
               children: [
                 // 1. Top Bar with Breadcrumbs & Save Item (Ctrl+S)
@@ -1557,9 +1557,9 @@ class _PMItemMasterDetailScreenState extends State<PMItemMasterDetailScreen> {
     return Container(
       height: 52,
       padding: const EdgeInsets.symmetric(horizontal: 16),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
+      decoration: BoxDecoration(
+        color: SoftErpTheme.cardSurface,
+        border: Border(bottom: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0)))),
         boxShadow: [
           BoxShadow(
             color: Color(0x06000000),
@@ -1583,22 +1583,22 @@ class _PMItemMasterDetailScreenState extends State<PMItemMasterDetailScreen> {
             // Breadcrumbs
             Row(
               mainAxisSize: MainAxisSize.min,
-              children: const [
+              children: [
                 Text(
                   'Masters',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF64748B)),
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: SoftErpTheme.adaptInk(const Color(0xFF64748B))),
                 ),
                 Padding(
                   padding: EdgeInsets.symmetric(horizontal: 6),
-                  child: Text('›', style: TextStyle(color: Color(0xFF94A3B8))),
+                  child: Text('›', style: TextStyle(color: SoftErpTheme.textMuted)),
                 ),
                 Text(
                   'Items',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF64748B)),
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: SoftErpTheme.adaptInk(const Color(0xFF64748B))),
                 ),
                 Padding(
                   padding: EdgeInsets.symmetric(horizontal: 6),
-                  child: Text('›', style: TextStyle(color: Color(0xFF94A3B8))),
+                  child: Text('›', style: TextStyle(color: SoftErpTheme.textMuted)),
                 ),
                 Text(
                   'New item',
@@ -1615,9 +1615,9 @@ class _PMItemMasterDetailScreenState extends State<PMItemMasterDetailScreen> {
                 color: SoftErpTheme.accent.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(6),
               ),
-              child: const Text(
+              child: Text(
                 'Item Master 1 & Process Tooling Matrix',
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: SoftErpTheme.accent),
+                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: SoftErpTheme.accentInk),
               ),
             ),
 
@@ -1634,9 +1634,9 @@ class _PMItemMasterDetailScreenState extends State<PMItemMasterDetailScreen> {
                     if (val != null) _controller.setExternal(val);
                   },
                 ),
-                const Text(
+                Text(
                   'Developed for an external party',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: SoftErpTheme.adaptInk(const Color(0xFF334155))),
                 ),
               ],
             ),
@@ -1678,21 +1678,21 @@ class _PMItemMasterDetailScreenState extends State<PMItemMasterDetailScreen> {
                 color: SoftErpTheme.accent.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(6),
               ),
-              child: const Icon(Icons.inventory_2_rounded, size: 16, color: SoftErpTheme.accent),
+              child: Icon(Icons.inventory_2_rounded, size: 16, color: SoftErpTheme.accentInk),
             ),
             const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: const [
+                children: [
                   Text(
                     'Item Master 1',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: Color(0xFF0F172A)),
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: SoftErpTheme.adaptInk(const Color(0xFF0F172A))),
                   ),
                   Text(
                     'Group Item: Group path, Item Details, Alloy, Finish, and Creation stamps',
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                    style: TextStyle(fontSize: 12, color: SoftErpTheme.adaptInk(const Color(0xFF64748B))),
                   ),
                 ],
               ),
@@ -1702,23 +1702,23 @@ class _PMItemMasterDetailScreenState extends State<PMItemMasterDetailScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
-                color: const Color(0xFFF1F5F9),
+                color: SoftErpTheme.adaptFill(const Color(0xFFF1F5F9)),
                 borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
+                border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text('Identity: ', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                  Text('Identity: ', style: TextStyle(fontSize: 11, color: SoftErpTheme.adaptInk(const Color(0xFF64748B)))),
                   Text(
                     partCode,
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: SoftErpTheme.accent),
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: SoftErpTheme.accentInk),
                   ),
                   const SizedBox(width: 8),
-                  const Text('· Variant: ', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                  Text('· Variant: ', style: TextStyle(fontSize: 11, color: SoftErpTheme.adaptInk(const Color(0xFF64748B)))),
                   Text(
                     activeItem?.variantCode ?? 'SADPB2248',
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: SoftErpTheme.accent),
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: SoftErpTheme.accentInk),
                   ),
                 ],
               ),
@@ -1731,13 +1731,13 @@ class _PMItemMasterDetailScreenState extends State<PMItemMasterDetailScreen> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: SoftErpTheme.cardSurface,
             borderRadius: BorderRadius.circular(6),
-            border: Border.all(color: const Color(0xFFE2E8F0)),
+            border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
           ),
           child: Row(
             children: [
-              const Text('Items: ', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF64748B))),
+              Text('Items: ', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: SoftErpTheme.adaptInk(const Color(0xFF64748B)))),
               const SizedBox(width: 6),
               // Read: Quick switcher pills for saved items
               Expanded(
@@ -1756,17 +1756,17 @@ class _PMItemMasterDetailScreenState extends State<PMItemMasterDetailScreen> {
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                             decoration: BoxDecoration(
-                              color: isSelected ? SoftErpTheme.accent.withValues(alpha: 0.12) : const Color(0xFFF8FAFC),
+                              color: isSelected ? SoftErpTheme.accent.withValues(alpha: 0.12) : SoftErpTheme.adapt(const Color(0xFFF8FAFC)),
                               borderRadius: BorderRadius.circular(4),
                               border: Border.all(
-                                color: isSelected ? SoftErpTheme.accent : const Color(0xFFCBD5E1),
+                                color: isSelected ? SoftErpTheme.accent : SoftErpTheme.adapt(const Color(0xFFCBD5E1)),
                               ),
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 if (isSelected) ...[
-                                  const Icon(Icons.check_rounded, size: 12, color: SoftErpTheme.accent),
+                                  Icon(Icons.check_rounded, size: 12, color: SoftErpTheme.accentInk),
                                   const SizedBox(width: 4),
                                 ],
                                 Text(
@@ -1774,7 +1774,7 @@ class _PMItemMasterDetailScreenState extends State<PMItemMasterDetailScreen> {
                                   style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                                    color: isSelected ? SoftErpTheme.accent : const Color(0xFF334155),
+                                    color: isSelected ? SoftErpTheme.accentInk : SoftErpTheme.adaptInk(const Color(0xFF334155)),
                                   ),
                                 ),
                               ],
@@ -1797,8 +1797,8 @@ class _PMItemMasterDetailScreenState extends State<PMItemMasterDetailScreen> {
                   visualDensity: VisualDensity.compact,
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   textStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
-                  foregroundColor: SoftErpTheme.accent,
-                  side: const BorderSide(color: SoftErpTheme.accent),
+                  foregroundColor: SoftErpTheme.accentInk,
+                  side: BorderSide(color: SoftErpTheme.accent),
                 ),
                 onPressed: _createNewItemDraft,
               ),
@@ -1813,8 +1813,8 @@ class _PMItemMasterDetailScreenState extends State<PMItemMasterDetailScreen> {
                   visualDensity: VisualDensity.compact,
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   textStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
-                  foregroundColor: const Color(0xFF64748B),
-                  side: const BorderSide(color: Color(0xFFCBD5E1)),
+                  foregroundColor: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
+                  side: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFCBD5E1))),
                 ),
                 onPressed: _showAddColumnDialog,
               ),
@@ -1823,7 +1823,7 @@ class _PMItemMasterDetailScreenState extends State<PMItemMasterDetailScreen> {
               // Update: Edit Active Item
               IconButton(
                 key: const ValueKey('edit_active_item_btn'),
-                icon: const Icon(Icons.edit_outlined, size: 16, color: Color(0xFF475569)),
+                icon: Icon(Icons.edit_outlined, size: 16, color: SoftErpTheme.adaptInk(const Color(0xFF475569))),
                 tooltip: 'Edit Item Properties',
                 visualDensity: VisualDensity.compact,
                 onPressed: _showEditItemDialog,
@@ -1832,7 +1832,7 @@ class _PMItemMasterDetailScreenState extends State<PMItemMasterDetailScreen> {
               // Delete: Delete Active Item
               IconButton(
                 key: const ValueKey('delete_active_item_btn'),
-                icon: const Icon(Icons.delete_outline_rounded, size: 16, color: Color(0xFFDC2626)),
+                icon: Icon(Icons.delete_outline_rounded, size: 16, color: SoftErpTheme.adaptInk(const Color(0xFFDC2626))),
                 tooltip: 'Delete Item',
                 visualDensity: VisualDensity.compact,
                 onPressed: _showDeleteItemDialog,
@@ -1853,24 +1853,24 @@ class _PMItemMasterDetailScreenState extends State<PMItemMasterDetailScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(
-                color: const Color(0xFFEFF6FF),
+                color: SoftErpTheme.adaptFill(const Color(0xFFEFF6FF)),
                 borderRadius: BorderRadius.circular(4),
-                border: Border.all(color: const Color(0xFFBFDBFE)),
+                border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFBFDBFE))),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text('Alloy: ', style: TextStyle(fontSize: 10, color: Color(0xFF64748B))),
-                  Text(activeItem?.alloy ?? 'Brass', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF1E40AF))),
+                  Text('Alloy: ', style: TextStyle(fontSize: 10, color: SoftErpTheme.adaptInk(const Color(0xFF64748B)))),
+                  Text(activeItem?.alloy ?? 'Brass', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: SoftErpTheme.adaptInk(const Color(0xFF1E40AF)))),
                   const SizedBox(width: 8),
-                  const Text('Thickness: ', style: TextStyle(fontSize: 10, color: Color(0xFF64748B))),
-                  Text(activeItem?.thickness ?? '22 Gauge', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF1E40AF))),
+                  Text('Thickness: ', style: TextStyle(fontSize: 10, color: SoftErpTheme.adaptInk(const Color(0xFF64748B)))),
+                  Text(activeItem?.thickness ?? '22 Gauge', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: SoftErpTheme.adaptInk(const Color(0xFF1E40AF)))),
                   const SizedBox(width: 8),
-                  const Text('Part No: ', style: TextStyle(fontSize: 10, color: Color(0xFF64748B))),
-                  Text('${activeItem?.runningNo ?? 48}', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF1E40AF))),
+                  Text('Part No: ', style: TextStyle(fontSize: 10, color: SoftErpTheme.adaptInk(const Color(0xFF64748B)))),
+                  Text('${activeItem?.runningNo ?? 48}', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: SoftErpTheme.adaptInk(const Color(0xFF1E40AF)))),
                   const SizedBox(width: 8),
-                  const Text('Code: ', style: TextStyle(fontSize: 10, color: Color(0xFF64748B))),
-                  Text(activeItem?.variantCode ?? 'SADPB2248', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFF1E40AF))),
+                  Text('Code: ', style: TextStyle(fontSize: 10, color: SoftErpTheme.adaptInk(const Color(0xFF64748B)))),
+                  Text(activeItem?.variantCode ?? 'SADPB2248', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: SoftErpTheme.adaptInk(const Color(0xFF1E40AF)))),
                 ],
               ),
             ),
@@ -1937,24 +1937,24 @@ class _PMItemMasterDetailScreenState extends State<PMItemMasterDetailScreen> {
     final (Color badgeBg, Color badgeBorder, Color badgeFg, IconData badgeIcon, String healthLabel) =
         marginPercent >= 20.0
             ? (
-                const Color(0xFFECFDF5),
-                const Color(0xFF10B981),
-                const Color(0xFF047857),
+                SoftErpTheme.adapt(const Color(0xFFECFDF5)),
+                SoftErpTheme.adapt(const Color(0xFF10B981)),
+                SoftErpTheme.adapt(const Color(0xFF047857)),
                 Icons.trending_up_rounded,
                 'Healthy'
               )
             : (marginPercent >= 10.0
                 ? (
-                    const Color(0xFFFFFBEB),
-                    const Color(0xFFF59E0B),
-                    const Color(0xFFB45309),
+                    SoftErpTheme.adapt(const Color(0xFFFFFBEB)),
+                    SoftErpTheme.adapt(const Color(0xFFF59E0B)),
+                    SoftErpTheme.adapt(const Color(0xFFB45309)),
                     Icons.trending_flat_rounded,
                     'Moderate'
                   )
                 : (
-                    const Color(0xFFFEF2F2),
-                    const Color(0xFFEF4444),
-                    const Color(0xFFB91C1C),
+                    SoftErpTheme.adapt(const Color(0xFFFEF2F2)),
+                    SoftErpTheme.adapt(const Color(0xFFEF4444)),
+                    SoftErpTheme.adapt(const Color(0xFFB91C1C)),
                     Icons.trending_down_rounded,
                     'Critical'
                   ));
@@ -1977,7 +1977,7 @@ class _PMItemMasterDetailScreenState extends State<PMItemMasterDetailScreen> {
                 width: 380,
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF0F172A),
+                  color: SoftErpTheme.adaptFill(const Color(0xFF0F172A)),
                   borderRadius: BorderRadius.circular(10),
                   boxShadow: const [
                     BoxShadow(
@@ -1986,7 +1986,7 @@ class _PMItemMasterDetailScreenState extends State<PMItemMasterDetailScreen> {
                       offset: Offset(0, 8),
                     ),
                   ],
-                  border: Border.all(color: const Color(0xFF334155)),
+                  border: Border.all(color: SoftErpTheme.adapt(const Color(0xFF334155))),
                 ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -1996,9 +1996,9 @@ class _PMItemMasterDetailScreenState extends State<PMItemMasterDetailScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Row(
+                        Row(
                           children: [
-                            Icon(Icons.query_stats_rounded, size: 16, color: Color(0xFF34D399)),
+                            Icon(Icons.query_stats_rounded, size: 16, color: SoftErpTheme.adaptInk(const Color(0xFF34D399))),
                             SizedBox(width: 6),
                             Text(
                               'Margin Health Analysis',
@@ -2035,11 +2035,11 @@ class _PMItemMasterDetailScreenState extends State<PMItemMasterDetailScreen> {
                       width: double.infinity,
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF1E293B),
+                        color: SoftErpTheme.adaptFill(const Color(0xFF1E293B)),
                         borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: const Color(0xFF475569)),
+                        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFF475569))),
                       ),
-                      child: const Column(
+                      child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
@@ -2047,7 +2047,7 @@ class _PMItemMasterDetailScreenState extends State<PMItemMasterDetailScreen> {
                             style: TextStyle(
                               fontSize: 9,
                               fontWeight: FontWeight.w800,
-                              color: Color(0xFF94A3B8),
+                              color: SoftErpTheme.textMuted,
                               letterSpacing: 0.5,
                             ),
                           ),
@@ -2057,7 +2057,7 @@ class _PMItemMasterDetailScreenState extends State<PMItemMasterDetailScreen> {
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w600,
-                              color: Color(0xFF38BDF8),
+                              color: SoftErpTheme.adaptInk(const Color(0xFF38BDF8)),
                               fontFamily: 'monospace',
                             ),
                           ),
@@ -2071,7 +2071,7 @@ class _PMItemMasterDetailScreenState extends State<PMItemMasterDetailScreen> {
                       label: '1. Quoted Price',
                       sourceBadge: 'Cell #25 · Quotation',
                       value: '₹${quotedAmount.toStringAsFixed(0)}',
-                      valueColor: const Color(0xFF38BDF8),
+                      valueColor: SoftErpTheme.adaptInk(const Color(0xFF38BDF8)),
                       isSourceHighlighted: true,
                     ),
                     const SizedBox(height: 6),
@@ -2079,7 +2079,7 @@ class _PMItemMasterDetailScreenState extends State<PMItemMasterDetailScreen> {
                       label: '2. Raw Material Cost',
                       sourceBadge: 'Cells #6, #7 · $alloy ($thickness)',
                       value: '₹${materialCost.toStringAsFixed(0)}',
-                      valueColor: const Color(0xFFFBBF24),
+                      valueColor: SoftErpTheme.adaptInk(const Color(0xFFFBBF24)),
                       isSourceHighlighted: true,
                     ),
                     const SizedBox(height: 6),
@@ -2087,18 +2087,18 @@ class _PMItemMasterDetailScreenState extends State<PMItemMasterDetailScreen> {
                       label: '3. Process & Tooling Cost',
                       sourceBadge: '${_dieProcessRecords.length} Dies + ${_machineRecords.length} Machines',
                       value: '₹${machiningCost.toStringAsFixed(0)}',
-                      valueColor: const Color(0xFFA78BFA),
+                      valueColor: SoftErpTheme.adaptInk(const Color(0xFFA78BFA)),
                       isSourceHighlighted: false,
                     ),
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.symmetric(vertical: 8),
-                      child: Divider(color: Color(0xFF334155), height: 1),
+                      child: Divider(color: SoftErpTheme.adapt(const Color(0xFF334155)), height: 1),
                     ),
                     _buildFormulaLineItem(
                       label: 'Total Estimated Cost',
                       sourceBadge: 'Material + Machining',
                       value: '₹${totalCost.toStringAsFixed(0)}',
-                      valueColor: const Color(0xFFE2E8F0),
+                      valueColor: SoftErpTheme.adaptInk(const Color(0xFFE2E8F0)),
                       isSourceHighlighted: false,
                     ),
                     const SizedBox(height: 6),
@@ -2116,13 +2116,13 @@ class _PMItemMasterDetailScreenState extends State<PMItemMasterDetailScreen> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF064E3B).withValues(alpha: 0.5),
+                        color: SoftErpTheme.adaptFill(const Color(0xFF064E3B)).withValues(alpha: 0.5),
                         borderRadius: BorderRadius.circular(4),
-                        border: Border.all(color: const Color(0xFF059669)),
+                        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFF059669))),
                       ),
-                      child: const Row(
+                      child: Row(
                         children: [
-                          Icon(Icons.highlight_rounded, size: 13, color: Color(0xFF34D399)),
+                          Icon(Icons.highlight_rounded, size: 13, color: SoftErpTheme.adaptInk(const Color(0xFF34D399))),
                           SizedBox(width: 6),
                           Expanded(
                             child: Text(
@@ -2130,7 +2130,7 @@ class _PMItemMasterDetailScreenState extends State<PMItemMasterDetailScreen> {
                               style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w500,
-                                color: Color(0xFFA7F3D0),
+                                color: SoftErpTheme.adaptInk(const Color(0xFFA7F3D0)),
                               ),
                             ),
                           ),
@@ -2248,7 +2248,7 @@ class _PMItemMasterDetailScreenState extends State<PMItemMasterDetailScreen> {
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: isBold ? FontWeight.w700 : FontWeight.w500,
-                color: isBold ? Colors.white : const Color(0xFFCBD5E1),
+                color: isBold ? Colors.white : SoftErpTheme.adaptInk(const Color(0xFFCBD5E1)),
               ),
             ),
             const SizedBox(height: 1),
@@ -2259,16 +2259,16 @@ class _PMItemMasterDetailScreenState extends State<PMItemMasterDetailScreen> {
                     margin: const EdgeInsets.only(right: 4),
                     width: 6,
                     height: 6,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFF34D399),
+                    decoration: BoxDecoration(
+                      color: SoftErpTheme.adaptFill(const Color(0xFF34D399)),
                       shape: BoxShape.circle,
                     ),
                   ),
                 Text(
                   sourceBadge,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 9,
-                    color: Color(0xFF94A3B8),
+                    color: SoftErpTheme.textMuted,
                   ),
                 ),
               ],
@@ -2306,24 +2306,24 @@ class _PMItemMasterDetailScreenState extends State<PMItemMasterDetailScreen> {
               width: 28,
               height: 28,
               decoration: BoxDecoration(
-                color: const Color(0xFF10B981).withValues(alpha: 0.12),
+                color: SoftErpTheme.adaptFill(const Color(0xFF10B981)).withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(6),
               ),
-              child: const Icon(Icons.storefront_rounded, size: 16, color: Color(0xFF10B981)),
+              child: Icon(Icons.storefront_rounded, size: 16, color: SoftErpTheme.adaptInk(const Color(0xFF10B981))),
             ),
             const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: const [
+                children: [
                   Text(
                     'Client / Vendor',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: Color(0xFF0F172A)),
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: SoftErpTheme.adaptInk(const Color(0xFF0F172A))),
                   ),
                   Text(
                     'Developed For: External party link, contacts, and commercial quote',
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                    style: TextStyle(fontSize: 12, color: SoftErpTheme.adaptInk(const Color(0xFF64748B))),
                   ),
                 ],
               ),
@@ -2335,18 +2335,18 @@ class _PMItemMasterDetailScreenState extends State<PMItemMasterDetailScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
-                color: const Color(0xFFECFDF5),
+                color: SoftErpTheme.adaptFill(const Color(0xFFECFDF5)),
                 borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: const Color(0xFFA7F3D0)),
+                border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFA7F3D0))),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(activeParty?.companyName ?? 'Gold Madel', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF065F46))),
-                  const Text(' · ', style: TextStyle(color: Color(0xFF065F46))),
-                  Text(activeParty?.contactPerson ?? 'Kissan Jain', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF065F46))),
-                  const Text(' · ₹', style: TextStyle(color: Color(0xFF065F46))),
-                  Text(activeParty?.quoteAmount ?? '85000/-', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF065F46))),
+                  Text(activeParty?.companyName ?? 'Gold Madel', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: SoftErpTheme.adaptInk(const Color(0xFF065F46)))),
+                  Text(' · ', style: TextStyle(color: SoftErpTheme.adaptInk(const Color(0xFF065F46)))),
+                  Text(activeParty?.contactPerson ?? 'Kissan Jain', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: SoftErpTheme.adaptInk(const Color(0xFF065F46)))),
+                  Text(' · ₹', style: TextStyle(color: SoftErpTheme.adaptInk(const Color(0xFF065F46)))),
+                  Text(activeParty?.quoteAmount ?? '85000/-', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: SoftErpTheme.adaptInk(const Color(0xFF065F46)))),
                 ],
               ),
             ),
@@ -2361,13 +2361,13 @@ class _PMItemMasterDetailScreenState extends State<PMItemMasterDetailScreen> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: SoftErpTheme.cardSurface,
             borderRadius: BorderRadius.circular(6),
-            border: Border.all(color: const Color(0xFFE2E8F0)),
+            border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
           ),
           child: Row(
             children: [
-              const Text('Parties: ', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF64748B))),
+              Text('Parties: ', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: SoftErpTheme.adaptInk(const Color(0xFF64748B)))),
               const SizedBox(width: 6),
               // Read: Quick switcher pills for parties
               Expanded(
@@ -2386,17 +2386,17 @@ class _PMItemMasterDetailScreenState extends State<PMItemMasterDetailScreen> {
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                             decoration: BoxDecoration(
-                              color: isSelected ? const Color(0xFF10B981).withValues(alpha: 0.12) : const Color(0xFFF8FAFC),
+                              color: isSelected ? SoftErpTheme.adaptFill(const Color(0xFF10B981)).withValues(alpha: 0.12) : SoftErpTheme.adapt(const Color(0xFFF8FAFC)),
                               borderRadius: BorderRadius.circular(4),
                               border: Border.all(
-                                color: isSelected ? const Color(0xFF10B981) : const Color(0xFFCBD5E1),
+                                color: isSelected ? SoftErpTheme.adapt(const Color(0xFF10B981)) : SoftErpTheme.adapt(const Color(0xFFCBD5E1)),
                               ),
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 if (isSelected) ...[
-                                  const Icon(Icons.check_rounded, size: 12, color: Color(0xFF10B981)),
+                                  Icon(Icons.check_rounded, size: 12, color: SoftErpTheme.adaptInk(const Color(0xFF10B981))),
                                   const SizedBox(width: 4),
                                 ],
                                 Text(
@@ -2404,7 +2404,7 @@ class _PMItemMasterDetailScreenState extends State<PMItemMasterDetailScreen> {
                                   style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                                    color: isSelected ? const Color(0xFF065F46) : const Color(0xFF334155),
+                                    color: isSelected ? SoftErpTheme.adaptInk(const Color(0xFF065F46)) : SoftErpTheme.adaptInk(const Color(0xFF334155)),
                                   ),
                                 ),
                               ],
@@ -2427,8 +2427,8 @@ class _PMItemMasterDetailScreenState extends State<PMItemMasterDetailScreen> {
                   visualDensity: VisualDensity.compact,
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   textStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
-                  foregroundColor: const Color(0xFF10B981),
-                  side: const BorderSide(color: Color(0xFF10B981)),
+                  foregroundColor: SoftErpTheme.adaptInk(const Color(0xFF10B981)),
+                  side: BorderSide(color: SoftErpTheme.adapt(const Color(0xFF10B981))),
                 ),
                 onPressed: _showAddPartyDialog,
               ),
@@ -2443,8 +2443,8 @@ class _PMItemMasterDetailScreenState extends State<PMItemMasterDetailScreen> {
                   visualDensity: VisualDensity.compact,
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   textStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
-                  foregroundColor: const Color(0xFF10B981),
-                  side: const BorderSide(color: Color(0xFFA7F3D0)),
+                  foregroundColor: SoftErpTheme.adaptInk(const Color(0xFF10B981)),
+                  side: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFA7F3D0))),
                 ),
                 onPressed: _showAddClientVendorColumnDialog,
               ),
@@ -2453,7 +2453,7 @@ class _PMItemMasterDetailScreenState extends State<PMItemMasterDetailScreen> {
               // Update: Edit Party
               IconButton(
                 key: const ValueKey('edit_party_btn'),
-                icon: const Icon(Icons.edit_outlined, size: 16, color: Color(0xFF475569)),
+                icon: Icon(Icons.edit_outlined, size: 16, color: SoftErpTheme.adaptInk(const Color(0xFF475569))),
                 tooltip: 'Edit Party Details',
                 visualDensity: VisualDensity.compact,
                 onPressed: _showEditPartyDialog,
@@ -2462,7 +2462,7 @@ class _PMItemMasterDetailScreenState extends State<PMItemMasterDetailScreen> {
               // Delete: Unlink / Delete Party
               IconButton(
                 key: const ValueKey('delete_party_btn'),
-                icon: const Icon(Icons.link_off_rounded, size: 16, color: Color(0xFFDC2626)),
+                icon: Icon(Icons.link_off_rounded, size: 16, color: SoftErpTheme.adaptInk(const Color(0xFFDC2626))),
                 tooltip: 'Unlink Party',
                 visualDensity: VisualDensity.compact,
                 onPressed: _showDeletePartyDialog,
@@ -2499,24 +2499,24 @@ class _PMItemMasterDetailScreenState extends State<PMItemMasterDetailScreen> {
               width: 28,
               height: 28,
               decoration: BoxDecoration(
-                color: const Color(0xFF8B5CF6).withValues(alpha: 0.12),
+                color: SoftErpTheme.adaptFill(const Color(0xFF8B5CF6)).withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(6),
               ),
-              child: const Icon(Icons.precision_manufacturing_rounded, size: 16, color: Color(0xFF8B5CF6)),
+              child: Icon(Icons.precision_manufacturing_rounded, size: 16, color: SoftErpTheme.adaptInk(const Color(0xFF8B5CF6))),
             ),
             const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: const [
+                children: [
                   Text(
                     'Die',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: Color(0xFF0F172A)),
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: SoftErpTheme.adaptInk(const Color(0xFF0F172A))),
                   ),
                   Text(
                     'Die Process Master: Press tools & progressive dies per process',
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                    style: TextStyle(fontSize: 12, color: SoftErpTheme.adaptInk(const Color(0xFF64748B))),
                   ),
                 ],
               ),
@@ -2527,7 +2527,7 @@ class _PMItemMasterDetailScreenState extends State<PMItemMasterDetailScreen> {
               icon: const Icon(Icons.add_rounded, size: 16),
               label: const Text('+ Add Die Process Table'),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF8B5CF6),
+                backgroundColor: SoftErpTheme.adaptFill(const Color(0xFF8B5CF6)),
                 foregroundColor: Colors.white,
                 elevation: 0,
                 textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
@@ -2549,19 +2549,19 @@ class _PMItemMasterDetailScreenState extends State<PMItemMasterDetailScreen> {
                 width: 290,
                 margin: const EdgeInsets.only(right: 12),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: SoftErpTheme.cardSurface,
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: const Color(0xFFCBD5E1)),
+                  border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFCBD5E1))),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                      decoration: const BoxDecoration(
-                        color: Color(0xFFF5F3FF),
+                      decoration: BoxDecoration(
+                        color: SoftErpTheme.adaptFill(const Color(0xFFF5F3FF)),
                         borderRadius: BorderRadius.vertical(top: Radius.circular(7)),
-                        border: Border(bottom: BorderSide(color: Color(0xFFDDD6FE))),
+                        border: Border(bottom: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFDDD6FE)))),
                       ),
                       child: Row(
                         children: [
@@ -2569,25 +2569,25 @@ class _PMItemMasterDetailScreenState extends State<PMItemMasterDetailScreen> {
                             child: Text(
                               record.headerTitle,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF6D28D9)),
+                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: SoftErpTheme.adaptInk(const Color(0xFF6D28D9))),
                             ),
                           ),
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFDDD6FE),
+                              color: SoftErpTheme.adaptFill(const Color(0xFFDDD6FE)),
                               borderRadius: BorderRadius.circular(4),
                             ),
                             child: Text(
                               record.dieCode,
-                              style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFF4C1D95)),
+                              style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: SoftErpTheme.adaptInk(const Color(0xFF4C1D95))),
                             ),
                           ),
                           const SizedBox(width: 4),
                           // Edit icon button
                           IconButton(
                             key: ValueKey('edit_die_btn_${record.id}'),
-                            icon: const Icon(Icons.edit_outlined, size: 14, color: Color(0xFF6D28D9)),
+                            icon: Icon(Icons.edit_outlined, size: 14, color: SoftErpTheme.adaptInk(const Color(0xFF6D28D9))),
                             tooltip: 'Edit Process Table',
                             visualDensity: VisualDensity.compact,
                             padding: EdgeInsets.zero,
@@ -2598,7 +2598,7 @@ class _PMItemMasterDetailScreenState extends State<PMItemMasterDetailScreen> {
                           // Delete icon button
                           IconButton(
                             key: ValueKey('delete_die_btn_${record.id}'),
-                            icon: const Icon(Icons.delete_outline_rounded, size: 14, color: Color(0xFFDC2626)),
+                            icon: Icon(Icons.delete_outline_rounded, size: 14, color: SoftErpTheme.adaptInk(const Color(0xFFDC2626))),
                             tooltip: 'Delete Process Table',
                             visualDensity: VisualDensity.compact,
                             padding: EdgeInsets.zero,
@@ -2644,24 +2644,24 @@ class _PMItemMasterDetailScreenState extends State<PMItemMasterDetailScreen> {
               width: 28,
               height: 28,
               decoration: BoxDecoration(
-                color: const Color(0xFFF59E0B).withValues(alpha: 0.12),
+                color: SoftErpTheme.adaptFill(const Color(0xFFF59E0B)).withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(6),
               ),
-              child: const Icon(Icons.settings_suggest_rounded, size: 16, color: Color(0xFFF59E0B)),
+              child: Icon(Icons.settings_suggest_rounded, size: 16, color: SoftErpTheme.adaptInk(const Color(0xFFF59E0B))),
             ),
             const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: const [
+                children: [
                   Text(
                     'Machine Master',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: Color(0xFF0F172A)),
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: SoftErpTheme.adaptInk(const Color(0xFF0F172A))),
                   ),
                   Text(
                     'Shop floor routing, setup specs and capacity allocations',
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                    style: TextStyle(fontSize: 12, color: SoftErpTheme.adaptInk(const Color(0xFF64748B))),
                   ),
                 ],
               ),
@@ -2672,7 +2672,7 @@ class _PMItemMasterDetailScreenState extends State<PMItemMasterDetailScreen> {
               icon: const Icon(Icons.add_rounded, size: 16),
               label: const Text('+ Add Machine Table'),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFF59E0B),
+                backgroundColor: SoftErpTheme.adaptFill(const Color(0xFFF59E0B)),
                 foregroundColor: Colors.white,
                 elevation: 0,
                 textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
@@ -2694,19 +2694,19 @@ class _PMItemMasterDetailScreenState extends State<PMItemMasterDetailScreen> {
                 width: 280,
                 margin: const EdgeInsets.only(right: 12),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: SoftErpTheme.cardSurface,
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: const Color(0xFFCBD5E1)),
+                  border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFCBD5E1))),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                      decoration: const BoxDecoration(
-                        color: Color(0xFFFFFBEB),
+                      decoration: BoxDecoration(
+                        color: SoftErpTheme.adaptFill(const Color(0xFFFFFBEB)),
                         borderRadius: BorderRadius.vertical(top: Radius.circular(7)),
-                        border: Border(bottom: BorderSide(color: Color(0xFFFDE68A))),
+                        border: Border(bottom: BorderSide(color: SoftErpTheme.warningBorder)),
                       ),
                       child: Row(
                         children: [
@@ -2714,25 +2714,25 @@ class _PMItemMasterDetailScreenState extends State<PMItemMasterDetailScreen> {
                             child: Text(
                               m.headerTitle,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFFB45309)),
+                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: SoftErpTheme.adaptInk(const Color(0xFFB45309))),
                             ),
                           ),
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFFDE68A),
+                              color: SoftErpTheme.warningBorder,
                               borderRadius: BorderRadius.circular(4),
                             ),
                             child: Text(
                               m.machineNo,
-                              style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFF92400E)),
+                              style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: SoftErpTheme.adaptInk(const Color(0xFF92400E))),
                             ),
                           ),
                           const SizedBox(width: 4),
                           // Edit machine button
                           IconButton(
                             key: ValueKey('edit_machine_btn_${m.id}'),
-                            icon: const Icon(Icons.edit_outlined, size: 14, color: Color(0xFFB45309)),
+                            icon: Icon(Icons.edit_outlined, size: 14, color: SoftErpTheme.adaptInk(const Color(0xFFB45309))),
                             tooltip: 'Edit Machine Table',
                             visualDensity: VisualDensity.compact,
                             padding: EdgeInsets.zero,
@@ -2743,7 +2743,7 @@ class _PMItemMasterDetailScreenState extends State<PMItemMasterDetailScreen> {
                           // Delete machine button
                           IconButton(
                             key: ValueKey('delete_machine_btn_${m.id}'),
-                            icon: const Icon(Icons.delete_outline_rounded, size: 14, color: Color(0xFFDC2626)),
+                            icon: Icon(Icons.delete_outline_rounded, size: 14, color: SoftErpTheme.adaptInk(const Color(0xFFDC2626))),
                             tooltip: 'Delete Machine Table',
                             visualDensity: VisualDensity.compact,
                             padding: EdgeInsets.zero,
@@ -2780,13 +2780,13 @@ class _PMItemMasterDetailScreenState extends State<PMItemMasterDetailScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: const Color(0xFFE2E8F0),
+        color: SoftErpTheme.adaptFill(const Color(0xFFE2E8F0)),
         borderRadius: BorderRadius.circular(4),
       ),
       child: Text(
         text,
         textAlign: TextAlign.center,
-        style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF475569)),
+        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: SoftErpTheme.adaptInk(const Color(0xFF475569))),
       ),
     );
   }
@@ -2797,14 +2797,14 @@ class _PMItemMasterDetailScreenState extends State<PMItemMasterDetailScreen> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+          Text(label, style: TextStyle(fontSize: 11, color: SoftErpTheme.adaptInk(const Color(0xFF64748B)))),
           const SizedBox(width: 8),
           Flexible(
             child: Text(
               value,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.end,
-              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF1E293B)),
+              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: SoftErpTheme.adaptInk(const Color(0xFF1E293B))),
             ),
           ),
         ],

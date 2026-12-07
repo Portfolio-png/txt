@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'app_card.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 class AppEmptyState extends StatelessWidget {
   const AppEmptyState({
@@ -23,7 +24,7 @@ class AppEmptyState extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 42, color: const Color(0xFF6C63FF)),
+          Icon(icon, size: 42, color: SoftErpTheme.adaptInk(const Color(0xFF6C63FF))),
           const SizedBox(height: 12),
           Text(
             title,
@@ -38,7 +39,7 @@ class AppEmptyState extends StatelessWidget {
             textAlign: TextAlign.center,
             style: Theme.of(
               context,
-            ).textTheme.bodyMedium?.copyWith(color: const Color(0xFF6B7280)),
+            ).textTheme.bodyMedium?.copyWith(color: SoftErpTheme.adapt(const Color(0xFF6B7280))),
           ),
           if (action != null) ...[const SizedBox(height: 16), action!],
         ],

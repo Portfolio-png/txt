@@ -506,18 +506,18 @@ class _PMGroupItemCascadeSectionState extends State<PMGroupItemCascadeSection> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           decoration: BoxDecoration(
-            color: const Color(0xFFF0FDF4),
+            color: SoftErpTheme.adaptFill(const Color(0xFFF0FDF4)),
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: const Color(0xFF86EFAC)),
+            border: Border.all(color: SoftErpTheme.adapt(const Color(0xFF86EFAC))),
           ),
           child: Row(
             children: [
-              const Icon(Icons.info_outline, size: 18, color: Color(0xFF15803D)),
+              Icon(Icons.info_outline, size: 18, color: SoftErpTheme.adaptInk(const Color(0xFF15803D))),
               const SizedBox(width: 10),
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Screenshot Fidelity Mode: Click any cell to select or trigger Auto / Edit / Okey. Switch Action is Group, Dolly is Sub Group, Patti is Item. Progressive versions increment with Photo & CAD.',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF166534)),
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: SoftErpTheme.adaptInk(const Color(0xFF166534))),
                 ),
               ),
               AppButton(
@@ -533,9 +533,9 @@ class _PMGroupItemCascadeSectionState extends State<PMGroupItemCascadeSection> {
         // THE MATRIX TABLE (Matches Screenshot Layout)
         Container(
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: SoftErpTheme.cardSurface,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: const Color(0xFFE2E8F0)),
+            border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
             boxShadow: [
               BoxShadow(
                 color: Colors.black.withValues(alpha: 0.04),
@@ -603,9 +603,9 @@ class _PMGroupItemCascadeSectionState extends State<PMGroupItemCascadeSection> {
 
   Widget _buildGridHeaderRow() {
     return Container(
-      decoration: const BoxDecoration(
-        color: Color(0xFFF8FAFC),
-        border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
+      decoration: BoxDecoration(
+        color: SoftErpTheme.adaptFill(const Color(0xFFF8FAFC)),
+        border: Border(bottom: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0)))),
       ),
       child: Row(
         children: [
@@ -626,16 +626,16 @@ class _PMGroupItemCascadeSectionState extends State<PMGroupItemCascadeSection> {
       flex: flex,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        decoration: const BoxDecoration(
-          border: Border(right: BorderSide(color: Color(0xFFE2E8F0))),
+        decoration: BoxDecoration(
+          border: Border(right: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0)))),
         ),
         child: Text(
           title,
           textAlign: TextAlign.center,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w700,
-            color: Color(0xFF64748B),
+            color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
           ),
         ),
       ),
@@ -644,9 +644,9 @@ class _PMGroupItemCascadeSectionState extends State<PMGroupItemCascadeSection> {
 
   Widget _buildGridActiveSelectedRow(PMItemVariation activeVar) {
     return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(bottom: BorderSide(color: Color(0xFFFFCCBC), width: 2)),
+      decoration: BoxDecoration(
+        color: SoftErpTheme.cardSurface,
+        border: Border(bottom: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFFFCCBC)), width: 2)),
       ),
       child: Row(
         children: [
@@ -682,7 +682,7 @@ class _PMGroupItemCascadeSectionState extends State<PMGroupItemCascadeSection> {
             flex: 2,
             child: _buildGridValueCell(
               text: '${activeVar.number}',
-              color: const Color(0xFF0284C7),
+              color: SoftErpTheme.adapt(const Color(0xFF0284C7)),
               isBold: true,
             ),
           ),
@@ -691,7 +691,7 @@ class _PMGroupItemCascadeSectionState extends State<PMGroupItemCascadeSection> {
             flex: 3,
             child: _buildGridValueCell(
               text: activeVar.partCode,
-              color: const Color(0xFF0284C7),
+              color: SoftErpTheme.adapt(const Color(0xFF0284C7)),
               isBold: true,
             ),
           ),
@@ -700,7 +700,7 @@ class _PMGroupItemCascadeSectionState extends State<PMGroupItemCascadeSection> {
             flex: 2,
             child: _buildGridValueCell(
               text: activeVar.date,
-              color: const Color(0xFF0284C7),
+              color: SoftErpTheme.adapt(const Color(0xFF0284C7)),
               isBold: true,
             ),
           ),
@@ -709,7 +709,7 @@ class _PMGroupItemCascadeSectionState extends State<PMGroupItemCascadeSection> {
             flex: 2,
             child: _buildGridValueCell(
               text: activeVar.time,
-              color: const Color(0xFF0284C7),
+              color: SoftErpTheme.adapt(const Color(0xFF0284C7)),
               isBold: true,
             ),
           ),
@@ -726,8 +726,8 @@ class _PMGroupItemCascadeSectionState extends State<PMGroupItemCascadeSection> {
   }) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-      decoration: const BoxDecoration(
-        border: Border(right: BorderSide(color: Color(0xFFE2E8F0))),
+      decoration: BoxDecoration(
+        border: Border(right: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0)))),
       ),
       child: Text(
         text,
@@ -780,8 +780,8 @@ class _PMGroupItemCascadeSectionState extends State<PMGroupItemCascadeSection> {
 
         return Container(
           decoration: BoxDecoration(
-            color: rowIndex.isEven ? const Color(0xFFFAFAFA) : Colors.white,
-            border: const Border(bottom: BorderSide(color: Color(0xFFF1F5F9))),
+            color: rowIndex.isEven ? SoftErpTheme.adaptFill(const Color(0xFFFAFAFA)) : SoftErpTheme.cardSurface,
+            border: Border(bottom: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFF1F5F9)))),
           ),
           child: Row(
             children: [
@@ -888,17 +888,17 @@ class _PMGroupItemCascadeSectionState extends State<PMGroupItemCascadeSection> {
     if (text.isEmpty) {
       return Container(
         height: 38,
-        decoration: const BoxDecoration(
-          border: Border(right: BorderSide(color: Color(0xFFF1F5F9))),
+        decoration: BoxDecoration(
+          border: Border(right: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFF1F5F9)))),
         ),
       );
     }
 
     final textColor = isAddNew
-        ? const Color(0xFFD946EF) // Pink for Add New (from screenshot)
+        ? SoftErpTheme.adaptInk(const Color(0xFFD946EF)) // Pink for Add New (from screenshot)
         : (isSelected
-            ? const Color(0xFFEA580C) // Orange bold for selected (from screenshot)
-            : const Color(0xFFFDBA74)); // Soft peach for options
+            ? SoftErpTheme.adaptInk(const Color(0xFFEA580C)) // Orange bold for selected (from screenshot)
+            : SoftErpTheme.adaptInk(const Color(0xFFFDBA74))); // Soft peach for options
 
     return InkWell(
       onTap: onTap,
@@ -907,14 +907,14 @@ class _PMGroupItemCascadeSectionState extends State<PMGroupItemCascadeSection> {
         padding: const EdgeInsets.symmetric(horizontal: 8),
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFFFFF7ED) : Colors.transparent,
-          border: const Border(right: BorderSide(color: Color(0xFFE2E8F0))),
+          color: isSelected ? SoftErpTheme.adaptFill(const Color(0xFFFFF7ED)) : Colors.transparent,
+          border: Border(right: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0)))),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             if (isSelected)
-              const Icon(Icons.check_circle_rounded, size: 14, color: Color(0xFFEA580C)),
+              Icon(Icons.check_circle_rounded, size: 14, color: SoftErpTheme.adaptInk(const Color(0xFFEA580C))),
             if (isSelected) const SizedBox(width: 4),
             Flexible(
               child: Text(
@@ -937,18 +937,18 @@ class _PMGroupItemCascadeSectionState extends State<PMGroupItemCascadeSection> {
     if (action.isEmpty) {
       return Container(
         height: 38,
-        decoration: const BoxDecoration(
-          border: Border(right: BorderSide(color: Color(0xFFF1F5F9))),
+        decoration: BoxDecoration(
+          border: Border(right: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFF1F5F9)))),
         ),
       );
     }
 
     // Colors matching screenshot: Auto = Cyan, Edit = Pink, Okey = Green
     final (bg, fg) = switch (action) {
-      'Auto' => (const Color(0xFFE0F2FE), const Color(0xFF0284C7)),
-      'Edit' => (const Color(0xFFFCE7F3), const Color(0xFFDB2777)),
-      'Okey' => (const Color(0xFFDCFCE7), const Color(0xFF16A34A)),
-      _ => (Colors.transparent, Colors.grey),
+      'Auto' => (SoftErpTheme.adapt(const Color(0xFFE0F2FE)), SoftErpTheme.adapt(const Color(0xFF0284C7))),
+      'Edit' => (SoftErpTheme.adapt(const Color(0xFFFCE7F3)), SoftErpTheme.adapt(const Color(0xFFDB2777))),
+      'Okey' => (SoftErpTheme.adapt(const Color(0xFFDCFCE7)), SoftErpTheme.adapt(const Color(0xFF16A34A))),
+      _ => (Colors.transparent, SoftErpTheme.adaptInk(Colors.grey)),
     };
 
     return InkWell(
@@ -957,8 +957,8 @@ class _PMGroupItemCascadeSectionState extends State<PMGroupItemCascadeSection> {
         height: 38,
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
         alignment: Alignment.center,
-        decoration: const BoxDecoration(
-          border: Border(right: BorderSide(color: Color(0xFFE2E8F0))),
+        decoration: BoxDecoration(
+          border: Border(right: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0)))),
         ),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -1087,9 +1087,9 @@ class _PMGroupItemCascadeSectionState extends State<PMGroupItemCascadeSection> {
           // Row 1: Progressive Version Pills & Controls
           Row(
             children: [
-              const Icon(Icons.history_toggle_off_rounded, size: 18, color: SoftErpTheme.accent),
+              Icon(Icons.history_toggle_off_rounded, size: 18, color: SoftErpTheme.accentInk),
               const SizedBox(width: 8),
-              const Text(
+              Text(
                 'Progressive Variations for Patti:',
                 style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: SoftErpTheme.textPrimary),
               ),
@@ -1124,7 +1124,7 @@ class _PMGroupItemCascadeSectionState extends State<PMGroupItemCascadeSection> {
                                 Icon(
                                   _variations[i].status == PMVariationStatus.okey ? Icons.verified_rounded : Icons.fiber_manual_record,
                                   size: 13,
-                                  color: _variations[i].status == PMVariationStatus.okey ? SoftErpTheme.successText : SoftErpTheme.accent,
+                                  color: _variations[i].status == PMVariationStatus.okey ? SoftErpTheme.successText : SoftErpTheme.accentInk,
                                 ),
                                 const SizedBox(width: 4),
                                 Text(
@@ -1132,7 +1132,7 @@ class _PMGroupItemCascadeSectionState extends State<PMGroupItemCascadeSection> {
                                   style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: _selectedVariationIndex == i ? FontWeight.w800 : FontWeight.w600,
-                                    color: _selectedVariationIndex == i ? SoftErpTheme.accentDark : SoftErpTheme.textPrimary,
+                                    color: _selectedVariationIndex == i ? SoftErpTheme.accentDarkInk : SoftErpTheme.textPrimary,
                                   ),
                                 ),
                               ],
@@ -1178,11 +1178,11 @@ class _PMGroupItemCascadeSectionState extends State<PMGroupItemCascadeSection> {
                         width: 70,
                         height: 70,
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFEF3C7),
+                          color: SoftErpTheme.adaptFill(const Color(0xFFFEF3C7)),
                           borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: const Color(0xFFFCD34D)),
+                          border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFFCD34D))),
                         ),
-                        child: const Icon(Icons.camera_alt_outlined, color: Color(0xFFD97706), size: 30),
+                        child: Icon(Icons.camera_alt_outlined, color: SoftErpTheme.adaptInk(const Color(0xFFD97706)), size: 30),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -1191,21 +1191,21 @@ class _PMGroupItemCascadeSectionState extends State<PMGroupItemCascadeSection> {
                           children: [
                             Row(
                               children: [
-                                const Text('Variation Photo', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: SoftErpTheme.textPrimary)),
+                                Text('Variation Photo', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: SoftErpTheme.textPrimary)),
                                 const Spacer(),
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                   decoration: BoxDecoration(color: SoftErpTheme.successBg, borderRadius: BorderRadius.circular(4)),
-                                  child: const Text('Attached', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: SoftErpTheme.successText)),
+                                  child: Text('Attached', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: SoftErpTheme.successText)),
                                 ),
                               ],
                             ),
                             const SizedBox(height: 4),
-                            Text(activeVar.photoName, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: SoftErpTheme.textSecondary)),
+                            Text(activeVar.photoName, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: SoftErpTheme.textSecondary)),
                             const SizedBox(height: 6),
                             InkWell(
                               onTap: () => showAppToast(context, 'Simulated photo upload for #${activeVar.number}'),
-                              child: const Text('Replace Photo / Capture', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: SoftErpTheme.accent)),
+                              child: Text('Replace Photo / Capture', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: SoftErpTheme.accentInk)),
                             ),
                           ],
                         ),
@@ -1232,11 +1232,11 @@ class _PMGroupItemCascadeSectionState extends State<PMGroupItemCascadeSection> {
                         width: 70,
                         height: 70,
                         decoration: BoxDecoration(
-                          color: const Color(0xFFE0E7FF),
+                          color: SoftErpTheme.adaptFill(const Color(0xFFE0E7FF)),
                           borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: const Color(0xFFA5B4FC)),
+                          border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFA5B4FC))),
                         ),
-                        child: const Icon(Icons.architecture_rounded, color: Color(0xFF4F46E5), size: 30),
+                        child: Icon(Icons.architecture_rounded, color: SoftErpTheme.adaptInk(const Color(0xFF4F46E5)), size: 30),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -1245,21 +1245,21 @@ class _PMGroupItemCascadeSectionState extends State<PMGroupItemCascadeSection> {
                           children: [
                             Row(
                               children: [
-                                const Text('CAD Drawing', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: SoftErpTheme.textPrimary)),
+                                Text('CAD Drawing', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: SoftErpTheme.textPrimary)),
                                 const Spacer(),
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                   decoration: BoxDecoration(color: SoftErpTheme.infoBg, borderRadius: BorderRadius.circular(4)),
-                                  child: Text(activeVar.cadFileSize, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: SoftErpTheme.infoText)),
+                                  child: Text(activeVar.cadFileSize, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: SoftErpTheme.infoText)),
                                 ),
                               ],
                             ),
                             const SizedBox(height: 4),
-                            Text(activeVar.cadFileName, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: SoftErpTheme.textSecondary)),
+                            Text(activeVar.cadFileName, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: SoftErpTheme.textSecondary)),
                             const SizedBox(height: 6),
                             InkWell(
                               onTap: () => showAppToast(context, 'Opening 3D CAD preview for ${activeVar.cadFileName}'),
-                              child: const Text('View 3D / Replace CAD', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: SoftErpTheme.accent)),
+                              child: Text('View 3D / Replace CAD', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: SoftErpTheme.accentInk)),
                             ),
                           ],
                         ),
@@ -1285,11 +1285,11 @@ class _PMGroupItemCascadeSectionState extends State<PMGroupItemCascadeSection> {
                     children: [
                       Row(
                         children: [
-                          const Icon(Icons.access_time_filled, size: 14, color: SoftErpTheme.accent),
+                          Icon(Icons.access_time_filled, size: 14, color: SoftErpTheme.accentInk),
                           const SizedBox(width: 6),
-                          const Text('Noting Timestamp', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: SoftErpTheme.textPrimary)),
+                          Text('Noting Timestamp', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: SoftErpTheme.textPrimary)),
                           const Spacer(),
-                          Text(activeVar.notedBy, style: const TextStyle(fontSize: 10, color: SoftErpTheme.textSecondary)),
+                          Text(activeVar.notedBy, style: TextStyle(fontSize: 10, color: SoftErpTheme.textSecondary)),
                         ],
                       ),
                       const SizedBox(height: 8),
@@ -1304,9 +1304,9 @@ class _PMGroupItemCascadeSectionState extends State<PMGroupItemCascadeSection> {
                             ),
                             child: Row(
                               children: [
-                                const Icon(Icons.calendar_today, size: 12, color: SoftErpTheme.textSecondary),
+                                Icon(Icons.calendar_today, size: 12, color: SoftErpTheme.textSecondary),
                                 const SizedBox(width: 4),
-                                Text(activeVar.date, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: SoftErpTheme.textPrimary)),
+                                Text(activeVar.date, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: SoftErpTheme.textPrimary)),
                               ],
                             ),
                           ),
@@ -1320,9 +1320,9 @@ class _PMGroupItemCascadeSectionState extends State<PMGroupItemCascadeSection> {
                             ),
                             child: Row(
                               children: [
-                                const Icon(Icons.schedule, size: 12, color: SoftErpTheme.textSecondary),
+                                Icon(Icons.schedule, size: 12, color: SoftErpTheme.textSecondary),
                                 const SizedBox(width: 4),
-                                Text(activeVar.time, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: SoftErpTheme.textPrimary)),
+                                Text(activeVar.time, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: SoftErpTheme.textPrimary)),
                               ],
                             ),
                           ),
@@ -1354,18 +1354,18 @@ class _PMGroupItemCascadeSectionState extends State<PMGroupItemCascadeSection> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           decoration: BoxDecoration(
-            color: const Color(0xFFEFF6FF),
+            color: SoftErpTheme.adaptFill(const Color(0xFFEFF6FF)),
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: const Color(0xFFBFDBFE)),
+            border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFBFDBFE))),
           ),
-          child: const Row(
+          child: Row(
             children: [
-              Icon(Icons.view_column_outlined, size: 18, color: Color(0xFF1D4ED8)),
+              Icon(Icons.view_column_outlined, size: 18, color: SoftErpTheme.adaptInk(const Color(0xFF1D4ED8))),
               SizedBox(width: 10),
               Expanded(
                 child: Text(
                   'Miller Columns Finder: Left-to-right hierarchy drilldown. Clean, low mental friction, lazy data entry with progressive versions column.',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF1E40AF)),
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: SoftErpTheme.adaptInk(const Color(0xFF1E40AF))),
                 ),
               ),
             ],
@@ -1446,17 +1446,17 @@ class _PMGroupItemCascadeSectionState extends State<PMGroupItemCascadeSection> {
                     children: [
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                        decoration: const BoxDecoration(
+                        decoration: BoxDecoration(
                           color: SoftErpTheme.sectionSurface,
                           border: Border(bottom: BorderSide(color: SoftErpTheme.border)),
                         ),
                         child: Row(
                           children: [
-                            const Text('4. Variations', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: SoftErpTheme.textPrimary)),
+                            Text('4. Variations', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: SoftErpTheme.textPrimary)),
                             const Spacer(),
                             InkWell(
                               onTap: _addNextProgressiveVariation,
-                              child: const Icon(Icons.add_circle, size: 18, color: SoftErpTheme.accent),
+                              child: Icon(Icons.add_circle, size: 18, color: SoftErpTheme.accentInk),
                             ),
                           ],
                         ),
@@ -1484,13 +1484,13 @@ class _PMGroupItemCascadeSectionState extends State<PMGroupItemCascadeSection> {
                                   children: [
                                     Row(
                                       children: [
-                                        Text('#${v.number}', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: isSel ? SoftErpTheme.accent : SoftErpTheme.textPrimary)),
+                                        Text('#${v.number}', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: isSel ? SoftErpTheme.accentInk : SoftErpTheme.textPrimary)),
                                         const Spacer(),
-                                        Text(v.partCode, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: isSel ? SoftErpTheme.accentDark : SoftErpTheme.textSecondary)),
+                                        Text(v.partCode, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: isSel ? SoftErpTheme.accentDarkInk : SoftErpTheme.textSecondary)),
                                       ],
                                     ),
                                     const SizedBox(height: 2),
-                                    Text('${v.date} · ${v.time}', style: const TextStyle(fontSize: 10, color: SoftErpTheme.textSecondary)),
+                                    Text('${v.date} · ${v.time}', style: TextStyle(fontSize: 10, color: SoftErpTheme.textSecondary)),
                                   ],
                                 ),
                               ),
@@ -1522,7 +1522,7 @@ class _PMGroupItemCascadeSectionState extends State<PMGroupItemCascadeSection> {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                             decoration: BoxDecoration(color: SoftErpTheme.accentSoft, borderRadius: BorderRadius.circular(6)),
-                            child: Text(active.partCode, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: SoftErpTheme.accent)),
+                            child: Text(active.partCode, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: SoftErpTheme.accentInk)),
                           ),
                           const Spacer(),
                           Container(
@@ -1536,7 +1536,7 @@ class _PMGroupItemCascadeSectionState extends State<PMGroupItemCascadeSection> {
                         ],
                       ),
                       const SizedBox(height: 12),
-                      Text('$_selectedGroup > $_selectedSubGroup > $_selectedItem', style: const TextStyle(fontSize: 12, color: SoftErpTheme.textSecondary)),
+                      Text('$_selectedGroup > $_selectedSubGroup > $_selectedItem', style: TextStyle(fontSize: 12, color: SoftErpTheme.textSecondary)),
                       const SizedBox(height: 14),
                       Row(
                         children: [
@@ -1586,15 +1586,15 @@ class _PMGroupItemCascadeSectionState extends State<PMGroupItemCascadeSection> {
         children: [
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               color: SoftErpTheme.sectionSurface,
               border: Border(bottom: BorderSide(color: SoftErpTheme.border)),
             ),
             child: Row(
               children: [
-                Text(title, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: SoftErpTheme.textPrimary)),
+                Text(title, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: SoftErpTheme.textPrimary)),
                 const Spacer(),
-                InkWell(onTap: onAdd, child: const Icon(Icons.add, size: 16, color: SoftErpTheme.accent)),
+                InkWell(onTap: onAdd, child: Icon(Icons.add, size: 16, color: SoftErpTheme.accentInk)),
               ],
             ),
           ),
@@ -1624,11 +1624,11 @@ class _PMGroupItemCascadeSectionState extends State<PMGroupItemCascadeSection> {
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: isSel ? FontWeight.w800 : FontWeight.w600,
-                              color: isSel ? SoftErpTheme.accent : SoftErpTheme.textPrimary,
+                              color: isSel ? SoftErpTheme.accentInk : SoftErpTheme.textPrimary,
                             ),
                           ),
                         ),
-                        if (isSel) const Icon(Icons.chevron_right, size: 16, color: SoftErpTheme.accent),
+                        if (isSel) Icon(Icons.chevron_right, size: 16, color: SoftErpTheme.accentInk),
                       ],
                     ),
                   ),
@@ -1652,15 +1652,15 @@ class _PMGroupItemCascadeSectionState extends State<PMGroupItemCascadeSection> {
       child: Row(
         children: [
           if (icon != null) ...[
-            Icon(icon, size: 14, color: SoftErpTheme.accent),
+            Icon(icon, size: 14, color: SoftErpTheme.accentInk),
             const SizedBox(width: 6),
           ],
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(label, style: const TextStyle(fontSize: 10, color: SoftErpTheme.textSecondary)),
-                Text(value, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: SoftErpTheme.textPrimary)),
+                Text(label, style: TextStyle(fontSize: 10, color: SoftErpTheme.textSecondary)),
+                Text(value, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: SoftErpTheme.textPrimary)),
               ],
             ),
           ),
@@ -1687,10 +1687,10 @@ class _PMGroupItemCascadeSectionState extends State<PMGroupItemCascadeSection> {
           ),
           child: Row(
             children: [
-              const Icon(Icons.account_tree_outlined, size: 18, color: SoftErpTheme.accent),
+              Icon(Icons.account_tree_outlined, size: 18, color: SoftErpTheme.accentInk),
               const SizedBox(width: 8),
-              const Text('Context: ', style: TextStyle(fontSize: 12, color: SoftErpTheme.textSecondary)),
-              Text('$_selectedGroup > $_selectedSubGroup > $_selectedItem', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: SoftErpTheme.accentDark)),
+              Text('Context: ', style: TextStyle(fontSize: 12, color: SoftErpTheme.textSecondary)),
+              Text('$_selectedGroup > $_selectedSubGroup > $_selectedItem', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: SoftErpTheme.accentDarkInk)),
               const Spacer(),
               AppButton(
                 label: '+ Progressive Revision (#${_variations.last.number + 1})',
@@ -1731,7 +1731,7 @@ class _PMGroupItemCascadeSectionState extends State<PMGroupItemCascadeSection> {
                     alignment: Alignment.center,
                     child: Text(
                       '#${v.number}',
-                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: SoftErpTheme.accent),
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: SoftErpTheme.accentInk),
                     ),
                   ),
                   const SizedBox(width: 16),
@@ -1744,7 +1744,7 @@ class _PMGroupItemCascadeSectionState extends State<PMGroupItemCascadeSection> {
                       children: [
                         Row(
                           children: [
-                            Text(v.partCode, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: SoftErpTheme.textPrimary)),
+                            Text(v.partCode, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: SoftErpTheme.textPrimary)),
                             const SizedBox(width: 8),
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -1757,7 +1757,7 @@ class _PMGroupItemCascadeSectionState extends State<PMGroupItemCascadeSection> {
                           ],
                         ),
                         const SizedBox(height: 4),
-                        Text('$_selectedGroup · Sub: $_selectedSubGroup · Item: $_selectedItem', style: const TextStyle(fontSize: 12, color: SoftErpTheme.textSecondary)),
+                        Text('$_selectedGroup · Sub: $_selectedSubGroup · Item: $_selectedItem', style: TextStyle(fontSize: 12, color: SoftErpTheme.textSecondary)),
                       ],
                     ),
                   ),
@@ -1774,10 +1774,10 @@ class _PMGroupItemCascadeSectionState extends State<PMGroupItemCascadeSection> {
                       ),
                       child: Row(
                         children: [
-                          const Icon(Icons.image, size: 16, color: Color(0xFFD97706)),
+                          Icon(Icons.image, size: 16, color: SoftErpTheme.adaptInk(const Color(0xFFD97706))),
                           const SizedBox(width: 6),
                           Expanded(
-                            child: Text(v.photoName, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: SoftErpTheme.textPrimary)),
+                            child: Text(v.photoName, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: SoftErpTheme.textPrimary)),
                           ),
                         ],
                       ),
@@ -1797,10 +1797,10 @@ class _PMGroupItemCascadeSectionState extends State<PMGroupItemCascadeSection> {
                       ),
                       child: Row(
                         children: [
-                          const Icon(Icons.architecture, size: 16, color: Color(0xFF4F46E5)),
+                          Icon(Icons.architecture, size: 16, color: SoftErpTheme.adaptInk(const Color(0xFF4F46E5))),
                           const SizedBox(width: 6),
                           Expanded(
-                            child: Text(v.cadFileName, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: SoftErpTheme.textPrimary)),
+                            child: Text(v.cadFileName, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: SoftErpTheme.textPrimary)),
                           ),
                         ],
                       ),
@@ -1814,8 +1814,8 @@ class _PMGroupItemCascadeSectionState extends State<PMGroupItemCascadeSection> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        Text(v.date, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: SoftErpTheme.textPrimary)),
-                        Text(v.time, style: const TextStyle(fontSize: 11, color: SoftErpTheme.textSecondary)),
+                        Text(v.date, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: SoftErpTheme.textPrimary)),
+                        Text(v.time, style: TextStyle(fontSize: 11, color: SoftErpTheme.textSecondary)),
                       ],
                     ),
                   ),
@@ -1840,18 +1840,18 @@ class _PMGroupItemCascadeSectionState extends State<PMGroupItemCascadeSection> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           decoration: BoxDecoration(
-            color: const Color(0xFFFFF7ED),
+            color: SoftErpTheme.adaptFill(const Color(0xFFFFF7ED)),
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: const Color(0xFFFED7AA)),
+            border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFFED7AA))),
           ),
-          child: const Row(
+          child: Row(
             children: [
-              Icon(Icons.bolt, size: 18, color: Color(0xFFEA580C)),
+              Icon(Icons.bolt, size: 18, color: SoftErpTheme.adaptInk(const Color(0xFFEA580C))),
               SizedBox(width: 10),
               Expanded(
                 child: Text(
                   'Operator Quick-Entry Ribbon: High-speed single row entry. Perfect for barcoded production stations where supervisors stamp progressive pieces with minimal clicks.',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF9A3412)),
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: SoftErpTheme.adaptInk(const Color(0xFF9A3412))),
                 ),
               ),
             ],

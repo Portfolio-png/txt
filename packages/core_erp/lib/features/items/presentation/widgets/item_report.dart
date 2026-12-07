@@ -774,7 +774,7 @@ class _ReportHeader extends StatelessWidget {
                       child: Text(
                         name,
                         key: const ValueKey<String>('item_report_heading'),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 24,
                           fontWeight: FontWeight.w800,
                           color: SoftErpTheme.textPrimary,
@@ -865,18 +865,18 @@ class _CodePill extends StatelessWidget {
             children: [
               Text(
                 code,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w800,
                   letterSpacing: 0.4,
-                  color: SoftErpTheme.accent,
+                  color: SoftErpTheme.accentInk,
                 ),
               ),
               const SizedBox(width: 6),
-              const Icon(
+              Icon(
                 Icons.copy_rounded,
                 size: 15,
-                color: SoftErpTheme.accent,
+                color: SoftErpTheme.accentInk,
               ),
             ],
           ),
@@ -907,7 +907,7 @@ class _PropertyChip extends StatelessWidget {
         children: [
           Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
               color: SoftErpTheme.textSecondary,
             ),
@@ -915,7 +915,7 @@ class _PropertyChip extends StatelessWidget {
           const SizedBox(width: 8),
           Text(
             value,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w800,
               color: SoftErpTheme.textPrimary,
@@ -1003,7 +1003,7 @@ class _FigureTile extends StatelessWidget {
                   color: SoftErpTheme.accentSoft,
                   borderRadius: BorderRadius.circular(SoftErpTheme.radiusSm),
                 ),
-                child: Icon(icon, size: 19, color: SoftErpTheme.accent),
+                child: Icon(icon, size: 19, color: SoftErpTheme.accentInk),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -1026,7 +1026,7 @@ class _FigureTile extends StatelessWidget {
                       label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
                         color: SoftErpTheme.textSecondary,
                       ),
@@ -1034,7 +1034,7 @@ class _FigureTile extends StatelessWidget {
                   ],
                 ),
               ),
-              const Icon(
+              Icon(
                 Icons.chevron_right_rounded,
                 size: 18,
                 color: SoftErpTheme.textMuted,
@@ -1156,7 +1156,7 @@ class _IconText extends StatelessWidget {
         const SizedBox(width: 5),
         Text(
           text,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 14,
             color: SoftErpTheme.textSecondary,
           ),
@@ -1174,7 +1174,7 @@ class _Muted extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Text(
     text,
-    style: const TextStyle(fontSize: 14, color: SoftErpTheme.textMuted),
+    style: TextStyle(fontSize: 14, color: SoftErpTheme.textMuted),
   );
 }
 
@@ -1201,7 +1201,7 @@ class _Empty extends StatelessWidget {
           Expanded(
             child: Text(
               text,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
                 color: SoftErpTheme.textSecondary,
               ),
@@ -1278,7 +1278,7 @@ class _ReportTable extends StatelessWidget {
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w800,
                   color: SoftErpTheme.textSecondary,
@@ -1300,7 +1300,7 @@ class _ReportTable extends StatelessWidget {
                   horizontal: 12,
                   vertical: 11,
                 ),
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   border: Border(
                     bottom: BorderSide(color: SoftErpTheme.border),
                   ),
@@ -1314,10 +1314,10 @@ class _ReportTable extends StatelessWidget {
                         width: 24,
                         child: row.onTap == null
                             ? null
-                            : const Icon(
+                            : Icon(
                                 Icons.chevron_right_rounded,
                                 size: 20,
-                                color: SoftErpTheme.accent,
+                                color: SoftErpTheme.accentInk,
                               ),
                       ),
                   ],
@@ -1347,7 +1347,7 @@ Widget _cell(
 }) {
   final value = text?.trim() ?? '';
   if (value.isEmpty)
-    return const Text(
+    return Text(
       '—',
       style: TextStyle(fontSize: 14, color: SoftErpTheme.textMuted),
     );
@@ -1443,19 +1443,19 @@ class _CompanyCard extends StatelessWidget {
                             Flexible(
                               child: Text(
                                 company,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 18,
                                   fontWeight: FontWeight.w800,
-                                  color: SoftErpTheme.accent,
+                                  color: SoftErpTheme.accentInk,
                                 ),
                               ),
                             ),
                             if (clientId != null) ...[
                               const SizedBox(width: 6),
-                              const Icon(
+                              Icon(
                                 Icons.open_in_new_rounded,
                                 size: 16,
-                                color: SoftErpTheme.accent,
+                                color: SoftErpTheme.accentInk,
                               ),
                             ],
                           ],
@@ -1465,7 +1465,7 @@ class _CompanyCard extends StatelessWidget {
                     if (deal.at != null)
                       Text(
                         'Recorded ${partStamp(deal.at!)}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 14,
                           color: SoftErpTheme.textSecondary,
                         ),
@@ -1591,7 +1591,7 @@ class _RouteCard extends StatelessWidget {
         children: [
           Text(
             route.title,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w800,
               color: SoftErpTheme.textPrimary,
@@ -1608,7 +1608,7 @@ class _RouteCard extends StatelessWidget {
               children: [
                 for (final (i, step) in route.steps.indexed) ...[
                   if (i > 0)
-                    const Icon(
+                    Icon(
                       Icons.arrow_forward_rounded,
                       size: 16,
                       color: SoftErpTheme.textMuted,
@@ -1645,7 +1645,7 @@ class _StageChip extends StatelessWidget {
             width: 22,
             height: 22,
             alignment: Alignment.center,
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               color: SoftErpTheme.accent,
               shape: BoxShape.circle,
             ),
@@ -1661,7 +1661,7 @@ class _StageChip extends StatelessWidget {
           const SizedBox(width: 7),
           Text(
             name,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w700,
               color: SoftErpTheme.textPrimary,
@@ -1687,7 +1687,7 @@ class _DiesCard extends StatelessWidget {
       icon: Icons.precision_manufacturing_rounded,
       trailing: _Badge(
         label: '${dies.length}',
-        foreground: SoftErpTheme.accent,
+        foreground: SoftErpTheme.accentInk,
         background: SoftErpTheme.accentSoft,
       ),
       child: dies.isEmpty
@@ -1778,7 +1778,7 @@ class _MachinesCard extends StatelessWidget {
       icon: Icons.settings_suggest_rounded,
       trailing: _Badge(
         label: '${machines.length}',
-        foreground: SoftErpTheme.accent,
+        foreground: SoftErpTheme.accentInk,
         background: SoftErpTheme.accentSoft,
       ),
       child: machines.isEmpty
@@ -2001,7 +2001,7 @@ class _RawSheetCard extends StatelessWidget {
                             width: double.infinity,
                             child: Text(
                               value,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 14,
                                 color: SoftErpTheme.textPrimary,
                               ),
@@ -2048,7 +2048,7 @@ class _StatTile extends StatelessWidget {
         children: [
           Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
               color: SoftErpTheme.textSecondary,
             ),
@@ -2056,7 +2056,7 @@ class _StatTile extends StatelessWidget {
           const SizedBox(height: 2),
           Text(
             value,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 17,
               fontWeight: FontWeight.w800,
               color: SoftErpTheme.textPrimary,
@@ -2065,7 +2065,7 @@ class _StatTile extends StatelessWidget {
           if (detail != null)
             Text(
               detail!,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
                 color: SoftErpTheme.textSecondary,
               ),

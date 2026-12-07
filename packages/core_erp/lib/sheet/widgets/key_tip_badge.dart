@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 /// KeyTip badge overlay — displayed beside buttons and field labels when Alt
 /// or a modifier key is pressed/held to announce quick keyboard jump shortcuts.
@@ -14,9 +15,9 @@ class KeyTipBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
       decoration: BoxDecoration(
-        color: const Color(0xFF1E293B),
+        color: SoftErpTheme.adaptFill(const Color(0xFF1E293B)),
         borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: const Color(0xFFFDE68A), width: 1),
+        border: Border.all(color: SoftErpTheme.warningBorder, width: 1),
         boxShadow: const [
           BoxShadow(
             color: Color(0x33000000),

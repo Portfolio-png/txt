@@ -298,7 +298,7 @@ class _VendorLine extends StatelessWidget {
                         vendor.displayLabel,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 14.5,
                           fontWeight: FontWeight.w700,
                           color: SoftErpTheme.textPrimary,
@@ -307,7 +307,7 @@ class _VendorLine extends StatelessWidget {
                       if (note != null)
                         Text(
                           note!,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 13,
                             color: SoftErpTheme.textSecondary,
                           ),
@@ -318,7 +318,7 @@ class _VendorLine extends StatelessWidget {
                 IconButton(
                   tooltip: tooltip,
                   visualDensity: VisualDensity.compact,
-                  icon: Icon(icon, size: 20, color: SoftErpTheme.accent),
+                  icon: Icon(icon, size: 20, color: SoftErpTheme.accentInk),
                   onPressed: onTap,
                 ),
               ],
@@ -341,7 +341,7 @@ class _Hint extends StatelessWidget {
       child: Text(
         text,
         textAlign: TextAlign.center,
-        style: const TextStyle(fontSize: 14, color: SoftErpTheme.textSecondary),
+        style: TextStyle(fontSize: 14, color: SoftErpTheme.textSecondary),
       ),
     ),
   );

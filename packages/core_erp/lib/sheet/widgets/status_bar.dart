@@ -5,14 +5,14 @@ import '../../core/theme/soft_erp_theme.dart';
 // The status bar is the sheet's one dark surface, on purpose: it reads as the
 // window's chrome rather than as content. Its shades are named here because
 // the theme has no dark palette to draw them from.
-const Color _barFill = Color(0xFF1E293B);
-const Color _barRule = Color(0xFF334155);
-const Color _barDivider = Color(0xFF475569);
-const Color _barText = Color(0xFFE2E8F0);
-const Color _barMuted = Color(0xFF94A3B8);
-const Color _barFaint = Color(0xFF64748B);
-const Color _barError = Color(0xFFFCA5A5);
-const Color _barErrorIcon = Color(0xFFF87171);
+Color get _barFill => SoftErpTheme.adaptFill(const Color(0xFF1E293B));
+Color get _barRule => SoftErpTheme.adapt(const Color(0xFF334155));
+Color get _barDivider => SoftErpTheme.adapt(const Color(0xFF475569));
+Color get _barText => SoftErpTheme.adaptInk(const Color(0xFFE2E8F0));
+Color get _barMuted => SoftErpTheme.textMuted;
+Color get _barFaint => SoftErpTheme.adaptInk(const Color(0xFF64748B));
+Color get _barError => SoftErpTheme.adapt(const Color(0xFFFCA5A5));
+Color get _barErrorIcon => SoftErpTheme.adaptInk(const Color(0xFFF87171));
 
 class SheetStatusBar extends StatelessWidget {
   const SheetStatusBar({
@@ -33,7 +33,7 @@ class SheetStatusBar extends StatelessWidget {
     return Container(
       height: 34,
       padding: const EdgeInsets.symmetric(horizontal: 12),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: _barFill,
         border: Border(top: BorderSide(color: _barRule)),
       ),
@@ -65,7 +65,7 @@ class SheetStatusBar extends StatelessWidget {
             child: Text(
               location,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w700,
                 color: _barMuted,
@@ -83,7 +83,7 @@ class SheetStatusBar extends StatelessWidget {
             child: Row(
               children: [
                 if (isError) ...[
-                  const Icon(
+                  Icon(
                     Icons.error_outline_rounded,
                     size: 13,
                     color: _barErrorIcon,
@@ -107,7 +107,7 @@ class SheetStatusBar extends StatelessWidget {
 
           // Shortcuts hint on far right. Flexible because it is the least
           // important thing in the bar — it gives way before the message does.
-          const Flexible(
+          Flexible(
             child: Text(
               // What the keys do on the sheet. "Esc: restore" was here, and
               // nothing restored anything.

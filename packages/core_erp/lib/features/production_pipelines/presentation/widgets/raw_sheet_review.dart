@@ -217,10 +217,10 @@ class RawSheetReviewCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final (index, section) in sections.indexed) ...[
-          if (index > 0) const Divider(height: 22, color: SoftErpTheme.border),
+          if (index > 0) Divider(height: 22, color: SoftErpTheme.border),
           Text(
             section.title.toUpperCase(),
-            style: const TextStyle(
+            style: TextStyle(
               color: SoftErpTheme.textSecondary,
               fontSize: 13,
               fontWeight: FontWeight.w800,
@@ -240,7 +240,7 @@ class RawSheetReviewCard extends StatelessWidget {
                           width: 140,
                           child: Text(
                             label,
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: SoftErpTheme.textSecondary,
                               fontSize: 14,
                               fontWeight: FontWeight.w600,
@@ -250,7 +250,7 @@ class RawSheetReviewCard extends StatelessWidget {
                         Expanded(
                           child: Text(
                             value,
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: SoftErpTheme.textPrimary,
                               fontSize: 14,
                               fontWeight: FontWeight.w700,

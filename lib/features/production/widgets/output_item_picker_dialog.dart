@@ -4,6 +4,7 @@ import 'package:core_erp/core/widgets/app_button.dart';
 import 'package:core_erp/features/items/presentation/providers/items_provider.dart';
 import 'package:core_erp/shared/widgets/exact_item_variation_select_field.dart';
 import 'package:core_erp/features/items/domain/item_definition.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 class OutputItemPickerDialog extends StatefulWidget {
   const OutputItemPickerDialog({super.key});
@@ -35,15 +36,15 @@ class _OutputItemPickerDialogState extends State<OutputItemPickerDialog> {
               padding: const EdgeInsets.all(20),
               child: Row(
                 children: [
-                  const Icon(Icons.inventory_2_rounded, color: Color(0xFF3B82F6)),
+                  Icon(Icons.inventory_2_rounded, color: SoftErpTheme.adaptInk(const Color(0xFF3B82F6))),
                   const SizedBox(width: 12),
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'Select Output Item',
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w700,
-                        color: Color(0xFF1E293B),
+                        color: SoftErpTheme.adaptInk(const Color(0xFF1E293B)),
                       ),
                     ),
                   ),
@@ -82,7 +83,7 @@ class _OutputItemPickerDialogState extends State<OutputItemPickerDialog> {
                           elevation: 0,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
-                            side: BorderSide(color: Colors.grey.shade200),
+                            side: BorderSide(color: SoftErpTheme.adapt(Colors.grey.shade200)),
                           ),
                           child: ExpansionTile(
                             title: Text(
@@ -95,7 +96,7 @@ class _OutputItemPickerDialogState extends State<OutputItemPickerDialog> {
                                     contentPadding: const EdgeInsets.only(left: 32, right: 16),
                                     title: const Text('Default Item (No Variations)'),
                                     trailing: _selected?.itemId == item.id 
-                                      ? const Icon(Icons.check_circle, color: Colors.green)
+                                      ? Icon(Icons.check_circle, color: SoftErpTheme.adaptInk(Colors.green))
                                       : null,
                                     onTap: () {
                                       setState(() {
@@ -115,7 +116,7 @@ class _OutputItemPickerDialogState extends State<OutputItemPickerDialog> {
                                     contentPadding: const EdgeInsets.only(left: 32, right: 16),
                                     title: Text(v.pathLabel),
                                     trailing: isSelected 
-                                      ? const Icon(Icons.check_circle, color: Colors.green)
+                                      ? Icon(Icons.check_circle, color: SoftErpTheme.adaptInk(Colors.green))
                                       : null,
                                     onTap: () {
                                       setState(() {

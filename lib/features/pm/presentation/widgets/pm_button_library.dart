@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:core_erp/core/widgets/app_button.dart';
 import 'package:core_erp/core/widgets/app_card.dart';
 import 'package:core_erp/core/widgets/app_section_title.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 class PMButtonLibrary extends StatelessWidget {
   const PMButtonLibrary({super.key});
@@ -106,9 +107,9 @@ class _ButtonGroupCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
+        color: SoftErpTheme.adaptFill(const Color(0xFFF8FAFC)),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE5E7EB)),
+        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE5E7EB))),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -124,7 +125,7 @@ class _ButtonGroupCard extends StatelessWidget {
             description,
             style: Theme.of(
               context,
-            ).textTheme.bodyMedium?.copyWith(color: const Color(0xFF6B7280)),
+            ).textTheme.bodyMedium?.copyWith(color: SoftErpTheme.adapt(const Color(0xFF6B7280))),
           ),
           const SizedBox(height: 18),
           Wrap(spacing: 12, runSpacing: 12, children: children),

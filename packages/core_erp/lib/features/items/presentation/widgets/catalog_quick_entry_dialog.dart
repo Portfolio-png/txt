@@ -1178,7 +1178,7 @@ class _CatalogQuickEntryDialogState extends State<CatalogQuickEntryDialog> {
     );
   }
 
-  static const TextStyle _scopeLineStyle = TextStyle(
+  static TextStyle get _scopeLineStyle => TextStyle(
     fontSize: 13.5,
     color: SoftErpTheme.textSecondary,
     fontWeight: FontWeight.w600,
@@ -1212,7 +1212,7 @@ class _CatalogQuickEntryDialogState extends State<CatalogQuickEntryDialog> {
           const _SectionHeading(label: 'Made just now'),
           const SizedBox(height: 8),
           if (_madeRows.isEmpty)
-            const Text(
+            Text(
               'Nothing yet. What you create here is listed so you can go back '
               'to it and keep filling it in.',
               style: TextStyle(fontSize: 13, color: SoftErpTheme.textSecondary),
@@ -1346,7 +1346,7 @@ class _CatalogQuickEntryDialogState extends State<CatalogQuickEntryDialog> {
                     'third column to edit one that already exists.'
               : 'Editing this part on its own. The next part you tick still '
                     'carries what was filled in before.',
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 13,
             color: SoftErpTheme.textSecondary,
           ),
@@ -1980,7 +1980,7 @@ class _SectionHeading extends StatelessWidget {
     padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
     child: Text(
       label,
-      style: const TextStyle(
+      style: TextStyle(
         fontSize: 13,
         fontWeight: FontWeight.w800,
         letterSpacing: 0.3,
@@ -2053,7 +2053,7 @@ class _PartIdentityFields extends StatelessWidget {
         const SizedBox(height: 6),
         Row(
           children: [
-            const Icon(
+            Icon(
               Icons.schedule_outlined,
               size: 14,
               color: SoftErpTheme.textSecondary,
@@ -2136,7 +2136,7 @@ class _DestinationChip extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(
+                Icon(
                   Icons.subdirectory_arrow_right_rounded,
                   size: 15,
                   color: SoftErpTheme.textSecondary,
@@ -2144,7 +2144,7 @@ class _DestinationChip extends StatelessWidget {
                 const SizedBox(width: 5),
                 Text(
                   label,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
                     color: SoftErpTheme.textSecondary,
@@ -2237,7 +2237,7 @@ class _MadeRowTile extends StatelessWidget {
                 if (row.partCode.trim().isNotEmpty)
                   Text(
                     row.partCode,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13,
                       color: SoftErpTheme.textSecondary,
                       fontWeight: FontWeight.w600,
@@ -2362,10 +2362,10 @@ class _CreatePanelFrame extends StatelessWidget {
           if (blockedReason != null)
             Text(
               blockedReason!,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13.5,
                 fontWeight: FontWeight.w700,
-                color: Color(0xFFB45309),
+                color: SoftErpTheme.adaptInk(const Color(0xFFB45309)),
               ),
             )
           else
@@ -2386,7 +2386,7 @@ class _CreatePanelFact extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       '$label: $value',
-      style: const TextStyle(
+      style: TextStyle(
         fontSize: 13,
         color: SoftErpTheme.textSecondary,
         fontWeight: FontWeight.w600,
@@ -2409,7 +2409,7 @@ class _PendingSetChip extends StatelessWidget {
         Expanded(
           child: Text(
             '"$name" is not created yet — add a part to create it.',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
               color: SoftErpTheme.textSecondary,
               fontWeight: FontWeight.w600,
@@ -2447,7 +2447,7 @@ class _PartFactRow extends StatelessWidget {
             width: 110,
             child: Text(
               label,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
                 color: SoftErpTheme.textSecondary,
@@ -2457,7 +2457,7 @@ class _PartFactRow extends StatelessWidget {
           Expanded(
             child: Text(
               value,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w700,
                 color: SoftErpTheme.textPrimary,

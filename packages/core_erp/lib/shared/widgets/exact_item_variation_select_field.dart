@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/widgets/searchable_select.dart';
 import '../../features/items/domain/item_definition.dart';
 import '../../features/items/presentation/utils/naming_format_helper.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 class ExactItemVariationReference {
   const ExactItemVariationReference({
@@ -135,7 +136,7 @@ class ExactItemVariationSelectField extends StatelessWidget {
         labelText: labelText,
         isDense: true,
         filled: true,
-        fillColor: Colors.white,
+        fillColor: SoftErpTheme.cardSurface,
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
       ),
       options: references

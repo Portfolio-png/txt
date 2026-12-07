@@ -32,7 +32,7 @@ class RivetsSection extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          const Text(
+          Text(
             'Rivets',
             style: TextStyle(
               fontSize: 18,
@@ -41,7 +41,7 @@ class RivetsSection extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 4),
-          const Text(
+          Text(
             'Each with its size, code and the vendors who sell it. Open one to change it.',
             style: TextStyle(fontSize: 14, color: SoftErpTheme.textSecondary),
           ),
@@ -49,7 +49,7 @@ class RivetsSection extends StatelessWidget {
           if (error != null)
             Text(
               error!,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
                 color: SoftErpTheme.dangerText,
               ),
@@ -60,7 +60,7 @@ class RivetsSection extends StatelessWidget {
               child: Center(child: CircularProgressIndicator()),
             )
           else if (list.isEmpty)
-            const Text(
+            Text(
               'No rivets yet. Use Add rivet below.',
               style: TextStyle(
                 fontSize: 14,
@@ -100,7 +100,7 @@ class _RivetRow extends StatelessWidget {
                 children: <Widget>[
                   Text(
                     rivet.name,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w800,
                       color: SoftErpTheme.textPrimary,
@@ -126,7 +126,7 @@ class _RivetRow extends StatelessWidget {
                 ],
               ),
             ),
-            const Icon(
+            Icon(
               Icons.chevron_right_rounded,
               color: SoftErpTheme.textSecondary,
             ),
@@ -156,7 +156,7 @@ class _Pill extends StatelessWidget {
         style: TextStyle(
           fontSize: 13,
           fontWeight: FontWeight.w700,
-          color: strong ? SoftErpTheme.accentDark : SoftErpTheme.textSecondary,
+          color: strong ? SoftErpTheme.accentDarkInk : SoftErpTheme.textSecondary,
         ),
       ),
     );

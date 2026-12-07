@@ -11,6 +11,7 @@ import 'package:showcaseview/showcaseview.dart';
 
 import 'package:core_erp/app/preferences/preferences_provider.dart';
 import 'package:core_erp/core/theme/soft_erp_theme.dart';
+import 'package:core_erp/core/theme/paper_theme_mode.dart';
 import 'package:core_erp/core/widgets/confirm_dialog.dart';
 import 'package:core_erp/features/auth/data/auth_api.dart';
 import 'package:core_erp/features/auth/presentation/providers/auth_provider.dart';
@@ -485,8 +486,8 @@ class _AppSidebarState extends State<AppSidebar> {
               color: widget.transparentBackground
                   ? Colors.transparent
                   : (isHovered
-                        ? Colors.white
-                        : Colors.white.withValues(alpha: 0.8)),
+                        ? SoftErpTheme.cardSurface
+                        : SoftErpTheme.cardSurface.withValues(alpha: 0.8)),
               borderRadius: BorderRadius.circular(widget.compact ? 18 : 34),
               boxShadow: widget.transparentBackground
                   ? const <BoxShadow>[]
@@ -660,7 +661,7 @@ class _AppSidebarState extends State<AppSidebar> {
                               vertical: 16,
                             ),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFFDFDFF),
+                              color: SoftErpTheme.cardSurface,
                               borderRadius: BorderRadius.circular(30),
                             ),
                             child: Text(
@@ -738,8 +739,8 @@ class _SidebarSection extends StatelessWidget {
   /// Masters drawer has one; the generic section knows nothing about it.
   final Widget? headerAction;
 
-  static const Color _drawerColor = Color(0xFFEFEFF2);
-  static const Color _drawerTabColor = Colors.white;
+  static Color get _drawerColor => SoftErpTheme.navTile;
+  static Color get _drawerTabColor => SoftErpTheme.navTileRaised;
 
   bool _matchesSelectedKey(String itemKey) {
     return itemKey == selectedKey;
@@ -886,7 +887,7 @@ class _SidebarSection extends StatelessWidget {
           key: ValueKey<String>('sidebar_children_${item.key}'),
           margin: EdgeInsets.only(left: 22, bottom: tileSpacing),
           padding: const EdgeInsets.only(left: 10),
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             border: Border(
               left: BorderSide(color: SoftErpTheme.border, width: 2),
             ),
@@ -1033,7 +1034,7 @@ class _SidebarSection extends StatelessWidget {
           final tiles = _tilesFor(
             item,
             tileSpacing: tileSpacing,
-            inactiveColor: const Color(0xFFEFEFF2),
+            inactiveColor: SoftErpTheme.navTile,
           );
           if (item.key == 'orders' && ordersShowcaseKey != null) {
             tiles[0] = Showcase(
@@ -1102,7 +1103,7 @@ class _SidebarExpandableHeader extends StatelessWidget {
               height: compact ? 42 : 56,
               padding: EdgeInsets.symmetric(horizontal: compact ? 12 : 20),
               decoration: BoxDecoration(
-                color: isSelected ? null : const Color(0xFFEFEFF2),
+                color: isSelected ? null : SoftErpTheme.navTile,
                 gradient: isSelected ? SoftErpTheme.accentGradient : null,
                 borderRadius: BorderRadius.circular(compact ? 16 : 34),
                 boxShadow: isSelected ? SoftErpTheme.subtleShadow : const [],
@@ -1140,7 +1141,7 @@ class _SidebarExpandableHeader extends StatelessWidget {
                         decoration: BoxDecoration(
                           color: isSelected
                               ? const Color(0x33FFFFFF)
-                              : const Color(0xFFE3E6FB),
+                              : SoftErpTheme.navTileChip,
                           shape: BoxShape.circle,
                         ),
                         child: AnimatedRotation(
@@ -1175,7 +1176,7 @@ class _SettingsPreferencesDialog extends StatefulWidget {
 }
 
 /// Panes listed in the settings sidebar, in display order.
-enum _SettingsPane { itemCreation, modules, workspaceData, syncHealth }
+enum _SettingsPane { appearance, itemCreation, modules, workspaceData, syncHealth }
 
 class _SettingsNavItem {
   const _SettingsNavItem({
@@ -1207,19 +1208,39 @@ class _SettingsNavItem {
 class _SettingsPreferencesDialogState
     extends State<_SettingsPreferencesDialog> {
   bool _isResetting = false;
-  _SettingsPane _selectedPane = _SettingsPane.itemCreation;
+  _SettingsPane _selectedPane = _SettingsPane.appearance;
   final TextEditingController _searchController = TextEditingController();
 
   /// Grouped exactly like macOS System Settings: separated blocks of rows
   /// rather than one long list.
-  static const List<List<_SettingsNavItem>> _navGroups =
+  // A getter, not a static final: the tints are palette colours and must be
+  // read in the mode that is showing.
+  static List<List<_SettingsNavItem>> get _navGroups =>
       <List<_SettingsNavItem>>[
+        <_SettingsNavItem>[
+          _SettingsNavItem(
+            pane: _SettingsPane.appearance,
+            label: 'Appearance',
+            icon: Icons.contrast_rounded,
+            tint: SoftErpTheme.adaptFill(const Color(0xFF64748B)),
+            keywords: <String>[
+              'dark',
+              'light',
+              'theme',
+              'mode',
+              'colour',
+              'color',
+              'night',
+              'system',
+            ],
+          ),
+        ],
         <_SettingsNavItem>[
           _SettingsNavItem(
             pane: _SettingsPane.itemCreation,
             label: 'Item Creation',
             icon: Icons.inventory_2_outlined,
-            tint: Color(0xFF3B82F6),
+            tint: SoftErpTheme.adaptFill(const Color(0xFF3B82F6)),
             keywords: <String>[
               'item',
               'sections',
@@ -1239,7 +1260,7 @@ class _SettingsPreferencesDialogState
             pane: _SettingsPane.modules,
             label: 'Modules',
             icon: Icons.tune_rounded,
-            tint: Color(0xFF8B5CF6),
+            tint: SoftErpTheme.adaptFill(const Color(0xFF8B5CF6)),
             keywords: <String>[
               'stock',
               'trading',
@@ -1255,7 +1276,7 @@ class _SettingsPreferencesDialogState
             pane: _SettingsPane.workspaceData,
             label: 'Workspace Data',
             icon: Icons.dataset_outlined,
-            tint: Color(0xFF7C3AED),
+            tint: SoftErpTheme.adaptFill(const Color(0xFF7C3AED)),
             keywords: <String>[
               'demo',
               'scenario',
@@ -1276,7 +1297,7 @@ class _SettingsPreferencesDialogState
             pane: _SettingsPane.syncHealth,
             label: 'Sync Health',
             icon: Icons.monitor_heart_outlined,
-            tint: Color(0xFF0F8B45),
+            tint: SoftErpTheme.successText,
             keywords: <String>[
               'sync',
               'health',
@@ -1460,7 +1481,7 @@ class _SettingsPreferencesDialogState
           ),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFFC0392B),
+              backgroundColor: SoftErpTheme.adaptFill(const Color(0xFFC0392B)),
             ),
             onPressed: () => Navigator.of(ctx).pop(true),
             child: const Text('Wipe & load'),
@@ -1530,7 +1551,7 @@ class _SettingsPreferencesDialogState
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SizedBox(width: isNarrow ? 208 : 244, child: _buildSidebar()),
-            const VerticalDivider(width: 1, color: SoftErpTheme.border),
+            VerticalDivider(width: 1, color: SoftErpTheme.border),
             Expanded(child: _buildDetailPane()),
           ],
         ),
@@ -1550,18 +1571,18 @@ class _SettingsPreferencesDialogState
             child: TextField(
               controller: _searchController,
               onChanged: (_) => setState(() {}),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
                 color: SoftErpTheme.textPrimary,
               ),
               decoration: InputDecoration(
                 isDense: true,
                 hintText: 'Search',
-                hintStyle: const TextStyle(
+                hintStyle: TextStyle(
                   fontSize: 13,
                   color: SoftErpTheme.textSecondary,
                 ),
-                prefixIcon: const Icon(
+                prefixIcon: Icon(
                   Icons.search_rounded,
                   size: 17,
                   color: SoftErpTheme.textSecondary,
@@ -1575,22 +1596,22 @@ class _SettingsPreferencesDialogState
                 contentPadding: const EdgeInsets.symmetric(vertical: 9),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(9),
-                  borderSide: const BorderSide(color: SoftErpTheme.border),
+                  borderSide: BorderSide(color: SoftErpTheme.border),
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(9),
-                  borderSide: const BorderSide(color: SoftErpTheme.border),
+                  borderSide: BorderSide(color: SoftErpTheme.border),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(9),
-                  borderSide: const BorderSide(color: SoftErpTheme.accent),
+                  borderSide: BorderSide(color: SoftErpTheme.accent),
                 ),
               ),
             ),
           ),
           Expanded(
             child: groups.isEmpty
-                ? const Center(
+                ? Center(
                     child: Padding(
                       padding: EdgeInsets.symmetric(horizontal: 16),
                       child: Text(
@@ -1643,7 +1664,7 @@ class _SettingsPreferencesDialogState
               Expanded(
                 child: Text(
                   activeItem.label,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
                     color: SoftErpTheme.textPrimary,
@@ -1655,7 +1676,7 @@ class _SettingsPreferencesDialogState
                 onPressed: _isResetting
                     ? null
                     : () => Navigator.of(context).pop(),
-                icon: const Icon(
+                icon: Icon(
                   Icons.close_rounded,
                   size: 19,
                   color: SoftErpTheme.textSecondary,
@@ -1688,6 +1709,9 @@ class _SettingsPreferencesDialogState
 
   String _paneDescription(_SettingsPane pane) {
     switch (pane) {
+      case _SettingsPane.appearance:
+        return 'Light or dark colours for Paper on this computer. Your '
+            'choice is kept here and does not change anyone else\'s screen.';
       case _SettingsPane.itemCreation:
         return 'Choose which sections the item form shows when you create or '
             'edit an item.';
@@ -1706,6 +1730,8 @@ class _SettingsPreferencesDialogState
 
   List<Widget> _paneContent(_SettingsPane pane) {
     switch (pane) {
+      case _SettingsPane.appearance:
+        return _buildAppearancePane();
       case _SettingsPane.itemCreation:
         return _buildItemCreationPane();
       case _SettingsPane.modules:
@@ -1722,8 +1748,73 @@ class _SettingsPreferencesDialogState
     }
   }
 
+  List<Widget> _buildAppearancePane() {
+    Widget choice(
+      PaperThemeMode themeMode, {
+      required ThemeMode value,
+      required IconData icon,
+      required String title,
+      required String subtitle,
+    }) {
+      final picked = themeMode.mode == value;
+      return Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          key: ValueKey<String>('appearance_${PaperThemeMode.nameOf(value)}'),
+          onTap: () => themeMode.mode = value,
+          child: _SettingsRow(
+            icon: icon,
+            iconTint: SoftErpTheme.accentInk,
+            title: title,
+            subtitle: subtitle,
+            trailing: Icon(
+              picked
+                  ? Icons.radio_button_checked_rounded
+                  : Icons.radio_button_unchecked_rounded,
+              size: 22,
+              color: picked ? SoftErpTheme.accentInk : SoftErpTheme.textMuted,
+            ),
+          ),
+        ),
+      );
+    }
+
+    return <Widget>[
+      Consumer<PaperThemeMode>(
+        builder: (context, themeMode, _) => _SettingsGroup(
+          title: 'Colours',
+          children: <Widget>[
+            choice(
+              themeMode,
+              value: ThemeMode.light,
+              icon: Icons.light_mode_outlined,
+              title: 'Light',
+              subtitle: 'Dark text on light backgrounds.',
+            ),
+            choice(
+              themeMode,
+              value: ThemeMode.dark,
+              icon: Icons.dark_mode_outlined,
+              title: 'Dark',
+              subtitle: 'Light text on dark backgrounds, easier at night.',
+            ),
+            choice(
+              themeMode,
+              value: ThemeMode.system,
+              icon: Icons.brightness_auto_outlined,
+              title: 'Same as this Mac',
+              subtitle:
+                  'Follows the computer\'s own light or dark setting, and '
+                  'changes when it does.',
+            ),
+          ],
+        ),
+      ),
+    ];
+  }
+
   List<Widget> _buildItemCreationPane() {
-    return const <Widget>[
+    return <Widget>[
       Padding(
         padding: EdgeInsets.only(left: 4, bottom: 8),
         child: Text(
@@ -1760,7 +1851,7 @@ class _SettingsPreferencesDialogState
             children: <Widget>[
               _SettingsRow(
                 icon: Icons.inventory_outlined,
-                iconTint: const Color(0xFF8B5CF6),
+                iconTint: SoftErpTheme.adaptInk(const Color(0xFF8B5CF6)),
                 title: 'Maintain Stocks',
                 subtitle:
                     'Turn off for typewriter challans that print documents '
@@ -1772,7 +1863,7 @@ class _SettingsPreferencesDialogState
               ),
               _SettingsRow(
                 icon: Icons.swap_horiz_rounded,
-                iconTint: const Color(0xFF6366F1),
+                iconTint: SoftErpTheme.adaptInk(const Color(0xFF6366F1)),
                 title: 'Trading Mode',
                 subtitle:
                     'Enable direct buy/sell flow and standard '
@@ -1784,7 +1875,7 @@ class _SettingsPreferencesDialogState
               ),
               _SettingsRow(
                 icon: Icons.precision_manufacturing_outlined,
-                iconTint: const Color(0xFFF59E0B),
+                iconTint: SoftErpTheme.adaptInk(const Color(0xFFF59E0B)),
                 title: 'Manufacturing Mode',
                 subtitle:
                     'Enable linkage to production runs, tracking raw material '
@@ -1796,7 +1887,7 @@ class _SettingsPreferencesDialogState
               ),
               _SettingsRow(
                 icon: Icons.handyman_outlined,
-                iconTint: const Color(0xFF10B981),
+                iconTint: SoftErpTheme.adaptInk(const Color(0xFF10B981)),
                 title: 'Service (Job Work) Mode',
                 subtitle:
                     'Enable customer-owned stock receipt (Inward), '
@@ -1823,8 +1914,8 @@ class _SettingsPreferencesDialogState
             ? null
             : () => _handleResetAndReseed(scenarioId),
         style: OutlinedButton.styleFrom(
-          foregroundColor: SoftErpTheme.accent,
-          side: const BorderSide(color: SoftErpTheme.accent),
+          foregroundColor: SoftErpTheme.accentInk,
+          side: BorderSide(color: SoftErpTheme.accent),
           minimumSize: const Size(88, 34),
           padding: const EdgeInsets.symmetric(horizontal: 14),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
@@ -1839,28 +1930,28 @@ class _SettingsPreferencesDialogState
         children: <Widget>[
           _SettingsRow(
             icon: Icons.bolt_outlined,
-            iconTint: const Color(0xFFF59E0B),
+            iconTint: SoftErpTheme.adaptInk(const Color(0xFFF59E0B)),
             title: 'Electrical',
             subtitle: 'Reset and reseed the default electrical workspace.',
             trailing: seedButton('default'),
           ),
           _SettingsRow(
             icon: Icons.factory_outlined,
-            iconTint: const Color(0xFF6366F1),
+            iconTint: SoftErpTheme.adaptInk(const Color(0xFF6366F1)),
             title: 'Manufacturing',
             subtitle: 'Reset and reseed a manufacturing workspace.',
             trailing: seedButton('manufacturing'),
           ),
           _SettingsRow(
             icon: Icons.smartphone_outlined,
-            iconTint: const Color(0xFF0EA5E9),
+            iconTint: SoftErpTheme.adaptInk(const Color(0xFF0EA5E9)),
             title: 'Mobiles',
             subtitle: 'Reset and reseed a mobiles trading workspace.',
             trailing: seedButton('mobiles'),
           ),
           _SettingsRow(
             icon: Icons.history_edu_outlined,
-            iconTint: const Color(0xFF0F766E),
+            iconTint: SoftErpTheme.adaptInk(const Color(0xFF0F766E)),
             title: 'Established Business · One Year',
             subtitle:
                 'A factory eleven months in: 14 staff across 5 departments, 8 '
@@ -1871,7 +1962,7 @@ class _SettingsPreferencesDialogState
           ),
           _SettingsRow(
             icon: Icons.inventory_2_outlined,
-            iconTint: const Color(0xFF0D9488),
+            iconTint: SoftErpTheme.adaptInk(const Color(0xFF0D9488)),
             title: 'Scenario A · Decoupled Stock',
             subtitle:
                 'Bulk vendor stock-in, then two orders consume from the shared '
@@ -1880,7 +1971,7 @@ class _SettingsPreferencesDialogState
           ),
           _SettingsRow(
             icon: Icons.assignment_ind_outlined,
-            iconTint: const Color(0xFFC2410C),
+            iconTint: SoftErpTheme.adaptInk(const Color(0xFFC2410C)),
             title: 'Scenario B · On-Demand Procurement',
             subtitle:
                 'A reception challan procured for a specific client order '
@@ -1889,7 +1980,7 @@ class _SettingsPreferencesDialogState
           ),
           _SettingsRow(
             icon: Icons.insights_outlined,
-            iconTint: const Color(0xFF7C3AED),
+            iconTint: SoftErpTheme.adaptInk(const Color(0xFF7C3AED)),
             title: 'Scenario C · Order Fulfilment',
             subtitle:
                 'Seven order lines covering every state Order Insights can '
@@ -1906,7 +1997,7 @@ class _SettingsPreferencesDialogState
         children: <Widget>[
           _SettingsRow(
             icon: Icons.cleaning_services_outlined,
-            iconTint: const Color(0xFFEF4444),
+            iconTint: SoftErpTheme.adaptInk(const Color(0xFFEF4444)),
             title: 'Clear Data',
             subtitle:
                 'Wipes business records but keeps user accounts and '
@@ -1934,7 +2025,7 @@ class _SettingsPreferencesDialogState
           if (isSuperAdmin)
             _SettingsRow(
               icon: Icons.restart_alt_rounded,
-              iconTint: const Color(0xFFB91C1C),
+              iconTint: SoftErpTheme.adaptInk(const Color(0xFFB91C1C)),
               title: 'Factory Reset',
               subtitle:
                   'Deletes every record in the database, user accounts '
@@ -1943,7 +2034,7 @@ class _SettingsPreferencesDialogState
               trailing: FilledButton(
                 onPressed: _isResetting ? null : _confirmThenFactoryReset,
                 style: FilledButton.styleFrom(
-                  backgroundColor: Colors.red.shade700,
+                  backgroundColor: SoftErpTheme.adaptFill(Colors.red.shade700),
                   foregroundColor: Colors.white,
                   minimumSize: const Size(88, 34),
                   padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -1999,7 +2090,7 @@ class _SettingsNavRow extends StatelessWidget {
                           ? FontWeight.w700
                           : FontWeight.w500,
                       color: isSelected
-                          ? SoftErpTheme.accent
+                          ? SoftErpTheme.accentInk
                           : SoftErpTheme.textPrimary,
                     ),
                   ),
@@ -2071,7 +2162,7 @@ class _SettingsPaneHeader extends StatelessWidget {
           Text(
             title,
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 19,
               fontWeight: FontWeight.w800,
               color: SoftErpTheme.textPrimary,
@@ -2081,7 +2172,7 @@ class _SettingsPaneHeader extends StatelessWidget {
           Text(
             description,
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12.5,
               height: 1.45,
               color: SoftErpTheme.textSecondary,
@@ -2107,7 +2198,7 @@ class _SettingsGroup extends StatelessWidget {
     for (var index = 0; index < children.length; index++) {
       if (index > 0) {
         rows.add(
-          const Divider(
+          Divider(
             height: 1,
             thickness: 1,
             indent: 54,
@@ -2126,7 +2217,7 @@ class _SettingsGroup extends StatelessWidget {
             padding: const EdgeInsets.only(left: 4, bottom: 8),
             child: Text(
               title!.toUpperCase(),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
                 letterSpacing: 0.8,
@@ -2180,7 +2271,7 @@ class _SettingsRow extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w700,
                     color: SoftErpTheme.textPrimary,
@@ -2190,7 +2281,7 @@ class _SettingsRow extends StatelessWidget {
                   const SizedBox(height: 3),
                   Text(
                     subtitle!,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
                       height: 1.4,
                       color: SoftErpTheme.textSecondary,
@@ -2214,19 +2305,21 @@ class _SidebarTile extends StatelessWidget {
     required this.focusNode,
     required this.onTap,
     required this.compact,
-    this.inactiveColor = const Color(0xFFEFEFF2),
+    Color? inactiveColor,
     this.isExpanded,
     this.onChevronTap,
     this.onTapAlsoExpands = false,
     this.indented = false,
-  });
+  }) : _inactiveColor = inactiveColor;
 
   final _SidebarItemData item;
   final bool isSelected;
   final FocusNode focusNode;
   final VoidCallback onTap;
   final bool compact;
-  final Color inactiveColor;
+  // Null = the palette's navTile, read at build so it follows dark mode.
+  final Color? _inactiveColor;
+  Color get inactiveColor => _inactiveColor ?? SoftErpTheme.navTile;
 
   /// Whether this entry's children are showing. Null when it has none, which
   /// is also what decides whether a chevron is drawn at all.
@@ -2491,7 +2584,7 @@ class _FactoryResetConfirmDialogState
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      icon: Icon(Icons.warning_amber_rounded, color: Colors.red.shade700),
+      icon: Icon(Icons.warning_amber_rounded, color: SoftErpTheme.adaptInk(Colors.red.shade700)),
       title: const Text('Factory reset this workspace?'),
       content: SizedBox(
         width: 420,
@@ -2547,7 +2640,7 @@ class _FactoryResetConfirmDialogState
         ),
         FilledButton(
           style: FilledButton.styleFrom(
-            backgroundColor: Colors.red.shade700,
+            backgroundColor: SoftErpTheme.adaptFill(Colors.red.shade700),
             foregroundColor: Colors.white,
           ),
           onPressed: _matches ? () => Navigator.of(context).pop(true) : null,

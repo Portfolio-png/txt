@@ -143,7 +143,7 @@ class PhotoCropScreenState extends State<PhotoCropScreen> {
             if (_error != null && _imageSize != null)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Text(_error!, style: const TextStyle(color: Color(0xFFFF8A80), fontSize: 14)),
+                child: Text(_error!, style: TextStyle(color: SoftErpTheme.adaptInk(const Color(0xFFFF8A80)), fontSize: 14)),
               ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
@@ -241,7 +241,7 @@ class PhotoCropScreenState extends State<PhotoCropScreen> {
               width: 22,
               height: 22,
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: SoftErpTheme.cardSurface,
                 shape: BoxShape.circle,
                 border: Border.all(color: SoftErpTheme.accent, width: 3),
               ),
@@ -292,7 +292,7 @@ class _FramePainter extends CustomPainter {
       ..addRect(frame);
     canvas.drawPath(dim, Paint()..color = Colors.black.withValues(alpha: 0.55));
     final line = Paint()
-      ..color = Colors.white
+      ..color = SoftErpTheme.cardSurface
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2;
     canvas.drawRect(frame, line);

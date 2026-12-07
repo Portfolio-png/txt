@@ -1009,7 +1009,7 @@ class _PartDieSectionState extends State<PartDieSection> {
           if (widget.onHeading == null) ...[
             Text(
               _heading(editing),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w800,
                 color: SoftErpTheme.textPrimary,
@@ -1019,7 +1019,7 @@ class _PartDieSectionState extends State<PartDieSection> {
           ] else
             _reportHeading(_chipHeading(editing)),
           if (AppFlowHooks.createDieFromSheet == null)
-            const Text(
+            Text(
               'Dies cannot be made from here in this build.',
               style: TextStyle(fontSize: 14, color: SoftErpTheme.textSecondary),
             )
@@ -1206,7 +1206,7 @@ class _PartDieSectionState extends State<PartDieSection> {
                     const SizedBox(height: 10),
                     Text(
                       _error!,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
                         color: SoftErpTheme.warningText,
@@ -1217,7 +1217,7 @@ class _PartDieSectionState extends State<PartDieSection> {
                     const SizedBox(height: 10),
                     Text(
                       _notice!,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
                         color: SoftErpTheme.textSecondary,
@@ -1893,7 +1893,7 @@ class _PartDieSectionState extends State<PartDieSection> {
                       onPressed: onCleared,
                       icon: const Icon(Icons.close_rounded, size: 18),
                     )
-                  : const Icon(
+                  : Icon(
                       Icons.event_outlined,
                       size: 18,
                       color: SoftErpTheme.textSecondary,
@@ -1960,7 +1960,7 @@ class _CustomDieTypeDialogState extends State<_CustomDieTypeDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               'Cutting, bending, riveting and assembly are already here. '
               'Anything else the press runs — deep drawing, coining, forming '
               '— goes in as the words you use for it.',
@@ -1987,7 +1987,7 @@ class _CustomDieTypeDialogState extends State<_CustomDieTypeDialog> {
                   ? 'The die code is built from the first letter of each word.'
                   : 'A die of this type is coded '
                         '${partCodeInitials(preview.label)}D + the part code.',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
                 color: SoftErpTheme.textSecondary,
               ),

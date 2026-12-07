@@ -201,7 +201,7 @@ class _ItemExpressionFieldState extends State<ItemExpressionField> {
             child: Text(
               'Property ${progress.$1} of ${progress.$2}'
               ' · ${nextProperty?.name ?? ''}',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w700,
                 color: SoftErpTheme.textPrimary,
@@ -213,7 +213,7 @@ class _ItemExpressionFieldState extends State<ItemExpressionField> {
             constraints: const BoxConstraints(maxHeight: 150),
             child: Container(
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: SoftErpTheme.cardSurface,
                 borderRadius: BorderRadius.circular(11),
                 border: Border.all(color: SoftErpTheme.border),
               ),
@@ -222,7 +222,7 @@ class _ItemExpressionFieldState extends State<ItemExpressionField> {
                 padding: const EdgeInsets.symmetric(vertical: 4),
                 itemCount: suggestions.length,
                 separatorBuilder: (_, _) =>
-                    const Divider(height: 1, color: SoftErpTheme.border),
+                    Divider(height: 1, color: SoftErpTheme.border),
                 itemBuilder: (context, index) => _SuggestionTile(
                   suggestion: suggestions[index],
                   onTap: () => _accept(suggestions[index]),
@@ -305,7 +305,7 @@ class _SuggestionTile extends StatelessWidget {
             const SizedBox(width: 9),
             Text(
               suggestion.label,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w700,
                 color: SoftErpTheme.textPrimary,
@@ -316,7 +316,7 @@ class _SuggestionTile extends StatelessWidget {
               child: Text(
                 suggestion.detail,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 11,
                   color: SoftErpTheme.textSecondary,
                 ),
@@ -362,7 +362,7 @@ class _OutcomeBanner extends StatelessWidget {
               padding: const EdgeInsets.only(top: 4),
               child: Text(
                 failure,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 11.5,
                   color: SoftErpTheme.dangerText,
                 ),

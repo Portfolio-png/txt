@@ -588,7 +588,7 @@ class _ItemsColumnSlider extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(
+          Icon(
             Icons.grid_view_rounded,
             size: 18,
             color: SoftErpTheme.textSecondary,
@@ -598,10 +598,10 @@ class _ItemsColumnSlider extends StatelessWidget {
             width: 200,
             child: SliderTheme(
               data: SliderTheme.of(context).copyWith(
-                activeTrackColor: const Color(0xFFE4C17C),
-                thumbColor: const Color(0xFFE4C17C),
-                overlayColor: const Color(0xFFE4C17C).withValues(alpha: 0.18),
-                inactiveTrackColor: const Color(0xFFE9E7DF),
+                activeTrackColor: SoftErpTheme.adapt(const Color(0xFFE4C17C)),
+                thumbColor: SoftErpTheme.adapt(const Color(0xFFE4C17C)),
+                overlayColor: SoftErpTheme.adaptFill(const Color(0xFFE4C17C)).withValues(alpha: 0.18),
+                inactiveTrackColor: SoftErpTheme.adapt(const Color(0xFFE9E7DF)),
                 trackHeight: 2.5,
               ),
               child: Slider.adaptive(
@@ -621,7 +621,7 @@ class _ItemsColumnSlider extends StatelessWidget {
             child: Text(
               '${value.round()}',
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w800,
                 color: SoftErpTheme.textPrimary,
@@ -713,10 +713,10 @@ class _ItemsGridSlider extends StatelessWidget {
           Expanded(
             child: SliderTheme(
               data: SliderTheme.of(context).copyWith(
-                activeTrackColor: const Color(0xFFE4C17C),
-                thumbColor: const Color(0xFFE4C17C),
-                overlayColor: const Color(0xFFE4C17C).withValues(alpha: 0.18),
-                inactiveTrackColor: const Color(0xFFE9E7DF),
+                activeTrackColor: SoftErpTheme.adapt(const Color(0xFFE4C17C)),
+                thumbColor: SoftErpTheme.adapt(const Color(0xFFE4C17C)),
+                overlayColor: SoftErpTheme.adaptFill(const Color(0xFFE4C17C)).withValues(alpha: 0.18),
+                inactiveTrackColor: SoftErpTheme.adapt(const Color(0xFFE9E7DF)),
                 trackHeight: 2.5,
               ),
               child: Slider.adaptive(
@@ -770,7 +770,7 @@ class _ItemsViewToggleButton extends StatelessWidget {
               const SizedBox(width: 10),
               Text(
                 isGridView ? 'List View' : 'Card View',
-                style: const TextStyle(
+                style: TextStyle(
                   color: SoftErpTheme.textPrimary,
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
@@ -1121,12 +1121,12 @@ class _VariantCountChip extends StatelessWidget {
             decoration: BoxDecoration(
               color: expanded
                   ? SoftErpTheme.entityVariant.withValues(alpha: 0.16)
-                  : const Color(0xFFF1F5F9),
+                  : SoftErpTheme.adapt(const Color(0xFFF1F5F9)),
               borderRadius: BorderRadius.circular(6),
               border: Border.all(
                 color: expanded
                     ? SoftErpTheme.entityVariant
-                    : const Color(0xFFE2E8F0),
+                    : SoftErpTheme.adapt(const Color(0xFFE2E8F0)),
               ),
             ),
             child: Row(
@@ -1142,7 +1142,7 @@ class _VariantCountChip extends StatelessWidget {
                 const SizedBox(width: 3),
                 Text(
                   '$count variant${count == 1 ? '' : 's'}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w800,
                     color: SoftErpTheme.entityVariant,
@@ -1240,7 +1240,7 @@ class _GroupHeaderRow extends StatelessWidget {
               const SizedBox(width: 12),
               Text(
                 expanded ? 'Click to collapse' : 'Click to open',
-                style: const TextStyle(
+                style: TextStyle(
                   color: SoftErpTheme.textSecondary,
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
@@ -1694,7 +1694,7 @@ class _ItemRow extends StatelessWidget {
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Padding(
+                      Padding(
                         padding: EdgeInsets.only(top: 2.0),
                         child: Icon(
                           Icons.subdirectory_arrow_right_rounded,
@@ -1707,7 +1707,7 @@ class _ItemRow extends StatelessWidget {
                         child: Text(
                           listName,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: SoftErpTheme.entityVariant,
                             fontSize: 13.5,
                             fontWeight: FontWeight.w600,
@@ -1722,16 +1722,16 @@ class _ItemRow extends StatelessWidget {
                             vertical: 1.5,
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFFEF3C7),
+                            color: SoftErpTheme.adaptFill(const Color(0xFFFEF3C7)),
                             borderRadius: BorderRadius.circular(4),
-                            border: Border.all(color: const Color(0xFFFDE68A)),
+                            border: Border.all(color: SoftErpTheme.warningBorder),
                           ),
-                          child: const Text(
+                          child: Text(
                             'SCRAP',
                             style: TextStyle(
                               fontSize: 9.5,
                               fontWeight: FontWeight.w800,
-                              color: Color(0xFFB45309),
+                              color: SoftErpTheme.adaptInk(const Color(0xFFB45309)),
                               letterSpacing: 0.4,
                             ),
                           ),
@@ -1746,7 +1746,7 @@ class _ItemRow extends StatelessWidget {
                       Container(
                         width: 6,
                         height: 6,
-                        decoration: const BoxDecoration(
+                        decoration: BoxDecoration(
                           color: SoftErpTheme.entityItem,
                           shape: BoxShape.circle,
                         ),
@@ -1756,7 +1756,7 @@ class _ItemRow extends StatelessWidget {
                         child: Text(
                           listName,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: SoftErpTheme.entityItem,
                             fontSize: 13.5,
                             fontWeight: FontWeight.w700,
@@ -1779,16 +1779,16 @@ class _ItemRow extends StatelessWidget {
                             vertical: 1.5,
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFFEF3C7),
+                            color: SoftErpTheme.adaptFill(const Color(0xFFFEF3C7)),
                             borderRadius: BorderRadius.circular(4),
-                            border: Border.all(color: const Color(0xFFFDE68A)),
+                            border: Border.all(color: SoftErpTheme.warningBorder),
                           ),
-                          child: const Text(
+                          child: Text(
                             'SCRAP',
                             style: TextStyle(
                               fontSize: 9.5,
                               fontWeight: FontWeight.w800,
-                              color: Color(0xFFB45309),
+                              color: SoftErpTheme.adaptInk(const Color(0xFFB45309)),
                               letterSpacing: 0.4,
                             ),
                           ),
@@ -1815,14 +1815,14 @@ class _ItemRow extends StatelessWidget {
           child: SoftStatusPill(
             label: item.isArchived ? 'Archived' : 'Active',
             background: item.isArchived
-                ? const Color(0xFFF3F4F6)
-                : const Color(0xFFECFDF5),
+                ? SoftErpTheme.adaptFill(const Color(0xFFF3F4F6))
+                : SoftErpTheme.adaptFill(const Color(0xFFECFDF5)),
             textColor: item.isArchived
-                ? const Color(0xFF6B7280)
-                : const Color(0xFF0F766E),
+                ? SoftErpTheme.adaptInk(const Color(0xFF6B7280))
+                : SoftErpTheme.adaptInk(const Color(0xFF0F766E)),
             borderColor: item.isArchived
-                ? const Color(0xFFE5E7EB)
-                : const Color(0xFFBFEAD8),
+                ? SoftErpTheme.adapt(const Color(0xFFE5E7EB))
+                : SoftErpTheme.adapt(const Color(0xFFBFEAD8)),
           ),
         ),
         Expanded(
@@ -3629,7 +3629,7 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
                 'Select a unit first.',
                 style: Theme.of(
                   context,
-                ).textTheme.bodySmall?.copyWith(color: Colors.grey[400]),
+                ).textTheme.bodySmall?.copyWith(color: SoftErpTheme.adaptInk(Colors.grey[400]!)),
               ),
             ),
           if (selectedUnit != null) ...[
@@ -3640,7 +3640,7 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
                 'Arrange the unit bubbles to choose the base unit. Define how 1 ${selectedUnit.displayLabel} converts to the units on the right.',
                 style: Theme.of(
                   context,
-                ).textTheme.bodySmall?.copyWith(color: Colors.grey[600]),
+                ).textTheme.bodySmall?.copyWith(color: SoftErpTheme.adaptInk(Colors.grey[600]!)),
               ),
             ),
           ],
@@ -3703,7 +3703,7 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
               'The Primary Unit serves as an unquantified baseline placeholder. '
               'Establishing fixed conversion ratios against it can severely impact inventory valuation, yield reporting, and downstream production accounting.',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: const Color(0xFFB45309),
+                color: SoftErpTheme.adapt(const Color(0xFFB45309)),
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -3797,10 +3797,10 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
               onPressed: _addAttachment,
             ),
       child: _attachments.isEmpty
-          ? const Text(
+          ? Text(
               'No extra files. Add datasheets, test reports or anything else '
               'this item needs — each with its own label.',
-              style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+              style: TextStyle(fontSize: 12, color: SoftErpTheme.adaptInk(const Color(0xFF64748B))),
             )
           : Column(
               children: [
@@ -3905,7 +3905,7 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
           : Container(
               constraints: const BoxConstraints(maxHeight: 460),
               decoration: BoxDecoration(
-                border: Border.all(color: const Color(0xFFDCE2F0)),
+                border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFDCE2F0))),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Scrollbar(
@@ -4053,7 +4053,7 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
               title: 'Naming Format',
               child: Container(
                 decoration: BoxDecoration(
-                  border: Border.all(color: const Color(0xFFDCE2F0)),
+                  border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFDCE2F0))),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 padding: const EdgeInsets.all(12),
@@ -4064,7 +4064,7 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
                       'Drag and drop properties to set the variation display name sequence. Drag blocks to the trash zone or click "x" to exclude them.',
                       style: Theme.of(
                         context,
-                      ).textTheme.bodySmall?.copyWith(color: Colors.grey[600]),
+                      ).textTheme.bodySmall?.copyWith(color: SoftErpTheme.adaptInk(Colors.grey[600]!)),
                     ),
                     const SizedBox(height: 12),
                     // Wraps rather than overflows: the label plus the
@@ -4079,7 +4079,7 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
-                            color: Colors.grey[700],
+                            color: SoftErpTheme.adaptInk(Colors.grey[700]!),
                           ),
                         ),
                         DropdownButton<String>(
@@ -4236,7 +4236,7 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
                         Expanded(
                           child: Text(
                             _sheetDimensionLine(),
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: SoftErpTheme.textSecondary,
                               fontSize: 11.5,
                               fontWeight: FontWeight.w700,
@@ -4255,7 +4255,7 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
                           ),
                           label: Text(_isReadOnly ? 'Open' : 'Edit in window'),
                           style: TextButton.styleFrom(
-                            foregroundColor: SoftErpTheme.accent,
+                            foregroundColor: SoftErpTheme.accentInk,
                             textStyle: const TextStyle(
                               fontSize: 12.5,
                               fontWeight: FontWeight.w700,
@@ -4693,12 +4693,12 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: isActive ? const Color(0xFFF1F5F9) : const Color(0xFFF8FAFC),
+          color: isActive ? SoftErpTheme.adaptFill(const Color(0xFFF1F5F9)) : SoftErpTheme.adapt(const Color(0xFFF8FAFC)),
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
             color: isActive
-                ? const Color(0xFFE2E8F0)
-                : const Color(0xFFE2E8F0).withValues(alpha: 0.5),
+                ? SoftErpTheme.adapt(const Color(0xFFE2E8F0))
+                : SoftErpTheme.adapt(const Color(0xFFE2E8F0)).withValues(alpha: 0.5),
             style: BorderStyle.solid,
           ),
         ),
@@ -4706,10 +4706,10 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (isActive) ...[
-              const Icon(
+              Icon(
                 Icons.drag_indicator_rounded,
                 size: 16,
-                color: Color(0xFF94A3B8),
+                color: SoftErpTheme.textMuted,
               ),
               const SizedBox(width: 4),
             ],
@@ -4719,8 +4719,8 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
                 fontWeight: FontWeight.w600,
                 fontSize: 13,
                 color: isActive
-                    ? const Color(0xFF334155)
-                    : const Color(0xFF94A3B8),
+                    ? SoftErpTheme.adaptInk(const Color(0xFF334155))
+                    : SoftErpTheme.textMuted,
               ),
             ),
             const SizedBox(width: 6),
@@ -4733,9 +4733,9 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
                     _syncLeafDisplayNames();
                   });
                 },
-                child: const MouseRegion(
+                child: MouseRegion(
                   cursor: SystemMouseCursors.click,
-                  child: Icon(Icons.close, size: 14, color: Color(0xFF94A3B8)),
+                  child: Icon(Icons.close, size: 14, color: SoftErpTheme.textMuted),
                 ),
               )
             else
@@ -4750,9 +4750,9 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
                     _syncLeafDisplayNames();
                   });
                 },
-                child: const MouseRegion(
+                child: MouseRegion(
                   cursor: SystemMouseCursors.click,
-                  child: Icon(Icons.add, size: 14, color: Color(0xFF94A3B8)),
+                  child: Icon(Icons.add, size: 14, color: SoftErpTheme.textMuted),
                 ),
               ),
           ],
@@ -4792,13 +4792,13 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
           padding: const EdgeInsets.all(6),
           decoration: BoxDecoration(
             color: isContainerHovered
-                ? const Color(0xFFF1F5F9)
-                : const Color(0xFFF8FAFC),
+                ? SoftErpTheme.adapt(const Color(0xFFF1F5F9))
+                : SoftErpTheme.adapt(const Color(0xFFF8FAFC)),
             borderRadius: BorderRadius.circular(8),
             border: Border.all(
               color: isContainerHovered
                   ? Theme.of(context).primaryColor
-                  : const Color(0xFFE2E8F0),
+                  : SoftErpTheme.adapt(const Color(0xFFE2E8F0)),
               width: isContainerHovered ? 1.5 : 1.0,
             ),
           ),
@@ -4806,7 +4806,7 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
               ? Center(
                   child: Text(
                     'No active naming blocks. Drag properties here to include them.',
-                    style: TextStyle(color: Colors.grey[500], fontSize: 13),
+                    style: TextStyle(color: SoftErpTheme.adaptInk(Colors.grey[500]!), fontSize: 13),
                   ),
                 )
               : Wrap(
@@ -4897,7 +4897,7 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
         Text(
           'Available Blocks (Drag blocks here to remove, or click + to include):',
           style: Theme.of(context).textTheme.bodySmall?.copyWith(
-            color: Colors.grey[600],
+            color: SoftErpTheme.adaptInk(Colors.grey[600]!),
             fontWeight: FontWeight.w600,
           ),
         ),
@@ -4921,13 +4921,13 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
               padding: const EdgeInsets.all(6),
               decoration: BoxDecoration(
                 color: isHovered
-                    ? const Color(0xFFF1F5F9)
-                    : const Color(0xFFF8FAFC),
+                    ? SoftErpTheme.adapt(const Color(0xFFF1F5F9))
+                    : SoftErpTheme.adapt(const Color(0xFFF8FAFC)),
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(
                   color: isHovered
                       ? Theme.of(context).primaryColor
-                      : const Color(0xFFE2E8F0).withValues(alpha: 0.5),
+                      : SoftErpTheme.adapt(const Color(0xFFE2E8F0)).withValues(alpha: 0.5),
                   width: 1.0,
                 ),
               ),
@@ -4935,7 +4935,7 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
                   ? Center(
                       child: Text(
                         'Drag active blocks here to remove them from display name sequence.',
-                        style: TextStyle(color: Colors.grey[500], fontSize: 12),
+                        style: TextStyle(color: SoftErpTheme.adaptInk(Colors.grey[500]!), fontSize: 12),
                       ),
                     )
                   : Wrap(
@@ -5068,7 +5068,7 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
                   hasBasePipeline
                       ? 'Base item makes this on ${basePipelineName.isEmpty ? basePipelineId.trim() : basePipelineName}'
                       : 'Base item has no default pipeline',
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: SoftErpTheme.textSecondary,
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
@@ -5098,7 +5098,7 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
           Text(
             'This variant can be manufactured on its own route — pick any '
             'pipeline below.',
-            style: const TextStyle(
+            style: TextStyle(
               color: SoftErpTheme.textSecondary,
               fontSize: 11.5,
               height: 1.4,
@@ -5118,7 +5118,7 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
                 icon: const Icon(Icons.undo_rounded, size: 15),
                 label: const Text("Use base item's pipeline"),
                 style: TextButton.styleFrom(
-                  foregroundColor: SoftErpTheme.accent,
+                  foregroundColor: SoftErpTheme.accentInk,
                   textStyle: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
@@ -5407,7 +5407,7 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
               children: [
                 Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.lock_outline_rounded,
                       size: 14,
                       color: SoftErpTheme.textSecondary,
@@ -5460,7 +5460,7 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
             width: 132,
             child: Text(
               label,
-              style: const TextStyle(
+              style: TextStyle(
                 color: SoftErpTheme.textSecondary,
                 fontSize: 12.5,
                 fontWeight: FontWeight.w600,
@@ -5470,7 +5470,7 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
           Expanded(
             child: Text(
               value,
-              style: const TextStyle(
+              style: TextStyle(
                 color: SoftErpTheme.textPrimary,
                 fontSize: 12.5,
                 fontWeight: FontWeight.w600,
@@ -5628,7 +5628,7 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
                   'The materials ticked here become the values of $label. Each '
                   'one keeps its link to the master, so its density travels '
                   'with anything made from it.',
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: SoftErpTheme.textSecondary,
                     fontSize: 12.5,
                     fontWeight: FontWeight.w500,
@@ -6533,7 +6533,7 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
       ),
       child: Row(
         children: [
-          const Expanded(
+          Expanded(
             child: Text(
               'This workspace has no units yet, and an item needs one.',
               style: TextStyle(fontSize: 14.5, color: SoftErpTheme.textPrimary),
@@ -6627,7 +6627,7 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
         children: [
           Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.bolt_outlined,
                 size: 14,
                 color: SoftErpTheme.textSecondary,
@@ -6638,7 +6638,7 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
                   canEdit
                       ? 'Changes here save immediately.'
                       : 'You can see this part\'s sets but not change them.',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     color: SoftErpTheme.textSecondary,
                   ),
@@ -6652,7 +6652,7 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
           ],
           const SizedBox(height: 12),
           if (_membershipFailed)
-            const Text(
+            Text(
               'Could not read this part\'s sets.',
               style: TextStyle(fontSize: 14, color: SoftErpTheme.textSecondary),
             )
@@ -6666,7 +6666,7 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
               ),
             )
           else if (rows.isEmpty)
-            const Text(
+            Text(
               'This part is not in any set.',
               style: TextStyle(fontSize: 14, color: SoftErpTheme.textSecondary),
             )
@@ -6713,7 +6713,7 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
                   Text(
                     row.setName,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14.5,
                       fontWeight: FontWeight.w700,
                       color: SoftErpTheme.textPrimary,
@@ -6723,7 +6723,7 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
                     Text(
                       subtitleParts.join(' · '),
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
                         color: SoftErpTheme.textSecondary,
                       ),
@@ -7042,7 +7042,7 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
     }
     return Row(
       children: [
-        const Icon(
+        Icon(
           Icons.schedule_outlined,
           size: 14,
           color: SoftErpTheme.textSecondary,
@@ -7050,7 +7050,7 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
         const SizedBox(width: 6),
         Text(
           text,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 13,
             color: SoftErpTheme.textSecondary,
           ),
@@ -7127,15 +7127,15 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
       helperText: helper,
       filled: true,
       fillColor: _isReadOnly
-          ? const Color(0xFFF3F4F6)
-          : const Color(0xFFF9FAFB),
+          ? SoftErpTheme.adaptFill(const Color(0xFFF3F4F6))
+          : SoftErpTheme.adaptFill(const Color(0xFFF9FAFB)),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),
-        borderSide: const BorderSide(color: Color(0xFFD7DBE7)),
+        borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFD7DBE7))),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),
-        borderSide: const BorderSide(color: Color(0xFFD7DBE7)),
+        borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFD7DBE7))),
       ),
     );
   }
@@ -7533,7 +7533,7 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
                       : Icons.check_box_outline_blank_rounded,
                   size: 19,
                   color: enabled
-                      ? SoftErpTheme.accent
+                      ? SoftErpTheme.accentInk
                       : SoftErpTheme.textSecondary,
                 ),
                 const SizedBox(width: 8),
@@ -7553,7 +7553,7 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
                       'Composes the display name from each value\'s Code — '
                       'BRS-HH rather than Brass Half Hard. The item name is '
                       'left spelled out. Values without a code keep their name.',
-                  child: const Icon(
+                  child: Icon(
                     Icons.info_outline_rounded,
                     size: 14,
                     color: SoftErpTheme.textSecondary,
@@ -7712,9 +7712,9 @@ class _TreeNodeEditor extends StatelessWidget {
         );
     // Item-local: light slate; global: light green (matches the pill tones).
     final scopeColor = isItemLocalProperty
-        ? const Color(0xFFF4F6F9)
+        ? SoftErpTheme.adapt(const Color(0xFFF4F6F9))
         : isGlobalProperty
-        ? const Color(0xFFECFDF5)
+        ? SoftErpTheme.adapt(const Color(0xFFECFDF5))
         : null;
     final rowHighlight = draft.detailsExpanded
         ? theme.colorScheme.primary.withValues(alpha: 0.08)
@@ -8008,38 +8008,38 @@ class _TreeMetaPill extends StatelessWidget {
   (Color background, Color border, Color foreground) _colors() {
     return switch (tone) {
       _TreeMetaPillTone.manual => (
-        const Color(0xFFF8FAFC),
-        const Color(0xFFE2E8F0),
-        const Color(0xFF475569),
+        SoftErpTheme.adapt(const Color(0xFFF8FAFC)),
+        SoftErpTheme.adapt(const Color(0xFFE2E8F0)),
+        SoftErpTheme.adapt(const Color(0xFF475569)),
       ),
       _TreeMetaPillTone.seeded => (
-        const Color(0xFFEEF4FF),
-        const Color(0xFFC7D2FE),
-        const Color(0xFF4F46E5),
+        SoftErpTheme.adapt(const Color(0xFFEEF4FF)),
+        SoftErpTheme.adapt(const Color(0xFFC7D2FE)),
+        SoftErpTheme.adapt(const Color(0xFF4F46E5)),
       ),
       _TreeMetaPillTone.inherited => (
-        const Color(0xFFECFDF5),
-        const Color(0xFFBBF7D0),
-        const Color(0xFF15803D),
+        SoftErpTheme.adapt(const Color(0xFFECFDF5)),
+        SoftErpTheme.adapt(const Color(0xFFBBF7D0)),
+        SoftErpTheme.adapt(const Color(0xFF15803D)),
       ),
       _TreeMetaPillTone.promoted => (
-        const Color(0xFFF5F3FF),
-        const Color(0xFFC4B5FD),
-        const Color(0xFF6D28D9),
+        SoftErpTheme.adapt(const Color(0xFFF5F3FF)),
+        SoftErpTheme.adapt(const Color(0xFFC4B5FD)),
+        SoftErpTheme.adapt(const Color(0xFF6D28D9)),
       ),
       _TreeMetaPillTone.required => (
-        const Color(0xFFFEF3C7),
-        const Color(0xFFFCD34D),
-        const Color(0xFFB45309),
+        SoftErpTheme.adapt(const Color(0xFFFEF3C7)),
+        SoftErpTheme.adapt(const Color(0xFFFCD34D)),
+        SoftErpTheme.adapt(const Color(0xFFB45309)),
       ),
       _TreeMetaPillTone.code => (
         SoftErpTheme.accentSoft,
-        const Color(0xFFC7C2FF),
+        SoftErpTheme.adapt(const Color(0xFFC7C2FF)),
         SoftErpTheme.accentDeeper,
       ),
       _TreeMetaPillTone.missing => (
         SoftErpTheme.dangerBg,
-        const Color(0xFFF5C2C7),
+        SoftErpTheme.adapt(const Color(0xFFF5C2C7)),
         SoftErpTheme.dangerText,
       ),
     };
@@ -8141,7 +8141,7 @@ class _SectionCard extends StatelessWidget {
                 title,
                 style: Theme.of(context).textTheme.titleSmall?.copyWith(
                   fontWeight: FontWeight.w700,
-                  color: const Color(0xFF1F2937),
+                  color: SoftErpTheme.adapt(const Color(0xFF1F2937)),
                 ),
               ),
               if (action != null) action!,
@@ -8168,9 +8168,9 @@ class _UnitSelectionBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const backgroundColor = Color(0xFFF3F4F6);
-    const borderColor = Color(0xFFE2E8F0);
-    const textColor = Color(0xFF334155);
+    final backgroundColor = SoftErpTheme.adaptFill(const Color(0xFFF3F4F6));
+    final borderColor = SoftErpTheme.adapt(const Color(0xFFE2E8F0));
+    final textColor = SoftErpTheme.adaptInk(const Color(0xFF334155));
 
     return Container(
       padding: EdgeInsets.only(
@@ -8188,10 +8188,10 @@ class _UnitSelectionBubble extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (showDragHandle) ...[
-            const Icon(
+            Icon(
               Icons.drag_indicator_rounded,
               size: 14,
-              color: Color(0xFF94A3B8),
+              color: SoftErpTheme.textMuted,
             ),
             const SizedBox(width: 4),
           ],
@@ -8208,12 +8208,12 @@ class _UnitSelectionBubble extends StatelessWidget {
             InkWell(
               borderRadius: BorderRadius.circular(999),
               onTap: onRemove,
-              child: const Padding(
+              child: Padding(
                 padding: EdgeInsets.all(0.5),
                 child: Icon(
                   Icons.close_rounded,
                   size: 13,
-                  color: Color(0xFF64748B),
+                  color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                 ),
               ),
             ),
@@ -8250,7 +8250,7 @@ class _WarningText extends StatelessWidget {
     return Text(
       message,
       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-        color: const Color(0xFFB45309),
+        color: SoftErpTheme.adapt(const Color(0xFFB45309)),
         fontWeight: FontWeight.w600,
       ),
     );
@@ -8269,16 +8269,16 @@ class _ItemsMessageBanner extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: isError ? const Color(0xFFFEF2F2) : const Color(0xFFF8FAFC),
+        color: isError ? SoftErpTheme.adaptFill(const Color(0xFFFEF2F2)) : SoftErpTheme.adapt(const Color(0xFFF8FAFC)),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: isError ? const Color(0xFFFECACA) : const Color(0xFFE2E8F0),
+          color: isError ? SoftErpTheme.adapt(const Color(0xFFFECACA)) : SoftErpTheme.adapt(const Color(0xFFE2E8F0)),
         ),
       ),
       child: Text(
         message,
         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-          color: isError ? const Color(0xFFB91C1C) : const Color(0xFF475569),
+          color: isError ? SoftErpTheme.adapt(const Color(0xFFB91C1C)) : SoftErpTheme.adapt(const Color(0xFF475569)),
         ),
       ),
     );
@@ -8308,24 +8308,24 @@ class _UnitConversionRow extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
+        color: SoftErpTheme.adaptFill(const Color(0xFFF8FAFC)),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
       ),
       child: Row(
         children: [
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
             decoration: BoxDecoration(
-              color: const Color(0xFFF1F5F9),
+              color: SoftErpTheme.adaptFill(const Color(0xFFF1F5F9)),
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFFCBD5E1)),
+              border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFCBD5E1))),
             ),
             child: Text(
               '1 $baseUnitSymbol',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 fontWeight: FontWeight.w600,
-                color: const Color(0xFF334155),
+                color: SoftErpTheme.adapt(const Color(0xFF334155)),
               ),
             ),
           ),
@@ -8333,7 +8333,7 @@ class _UnitConversionRow extends StatelessWidget {
           Text(
             '=',
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: const Color(0xFF94A3B8),
+              color: SoftErpTheme.textMuted,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -8348,7 +8348,7 @@ class _UnitConversionRow extends StatelessWidget {
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 fontWeight: FontWeight.w600,
-                color: const Color(0xFF1F2937),
+                color: SoftErpTheme.adapt(const Color(0xFF1F2937)),
               ),
               decoration: InputDecoration(
                 isDense: true,
@@ -8358,15 +8358,15 @@ class _UnitConversionRow extends StatelessWidget {
                 ),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(8),
-                  borderSide: const BorderSide(color: Color(0xFFDCE2F0)),
+                  borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFDCE2F0))),
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(8),
-                  borderSide: const BorderSide(color: Color(0xFFDCE2F0)),
+                  borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFDCE2F0))),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(8),
-                  borderSide: const BorderSide(color: Color(0xFF6366F1)),
+                  borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFF6366F1))),
                 ),
               ),
             ),
@@ -8380,14 +8380,14 @@ class _UnitConversionRow extends StatelessWidget {
                 unitSymbol,
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   fontWeight: FontWeight.w600,
-                  color: const Color(0xFF6366F1),
+                  color: SoftErpTheme.adapt(const Color(0xFF6366F1)),
                 ),
               ),
               if (unitGroupName != null && unitGroupName!.isNotEmpty)
                 Text(
                   unitGroupName!,
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: const Color(0xFF94A3B8),
+                    color: SoftErpTheme.textMuted,
                     fontSize: 10,
                   ),
                 ),
@@ -8399,10 +8399,10 @@ class _UnitConversionRow extends StatelessWidget {
             tooltip: 'Remove $unitLabel',
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-            icon: const Icon(
+            icon: Icon(
               Icons.close_rounded,
               size: 16,
-              color: Color(0xFF94A3B8),
+              color: SoftErpTheme.textMuted,
             ),
           ),
         ],
@@ -8464,7 +8464,7 @@ class _BlankSizeField extends StatelessWidget {
             const SizedBox(width: 8),
             // Shrinks first when the editor is narrow (the Item / Rivet /
             // Spring rail takes a column), rather than overflowing the row.
-            const Expanded(
+            Expanded(
               child: Text(
                 'for sheet planning',
                 overflow: TextOverflow.ellipsis,
@@ -8488,7 +8488,7 @@ class _BlankSizeField extends StatelessWidget {
                     : const Icon(Icons.file_open_outlined, size: 15),
                 label: Text(importing ? 'Reading…' : 'Import from DXF'),
                 style: TextButton.styleFrom(
-                  foregroundColor: SoftErpTheme.accent,
+                  foregroundColor: SoftErpTheme.accentInk,
                   textStyle: const TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
@@ -8502,7 +8502,7 @@ class _BlankSizeField extends StatelessWidget {
         Row(
           children: [
             Expanded(child: _box(width, 'width')),
-            const Padding(
+            Padding(
               padding: EdgeInsets.symmetric(horizontal: 8),
               child: Text(
                 '×',
@@ -8515,7 +8515,7 @@ class _BlankSizeField extends StatelessWidget {
             ),
             Expanded(child: _box(height, 'height')),
             const SizedBox(width: 8),
-            const Text(
+            Text(
               'mm',
               style: TextStyle(
                 color: SoftErpTheme.textSecondary,
@@ -8529,7 +8529,7 @@ class _BlankSizeField extends StatelessWidget {
           const SizedBox(height: 5),
           Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.link_rounded,
                 size: 13,
                 color: SoftErpTheme.textSecondary,
@@ -8540,7 +8540,7 @@ class _BlankSizeField extends StatelessWidget {
                   'From $source',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: SoftErpTheme.textSecondary,
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
@@ -8564,7 +8564,7 @@ class _BlankSizeField extends StatelessWidget {
         inputFormatters: <TextInputFormatter>[
           FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
         ],
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 14,
           fontWeight: FontWeight.w600,
           color: SoftErpTheme.textPrimary,
@@ -8572,7 +8572,7 @@ class _BlankSizeField extends StatelessWidget {
         decoration: InputDecoration(
           isDense: true,
           hintText: hint,
-          hintStyle: const TextStyle(
+          hintStyle: TextStyle(
             color: SoftErpTheme.textSecondary,
             fontSize: 12.5,
           ),
@@ -8581,18 +8581,18 @@ class _BlankSizeField extends StatelessWidget {
             vertical: 9,
           ),
           filled: true,
-          fillColor: Colors.white,
+          fillColor: SoftErpTheme.cardSurface,
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(SoftErpTheme.radiusSm),
-            borderSide: const BorderSide(color: SoftErpTheme.border),
+            borderSide: BorderSide(color: SoftErpTheme.border),
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(SoftErpTheme.radiusSm),
-            borderSide: const BorderSide(color: SoftErpTheme.border),
+            borderSide: BorderSide(color: SoftErpTheme.border),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(SoftErpTheme.radiusSm),
-            borderSide: const BorderSide(color: SoftErpTheme.accent),
+            borderSide: BorderSide(color: SoftErpTheme.accent),
           ),
         ),
       ),
@@ -8620,7 +8620,7 @@ class _MasterDataSourceBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (loading && resolution == null) {
-      return const Row(
+      return Row(
         children: [
           SizedBox(
             width: 13,
@@ -8650,8 +8650,8 @@ class _MasterDataSourceBanner extends StatelessWidget {
     ) = switch (answer.source) {
       MasterDataSource.pair => (
         SoftErpTheme.successText,
-        const Color(0xFFECFDF5),
-        const Color(0xFFBFEAD8),
+        SoftErpTheme.adapt(const Color(0xFFECFDF5)),
+        SoftErpTheme.adapt(const Color(0xFFBFEAD8)),
         Icons.verified_rounded,
       ),
       MasterDataSource.die ||
@@ -8664,8 +8664,8 @@ class _MasterDataSourceBanner extends StatelessWidget {
       ),
       MasterDataSource.fresh => (
         SoftErpTheme.warningText,
-        const Color(0xFFFFFBEB),
-        const Color(0xFFFDE68A),
+        SoftErpTheme.adapt(const Color(0xFFFFFBEB)),
+        SoftErpTheme.warningBorder,
         Icons.fiber_new_rounded,
       ),
     };
@@ -8698,7 +8698,7 @@ class _MasterDataSourceBanner extends StatelessWidget {
                 const SizedBox(height: 3),
                 Text(
                   _explain(answer),
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: SoftErpTheme.textSecondary,
                     fontSize: 11.5,
                     height: 1.35,
@@ -8720,7 +8720,7 @@ class _MasterDataSourceBanner extends StatelessWidget {
                   vertical: 2.5,
                 ),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: SoftErpTheme.cardSurface,
                   borderRadius: BorderRadius.circular(6),
                   border: Border.all(color: border),
                 ),
@@ -8781,7 +8781,7 @@ class _EmptySampleDataPrompt extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        Text(
           'No sample run recorded for this item yet. Add one to capture the '
           'input, output, scrap and rejection weights of a trial batch.',
           style: TextStyle(
@@ -8882,11 +8882,11 @@ class _SetQuantityFieldState extends State<_SetQuantityField> {
         contentPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(SoftErpTheme.radiusSm),
-          borderSide: const BorderSide(color: SoftErpTheme.border),
+          borderSide: BorderSide(color: SoftErpTheme.border),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(SoftErpTheme.radiusSm),
-          borderSide: const BorderSide(color: SoftErpTheme.border),
+          borderSide: BorderSide(color: SoftErpTheme.border),
         ),
       ),
     );
@@ -9006,7 +9006,7 @@ class _FileIntoSetDialogState extends State<_FileIntoSetDialog> {
               const SizedBox(height: 10),
               Text(
                 'Already in ${set.name}.',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13.5,
                   color: SoftErpTheme.textSecondary,
                 ),
@@ -9225,25 +9225,25 @@ class _ItemPhotoPickerFieldState extends State<_ItemPhotoPickerField> {
           width: 96,
           height: 96,
           decoration: BoxDecoration(
-            color: const Color(0xFFF1F5F9),
+            color: SoftErpTheme.adaptFill(const Color(0xFFF1F5F9)),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: const Color(0xFFDDE1F0)),
+            border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFDDE1F0))),
           ),
           clipBehavior: Clip.antiAlias,
           child: url.isNotEmpty
               ? Image.network(
                   url,
                   fit: BoxFit.cover,
-                  errorBuilder: (ctx, err, e) => const Icon(
+                  errorBuilder: (ctx, err, e) => Icon(
                     Icons.inventory_2_outlined,
                     size: 40,
-                    color: Color(0xFFCBD5E1),
+                    color: SoftErpTheme.adaptInk(const Color(0xFFCBD5E1)),
                   ),
                 )
-              : const Icon(
+              : Icon(
                   Icons.inventory_2_outlined,
                   size: 40,
-                  color: Color(0xFFCBD5E1),
+                  color: SoftErpTheme.adaptInk(const Color(0xFFCBD5E1)),
                 ),
         ),
         const SizedBox(width: 16),
@@ -9263,17 +9263,17 @@ class _ItemPhotoPickerFieldState extends State<_ItemPhotoPickerField> {
                         hintText: 'Paste an image URL to preview\u2026',
                         helperText: 'Optional product or reference photo',
                         filled: true,
-                        fillColor: const Color(0xFFF9FAFB),
+                        fillColor: SoftErpTheme.adaptFill(const Color(0xFFF9FAFB)),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(8),
-                          borderSide: const BorderSide(
-                            color: Color(0xFFD7DBE7),
+                          borderSide: BorderSide(
+                            color: SoftErpTheme.adapt(const Color(0xFFD7DBE7)),
                           ),
                         ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(8),
-                          borderSide: const BorderSide(
-                            color: Color(0xFFD7DBE7),
+                          borderSide: BorderSide(
+                            color: SoftErpTheme.adapt(const Color(0xFFD7DBE7)),
                           ),
                         ),
                         suffixIcon: url.isNotEmpty && !widget.readOnly
@@ -9355,9 +9355,9 @@ class _AttachmentRow extends StatelessWidget {
           height: 40,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: const Color(0xFFF1F5F9),
+            color: SoftErpTheme.adaptFill(const Color(0xFFF1F5F9)),
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: const Color(0xFFDDE1F0)),
+            border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFDDE1F0))),
           ),
           child: draft.isUploading
               ? const SizedBox(
@@ -9365,10 +9365,10 @@ class _AttachmentRow extends StatelessWidget {
                   height: 16,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : const Icon(
+              : Icon(
                   Icons.insert_drive_file_outlined,
                   size: 19,
-                  color: Color(0xFF64748B),
+                  color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                 ),
         ),
         const SizedBox(width: 10),
@@ -9382,14 +9382,14 @@ class _AttachmentRow extends StatelessWidget {
               helperText: draft.fileName,
               isDense: true,
               filled: true,
-              fillColor: const Color(0xFFF9FAFB),
+              fillColor: SoftErpTheme.adaptFill(const Color(0xFFF9FAFB)),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(8),
-                borderSide: const BorderSide(color: Color(0xFFD7DBE7)),
+                borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFD7DBE7))),
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(8),
-                borderSide: const BorderSide(color: Color(0xFFD7DBE7)),
+                borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFD7DBE7))),
               ),
             ),
           ),
@@ -9400,7 +9400,7 @@ class _AttachmentRow extends StatelessWidget {
             tooltip: 'Remove file',
             onPressed: onRemove,
             icon: const Icon(Icons.close, size: 18),
-            color: const Color(0xFF64748B),
+            color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
           ),
         ],
       ],
@@ -9455,7 +9455,7 @@ class _LinkOptionPicker extends StatelessWidget {
         if (selectedIds.isEmpty)
           Text(
             isLoading ? 'Loading…' : emptyMessage,
-            style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+            style: TextStyle(fontSize: 12, color: SoftErpTheme.adaptInk(const Color(0xFF64748B))),
           )
         else
           Wrap(
@@ -9696,9 +9696,9 @@ class _CadFilePickerFieldState extends State<_CadFilePickerField> {
           width: 96,
           height: 96,
           decoration: BoxDecoration(
-            color: const Color(0xFFF1F5F9),
+            color: SoftErpTheme.adaptFill(const Color(0xFFF1F5F9)),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: const Color(0xFFDDE1F0)),
+            border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFDDE1F0))),
           ),
           alignment: Alignment.center,
           child: Column(
@@ -9710,17 +9710,17 @@ class _CadFilePickerFieldState extends State<_CadFilePickerField> {
                     : Icons.architecture_outlined,
                 size: 34,
                 color: hasFile
-                    ? const Color(0xFF64748B)
-                    : const Color(0xFFCBD5E1),
+                    ? SoftErpTheme.adaptInk(const Color(0xFF64748B))
+                    : SoftErpTheme.adaptInk(const Color(0xFFCBD5E1)),
               ),
               if (hasFile) ...[
                 const SizedBox(height: 6),
                 Text(
                   _extension,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFF64748B),
+                    color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                     letterSpacing: 0.5,
                   ),
                 ),
@@ -9743,8 +9743,8 @@ class _CadFilePickerFieldState extends State<_CadFilePickerField> {
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
                   color: hasFile
-                      ? const Color(0xFF1F2937)
-                      : const Color(0xFF94A3B8),
+                      ? SoftErpTheme.adaptInk(const Color(0xFF1F2937))
+                      : SoftErpTheme.textMuted,
                 ),
               ),
               const SizedBox(height: 4),
@@ -9753,7 +9753,7 @@ class _CadFilePickerFieldState extends State<_CadFilePickerField> {
                     ? 'Stays attached to this item until you remove it. '
                           'Download it from the item view.'
                     : 'Optional — DWG, DXF, STEP, IGES, STL, SLDPRT and similar',
-                style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                style: TextStyle(fontSize: 12, color: SoftErpTheme.adaptInk(const Color(0xFF64748B))),
               ),
               if (!widget.readOnly) ...[
                 const SizedBox(height: 12),
@@ -10417,7 +10417,7 @@ class _VariationPanelState extends State<_VariationPanel> {
                 }
               }),
               style: TextButton.styleFrom(
-                foregroundColor: SoftErpTheme.accent,
+                foregroundColor: SoftErpTheme.accentInk,
                 textStyle: const TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w700,
@@ -10468,7 +10468,7 @@ class _VariationPanelState extends State<_VariationPanel> {
                           : Icons.check_box_outline_blank_rounded,
                       size: 18,
                       color: selected
-                          ? SoftErpTheme.accent
+                          ? SoftErpTheme.accentInk
                           : SoftErpTheme.textSecondary,
                     ),
                     const SizedBox(width: 10),
@@ -10487,7 +10487,7 @@ class _VariationPanelState extends State<_VariationPanel> {
                     ),
                     if (isBase) ...[
                       const SizedBox(width: 8),
-                      const SoftStatusPill(
+                      SoftStatusPill(
                         label: 'Base item',
                         background: SoftErpTheme.accentSoft,
                         textColor: SoftErpTheme.accentDeeper,
@@ -10728,7 +10728,7 @@ class _VariationPanelState extends State<_VariationPanel> {
         Expanded(
           child: Text(
             _isSpawning ? 'Creating the variant…' : hint,
-            style: const TextStyle(
+            style: TextStyle(
               color: SoftErpTheme.textSecondary,
               fontSize: 12.5,
               fontWeight: FontWeight.w600,
@@ -10922,7 +10922,7 @@ class _VariationPanelState extends State<_VariationPanel> {
                         'orders and inventory.'
                   : 'A set bundles variants as quantity lines — a kit. The '
                         'same variant can sit in several sets.',
-              style: const TextStyle(
+              style: TextStyle(
                 color: SoftErpTheme.textSecondary,
                 fontSize: 11,
                 height: 1.35,
@@ -10982,7 +10982,7 @@ class _VariationPanelState extends State<_VariationPanel> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(
+                Icon(
                   Icons.info_outline_rounded,
                   size: 13,
                   color: SoftErpTheme.textSecondary,
@@ -10994,7 +10994,7 @@ class _VariationPanelState extends State<_VariationPanel> {
                         ? 'The group is created when you press Create below.'
                         : 'The set is created when you press Create below. It '
                               'needs at least one ticked variant.',
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: SoftErpTheme.textSecondary,
                       fontSize: 11,
                       height: 1.35,
@@ -11047,11 +11047,11 @@ class _VariationPanelState extends State<_VariationPanel> {
         ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: SoftErpTheme.border),
+          borderSide: BorderSide(color: SoftErpTheme.border),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: SoftErpTheme.border),
+          borderSide: BorderSide(color: SoftErpTheme.border),
         ),
       ),
       onChanged: (value) => setState(() {
@@ -11085,11 +11085,11 @@ class _VariationPanelState extends State<_VariationPanel> {
         ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: SoftErpTheme.border),
+          borderSide: BorderSide(color: SoftErpTheme.border),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: SoftErpTheme.border),
+          borderSide: BorderSide(color: SoftErpTheme.border),
         ),
       ),
     );
@@ -11120,7 +11120,7 @@ class _VariationPanelState extends State<_VariationPanel> {
                     children: [
                       Text(
                         title,
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: SoftErpTheme.textPrimary,
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
@@ -11129,7 +11129,7 @@ class _VariationPanelState extends State<_VariationPanel> {
                       const SizedBox(height: 3),
                       Text(
                         caption,
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: SoftErpTheme.textSecondary,
                           fontSize: 11.5,
                           fontWeight: FontWeight.w500,
@@ -11145,7 +11145,7 @@ class _VariationPanelState extends State<_VariationPanel> {
               ],
             ),
           ),
-          const Divider(height: 1, color: SoftErpTheme.border),
+          Divider(height: 1, color: SoftErpTheme.border),
           Expanded(child: child),
         ],
       ),
@@ -11181,7 +11181,7 @@ class _VariationPanelState extends State<_VariationPanel> {
               icon: const Icon(Icons.arrow_back_rounded, size: 16),
               label: const Text('Bulk mode'),
               style: TextButton.styleFrom(
-                foregroundColor: SoftErpTheme.accent,
+                foregroundColor: SoftErpTheme.accentInk,
                 textStyle: const TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w700,
@@ -11196,7 +11196,7 @@ class _VariationPanelState extends State<_VariationPanel> {
               icon: const Icon(Icons.add_rounded, size: 16),
               label: const Text('New variant'),
               style: TextButton.styleFrom(
-                foregroundColor: SoftErpTheme.accent,
+                foregroundColor: SoftErpTheme.accentInk,
                 textStyle: const TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w700,
@@ -11214,7 +11214,7 @@ class _VariationPanelState extends State<_VariationPanel> {
               icon: const Icon(Icons.arrow_back_rounded, size: 16),
               label: const Text('Back to variant'),
               style: TextButton.styleFrom(
-                foregroundColor: SoftErpTheme.accent,
+                foregroundColor: SoftErpTheme.accentInk,
                 textStyle: const TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w700,
@@ -11239,7 +11239,7 @@ class _VariationPanelState extends State<_VariationPanel> {
             Container(
               width: double.infinity,
               padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 border: Border(top: BorderSide(color: SoftErpTheme.border)),
               ),
               child: Column(
@@ -11252,7 +11252,7 @@ class _VariationPanelState extends State<_VariationPanel> {
                   ),
                   if (!_hasAnySelection) ...[
                     const SizedBox(height: 8),
-                    const Text(
+                    Text(
                       'Pick a value to continue.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
@@ -11295,7 +11295,7 @@ class _VariationPanelState extends State<_VariationPanel> {
                 child: Text(
                   _propertyName(property),
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: SoftErpTheme.textPrimary,
                     fontSize: 13.5,
                     fontWeight: FontWeight.w700,
@@ -11367,7 +11367,7 @@ class _VariationPanelState extends State<_VariationPanel> {
     };
     return Text(
       message,
-      style: const TextStyle(
+      style: TextStyle(
         color: SoftErpTheme.textSecondary,
         fontSize: 12,
         fontStyle: FontStyle.italic,
@@ -11401,7 +11401,7 @@ class _VariationPanelState extends State<_VariationPanel> {
                 decoration: InputDecoration(
                   isDense: true,
                   hintText: 'Enter a number (${property.numericRangeLabel})',
-                  hintStyle: const TextStyle(
+                  hintStyle: TextStyle(
                     color: SoftErpTheme.textSecondary,
                     fontSize: 12.5,
                   ),
@@ -11413,11 +11413,11 @@ class _VariationPanelState extends State<_VariationPanel> {
                   ),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
-                    borderSide: const BorderSide(color: SoftErpTheme.border),
+                    borderSide: BorderSide(color: SoftErpTheme.border),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
-                    borderSide: const BorderSide(color: SoftErpTheme.border),
+                    borderSide: BorderSide(color: SoftErpTheme.border),
                   ),
                 ),
               ),
@@ -11485,7 +11485,7 @@ class _VariationPanelState extends State<_VariationPanel> {
               ),
             ),
       child: pending == 0 && spawned == 0
-          ? const Center(
+          ? Center(
               child: Padding(
                 padding: EdgeInsets.all(24),
                 child: Column(
@@ -11621,7 +11621,7 @@ class _VariationPanelState extends State<_VariationPanel> {
                     Text(
                       variantName.isEmpty ? 'No values' : variantName,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: SoftErpTheme.textPrimary,
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
@@ -11632,7 +11632,7 @@ class _VariationPanelState extends State<_VariationPanel> {
                       Text(
                         valuesLabel,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: SoftErpTheme.textSecondary,
                           fontSize: 11,
                         ),
@@ -11645,7 +11645,7 @@ class _VariationPanelState extends State<_VariationPanel> {
                 icon: selected ? Icons.edit_off_rounded : Icons.tune_rounded,
                 size: 30,
                 iconColor: selected
-                    ? SoftErpTheme.accent
+                    ? SoftErpTheme.accentInk
                     : SoftErpTheme.textSecondary,
                 tooltip: selected
                     ? 'Stop editing these values'
@@ -11823,7 +11823,7 @@ class _SidebarChoiceTile extends StatelessWidget {
                             : Icons.radio_button_unchecked_rounded),
                     size: 16,
                     color: selected
-                        ? SoftErpTheme.accent
+                        ? SoftErpTheme.accentInk
                         : SoftErpTheme.textSecondary,
                   ),
                   const SizedBox(width: 10),
@@ -11848,7 +11848,7 @@ class _SidebarChoiceTile extends StatelessWidget {
                             subtitle!,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: SoftErpTheme.textSecondary,
                               fontSize: 11.5,
                             ),
@@ -11866,7 +11866,7 @@ class _SidebarChoiceTile extends StatelessWidget {
                         child: AnimatedRotation(
                           turns: expanded ? 0.5 : 0,
                           duration: const Duration(milliseconds: 160),
-                          child: const Icon(
+                          child: Icon(
                             Icons.keyboard_arrow_down_rounded,
                             size: 18,
                             color: SoftErpTheme.textSecondary,
@@ -11878,10 +11878,10 @@ class _SidebarChoiceTile extends StatelessWidget {
               ),
               if (members != null && expanded) ...[
                 const SizedBox(height: 8),
-                const Divider(height: 1, color: SoftErpTheme.border),
+                Divider(height: 1, color: SoftErpTheme.border),
                 const SizedBox(height: 8),
                 if (members!.isEmpty)
-                  const Text(
+                  Text(
                     'Empty.',
                     style: TextStyle(
                       color: SoftErpTheme.textSecondary,
@@ -11948,7 +11948,7 @@ class _SelectableChip extends StatelessWidget {
                     : Icons.radio_button_unchecked_rounded,
                 size: 15,
                 color: selected
-                    ? SoftErpTheme.accent
+                    ? SoftErpTheme.accentInk
                     : SoftErpTheme.textSecondary,
               ),
               const SizedBox(width: 7),
@@ -11969,7 +11969,7 @@ class _SelectableChip extends StatelessWidget {
                     ),
                     Text(
                       subLabel!,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: SoftErpTheme.textSecondary,
                         fontWeight: FontWeight.w600,
                         fontSize: 10.5,
@@ -12154,11 +12154,11 @@ class _NumericRangeDialogState extends State<_NumericRangeDialog> {
         ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: SoftErpTheme.border),
+          borderSide: BorderSide(color: SoftErpTheme.border),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: SoftErpTheme.border),
+          borderSide: BorderSide(color: SoftErpTheme.border),
         ),
       ),
     );
@@ -12191,7 +12191,7 @@ class _NumericRangeDialogState extends State<_NumericRangeDialog> {
                   hint: 'No limit',
                 ),
               ),
-              const Padding(
+              Padding(
                 padding: EdgeInsets.symmetric(horizontal: 12, vertical: 14),
                 child: Text(
                   '–',
@@ -12214,7 +12214,7 @@ class _NumericRangeDialogState extends State<_NumericRangeDialog> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(
+              Icon(
                 Icons.info_outline_rounded,
                 size: 16,
                 color: SoftErpTheme.textSecondary,
@@ -12281,24 +12281,24 @@ class _PropertyCodeWarning extends StatelessWidget {
       margin: const EdgeInsets.only(left: 12, top: 4, bottom: 2),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
       decoration: BoxDecoration(
-        color: const Color(0xFFFEF2F2),
+        color: SoftErpTheme.adaptFill(const Color(0xFFFEF2F2)),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: const Color(0xFFFECACA)),
+        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFFECACA))),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(
+          Icon(
             Icons.error_outline_rounded,
             size: 15,
-            color: Color(0xFF991B1B),
+            color: SoftErpTheme.adaptInk(const Color(0xFF991B1B)),
           ),
           const SizedBox(width: 6),
           Expanded(
             child: Text(
               message,
-              style: const TextStyle(
-                color: Color(0xFF991B1B),
+              style: TextStyle(
+                color: SoftErpTheme.adaptInk(const Color(0xFF991B1B)),
                 fontSize: 11.5,
                 fontWeight: FontWeight.w600,
               ),
@@ -12356,7 +12356,7 @@ class _InputTypePill extends StatelessWidget {
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.bold,
-              color: color[700],
+              color: SoftErpTheme.adaptInk(color[700]!),
             ),
           ),
         ),
@@ -12385,16 +12385,16 @@ class _NumericRangePill extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
           decoration: BoxDecoration(
-            color: Colors.blue.withValues(alpha: 0.06),
+            color: SoftErpTheme.adaptFill(Colors.blue).withValues(alpha: 0.06),
             borderRadius: BorderRadius.circular(4),
-            border: Border.all(color: Colors.blue.withValues(alpha: 0.25)),
+            border: Border.all(color: SoftErpTheme.adaptInk(Colors.blue).withValues(alpha: 0.25)),
           ),
           child: Text(
             label,
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w700,
-              color: Colors.blue[700],
+              color: SoftErpTheme.adaptInk(Colors.blue[700]!),
             ),
           ),
         ),
@@ -13336,7 +13336,7 @@ class _ItemWorkflowWindowState extends State<_ItemWorkflowWindow>
         if (!didPop) _close();
       },
       child: Material(
-        color: Colors.white,
+        color: SoftErpTheme.cardSurface,
         borderRadius: BorderRadius.circular(18),
         clipBehavior: Clip.antiAlias,
         child: SafeArea(
@@ -13364,8 +13364,8 @@ class _ItemWorkflowWindowState extends State<_ItemWorkflowWindow>
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(24, 18, 16, 14),
-      decoration: const BoxDecoration(
-        color: Color(0xFFFBFBFB),
+      decoration: BoxDecoration(
+        color: SoftErpTheme.adaptFill(const Color(0xFFFBFBFB)),
         border: Border(bottom: BorderSide(color: SoftErpTheme.border)),
       ),
       child: Row(
@@ -13399,9 +13399,9 @@ class _ItemWorkflowWindowState extends State<_ItemWorkflowWindow>
             tooltip: 'Close',
             onPressed: _close,
             style: IconButton.styleFrom(
-              backgroundColor: const Color(0xFFF8FAFC),
-              foregroundColor: const Color(0xFF334155),
-              side: const BorderSide(color: Color(0xFFD9E2F2)),
+              backgroundColor: SoftErpTheme.adaptFill(const Color(0xFFF8FAFC)),
+              foregroundColor: SoftErpTheme.adaptInk(const Color(0xFF334155)),
+              side: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFD9E2F2))),
             ),
             icon: const Icon(Icons.close_rounded),
           ),
@@ -13608,7 +13608,7 @@ class _ItemWorkflowWindowState extends State<_ItemWorkflowWindow>
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: SoftErpTheme.textSecondary,
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
@@ -13640,7 +13640,7 @@ class _ItemWorkflowWindowState extends State<_ItemWorkflowWindow>
                       : summary!.displayName,
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: SoftErpTheme.textPrimary,
                     fontSize: 17,
                     fontWeight: FontWeight.w800,
@@ -13670,7 +13670,7 @@ class _ItemWorkflowWindowState extends State<_ItemWorkflowWindow>
             _railFact('Spawned', '${_spawnedItems.length} variant(s)'),
           const Spacer(),
           if (summary?.isDirty == true)
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(bottom: 10),
               child: Text(
                 'Unsaved changes',
@@ -13688,7 +13688,7 @@ class _ItemWorkflowWindowState extends State<_ItemWorkflowWindow>
               icon: const Icon(Icons.chevron_left_rounded, size: 18),
               label: const Text('Edit item'),
               style: TextButton.styleFrom(
-                foregroundColor: SoftErpTheme.accent,
+                foregroundColor: SoftErpTheme.accentInk,
                 textStyle: const TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w700,
@@ -13711,7 +13711,7 @@ class _ItemWorkflowWindowState extends State<_ItemWorkflowWindow>
         children: [
           Text(
             label.toUpperCase(),
-            style: const TextStyle(
+            style: TextStyle(
               color: SoftErpTheme.textSecondary,
               fontSize: 10,
               fontWeight: FontWeight.w800,
@@ -13723,7 +13723,7 @@ class _ItemWorkflowWindowState extends State<_ItemWorkflowWindow>
             value.trim().isEmpty ? '—' : value,
             maxLines: 3,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style: TextStyle(
               color: SoftErpTheme.textPrimary,
               fontSize: 12.5,
               fontWeight: FontWeight.w600,
@@ -13788,7 +13788,7 @@ class _ItemWorkflowWindowState extends State<_ItemWorkflowWindow>
 
   Widget _buildEditVariantsPane() {
     if (_spawnedItems.isEmpty) {
-      return const Center(
+      return Center(
         child: Padding(
           padding: EdgeInsets.all(24),
           child: Text(
@@ -13851,7 +13851,7 @@ class _ItemWorkflowWindowState extends State<_ItemWorkflowWindow>
                             : Icons.check_box_outline_blank_rounded,
                         size: 19,
                         color: _nameFromCodes
-                            ? SoftErpTheme.accent
+                            ? SoftErpTheme.accentInk
                             : SoftErpTheme.textSecondary,
                       ),
                       const SizedBox(width: 8),
@@ -13941,8 +13941,8 @@ class _ItemWorkflowWindowState extends State<_ItemWorkflowWindow>
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(24, 14, 24, 16),
-      decoration: const BoxDecoration(
-        color: Color(0xFFFBFBFB),
+      decoration: BoxDecoration(
+        color: SoftErpTheme.adaptFill(const Color(0xFFFBFBFB)),
         border: Border(top: BorderSide(color: SoftErpTheme.border)),
       ),
       child: Row(
@@ -13969,7 +13969,7 @@ class _ItemWorkflowWindowState extends State<_ItemWorkflowWindow>
     );
   }
 
-  static const TextStyle _footerHintStyle = TextStyle(
+  static TextStyle get _footerHintStyle => TextStyle(
     color: SoftErpTheme.textSecondary,
     fontSize: 13,
     fontWeight: FontWeight.w600,
@@ -14066,7 +14066,7 @@ class _WorkflowStepper extends StatelessWidget {
       children: [
         for (var i = 0; i < steps.length; i++) ...[
           if (i > 0)
-            const Icon(
+            Icon(
               Icons.chevron_right_rounded,
               size: 16,
               color: SoftErpTheme.textSecondary,
@@ -14109,7 +14109,7 @@ class _StepChip extends StatelessWidget {
         : (enabled ? SoftErpTheme.textPrimary : SoftErpTheme.textSecondary);
     final Color bg = active
         ? SoftErpTheme.accent
-        : (enabled ? SoftErpTheme.cardSurfaceAlt : const Color(0xFFF3F4F8));
+        : (enabled ? SoftErpTheme.cardSurfaceAlt : SoftErpTheme.adaptFill(const Color(0xFFF3F4F8)));
     return Opacity(
       opacity: enabled ? 1 : 0.55,
       child: Material(
@@ -14191,7 +14191,7 @@ class _VariantGroupLabel extends StatelessWidget {
       children: [
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             color: SoftErpTheme.textSecondary,
             fontSize: 10.5,
             fontWeight: FontWeight.w800,
@@ -14202,7 +14202,7 @@ class _VariantGroupLabel extends StatelessWidget {
         Expanded(
           child: Text(
             hint,
-            style: const TextStyle(
+            style: TextStyle(
               color: SoftErpTheme.textSecondary,
               fontSize: 10.5,
               fontWeight: FontWeight.w500,
@@ -14256,7 +14256,7 @@ class _SpawnedVariantTile extends StatelessWidget {
                 Icons.check_circle_rounded,
                 size: 15,
                 color: selected
-                    ? SoftErpTheme.accent
+                    ? SoftErpTheme.accentInk
                     : SoftErpTheme.successText,
               ),
               const SizedBox(width: 9),
@@ -14339,7 +14339,7 @@ class _FullItemRecordState extends State<_FullItemRecord> {
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
           return _panel(
-            children: const <Widget>[
+            children: <Widget>[
               SizedBox(
                 width: 28,
                 height: 28,
@@ -14365,7 +14365,7 @@ class _FullItemRecordState extends State<_FullItemRecord> {
                 gone
                     ? 'This part no longer exists.'
                     : 'The part could not be opened.',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.w600,
                   color: SoftErpTheme.textPrimary,
@@ -14379,7 +14379,7 @@ class _FullItemRecordState extends State<_FullItemRecord> {
                           'server could not be reached. Editing the copy on this '
                           'screen could undo changes made elsewhere.',
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 14,
                   height: 1.4,
                   color: SoftErpTheme.textSecondary,

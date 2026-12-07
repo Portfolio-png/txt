@@ -449,12 +449,12 @@ class _SectionBand extends StatelessWidget {
                     Icon(
                       collapsed ? Icons.folder_rounded : Icons.folder_open_rounded,
                       size: 18,
-                      color: SoftErpTheme.accent,
+                      color: SoftErpTheme.accentInk,
                     ),
                     const SizedBox(width: 8),
                     Text(
                       section.title,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontWeight: FontWeight.w800,
                         color: SoftErpTheme.textPrimary,
                         fontSize: 14,
@@ -464,13 +464,13 @@ class _SectionBand extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: SoftErpTheme.cardSurface,
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
                       ),
                       child: Text(
                         '${section.count} vendor${section.count == 1 ? '' : 's'}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
                           color: SoftErpTheme.textSecondary,
@@ -525,7 +525,7 @@ class _SectionBand extends StatelessWidget {
                 : Padding(
                     padding: const EdgeInsets.only(top: 12),
                     child: section.rows.isEmpty
-                        ? const Padding(
+                        ? Padding(
                             padding: EdgeInsets.symmetric(horizontal: 14),
                             child: Text(
                               'No vendors in this group yet — edit it to add some.',
@@ -683,9 +683,9 @@ class _VendorRow extends StatelessWidget {
           flex: 1,
           child: SoftStatusPill(
             label: 'Active',
-            background: const Color(0xFFECFDF5),
-            textColor: const Color(0xFF0F766E),
-            borderColor: const Color(0xFFBFEAD8),
+            background: SoftErpTheme.adaptFill(const Color(0xFFECFDF5)),
+            textColor: SoftErpTheme.adaptInk(const Color(0xFF0F766E)),
+            borderColor: SoftErpTheme.adapt(const Color(0xFFBFEAD8)),
           ),
         ),
         Expanded(
@@ -896,7 +896,7 @@ class _VendorEditorSheetState extends State<_VendorEditorSheet> {
             spacing: 24,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              const Text(
+              Text(
                 'Supplies',
                 style: TextStyle(
                   fontSize: 14,
@@ -1042,7 +1042,7 @@ class _VendorEditorSheetState extends State<_VendorEditorSheet> {
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             if (_enterSaves)
-              const Text(
+              Text(
                 'Enter again saves',
                 key: ValueKey<String>('vendor-enter-saves'),
                 style: TextStyle(fontSize: 14, color: FormCardColors.quiet),
@@ -1263,7 +1263,7 @@ class _VendorWarningText extends StatelessWidget {
     return Text(
       message,
       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-        color: const Color(0xFFB91C1C),
+        color: SoftErpTheme.adapt(const Color(0xFFB91C1C)),
         fontWeight: FontWeight.w600,
       ),
     );
@@ -1432,9 +1432,9 @@ class _VendorImagePickerFieldState extends State<_VendorImagePickerField> {
               width: 80,
               height: 80,
               decoration: BoxDecoration(
-                color: const Color(0xFFF1F5F9),
+                color: SoftErpTheme.adaptFill(const Color(0xFFF1F5F9)),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
+                border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
               ),
               clipBehavior: Clip.antiAlias,
               child: url.isNotEmpty
@@ -1443,13 +1443,13 @@ class _VendorImagePickerFieldState extends State<_VendorImagePickerField> {
                       fit: BoxFit.cover,
                       errorBuilder: (context, error, stackTrace) => Icon(
                         widget.placeholderIcon,
-                        color: const Color(0xFF94A3B8),
+                        color: SoftErpTheme.textMuted,
                         size: 32,
                       ),
                     )
                   : Icon(
                       widget.placeholderIcon,
-                      color: const Color(0xFF94A3B8),
+                      color: SoftErpTheme.textMuted,
                       size: 32,
                     ),
             ),
@@ -1462,14 +1462,14 @@ class _VendorImagePickerFieldState extends State<_VendorImagePickerField> {
                   hintText: widget.hintText,
                   helperText: 'Paste an image URL to preview',
                   filled: true,
-                  fillColor: const Color(0xFFF9FAFB),
+                  fillColor: SoftErpTheme.adaptFill(const Color(0xFFF9FAFB)),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
-                    borderSide: const BorderSide(color: Color(0xFFD7DBE7)),
+                    borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFD7DBE7))),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
-                    borderSide: const BorderSide(color: Color(0xFFD7DBE7)),
+                    borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFD7DBE7))),
                   ),
                   suffixIcon: url.isNotEmpty
                       ? IconButton(

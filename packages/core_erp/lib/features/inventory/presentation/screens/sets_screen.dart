@@ -288,14 +288,14 @@ class _ErrorBanner extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: const Color(0xFFFEF2F2),
+        color: SoftErpTheme.adaptFill(const Color(0xFFFEF2F2)),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: const Color(0xFFFECACA)),
+        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFFECACA))),
       ),
       child: Text(
         message,
-        style: const TextStyle(
-          color: Color(0xFFB91C1C),
+        style: TextStyle(
+          color: SoftErpTheme.adaptInk(const Color(0xFFB91C1C)),
           fontSize: 14,
           fontWeight: FontWeight.w600,
         ),
@@ -461,7 +461,7 @@ class _SetRow extends StatelessWidget {
                               : Icons.inventory_2_outlined,
                           size: 18,
                           color: expanded
-                              ? SoftErpTheme.accent
+                              ? SoftErpTheme.accentInk
                               : SoftErpTheme.textSecondary,
                         ),
                       ),
@@ -510,7 +510,7 @@ class _SetRow extends StatelessWidget {
                   const SizedBox(width: 10),
                   Text(
                     '${set.totalItemCount} total',
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: SoftErpTheme.textSecondary,
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
@@ -553,10 +553,10 @@ class _SetRow extends StatelessWidget {
               ),
               if (expanded) ...[
                 const SizedBox(height: 12),
-                const Divider(height: 1, color: SoftErpTheme.border),
+                Divider(height: 1, color: SoftErpTheme.border),
                 const SizedBox(height: 10),
                 if (set.lines.isEmpty)
-                  const Text(
+                  Text(
                     'Empty set.',
                     style: TextStyle(
                       color: SoftErpTheme.textSecondary,
@@ -597,7 +597,7 @@ class _ProducedChip extends StatelessWidget {
         borderRadius: BorderRadius.circular(6),
         border: Border.all(color: SoftErpTheme.border),
       ),
-      child: const Row(
+      child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(
@@ -713,7 +713,7 @@ class _SetGroupChip extends StatelessWidget {
     final archived = set.groupIsArchived;
     // The ordinary item-group palette. A set carries its group's name but not
     // its type, and the plain folder is the right thing to read as "a group".
-    const style = GroupTypeStyle.hierarchical;
+    final style = GroupTypeStyle.hierarchical;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
@@ -791,7 +791,7 @@ class _SetCard extends StatelessWidget {
                     set.name,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: SoftErpTheme.textPrimary,
                       fontSize: 14,
                       fontWeight: FontWeight.w800,
@@ -848,11 +848,11 @@ class _SetCardPlaceholder extends StatelessWidget {
         .map((part) => part.substring(0, 1).toUpperCase());
     final token = parts.isEmpty ? 'ST' : parts.join();
     return DecoratedBox(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xFFFDFBF6), Color(0xFFF1F5F9)],
+          colors: [SoftErpTheme.adaptFill(const Color(0xFFFDFBF6)), SoftErpTheme.adaptFill(const Color(0xFFF1F5F9))],
         ),
       ),
       child: Center(
@@ -861,14 +861,14 @@ class _SetCardPlaceholder extends StatelessWidget {
           children: [
             Text(
               token,
-              style: const TextStyle(
-                color: SoftErpTheme.accentDark,
+              style: TextStyle(
+                color: SoftErpTheme.accentDarkInk,
                 fontSize: 26,
                 fontWeight: FontWeight.w800,
               ),
             ),
             const SizedBox(height: 6),
-            const Text(
+            Text(
               'No photo yet',
               style: TextStyle(
                 color: SoftErpTheme.textSecondary,

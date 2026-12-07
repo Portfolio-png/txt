@@ -49,7 +49,7 @@ class _ChallanInsightsDashboardState extends State<ChallanInsightsDashboard> {
           // Section: Machines
           Row(
             children: [
-              const Icon(Icons.precision_manufacturing_rounded, color: SoftErpTheme.accent, size: 22),
+              Icon(Icons.precision_manufacturing_rounded, color: SoftErpTheme.accentInk, size: 22),
               const SizedBox(width: 8),
               Text(
                 'Machines Load & Utilization',
@@ -79,7 +79,7 @@ class _ChallanInsightsDashboardState extends State<ChallanInsightsDashboard> {
                   value: '$activeMachines',
                   subtext: 'In active production',
                   icon: Icons.bolt_outlined,
-                  color: const Color(0xFF10B981),
+                  color: SoftErpTheme.adaptFill(const Color(0xFF10B981)),
                 ),
               ),
               const SizedBox(width: 16),
@@ -89,7 +89,7 @@ class _ChallanInsightsDashboardState extends State<ChallanInsightsDashboard> {
                   value: '$idleMachines',
                   subtext: 'Available for scheduling',
                   icon: Icons.pause_circle_outline_rounded,
-                  color: const Color(0xFFF59E0B),
+                  color: SoftErpTheme.adaptFill(const Color(0xFFF59E0B)),
                 ),
               ),
             ],
@@ -111,7 +111,7 @@ class _ChallanInsightsDashboardState extends State<ChallanInsightsDashboard> {
                 ),
                 const SizedBox(height: 12),
                 if (machines.isEmpty)
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.symmetric(vertical: 24),
                     child: Center(child: Text('No machines found', style: TextStyle(color: SoftErpTheme.textSecondary))),
                   )
@@ -120,7 +120,7 @@ class _ChallanInsightsDashboardState extends State<ChallanInsightsDashboard> {
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
                     itemCount: machines.length,
-                    separatorBuilder: (_, __) => const Divider(height: 20, color: SoftErpTheme.border),
+                    separatorBuilder: (_, __) => Divider(height: 20, color: SoftErpTheme.border),
                     itemBuilder: (context, idx) {
                       final m = machines[idx];
                       final isActive = m.customProperties.any((p) => p.key.toLowerCase() == 'status' && p.value.toLowerCase() == 'active');
@@ -132,22 +132,22 @@ class _ChallanInsightsDashboardState extends State<ChallanInsightsDashboard> {
                               color: SoftErpTheme.accentSoft,
                               borderRadius: BorderRadius.circular(8),
                             ),
-                            child: const Icon(Icons.settings_suggest_rounded, color: SoftErpTheme.accent, size: 18),
+                            child: Icon(Icons.settings_suggest_rounded, color: SoftErpTheme.accentInk, size: 18),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(m.name, style: const TextStyle(fontWeight: FontWeight.w600, color: SoftErpTheme.textPrimary)),
-                                Text('ID: ${m.assetId} | Model: ${m.makeModel}', style: const TextStyle(fontSize: 11.5, color: SoftErpTheme.textSecondary)),
+                                Text(m.name, style: TextStyle(fontWeight: FontWeight.w600, color: SoftErpTheme.textPrimary)),
+                                Text('ID: ${m.assetId} | Model: ${m.makeModel}', style: TextStyle(fontSize: 11.5, color: SoftErpTheme.textSecondary)),
                               ],
                             ),
                           ),
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                             decoration: BoxDecoration(
-                              color: isActive ? const Color(0xFFE6F4EA) : const Color(0xFFF1F3F4),
+                              color: isActive ? SoftErpTheme.adaptFill(const Color(0xFFE6F4EA)) : SoftErpTheme.adapt(const Color(0xFFF1F3F4)),
                               borderRadius: BorderRadius.circular(999),
                             ),
                             child: Text(
@@ -155,7 +155,7 @@ class _ChallanInsightsDashboardState extends State<ChallanInsightsDashboard> {
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
-                                color: isActive ? const Color(0xFF137333) : SoftErpTheme.textSecondary,
+                                color: isActive ? SoftErpTheme.adaptInk(const Color(0xFF137333)) : SoftErpTheme.textSecondary,
                               ),
                             ),
                           ),
@@ -171,7 +171,7 @@ class _ChallanInsightsDashboardState extends State<ChallanInsightsDashboard> {
           // Section: Dies
           Row(
             children: [
-              const Icon(Icons.build_circle_rounded, color: Color(0xFF8B5CF6), size: 22),
+              Icon(Icons.build_circle_rounded, color: SoftErpTheme.adaptInk(const Color(0xFF8B5CF6)), size: 22),
               const SizedBox(width: 8),
               Text(
                 'Dies Utilization & Cycles',
@@ -191,7 +191,7 @@ class _ChallanInsightsDashboardState extends State<ChallanInsightsDashboard> {
                   value: '$totalDies',
                   subtext: 'Tooling inventory',
                   icon: Icons.storage_rounded,
-                  color: const Color(0xFF8B5CF6),
+                  color: SoftErpTheme.adaptFill(const Color(0xFF8B5CF6)),
                 ),
               ),
               const SizedBox(width: 16),
@@ -201,7 +201,7 @@ class _ChallanInsightsDashboardState extends State<ChallanInsightsDashboard> {
                   value: topDies.isNotEmpty ? topDies.first.toolCode : 'N/A',
                   subtext: topDies.isNotEmpty ? topDies.first.name : 'No dies registered',
                   icon: Icons.star_outline_rounded,
-                  color: const Color(0xFFEC4899),
+                  color: SoftErpTheme.adaptFill(const Color(0xFFEC4899)),
                 ),
               ),
             ],
@@ -223,7 +223,7 @@ class _ChallanInsightsDashboardState extends State<ChallanInsightsDashboard> {
                 ),
                 const SizedBox(height: 12),
                 if (dies.isEmpty)
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.symmetric(vertical: 24),
                     child: Center(child: Text('No dies found', style: TextStyle(color: SoftErpTheme.textSecondary))),
                   )
@@ -232,7 +232,7 @@ class _ChallanInsightsDashboardState extends State<ChallanInsightsDashboard> {
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
                     itemCount: topDies.length,
-                    separatorBuilder: (_, __) => const Divider(height: 20, color: SoftErpTheme.border),
+                    separatorBuilder: (_, __) => Divider(height: 20, color: SoftErpTheme.border),
                     itemBuilder: (context, idx) {
                       final d = topDies[idx];
                       // Mock some utilization cycles & wear percentage for rich visuals
@@ -243,18 +243,18 @@ class _ChallanInsightsDashboardState extends State<ChallanInsightsDashboard> {
                           Container(
                             padding: const EdgeInsets.all(8),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFF5F3FF),
+                              color: SoftErpTheme.adaptFill(const Color(0xFFF5F3FF)),
                               borderRadius: BorderRadius.circular(8),
                             ),
-                            child: const Icon(Icons.build_rounded, color: Color(0xFF8B5CF6), size: 18),
+                            child: Icon(Icons.build_rounded, color: SoftErpTheme.adaptInk(const Color(0xFF8B5CF6)), size: 18),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(d.name, style: const TextStyle(fontWeight: FontWeight.w600, color: SoftErpTheme.textPrimary)),
-                                Text('Code: ${d.toolCode} | Cycles: $cycles stroke cycles', style: const TextStyle(fontSize: 11.5, color: SoftErpTheme.textSecondary)),
+                                Text(d.name, style: TextStyle(fontWeight: FontWeight.w600, color: SoftErpTheme.textPrimary)),
+                                Text('Code: ${d.toolCode} | Cycles: $cycles stroke cycles', style: TextStyle(fontSize: 11.5, color: SoftErpTheme.textSecondary)),
                               ],
                             ),
                           ),
@@ -268,8 +268,8 @@ class _ChallanInsightsDashboardState extends State<ChallanInsightsDashboard> {
                                 Row(
                                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                   children: [
-                                    const Text('Wear Limit', style: TextStyle(fontSize: 10, color: SoftErpTheme.textSecondary)),
-                                    Text('${(wearPct * 100).toInt()}%', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: SoftErpTheme.textPrimary)),
+                                    Text('Wear Limit', style: TextStyle(fontSize: 10, color: SoftErpTheme.textSecondary)),
+                                    Text('${(wearPct * 100).toInt()}%', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: SoftErpTheme.textPrimary)),
                                   ],
                                 ),
                                 const SizedBox(height: 4),
@@ -279,7 +279,7 @@ class _ChallanInsightsDashboardState extends State<ChallanInsightsDashboard> {
                                     value: wearPct,
                                     minHeight: 5,
                                     backgroundColor: SoftErpTheme.border,
-                                    color: wearPct > 0.4 ? const Color(0xFFF59E0B) : const Color(0xFF10B981),
+                                    color: wearPct > 0.4 ? SoftErpTheme.adaptInk(const Color(0xFFF59E0B)) : SoftErpTheme.adaptInk(const Color(0xFF10B981)),
                                   ),
                                 ),
                               ],
@@ -325,7 +325,7 @@ class _KpiCard extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w700,
                     color: SoftErpTheme.textSecondary,
@@ -343,7 +343,7 @@ class _KpiCard extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                   subtext,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
                     color: SoftErpTheme.textSecondary,
                   ),

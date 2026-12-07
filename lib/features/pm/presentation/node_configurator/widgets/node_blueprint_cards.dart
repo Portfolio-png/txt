@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../domain/node_blueprint.dart';
 import 'slot_controls.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 /// A row in the library rail. Carries all three slot chips so the shelf can be
 /// scanned for "which of these still need a die picked" or "which route no
@@ -27,10 +28,10 @@ class NodeBlueprintLibraryCard extends StatelessWidget {
         duration: const Duration(milliseconds: 130),
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: selected ? const Color(0xFFF1EEFF) : Colors.white,
+          color: selected ? SoftErpTheme.accentSurface : SoftErpTheme.cardSurface,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: selected ? const Color(0xFF5E49E6) : const Color(0xFFE6E8F4),
+            color: selected ? SoftErpTheme.accent : SoftErpTheme.border,
             width: selected ? 1.5 : 1,
           ),
         ),
@@ -46,19 +47,19 @@ class NodeBlueprintLibraryCard extends StatelessWidget {
                         : blueprint.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
-                      color: Color(0xFF303646),
+                      color: SoftErpTheme.textPrimary,
                     ),
                   ),
                 ),
                 const SizedBox(width: 8),
                 Text(
                   blueprint.processType,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 10.5,
-                    color: Color(0xFF9AA0B2),
+                    color: SoftErpTheme.adaptInk(const Color(0xFF9AA0B2)),
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -111,8 +112,8 @@ class NodeBlueprintPreview extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(18),
-        gradient: const LinearGradient(
-          colors: [Color(0xFF201C4B), Color(0xFF4740B7)],
+        gradient: LinearGradient(
+          colors: [SoftErpTheme.adapt(const Color(0xFF201C4B)), SoftErpTheme.accentDeeper],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -154,7 +155,7 @@ class _CanvasNodePreview extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: SoftErpTheme.cardSurface,
         borderRadius: BorderRadius.circular(14),
       ),
       child: Column(
@@ -169,10 +170,10 @@ class _CanvasNodePreview extends StatelessWidget {
                       : blueprint.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 15.5,
                     fontWeight: FontWeight.w800,
-                    color: Color(0xFF303646),
+                    color: SoftErpTheme.textPrimary,
                   ),
                 ),
               ),
@@ -183,16 +184,16 @@ class _CanvasNodePreview extends StatelessWidget {
                   vertical: 3,
                 ),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF1EEFF),
+                  color: SoftErpTheme.accentSurface,
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
                   blueprint.processType.toUpperCase(),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 9,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 0.6,
-                    color: Color(0xFF4740B7),
+                    color: SoftErpTheme.accentDeeper,
                   ),
                 ),
               ),
@@ -246,10 +247,10 @@ class _PreviewSlotRow extends StatelessWidget {
           width: 52,
           child: Text(
             caption,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w600,
-              color: Color(0xFF9AA0B2),
+              color: SoftErpTheme.adaptInk(const Color(0xFF9AA0B2)),
             ),
           ),
         ),
@@ -271,10 +272,10 @@ class _RuntimePromptPanel extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        Text(
           'ASKED AT RUN TIME',
           style: TextStyle(
-            color: Color(0xFFB9B4F0),
+            color: SoftErpTheme.adaptInk(const Color(0xFFB9B4F0)),
             fontSize: 9.5,
             fontWeight: FontWeight.w800,
             letterSpacing: 1,
@@ -283,13 +284,13 @@ class _RuntimePromptPanel extends StatelessWidget {
         const SizedBox(height: 10),
         if (prompts.isEmpty)
           Row(
-            children: const [
-              Icon(Icons.check_circle, size: 15, color: Color(0xFF7BE0A6)),
+            children: [
+              Icon(Icons.check_circle, size: 15, color: SoftErpTheme.adaptInk(const Color(0xFF7BE0A6))),
               SizedBox(width: 8),
               Expanded(
                 child: Text(
                   'Nothing — starts as-is.',
-                  style: TextStyle(color: Color(0xFFE7E5FA), fontSize: 12.5),
+                  style: TextStyle(color: SoftErpTheme.adaptInk(const Color(0xFFE7E5FA)), fontSize: 12.5),
                 ),
               ),
             ],
@@ -312,7 +313,7 @@ class _PromptRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isOpen = prompt.kind == PromptKind.open;
-    final accent = isOpen ? const Color(0xFFFFC46B) : const Color(0xFF8FB4FF);
+    final accent = isOpen ? SoftErpTheme.adapt(const Color(0xFFFFC46B)) : SoftErpTheme.adapt(const Color(0xFF8FB4FF));
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -336,7 +337,7 @@ class _PromptRow extends StatelessWidget {
                 ),
                 TextSpan(
                   text: ' — ${prompt.detail}',
-                  style: const TextStyle(color: Color(0xFFD5D1F2)),
+                  style: TextStyle(color: SoftErpTheme.adaptInk(const Color(0xFFD5D1F2))),
                 ),
               ],
             ),

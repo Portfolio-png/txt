@@ -3,6 +3,7 @@ import 'package:core_erp/core/widgets/app_button.dart';
 import 'package:core_erp/core/widgets/app_card.dart';
 import 'package:core_erp/core/widgets/app_info_panel.dart';
 import 'package:core_erp/core/widgets/app_section_title.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 class PMInventorySandboxSection extends StatelessWidget {
   const PMInventorySandboxSection({
@@ -204,17 +205,17 @@ class _PMSandboxEditor extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
+        color: SoftErpTheme.adaptFill(const Color(0xFFF8FAFC)),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE5E7EB)),
+        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE5E7EB))),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Sandbox editor',
             style: TextStyle(
-              color: Color(0xFF111827),
+              color: SoftErpTheme.adaptInk(const Color(0xFF111827)),
               fontWeight: FontWeight.w800,
             ),
           ),
@@ -398,7 +399,7 @@ class _PMSandboxPreview extends StatelessWidget {
           width: double.infinity,
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
-            color: const Color(0xFF111827),
+            color: SoftErpTheme.adaptFill(const Color(0xFF111827)),
             borderRadius: BorderRadius.circular(18),
           ),
           child: Column(
@@ -421,7 +422,7 @@ class _PMSandboxPreview extends StatelessWidget {
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Text(
                     line,
-                    style: const TextStyle(color: Color(0xFFCBD5E1), height: 1.4),
+                    style: TextStyle(color: SoftErpTheme.adaptInk(const Color(0xFFCBD5E1)), height: 1.4),
                   ),
                 ),
               ),
@@ -452,16 +453,16 @@ class _PMChoiceChip extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
-          color: selected ? const Color(0xFFEEF2FF) : Colors.white,
+          color: selected ? SoftErpTheme.adaptFill(const Color(0xFFEEF2FF)) : SoftErpTheme.cardSurface,
           borderRadius: BorderRadius.circular(999),
           border: Border.all(
-            color: selected ? const Color(0xFF6C63FF) : const Color(0xFFE5E7EB),
+            color: selected ? SoftErpTheme.adapt(const Color(0xFF6C63FF)) : SoftErpTheme.adapt(const Color(0xFFE5E7EB)),
           ),
         ),
         child: Text(
           label,
           style: Theme.of(context).textTheme.labelLarge?.copyWith(
-            color: selected ? const Color(0xFF4338CA) : const Color(0xFF374151),
+            color: selected ? SoftErpTheme.adapt(const Color(0xFF4338CA)) : SoftErpTheme.adapt(const Color(0xFF374151)),
             fontWeight: FontWeight.w700,
           ),
         ),
@@ -480,7 +481,7 @@ class _PMFieldLabel extends StatelessWidget {
     return Text(
       label,
       style: Theme.of(context).textTheme.labelLarge?.copyWith(
-        color: const Color(0xFF374151),
+        color: SoftErpTheme.adapt(const Color(0xFF374151)),
         fontWeight: FontWeight.w700,
       ),
     );
@@ -508,10 +509,10 @@ class _PMSandboxToggleCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: SoftErpTheme.cardSurface,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: value ? const Color(0xFFC4B5FD) : const Color(0xFFE5E7EB),
+          color: value ? SoftErpTheme.adapt(const Color(0xFFC4B5FD)) : SoftErpTheme.adapt(const Color(0xFFE5E7EB)),
         ),
       ),
       child: Column(
@@ -534,8 +535,8 @@ class _PMSandboxToggleCard extends StatelessWidget {
               Switch.adaptive(
                 value: value,
                 onChanged: onChanged,
-                activeThumbColor: const Color(0xFF6C63FF),
-                activeTrackColor: const Color(0xFFC4B5FD),
+                activeThumbColor: SoftErpTheme.adapt(const Color(0xFF6C63FF)),
+                activeTrackColor: SoftErpTheme.adapt(const Color(0xFFC4B5FD)),
               ),
             ],
           ),
@@ -563,14 +564,14 @@ class _PMInlineAddAction extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          color: const Color(0xFFEEF2FF),
+          color: SoftErpTheme.adaptFill(const Color(0xFFEEF2FF)),
           borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: const Color(0xFFC7D2FE)),
+          border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFC7D2FE))),
         ),
         child: Text(
           label,
           style: Theme.of(context).textTheme.labelMedium?.copyWith(
-            color: const Color(0xFF4338CA),
+            color: SoftErpTheme.adapt(const Color(0xFF4338CA)),
             fontWeight: FontWeight.w700,
           ),
         ),
@@ -590,7 +591,7 @@ class _PMPropertyPill extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.only(left: 10, right: 6, top: 6, bottom: 6),
       decoration: BoxDecoration(
-        color: const Color(0xFFEDE9FE),
+        color: SoftErpTheme.adaptFill(const Color(0xFFEDE9FE)),
         borderRadius: BorderRadius.circular(999),
       ),
       child: Row(
@@ -599,17 +600,17 @@ class _PMPropertyPill extends StatelessWidget {
           Text(
             label,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: const Color(0xFF5B21B6),
+              color: SoftErpTheme.adapt(const Color(0xFF5B21B6)),
               fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(width: 6),
           InkWell(
             onTap: onRemove,
-            child: const Icon(
+            child: Icon(
               Icons.close_rounded,
               size: 16,
-              color: Color(0xFF5B21B6),
+              color: SoftErpTheme.adaptInk(const Color(0xFF5B21B6)),
             ),
           ),
         ],
@@ -622,19 +623,19 @@ InputDecoration _pmInputDecoration(String hintText) {
   return InputDecoration(
     hintText: hintText,
     filled: true,
-    fillColor: Colors.white,
+    fillColor: SoftErpTheme.cardSurface,
     contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
     border: OutlineInputBorder(
       borderRadius: BorderRadius.circular(14),
-      borderSide: const BorderSide(color: Color(0xFFD7DEEA)),
+      borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFD7DEEA))),
     ),
     enabledBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(14),
-      borderSide: const BorderSide(color: Color(0xFFD7DEEA)),
+      borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFD7DEEA))),
     ),
     focusedBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(14),
-      borderSide: const BorderSide(color: Color(0xFF6C63FF), width: 1.4),
+      borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFF6C63FF)), width: 1.4),
     ),
   );
 }

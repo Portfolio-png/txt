@@ -8,6 +8,7 @@ import 'package:core_erp/core/widgets/app_card.dart';
 import 'package:core_erp/core/widgets/app_info_panel.dart';
 import 'package:core_erp/core/widgets/app_section_title.dart';
 import 'package:core_erp/features/inventory/domain/material_record.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 class BarcodeTraceBadge extends StatelessWidget {
   const BarcodeTraceBadge({super.key, required this.scanCount});
@@ -19,14 +20,14 @@ class BarcodeTraceBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: const Color(0xFFEEEAFE),
+        color: SoftErpTheme.adaptFill(const Color(0xFFEEEAFE)),
         borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
         'Scanned $scanCount times',
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 12,
-          color: Color(0xFF5B4FE6),
+          color: SoftErpTheme.adaptInk(const Color(0xFF5B4FE6)),
           fontWeight: FontWeight.w700,
         ),
       ),
@@ -44,9 +45,9 @@ class InlineBarcodePreview extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: SoftErpTheme.cardSurface,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: const Color(0xFFE5E7F0)),
+        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE5E7F0))),
       ),
       child: BarcodeWidget(
         barcode: Barcode.code128(),
@@ -54,8 +55,8 @@ class InlineBarcodePreview extends StatelessWidget {
         drawText: false,
         width: 220,
         height: 48,
-        color: const Color(0xFF111827),
-        backgroundColor: Colors.white,
+        color: SoftErpTheme.barcodeInk,
+        backgroundColor: SoftErpTheme.barcodePaper,
       ),
     );
   }
@@ -308,7 +309,7 @@ class BarcodeSheetCard extends StatelessWidget {
             Text(
               subtitle,
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: const Color(0xFF6B7280),
+                color: SoftErpTheme.adapt(const Color(0xFF6B7280)),
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -318,8 +319,8 @@ class BarcodeSheetCard extends StatelessWidget {
               data: barcode,
               width: 252,
               height: 80,
-              color: const Color(0xFF111827),
-              backgroundColor: Colors.white,
+              color: SoftErpTheme.barcodeInk,
+              backgroundColor: SoftErpTheme.barcodePaper,
             ),
           ],
         ),
@@ -373,10 +374,10 @@ class SmallBarcodePreview extends StatelessWidget {
           value,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 10,
             fontWeight: FontWeight.w600,
-            color: Color(0xFF3C3C3C),
+            color: SoftErpTheme.adaptInk(const Color(0xFF3C3C3C)),
           ),
         ),
         const SizedBox(height: 2),
@@ -386,7 +387,8 @@ class SmallBarcodePreview extends StatelessWidget {
             barcode: Barcode.code128(),
             data: value,
             drawText: false,
-            color: const Color(0xFF111827),
+            color: SoftErpTheme.barcodeInk,
+            backgroundColor: SoftErpTheme.barcodeBackground,
           ),
         ),
       ],

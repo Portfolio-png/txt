@@ -324,7 +324,7 @@ class _CardScaleControl extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
+            Icon(
               Icons.photo_size_select_large_rounded,
               size: 18,
               color: SoftErpTheme.textSecondary,
@@ -333,10 +333,10 @@ class _CardScaleControl extends StatelessWidget {
             Expanded(
               child: SliderTheme(
                 data: SliderTheme.of(context).copyWith(
-                  activeTrackColor: const Color(0xFF2563EB),
-                  thumbColor: const Color(0xFF2563EB),
-                  overlayColor: const Color(0xFF2563EB).withValues(alpha: 0.18),
-                  inactiveTrackColor: const Color(0xFFE2E8F0),
+                  activeTrackColor: SoftErpTheme.adapt(const Color(0xFF2563EB)),
+                  thumbColor: SoftErpTheme.adapt(const Color(0xFF2563EB)),
+                  overlayColor: SoftErpTheme.adaptFill(const Color(0xFF2563EB)).withValues(alpha: 0.18),
+                  inactiveTrackColor: SoftErpTheme.adapt(const Color(0xFFE2E8F0)),
                   trackHeight: 2.5,
                 ),
                 child: Slider.adaptive(
@@ -473,12 +473,12 @@ class _MachineCardState extends State<_MachineCard> {
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 150),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: SoftErpTheme.cardSurface,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
                   color: _hovered
                       ? SoftErpTheme.accent.withValues(alpha: 0.5)
-                      : const Color(0xFFE6E8F0),
+                      : SoftErpTheme.adapt(const Color(0xFFE6E8F0)),
                   width: _hovered ? 1.5 : 1.0,
                 ),
                 boxShadow: _hovered
@@ -519,14 +519,14 @@ class _MachineCardState extends State<_MachineCard> {
                         // Footer
                         Container(
                           padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-                          color: const Color(0xFFF8F8FC),
+                          color: SoftErpTheme.adaptFill(const Color(0xFFF8F8FC)),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Text(
                                 machine.name,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontWeight: FontWeight.w700,
                                   fontSize: 13.5,
                                   color: SoftErpTheme.textPrimary,
@@ -539,7 +539,7 @@ class _MachineCardState extends State<_MachineCard> {
                                 machine.makeModel.isNotEmpty
                                     ? machine.makeModel
                                     : groupName,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   color: SoftErpTheme.textSecondary,
                                   fontSize: 11.5,
                                   fontWeight: FontWeight.w500,
@@ -560,7 +560,7 @@ class _MachineCardState extends State<_MachineCard> {
                               if (machine.capabilities.isNotEmpty) ...[
                                 Row(
                                   children: [
-                                    const Icon(
+                                    Icon(
                                       Icons.settings_suggest_outlined,
                                       size: 12,
                                       color: SoftErpTheme.textSecondary,
@@ -569,7 +569,7 @@ class _MachineCardState extends State<_MachineCard> {
                                     Expanded(
                                       child: Text(
                                         '${machine.capabilities.first.processType} · ${machine.capabilities.first.inputMaterialName} → ${machine.capabilities.first.outputMaterialName}',
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           color: SoftErpTheme.textSecondary,
                                           fontSize: 11,
                                           fontWeight: FontWeight.w500,
@@ -651,11 +651,11 @@ class _MachineCardState extends State<_MachineCard> {
 
   Widget _buildPlaceholder() {
     return Container(
-      color: const Color(0xFFF3F4F6),
-      child: const Center(
+      color: SoftErpTheme.adaptFill(const Color(0xFFF3F4F6)),
+      child: Center(
         child: Icon(
           Icons.precision_manufacturing_outlined,
-          color: Color(0xFF9CA3AF),
+          color: SoftErpTheme.adaptInk(const Color(0xFF9CA3AF)),
           size: 48,
         ),
       ),
@@ -669,24 +669,24 @@ class _MachineCardState extends State<_MachineCard> {
 (Color, Color, Color) _statusColors(ShownMachineStatus status) {
   return switch (status) {
     ShownMachineStatus.active => (
-      const Color(0xFFE7F6EC),
-      const Color(0xFF15803D),
-      const Color(0xFFB7E2C4),
+      SoftErpTheme.adapt(const Color(0xFFE7F6EC)),
+      SoftErpTheme.adapt(const Color(0xFF15803D)),
+      SoftErpTheme.adapt(const Color(0xFFB7E2C4)),
     ),
     ShownMachineStatus.stalled => (
-      const Color(0xFFF6ECDA),
-      const Color(0xFF8B6A3E),
-      const Color(0xFFE3CFA9),
+      SoftErpTheme.adapt(const Color(0xFFF6ECDA)),
+      SoftErpTheme.adapt(const Color(0xFF8B6A3E)),
+      SoftErpTheme.adapt(const Color(0xFFE3CFA9)),
     ),
     ShownMachineStatus.maintenance => (
-      const Color(0xFFFFEDDF),
-      const Color(0xFFC2410C),
-      const Color(0xFFFDCBA4),
+      SoftErpTheme.adapt(const Color(0xFFFFEDDF)),
+      SoftErpTheme.adapt(const Color(0xFFC2410C)),
+      SoftErpTheme.adapt(const Color(0xFFFDCBA4)),
     ),
     ShownMachineStatus.decommissioned => (
-      const Color(0xFFFDE8E8),
-      const Color(0xFFB91C1C),
-      const Color(0xFFF8C4C4),
+      SoftErpTheme.adapt(const Color(0xFFFDE8E8)),
+      SoftErpTheme.adapt(const Color(0xFFB91C1C)),
+      SoftErpTheme.adapt(const Color(0xFFF8C4C4)),
     ),
   };
 }
@@ -826,7 +826,7 @@ class _MachineBarcodeChip extends StatelessWidget {
               const SizedBox(height: 4),
               Text(
                 _code,
-                style: const TextStyle(
+                style: TextStyle(
                   color: SoftErpTheme.textSecondary,
                   fontSize: 12,
                 ),
@@ -862,7 +862,8 @@ class _MachineBarcodeChip extends StatelessWidget {
                   barcode: Barcode.code128(),
                   data: _code,
                   drawText: false,
-                  color: SoftErpTheme.textPrimary,
+                  color: SoftErpTheme.barcodeInk,
+                  backgroundColor: SoftErpTheme.barcodeBackground,
                 ),
               ),
             ),
@@ -872,7 +873,7 @@ class _MachineBarcodeChip extends StatelessWidget {
                 _code,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 10,
                   letterSpacing: 0.4,
                   color: SoftErpTheme.textSecondary,
@@ -935,8 +936,8 @@ class _MachineQueueBatteryState extends State<_MachineQueueBattery> {
   int get _count => _queue?.length ?? 0;
 
   (IconData, Color) get _battery {
-    if (_count >= 3) return (Icons.battery_full, Colors.red.shade600);
-    if (_count >= 1) return (Icons.battery_3_bar, Colors.orange.shade700);
+    if (_count >= 3) return (Icons.battery_full, SoftErpTheme.adaptInk(Colors.red.shade600));
+    if (_count >= 1) return (Icons.battery_3_bar, SoftErpTheme.adaptInk(Colors.orange.shade700));
     return (Icons.battery_0_bar, SoftErpTheme.textSecondary);
   }
 
@@ -950,13 +951,13 @@ class _MachineQueueBatteryState extends State<_MachineQueueBattery> {
       fontWeight: FontWeight.w800,
       height: 1.4,
     );
-    const body = TextStyle(
-      color: Color(0xFFE2E8F0),
+    final body = TextStyle(
+      color: SoftErpTheme.adaptInk(const Color(0xFFE2E8F0)),
       fontSize: 11.5,
       height: 1.5,
     );
-    const muted = TextStyle(
-      color: Color(0xFF94A3B8),
+    final muted = TextStyle(
+      color: SoftErpTheme.textMuted,
       fontSize: 11,
       fontStyle: FontStyle.italic,
       height: 1.5,
@@ -966,7 +967,7 @@ class _MachineQueueBatteryState extends State<_MachineQueueBattery> {
       return TextSpan(
         children: [
           TextSpan(text: '${widget.machineName}\n', style: heading),
-          const TextSpan(text: 'Idle — nothing queued.', style: body),
+          TextSpan(text: 'Idle — nothing queued.', style: body),
         ],
       );
     }
@@ -986,7 +987,7 @@ class _MachineQueueBatteryState extends State<_MachineQueueBattery> {
         for (final run in shown)
           TextSpan(text: '• ${_runLine(run)}\n', style: body),
         if (overflow > 0) TextSpan(text: '+$overflow more\n', style: muted),
-        const TextSpan(text: 'Tap to inspect pending batches.', style: muted),
+        TextSpan(text: 'Tap to inspect pending batches.', style: muted),
       ],
     );
   }
@@ -1085,14 +1086,14 @@ class _MachineQueueDialog extends StatelessWidget {
               const SizedBox(height: 2),
               Text(
                 '${queue.length} pending run${queue.length == 1 ? '' : 's'}',
-                style: const TextStyle(
+                style: TextStyle(
                   color: SoftErpTheme.textSecondary,
                   fontSize: 12,
                 ),
               ),
               const SizedBox(height: 16),
               if (queue.isEmpty)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.symmetric(vertical: 24),
                   child: Text(
                     'No pending runs.',
@@ -1127,16 +1128,16 @@ class _MachineQueueDialog extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFFF8F8FC),
+        color: SoftErpTheme.adaptFill(const Color(0xFFF8F8FC)),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE8ECF5)),
+        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE8ECF5))),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             q.runName,
-            style: const TextStyle(
+            style: TextStyle(
               fontWeight: FontWeight.w800,
               color: SoftErpTheme.textPrimary,
             ),
@@ -1167,11 +1168,11 @@ class _MachineQueueDialog extends StatelessWidget {
   Widget _meta(String k, String v) {
     return RichText(
       text: TextSpan(
-        style: const TextStyle(fontSize: 12, color: SoftErpTheme.textPrimary),
+        style: TextStyle(fontSize: 12, color: SoftErpTheme.textPrimary),
         children: [
           TextSpan(
             text: '$k: ',
-            style: const TextStyle(
+            style: TextStyle(
               color: SoftErpTheme.textSecondary,
               fontWeight: FontWeight.w500,
             ),
@@ -1239,9 +1240,9 @@ class _CardMoreButton extends StatelessWidget {
         width: 30,
         height: 30,
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: SoftErpTheme.cardSurface,
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: const Color(0xFFE2E8F0)),
+          border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
           boxShadow: const [
             BoxShadow(
               color: Color(0x14000000),
@@ -1250,7 +1251,7 @@ class _CardMoreButton extends StatelessWidget {
             ),
           ],
         ),
-        child: const Icon(
+        child: Icon(
           Icons.more_horiz_rounded,
           size: 16,
           color: SoftErpTheme.textPrimary,
@@ -1278,7 +1279,7 @@ class _MenuEntry extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = destructive
-        ? const Color(0xFFDC2626)
+        ? SoftErpTheme.adapt(const Color(0xFFDC2626))
         : SoftErpTheme.textPrimary;
     return Row(
       children: [
@@ -1297,7 +1298,7 @@ class _MenuEntry extends StatelessWidget {
         if (hint != null)
           Text(
             hint!,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11,
               color: SoftErpTheme.textSecondary,
               fontWeight: FontWeight.w500,
@@ -1394,7 +1395,7 @@ class _MachineRow extends StatelessWidget {
                 const SizedBox(height: 4),
                 SoftInlineText(
                   machine.makeModel,
-                  color: const Color(0xFF6B7280),
+                  color: SoftErpTheme.adaptInk(const Color(0xFF6B7280)),
                   weight: FontWeight.w500,
                 ),
               ],
@@ -1463,13 +1464,13 @@ class _MachineRow extends StatelessWidget {
       width: 48,
       height: 48,
       decoration: BoxDecoration(
-        color: const Color(0xFFF3F4F6),
+        color: SoftErpTheme.adaptFill(const Color(0xFFF3F4F6)),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: const Color(0xFFE5E7EB)),
+        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE5E7EB))),
       ),
-      child: const Icon(
+      child: Icon(
         Icons.precision_manufacturing_outlined,
-        color: Color(0xFF9CA3AF),
+        color: SoftErpTheme.adaptInk(const Color(0xFF9CA3AF)),
         size: 24,
       ),
     );
@@ -1600,7 +1601,7 @@ class _MachineFacts extends StatelessWidget {
           label,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w600,
             color: SoftErpTheme.textSecondary,
@@ -1660,11 +1661,11 @@ class _MachineFacts extends StatelessWidget {
     children: [
       Text(
         title.toUpperCase(),
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 12,
           fontWeight: FontWeight.w800,
           letterSpacing: 0.4,
-          color: SoftErpTheme.accent,
+          color: SoftErpTheme.accentInk,
         ),
       ),
       const SizedBox(height: 2),

@@ -29,10 +29,10 @@ class BentoCard extends StatelessWidget {
       curve: Curves.easeInOutCubic,
       padding: EdgeInsets.all(isContext ? 12 : 18),
       decoration: BoxDecoration(
-        color: isFocused ? Colors.white : const Color(0xFFF8FAFC),
+        color: isFocused ? SoftErpTheme.cardSurface : SoftErpTheme.adaptFill(const Color(0xFFF8FAFC)),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: isFocused ? SoftErpTheme.accent : const Color(0xFFE2E8F0),
+          color: isFocused ? SoftErpTheme.accent : SoftErpTheme.adapt(const Color(0xFFE2E8F0)),
           width: isFocused ? 2 : 1,
         ),
         boxShadow: isFocused ? const [
@@ -66,7 +66,7 @@ class BentoCard extends StatelessWidget {
                   ),
                   if (headerActions != null) headerActions!,
                   if (isContext)
-                    const Icon(Icons.open_in_full, size: 14, color: SoftErpTheme.textSecondary),
+                    Icon(Icons.open_in_full, size: 14, color: SoftErpTheme.textSecondary),
                 ],
               ),
               SizedBox(height: isContext ? 8 : 16),

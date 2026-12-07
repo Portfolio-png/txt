@@ -193,7 +193,7 @@ class _PartyImportDialogState extends State<PartyImportDialog> {
                   Expanded(
                     child: Text(
                       'Import ${widget.kind.pluralLabel} from Excel',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.w800,
                         color: SoftErpTheme.textPrimary,
@@ -213,7 +213,7 @@ class _PartyImportDialogState extends State<PartyImportDialog> {
               Text(
                 'Download the template, fill one ${widget.kind.label.toLowerCase()} '
                 'per row, then bring it back here. Excel (.xlsx) or CSV.',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12.5,
                   height: 1.45,
                   color: SoftErpTheme.textSecondary,
@@ -281,7 +281,7 @@ class _PartyImportDialogState extends State<PartyImportDialog> {
     if (parsed.headerProblems.isNotEmpty) {
       return _panel(
         tone: SoftErpTheme.dangerBg,
-        border: const Color(0xFFF4D4CB),
+        border: SoftErpTheme.adapt(const Color(0xFFF4D4CB)),
         children: [
           _line('This file cannot be imported:', bold: true),
           for (final problem in parsed.headerProblems) _line('• $problem'),
@@ -304,8 +304,8 @@ class _PartyImportDialogState extends State<PartyImportDialog> {
                 ? SoftErpTheme.warningBg
                 : SoftErpTheme.successBg,
             border: parsed.importable.isEmpty
-                ? const Color(0xFFF2DFC0)
-                : const Color(0xFFBFE7CD),
+                ? SoftErpTheme.adapt(const Color(0xFFF2DFC0))
+                : SoftErpTheme.adapt(const Color(0xFFBFE7CD)),
             children: [
               _line(
                 _finished
@@ -338,7 +338,7 @@ class _PartyImportDialogState extends State<PartyImportDialog> {
             const SizedBox(height: 10),
             _panel(
               tone: SoftErpTheme.warningBg,
-              border: const Color(0xFFF2DFC0),
+              border: SoftErpTheme.adapt(const Color(0xFFF2DFC0)),
               children: [
                 _line('${rejected.length} row(s) will be skipped:', bold: true),
                 for (final row in rejected.take(12))
@@ -356,7 +356,7 @@ class _PartyImportDialogState extends State<PartyImportDialog> {
             const SizedBox(height: 10),
             _panel(
               tone: SoftErpTheme.dangerBg,
-              border: const Color(0xFFF4D4CB),
+              border: SoftErpTheme.adapt(const Color(0xFFF4D4CB)),
               children: [
                 _line('${_failures.length} row(s) failed to save:', bold: true),
                 for (final failure in _failures.take(12)) _line('• $failure'),

@@ -194,7 +194,7 @@ class MiniPhoto extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: SoftErpTheme.accent,
                       borderRadius: BorderRadius.circular(9),
-                      border: Border.all(color: Colors.white, width: 1.5),
+                      border: Border.all(color: SoftErpTheme.cardSurface, width: 1.5),
                     ),
                     child: Text(
                       '$count',
@@ -272,9 +272,9 @@ class MiniPhoto extends StatelessWidget {
   /// The job is on the phone: a phone, and "On phone" where there is room.
   Widget _waiting() {
     const icon = Icons.phone_iphone_rounded;
-    const colour = SoftErpTheme.warningText;
-    if (label == null) return const Icon(icon, size: 18, color: colour);
-    return const Column(
+    final colour = SoftErpTheme.warningText;
+    if (label == null) return Icon(icon, size: 18, color: colour);
+    return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         Icon(icon, size: 20, color: colour),
@@ -487,7 +487,7 @@ class PhotoChoiceTile extends StatelessWidget {
       enabled: enabled,
       onTap: onTap,
       contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 4),
-      leading: Icon(icon, color: enabled ? SoftErpTheme.accent : SoftErpTheme.textMuted),
+      leading: Icon(icon, color: enabled ? SoftErpTheme.accentInk : SoftErpTheme.textMuted),
       title: Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
       subtitle: Text(detail, style: const TextStyle(fontSize: 14)),
     );

@@ -14,13 +14,13 @@ class SoftSurface extends StatelessWidget {
     this.width,
     this.height,
     this.alignment,
-    this.color = SoftErpTheme.cardSurface,
+    Color? color,
     this.radius = SoftErpTheme.radiusMd,
     this.elevated = true,
     this.strongBorder = false,
     this.showBorder = true,
     this.clipContent = false,
-  });
+  }) : _color = color;
 
   final Widget child;
   final EdgeInsetsGeometry? padding;
@@ -28,7 +28,9 @@ class SoftSurface extends StatelessWidget {
   final double? width;
   final double? height;
   final AlignmentGeometry? alignment;
-  final Color color;
+  // Null = the palette's cardSurface, read at build so it follows dark mode.
+  final Color? _color;
+  Color get color => _color ?? SoftErpTheme.cardSurface;
   final double radius;
   final bool elevated;
   final bool strongBorder;
@@ -98,7 +100,7 @@ class SoftSectionCard extends StatelessWidget {
                     children: [
                       Text(
                         title!,
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: SoftErpTheme.textPrimary,
                           fontSize: 20,
                           fontWeight: FontWeight.w700,
@@ -108,7 +110,7 @@ class SoftSectionCard extends StatelessWidget {
                         const SizedBox(height: 6),
                         Text(
                           subtitle!,
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: SoftErpTheme.textSecondary,
                             fontSize: 13,
                             fontWeight: FontWeight.w500,
@@ -140,19 +142,25 @@ class SoftPill extends StatelessWidget {
     this.leading,
     this.trailing,
     this.padding = const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-    this.background = SoftErpTheme.cardSurfaceAlt,
-    this.foreground = SoftErpTheme.textSecondary,
-    this.borderColor = SoftErpTheme.border,
+    Color? background,
+    Color? foreground,
+    Color? borderColor,
     this.onTap,
-  });
+  }) : _background = background, _foreground = foreground, _borderColor = borderColor;
 
   final String label;
   final Widget? leading;
   final Widget? trailing;
   final EdgeInsetsGeometry padding;
-  final Color background;
-  final Color foreground;
-  final Color borderColor;
+  // Null = the palette's cardSurfaceAlt, read at build so it follows dark mode.
+  final Color? _background;
+  Color get background => _background ?? SoftErpTheme.cardSurfaceAlt;
+  // Null = the palette's textSecondary, read at build so it follows dark mode.
+  final Color? _foreground;
+  Color get foreground => _foreground ?? SoftErpTheme.textSecondary;
+  // Null = the palette's border, read at build so it follows dark mode.
+  final Color? _borderColor;
+  Color get borderColor => _borderColor ?? SoftErpTheme.border;
   final VoidCallback? onTap;
 
   @override
@@ -194,18 +202,24 @@ class SoftIconButton extends StatelessWidget {
     required this.onTap,
     this.tooltip,
     this.size = 36,
-    this.iconColor = SoftErpTheme.textSecondary,
-    this.background = SoftErpTheme.cardSurfaceAlt,
-    this.borderColor = SoftErpTheme.border,
-  });
+    Color? iconColor,
+    Color? background,
+    Color? borderColor,
+  }) : _iconColor = iconColor, _background = background, _borderColor = borderColor;
 
   final IconData icon;
   final VoidCallback? onTap;
   final String? tooltip;
   final double size;
-  final Color iconColor;
-  final Color background;
-  final Color borderColor;
+  // Null = the palette's textSecondary, read at build so it follows dark mode.
+  final Color? _iconColor;
+  Color get iconColor => _iconColor ?? SoftErpTheme.textSecondary;
+  // Null = the palette's cardSurfaceAlt, read at build so it follows dark mode.
+  final Color? _background;
+  Color get background => _background ?? SoftErpTheme.cardSurfaceAlt;
+  // Null = the palette's border, read at build so it follows dark mode.
+  final Color? _borderColor;
+  Color get borderColor => _borderColor ?? SoftErpTheme.border;
 
   @override
   Widget build(BuildContext context) {
@@ -279,9 +293,9 @@ class _SoftMetricCardState extends State<SoftMetricCard> {
           borderRadius: BorderRadius.circular(cardRadius),
           child: SoftSurface(
             color: isActive
-                ? const Color(0xFFF0EDFF)
+                ? SoftErpTheme.adaptFill(const Color(0xFFF0EDFF))
                 : (_isHovered
-                      ? const Color(0xFFFDFDFF)
+                      ? SoftErpTheme.adapt(const Color(0xFFFDFDFF))
                       : SoftErpTheme.cardSurface),
             radius: cardRadius,
             strongBorder: isActive || _isHovered,
@@ -299,7 +313,7 @@ class _SoftMetricCardState extends State<SoftMetricCard> {
                         widget.label,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: SoftErpTheme.textPrimary,
                           fontSize: 16,
                           fontWeight: FontWeight.w600,
@@ -313,7 +327,7 @@ class _SoftMetricCardState extends State<SoftMetricCard> {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             color: isActive
-                                ? SoftErpTheme.accentDark
+                                ? SoftErpTheme.accentDarkInk
                                 : SoftErpTheme.textSecondary,
                             fontSize: 11.5,
                             fontWeight: FontWeight.w600,
@@ -333,7 +347,7 @@ class _SoftMetricCardState extends State<SoftMetricCard> {
                   ),
                   decoration: BoxDecoration(
                     color: isActive
-                        ? const Color(0xFFDDD5FF)
+                        ? SoftErpTheme.adapt(const Color(0xFFDDD5FF))
                         : SoftErpTheme.cardSurfaceAlt,
                     borderRadius: BorderRadius.circular(16),
                     boxShadow: isActive ? SoftErpTheme.subtleShadow : null,
@@ -343,7 +357,7 @@ class _SoftMetricCardState extends State<SoftMetricCard> {
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: isActive
-                          ? SoftErpTheme.accentDark
+                          ? SoftErpTheme.accentDarkInk
                           : SoftErpTheme.textPrimary,
                       fontSize: 22,
                       fontWeight: FontWeight.w700,
@@ -480,8 +494,8 @@ class _SoftRowCardState extends State<SoftRowCard>
               ? (widget.hoverShadow ?? defaultHoverShadow)
               : (widget.baseShadow ?? SoftErpTheme.raisedShadow));
     final baseColor = widget.baseColor ?? SoftErpTheme.cardSurface;
-    final hoverColor = widget.hoverColor ?? const Color(0xFFFDFDFF);
-    final selectedColor = widget.selectedColor ?? const Color(0xFFF2EFFF);
+    final hoverColor = widget.hoverColor ?? SoftErpTheme.adaptFill(const Color(0xFFFDFDFF));
+    final selectedColor = widget.selectedColor ?? SoftErpTheme.adaptFill(const Color(0xFFF2EFFF));
 
     Widget wrapEntrance(Widget child) {
       // No fade and no slide when reduced — and no controller was started, so
@@ -539,15 +553,21 @@ class SoftStatusPill extends StatelessWidget {
   const SoftStatusPill({
     super.key,
     required this.label,
-    this.background = SoftErpTheme.infoBg,
-    this.textColor = SoftErpTheme.infoText,
-    this.borderColor = SoftErpTheme.borderStrong,
-  });
+    Color? background,
+    Color? textColor,
+    Color? borderColor,
+  }) : _background = background, _textColor = textColor, _borderColor = borderColor;
 
   final String label;
-  final Color background;
-  final Color textColor;
-  final Color borderColor;
+  // Null = the palette's infoBg, read at build so it follows dark mode.
+  final Color? _background;
+  Color get background => _background ?? SoftErpTheme.infoBg;
+  // Null = the palette's infoText, read at build so it follows dark mode.
+  final Color? _textColor;
+  Color get textColor => _textColor ?? SoftErpTheme.infoText;
+  // Null = the palette's borderStrong, read at build so it follows dark mode.
+  final Color? _borderColor;
+  Color get borderColor => _borderColor ?? SoftErpTheme.borderStrong;
 
   @override
   Widget build(BuildContext context) {

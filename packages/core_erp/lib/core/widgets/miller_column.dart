@@ -44,10 +44,10 @@ class ErpMillerColumn extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
               child: search!,
             ),
-          const Divider(height: 1, color: SoftErpTheme.border),
+          Divider(height: 1, color: SoftErpTheme.border),
           Expanded(child: body),
           if (footer != null) ...[
-            const Divider(height: 1, color: SoftErpTheme.border),
+            Divider(height: 1, color: SoftErpTheme.border),
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
               child: footer!,
@@ -83,7 +83,7 @@ class ErpMillerColumnHeader extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 14, 8, 10),
       child: Row(
         children: [
-          Icon(icon, size: 22, color: SoftErpTheme.accent),
+          Icon(icon, size: 22, color: SoftErpTheme.accentInk),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -92,7 +92,7 @@ class ErpMillerColumnHeader extends StatelessWidget {
                 Text(
                   title,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.w800,
                     color: SoftErpTheme.textPrimary,
@@ -102,7 +102,7 @@ class ErpMillerColumnHeader extends StatelessWidget {
                   Text(
                     subtitle!,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
                       color: SoftErpTheme.textSecondary,
@@ -138,7 +138,7 @@ class ErpMillerColumnBadge extends StatelessWidget {
       ),
       child: Text(
         label,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 13,
           fontWeight: FontWeight.w800,
           color: SoftErpTheme.accentDeeper,
@@ -161,7 +161,7 @@ class ErpMillerColumnEmpty extends StatelessWidget {
       child: Text(
         text,
         textAlign: TextAlign.center,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 14.5,
           color: SoftErpTheme.textSecondary,
         ),

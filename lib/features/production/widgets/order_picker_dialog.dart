@@ -50,7 +50,7 @@ class _OrderPickerDialogState extends State<OrderPickerDialog> {
         child: _isLoading && activeOrders.isEmpty
             ? const Center(child: CircularProgressIndicator())
             : activeOrders.isEmpty
-                ? const Center(child: Text('No active orders found.', style: TextStyle(color: SoftErpTheme.textSecondary)))
+                ? Center(child: Text('No active orders found.', style: TextStyle(color: SoftErpTheme.textSecondary)))
                 : ListView.separated(
                     itemCount: activeOrders.length,
                     separatorBuilder: (context, index) => const Divider(height: 1),
@@ -67,7 +67,7 @@ class _OrderPickerDialogState extends State<OrderPickerDialog> {
                           ),
                           child: Text(
                             order.status.name.toUpperCase(),
-                            style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: SoftErpTheme.accent),
+                            style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: SoftErpTheme.accentInk),
                           ),
                         ),
                         onTap: () => Navigator.pop(context, order),

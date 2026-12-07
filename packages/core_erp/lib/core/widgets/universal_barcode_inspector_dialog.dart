@@ -82,7 +82,7 @@ class UniversalBarcodeInspector extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.white,
+      color: SoftErpTheme.cardSurface,
       borderRadius: BorderRadius.circular(16),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -124,8 +124,8 @@ class _Header extends StatelessWidget {
     final entity = scan.entity;
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 18, 12, 16),
-      decoration: const BoxDecoration(
-        color: Color(0xFFFBFBFB),
+      decoration: BoxDecoration(
+        color: SoftErpTheme.adaptFill(const Color(0xFFFBFBFB)),
         border: Border(bottom: BorderSide(color: SoftErpTheme.border)),
       ),
       child: Row(
@@ -137,7 +137,7 @@ class _Header extends StatelessWidget {
               children: <Widget>[
                 Text(
                   entity?.title ?? 'Not recognised',
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: SoftErpTheme.textPrimary,
                     fontSize: 18,
                     fontWeight: FontWeight.w800,
@@ -150,7 +150,7 @@ class _Header extends StatelessWidget {
                       : [entity.typeLabel, entity.subtitle]
                             .where((part) => part.trim().isNotEmpty)
                             .join('  ·  '),
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: SoftErpTheme.textSecondary,
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
@@ -165,7 +165,7 @@ class _Header extends StatelessWidget {
                       child: SelectableText(
                         scan.code,
                         maxLines: 1,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontFamily: 'monospace',
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
@@ -182,13 +182,13 @@ class _Header extends StatelessWidget {
                       },
                     ),
                     if (scan.resolution.isVerified)
-                      const Tooltip(
+                      Tooltip(
                         message: 'Check character verified — this is the code '
                             'that was printed',
                         child: Icon(
                           Icons.verified_rounded,
                           size: 16,
-                          color: Color(0xFF0F766E),
+                          color: SoftErpTheme.adaptInk(const Color(0xFF0F766E)),
                         ),
                       ),
                   ],
@@ -238,7 +238,8 @@ class _CodeSymbol extends StatelessWidget {
           width: 46,
           height: 46,
           drawText: false,
-          color: SoftErpTheme.textPrimary,
+          color: SoftErpTheme.barcodeInk,
+          backgroundColor: SoftErpTheme.barcodeBackground,
           errorBuilder: (context, error) => _nothing,
         ),
         const SizedBox(width: 12),
@@ -248,7 +249,8 @@ class _CodeSymbol extends StatelessWidget {
             data: code,
             height: 44,
             drawText: false,
-            color: SoftErpTheme.textPrimary,
+            color: SoftErpTheme.barcodeInk,
+            backgroundColor: SoftErpTheme.barcodeBackground,
             errorBuilder: (context, error) => _nothing,
           ),
         ),
@@ -270,19 +272,19 @@ class _NotFound extends StatelessWidget {
       decoration: BoxDecoration(
         color: SoftErpTheme.warningBg,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE9C69A)),
+        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE9C69A))),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          const Row(
+          Row(
             children: <Widget>[
-              Icon(Icons.help_outline_rounded, size: 18, color: Color(0xFF8A4D00)),
+              Icon(Icons.help_outline_rounded, size: 18, color: SoftErpTheme.adaptInk(const Color(0xFF8A4D00))),
               SizedBox(width: 8),
               Text(
                 'Nothing carries this code',
                 style: TextStyle(
-                  color: Color(0xFF8A4D00),
+                  color: SoftErpTheme.adaptInk(const Color(0xFF8A4D00)),
                   fontSize: 13.5,
                   fontWeight: FontWeight.w800,
                 ),
@@ -292,7 +294,7 @@ class _NotFound extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             scan.notFoundMessage,
-            style: const TextStyle(
+            style: TextStyle(
               color: SoftErpTheme.textSecondary,
               fontSize: 12.5,
               height: 1.45,
@@ -319,9 +321,9 @@ class _MisreadWarning extends StatelessWidget {
       decoration: BoxDecoration(
         color: SoftErpTheme.dangerBg,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFF5C2C7)),
+        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFF5C2C7))),
       ),
-      child: const Column(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Row(
@@ -378,7 +380,7 @@ class _LegacyNotice extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          const Text(
+          Text(
             'Found by its old label',
             style: TextStyle(
               color: SoftErpTheme.textPrimary,
@@ -393,7 +395,7 @@ class _LegacyNotice extends StatelessWidget {
                 : 'This code predates the current scheme. Reprinted, it would '
                       'read $canonical — which carries a check character, so a '
                       'misread would be caught.',
-            style: const TextStyle(
+            style: TextStyle(
               color: SoftErpTheme.textSecondary,
               fontSize: 12.5,
               height: 1.45,
@@ -433,7 +435,7 @@ class _Facts extends StatelessWidget {
                     width: 120,
                     child: Text(
                       fact.label,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: SoftErpTheme.textSecondary,
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
@@ -443,7 +445,7 @@ class _Facts extends StatelessWidget {
                   Expanded(
                     child: Text(
                       fact.value,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: SoftErpTheme.textPrimary,
                         fontSize: 12.5,
                         fontWeight: FontWeight.w600,
@@ -476,7 +478,7 @@ class _Custody extends StatelessWidget {
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: SoftErpTheme.border),
         ),
-        child: const Text(
+        child: Text(
           // Said plainly rather than shown as an empty list: nothing recorded
           // is a fact about the record, not a fault in the screen, and the two
           // look identical if the section simply renders nothing.
@@ -497,7 +499,7 @@ class _Custody extends StatelessWidget {
       children: <Widget>[
         Text(
           'Chain of custody',
-          style: const TextStyle(
+          style: TextStyle(
             color: SoftErpTheme.textPrimary,
             fontSize: 14,
             fontWeight: FontWeight.w800,
@@ -506,7 +508,7 @@ class _Custody extends StatelessWidget {
         const SizedBox(height: 3),
         Text(
           '${scan.custody.length} event${scan.custody.length == 1 ? '' : 's'}, oldest first',
-          style: const TextStyle(
+          style: TextStyle(
             color: SoftErpTheme.textSecondary,
             fontSize: 11.5,
             fontWeight: FontWeight.w600,
@@ -554,7 +556,7 @@ class _CustodyRow extends StatelessWidget {
                 width: 10,
                 height: 10,
                 margin: const EdgeInsets.only(top: 4),
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   color: SoftErpTheme.accent,
                   shape: BoxShape.circle,
                 ),
@@ -577,7 +579,7 @@ class _CustodyRow extends StatelessWidget {
                       Expanded(
                         child: Text(
                           event.label,
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: SoftErpTheme.textPrimary,
                             fontSize: 13,
                             fontWeight: FontWeight.w800,
@@ -586,7 +588,7 @@ class _CustodyRow extends StatelessWidget {
                       ),
                       Text(
                         event.at,
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: SoftErpTheme.textSecondary,
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
@@ -601,7 +603,7 @@ class _CustodyRow extends StatelessWidget {
                         if (event.actor.isNotEmpty) 'by ${event.actor}',
                         if (metrics.isNotEmpty) metrics,
                       ].join('   ·   '),
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: SoftErpTheme.textSecondary,
                         fontSize: 11.5,
                         fontWeight: FontWeight.w600,
@@ -612,7 +614,7 @@ class _CustodyRow extends StatelessWidget {
                     const SizedBox(height: 3),
                     Text(
                       event.notes,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: SoftErpTheme.textSecondary,
                         fontSize: 11.5,
                         fontStyle: FontStyle.italic,
@@ -668,11 +670,11 @@ class _FollowChip extends StatelessWidget {
           decoration: BoxDecoration(
             color: SoftErpTheme.accentSoft,
             borderRadius: BorderRadius.circular(999),
-            border: Border.all(color: const Color(0xFFC7C2FF)),
+            border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFC7C2FF))),
           ),
           child: Text(
             code,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: 'monospace',
               color: SoftErpTheme.accentDeeper,
               fontSize: 10.5,
@@ -738,8 +740,8 @@ class _PrintBarState extends State<_PrintBar> {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
-      decoration: const BoxDecoration(
-        color: Color(0xFFFBFBFB),
+      decoration: BoxDecoration(
+        color: SoftErpTheme.adaptFill(const Color(0xFFFBFBFB)),
         border: Border(top: BorderSide(color: SoftErpTheme.border)),
       ),
       child: Row(
@@ -751,7 +753,7 @@ class _PrintBarState extends State<_PrintBar> {
                 isDense: true,
                 isExpanded: true,
                 borderRadius: BorderRadius.circular(10),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w600,
                   color: SoftErpTheme.textSecondary,

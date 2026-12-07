@@ -7,6 +7,7 @@ import '../../production_pipelines/domain/process_node.dart';
 import '../providers/batch_flow_provider.dart';
 import '../providers/production_provider.dart';
 import '../providers/production_run_provider.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 /// Tabulates the run's batches like the floor's ledger sheet (batch × stage),
 /// parking each batch's quantity under the stage it currently occupies.
@@ -25,13 +26,13 @@ class BatchTrainPanel extends StatefulWidget {
 class _BatchTrainPanelState extends State<BatchTrainPanel> {
   String? _seedingRunId;
 
-  static const _batchColors = [
-    Color(0xFF6366F1),
-    Color(0xFF10B981),
-    Color(0xFFF59E0B),
-    Color(0xFFEC4899),
-    Color(0xFF06B6D4),
-    Color(0xFF8B5CF6),
+  static final _batchColors = [
+    SoftErpTheme.adapt(const Color(0xFF6366F1)),
+    SoftErpTheme.adapt(const Color(0xFF10B981)),
+    SoftErpTheme.adapt(const Color(0xFFF59E0B)),
+    SoftErpTheme.adapt(const Color(0xFFEC4899)),
+    SoftErpTheme.adapt(const Color(0xFF06B6D4)),
+    SoftErpTheme.adapt(const Color(0xFF8B5CF6)),
   ];
 
   @override
@@ -98,18 +99,18 @@ class _BatchTrainPanelState extends State<BatchTrainPanel> {
           padding: const EdgeInsets.symmetric(vertical: 4),
           child: Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.account_tree_rounded,
                 size: 16,
-                color: Color(0xFF475569),
+                color: SoftErpTheme.adaptInk(const Color(0xFF475569)),
               ),
               const SizedBox(width: 6),
-              const Text(
+              Text(
                 'Batch flow',
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w800,
-                  color: Color(0xFF1E293B),
+                  color: SoftErpTheme.adaptInk(const Color(0xFF1E293B)),
                 ),
               ),
               const SizedBox(width: 8),
@@ -120,15 +121,15 @@ class _BatchTrainPanelState extends State<BatchTrainPanel> {
                     vertical: 2,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFEEF2FF),
+                    color: SoftErpTheme.adaptFill(const Color(0xFFEEF2FF)),
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Text(
                     '$itemCount item${itemCount == 1 ? "" : "s"} • ${rows.length} batch${rows.length == 1 ? "" : "es"}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
-                      color: Color(0xFF4F46E5),
+                      color: SoftErpTheme.adaptInk(const Color(0xFF4F46E5)),
                     ),
                   ),
                 ),
@@ -210,8 +211,8 @@ class _BatchLedger extends StatelessWidget {
   static const _stageW = 84.0;
   static const _totalW = 60.0;
 
-  static const _muted = Color(0xFF94A3B8);
-  static const _ink = Color(0xFF1E293B);
+  static Color get _muted => SoftErpTheme.textMuted;
+  static Color get _ink => SoftErpTheme.adaptInk(const Color(0xFF1E293B));
 
   @override
   Widget build(BuildContext context) {
@@ -232,8 +233,8 @@ class _BatchLedger extends StatelessWidget {
         fontSize: 12.5,
         fontWeight: strong ? FontWeight.w900 : FontWeight.w600,
         color: v == 0
-            ? const Color(0xFFCBD5E1)
-            : (strong ? _ink : const Color(0xFF334155)),
+            ? SoftErpTheme.adaptInk(const Color(0xFFCBD5E1))
+            : (strong ? _ink : SoftErpTheme.adaptInk(const Color(0xFF334155))),
       ),
     );
 
@@ -251,30 +252,30 @@ class _BatchLedger extends StatelessWidget {
               children: [
                 if (r.leftover > 0)
                   Text('L ${fmtQty(r.leftover)}',
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 9.5,
                           fontWeight: FontWeight.w800,
-                          color: Color(0xFF0284C7))),
+                          color: SoftErpTheme.adaptInk(const Color(0xFF0284C7)))),
                 if (r.leftover > 0 && r.scrap > 0) const SizedBox(width: 6),
                 if (r.scrap > 0)
                   Text('S ${fmtQty(r.scrap)}',
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 9.5,
                           fontWeight: FontWeight.w800,
-                          color: Color(0xFFCA8A04))),
+                          color: SoftErpTheme.adaptInk(const Color(0xFFCA8A04)))),
               ],
             ),
           Text(fmtTime(r.at),
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: 9.5, color: _muted, fontWeight: FontWeight.w600)),
         ],
       );
     }
 
-    const headStyle = TextStyle(
+    final headStyle = TextStyle(
       fontSize: 11,
       fontWeight: FontWeight.w800,
-      color: Color(0xFF64748B),
+      color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
       letterSpacing: 0.3,
     );
 
@@ -283,12 +284,12 @@ class _BatchLedger extends StatelessWidget {
       Padding(
         padding: const EdgeInsets.only(bottom: 6),
         child: Row(children: [
-          cell(_batchW, const Text('BATCH', style: headStyle),
+          cell(_batchW, Text('BATCH', style: headStyle),
               align: Alignment.centerLeft),
           for (final s in stages)
             cell(_stageW,
                 Text(s, style: headStyle, maxLines: 1, overflow: TextOverflow.ellipsis)),
-          cell(_totalW, const Text('TOTAL', style: headStyle)),
+          cell(_totalW, Text('TOTAL', style: headStyle)),
         ]),
       ),
     ];
@@ -309,22 +310,22 @@ class _BatchLedger extends StatelessWidget {
       children.add(Padding(
         padding: const EdgeInsets.only(top: 10, bottom: 4),
         child: Row(children: [
-          const Text('─ ',
-              style: TextStyle(fontSize: 12, color: Color(0xFFCBD5E1))),
+          Text('─ ',
+              style: TextStyle(fontSize: 12, color: SoftErpTheme.adaptInk(const Color(0xFFCBD5E1)))),
           Flexible(
             child: Text(item.isEmpty ? '—' : item,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 12.5, fontWeight: FontWeight.w800, color: _ink)),
           ),
           const SizedBox(width: 8),
           // ponytail: solid hairline reads as the section rule at this density;
           // swap for a dashed CustomPaint only if design insists on dashes.
-          const Expanded(child: Divider(height: 1, color: Color(0xFFE2E8F0))),
+          Expanded(child: Divider(height: 1, color: SoftErpTheme.adapt(const Color(0xFFE2E8F0)))),
           const SizedBox(width: 8),
           Text('(${fmtQty(groupQty)}${unit.isNotEmpty ? " $unit" : ""})',
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: 11.5, fontWeight: FontWeight.w700, color: _muted)),
         ]),
       ));
@@ -346,7 +347,7 @@ class _BatchLedger extends StatelessWidget {
                       shape: BoxShape.circle),
                 ),
                 Text(r.label,
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w700,
                         color: _ink)),
@@ -364,7 +365,7 @@ class _BatchLedger extends StatelessWidget {
       children.add(Padding(
         padding: const EdgeInsets.only(top: 2, bottom: 2),
         child: Row(children: [
-          cell(_batchW, const Text('subtotal',
+          cell(_batchW, Text('subtotal',
               style: TextStyle(
                   fontSize: 11.5, fontWeight: FontWeight.w800, color: _muted)),
               align: Alignment.centerLeft),
@@ -389,18 +390,18 @@ class _EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Center(
+    return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.inbox_rounded, size: 32, color: Color(0xFFCBD5E1)),
+          Icon(Icons.inbox_rounded, size: 32, color: SoftErpTheme.adaptInk(const Color(0xFFCBD5E1))),
           SizedBox(height: 8),
           Text(
             'No batches assigned to this run yet.',
             style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w600,
-              color: Color(0xFF94A3B8),
+              color: SoftErpTheme.textMuted,
             ),
           ),
         ],

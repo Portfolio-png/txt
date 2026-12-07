@@ -18,6 +18,7 @@ import 'package:core_erp/features/inventory/presentation/providers/inventory_pro
 import 'batch_chip.dart';
 import 'floor_toast.dart';
 import 'pipeline_canvas.dart' show StockAssignQtyDialog;
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 class PipelineRunRow extends StatelessWidget {
   const PipelineRunRow({
@@ -52,9 +53,9 @@ class PipelineRunRow extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 24),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: SoftErpTheme.cardSurface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.02),
@@ -69,18 +70,18 @@ class PipelineRunRow extends StatelessWidget {
           // Header
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-            decoration: const BoxDecoration(
-              border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
+            decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0)))),
             ),
             child: Row(
               children: [
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFEFF6FF),
+                    color: SoftErpTheme.adaptFill(const Color(0xFFEFF6FF)),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: const Icon(Icons.account_tree_outlined, size: 18, color: Color(0xFF3B82F6)),
+                  child: Icon(Icons.account_tree_outlined, size: 18, color: SoftErpTheme.adaptInk(const Color(0xFF3B82F6))),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -89,18 +90,18 @@ class PipelineRunRow extends StatelessWidget {
                     children: [
                       Text(
                         run.name.isNotEmpty ? run.name : 'Instance ${run.id.split('-').last}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.bold,
-                          color: Color(0xFF0F172A),
+                          color: SoftErpTheme.adaptInk(const Color(0xFF0F172A)),
                         ),
                       ),
                       const SizedBox(height: 2),
                       Text(
                         'Template: ${template.name}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
-                          color: Color(0xFF64748B),
+                          color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                         ),
                       ),
                     ],
@@ -122,9 +123,9 @@ class PipelineRunRow extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 16),
-                const Tooltip(
+                Tooltip(
                   message: 'Color Legend:\n🟢 Done / Completed\n🔵 Active / Running\n⚪ Pending\n🟠 Warning / Missing Setup',
-                  child: Icon(Icons.info_outline_rounded, size: 18, color: Color(0xFF94A3B8)),
+                  child: Icon(Icons.info_outline_rounded, size: 18, color: SoftErpTheme.textMuted),
                 ),
               ],
             ),
@@ -208,7 +209,7 @@ class PipelineRunRow extends StatelessWidget {
         : node;
 
     final isEndpoint = !activeNode.isIntermediate;
-    final accent = isEndpoint ? const Color(0xFF16A34A) : activeNode.statusColor;
+    final accent = isEndpoint ? SoftErpTheme.adapt(const Color(0xFF16A34A)) : activeNode.statusColor;
     final isValid = activeNode.hasMachineAssignment &&
         activeNode.inputItem != null &&
         activeNode.outputItem != null;
@@ -379,10 +380,10 @@ class PipelineRunRow extends StatelessWidget {
                   width: _cardW,
                   height: _cardH,
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: SoftErpTheme.cardSurface,
                     borderRadius: BorderRadius.circular(11),
                     border: Border.all(
-                      color: isSelected ? accent : const Color(0xFFE2E8F0),
+                      color: isSelected ? accent : SoftErpTheme.adapt(const Color(0xFFE2E8F0)),
                       width: isSelected ? 1.5 : 1,
                     ),
                     boxShadow: [
@@ -419,10 +420,10 @@ class PipelineRunRow extends StatelessWidget {
                                   activeNode.name,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 11.5,
                                     fontWeight: FontWeight.w600,
-                                    color: Color(0xFF0F172A),
+                                    color: SoftErpTheme.adaptInk(const Color(0xFF0F172A)),
                                   ),
                                 ),
                                 const SizedBox(height: 2),
@@ -430,10 +431,10 @@ class PipelineRunRow extends StatelessWidget {
                                   subtitle,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 9.5,
                                     fontWeight: FontWeight.w500,
-                                    color: Color(0xFF64748B),
+                                    color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                                   ),
                                 ),
                               ],
@@ -451,9 +452,9 @@ class PipelineRunRow extends StatelessWidget {
                                   if (activeNode.outputItem == null)
                                     'Missing Output Item',
                                 ].join('\n'),
-                                child: const Icon(
+                                child: Icon(
                                   Icons.warning_amber_rounded,
-                                  color: Colors.orange,
+                                  color: SoftErpTheme.adaptInk(Colors.orange),
                                   size: 15,
                                 ),
                               ),
@@ -509,14 +510,14 @@ class PipelineRunRow extends StatelessWidget {
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Padding(
+              Padding(
                 padding: EdgeInsets.symmetric(horizontal: 24),
                 child: Text(
                   'BATCH TRACKING',
                   style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w800,
-                    color: Color(0xFF94A3B8),
+                    color: SoftErpTheme.textMuted,
                     letterSpacing: 1.0,
                   ),
                 ),
@@ -604,10 +605,10 @@ class PipelineRunRow extends StatelessWidget {
               width: (_cardW / 2.0) - 16.0, // Space between left edge and start of track
               child: Text(
                 'Batch ${index + 1}',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
-                  color: Color(0xFF64748B),
+                  color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -620,7 +621,7 @@ class PipelineRunRow extends StatelessWidget {
             child: Container(
               height: 2,
               decoration: BoxDecoration(
-                color: const Color(0xFFE2E8F0),
+                color: SoftErpTheme.adaptFill(const Color(0xFFE2E8F0)),
                 borderRadius: BorderRadius.circular(1),
               ),
             ),
@@ -646,7 +647,7 @@ class PipelineRunRow extends StatelessWidget {
   }
 
   Widget _buildConnector(bool done) {
-    final color = done ? const Color(0xFF10B981) : const Color(0xFFCBD5E1);
+    final color = done ? SoftErpTheme.adapt(const Color(0xFF10B981)) : SoftErpTheme.adapt(const Color(0xFFCBD5E1));
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8),
       child: Column(
@@ -686,29 +687,29 @@ class PipelineRunRow extends StatelessWidget {
       });
 
   Color _stageAccent(List<ProcessNode> nodes) {
-    if (nodes.any((n) => !n.isIntermediate)) return const Color(0xFF16A34A);
+    if (nodes.any((n) => !n.isIntermediate)) return SoftErpTheme.adapt(const Color(0xFF16A34A));
     final statuses = nodes
         .map((n) => (run.nodeStatuses[n.id]?.name ?? n.status).toLowerCase())
         .toList();
     if (statuses.any((s) => s == 'active' || s == 'running')) {
-      return const Color(0xFF2563EB);
+      return SoftErpTheme.adapt(const Color(0xFF2563EB));
     }
     if (statuses.every((s) => s == 'done' || s == 'completed' || s == 'skipped')) {
-      return const Color(0xFF10B981);
+      return SoftErpTheme.adapt(const Color(0xFF10B981));
     }
-    return const Color(0xFF64748B);
+    return SoftErpTheme.adapt(const Color(0xFF64748B));
   }
 
   Color _getStatusColor(String status) {
     switch (status.toLowerCase()) {
       case 'completed':
       case 'done':
-        return const Color(0xFF10B981);
+        return SoftErpTheme.adapt(const Color(0xFF10B981));
       case 'active':
       case 'running':
-        return const Color(0xFF3B82F6);
+        return SoftErpTheme.adapt(const Color(0xFF3B82F6));
       default:
-        return const Color(0xFF64748B);
+        return SoftErpTheme.adapt(const Color(0xFF64748B));
     }
   }
 }

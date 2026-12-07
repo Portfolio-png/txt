@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 class AttendanceLog extends StatelessWidget {
   const AttendanceLog({super.key});
@@ -16,7 +17,7 @@ class AttendanceLog extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.calendar_month, size: 64, color: Colors.grey),
+            Icon(Icons.calendar_month, size: 64, color: SoftErpTheme.adaptInk(Colors.grey)),
             const SizedBox(height: 16),
             const Text(
               'No attendance records found.',

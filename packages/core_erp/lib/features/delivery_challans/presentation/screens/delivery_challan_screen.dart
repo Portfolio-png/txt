@@ -719,7 +719,7 @@ class _Header extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 4),
-              const Text(
+              Text(
                 'Select a report group, verify receptions, then generate the client statement directly.',
                 style: TextStyle(color: SoftErpTheme.textSecondary),
               ),
@@ -808,7 +808,7 @@ class _ItemFilterBanner extends StatelessWidget {
       ),
       child: Row(
         children: [
-          const Icon(Icons.filter_alt_rounded, color: SoftErpTheme.accent),
+          Icon(Icons.filter_alt_rounded, color: SoftErpTheme.accentInk),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -816,12 +816,12 @@ class _ItemFilterBanner extends StatelessWidget {
               children: [
                 Text(
                   'Challans for item $label',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontWeight: FontWeight.w700,
                     color: SoftErpTheme.textPrimary,
                   ),
                 ),
-                const Text(
+                Text(
                   'Showing only challans that contain this item. Clear the Item '
                   'chip or change the type to see more.',
                   style: TextStyle(
@@ -898,10 +898,10 @@ class _Filters extends StatelessWidget {
         hintText:
             'Search challan number, order, customer, vendor, or reference',
         filled: true,
-        fillColor: Colors.white,
+        fillColor: SoftErpTheme.cardSurface,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: SoftErpTheme.border),
+          borderSide: BorderSide(color: SoftErpTheme.border),
         ),
         contentPadding: const EdgeInsets.symmetric(horizontal: 14),
       ),
@@ -927,14 +927,14 @@ class _Filters extends StatelessWidget {
       child: DropdownButtonFormField<String>(
         initialValue: selectedReportGroupCode,
         isExpanded: true,
-        icon: const Icon(
+        icon: Icon(
           Icons.keyboard_arrow_down_rounded,
           color: SoftErpTheme.textSecondary,
         ),
-        dropdownColor: Colors.white,
+        dropdownColor: SoftErpTheme.cardSurface,
         borderRadius: BorderRadius.circular(14),
         menuMaxHeight: 300,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 14,
           color: SoftErpTheme.textPrimary,
           fontFamily: 'Segoe UI',
@@ -942,18 +942,18 @@ class _Filters extends StatelessWidget {
         decoration: InputDecoration(
           labelText: 'Report group',
           filled: true,
-          fillColor: Colors.white,
+          fillColor: SoftErpTheme.cardSurface,
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(color: SoftErpTheme.border),
+            borderSide: BorderSide(color: SoftErpTheme.border),
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(color: SoftErpTheme.border),
+            borderSide: BorderSide(color: SoftErpTheme.border),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(
+            borderSide: BorderSide(
               color: SoftErpTheme.accent,
               width: 1.5,
             ),
@@ -1138,13 +1138,13 @@ class _ChallanWorkspace extends StatelessWidget {
                 : Row(
                     children: [
                       Expanded(child: _column(context, ChallanType.reception)),
-                      const VerticalDivider(
+                      VerticalDivider(
                         width: 1,
                         color: SoftErpTheme.border,
                       ),
                       Expanded(child: _column(context, ChallanType.delivery)),
                       if (showInternalColumn) ...[
-                        const VerticalDivider(
+                        VerticalDivider(
                           width: 1,
                           color: SoftErpTheme.border,
                         ),
@@ -1347,7 +1347,7 @@ class _ChallanColumn extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       subtitle,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: SoftErpTheme.textSecondary,
                         fontSize: 12,
                       ),
@@ -1373,7 +1373,7 @@ class _ChallanColumn extends StatelessWidget {
             ],
           ),
         ),
-        const Divider(height: 1, color: SoftErpTheme.border),
+        Divider(height: 1, color: SoftErpTheme.border),
         Expanded(
           child: challans.isEmpty
               ? _ColumnEmptyState(title: title)
@@ -1458,7 +1458,7 @@ class _ChallanCard extends StatelessWidget {
           decoration: BoxDecoration(
             color: focused
                 ? SoftErpTheme.accent.withValues(alpha: 0.08)
-                : Colors.white,
+                : SoftErpTheme.cardSurface,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
               color: focused ? SoftErpTheme.accent : SoftErpTheme.border,
@@ -1485,7 +1485,7 @@ class _ChallanCard extends StatelessWidget {
                           child: Text(
                             _partyName(challan),
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: SoftErpTheme.textPrimary,
                               fontWeight: FontWeight.w900,
                               fontSize: 14,
@@ -1501,7 +1501,7 @@ class _ChallanCard extends StatelessWidget {
                       _itemSummary(challan),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: SoftErpTheme.textSecondary,
                         fontSize: 12,
                         height: 1.3,
@@ -1520,14 +1520,14 @@ class _ChallanCard extends StatelessWidget {
                                 ? 'OUT'
                                 : 'INTERNAL',
                             background: challan.isReception
-                                ? const Color(0xFFE7F8EE)
+                                ? SoftErpTheme.adaptFill(const Color(0xFFE7F8EE))
                                 : challan.isDelivery
-                                ? const Color(0xFFEAF2FF)
-                                : const Color(0xFFF2F3F7),
+                                ? SoftErpTheme.adaptFill(const Color(0xFFEAF2FF))
+                                : SoftErpTheme.adaptFill(const Color(0xFFF2F3F7)),
                             foreground: challan.isReception
-                                ? const Color(0xFF106B36)
+                                ? SoftErpTheme.adaptInk(const Color(0xFF106B36))
                                 : challan.isDelivery
-                                ? const Color(0xFF1F4DBA)
+                                ? SoftErpTheme.adaptInk(const Color(0xFF1F4DBA))
                                 : SoftErpTheme.textSecondary,
                           ),
                         _CompactPill(
@@ -1548,9 +1548,9 @@ class _ChallanCard extends StatelessWidget {
                           foreground: SoftErpTheme.textPrimary,
                         ),
                         if (challan.usedInReport)
-                          const _CompactPill(
+                          _CompactPill(
                             label: 'USED',
-                            background: Color(0xFFF2F3F7),
+                            background: SoftErpTheme.adaptFill(const Color(0xFFF2F3F7)),
                             foreground: SoftErpTheme.textSecondary,
                           ),
                       ],
@@ -1745,7 +1745,7 @@ class _ChallanDetailPane extends StatelessWidget {
               ],
             ),
           ),
-          const Divider(height: 1, color: SoftErpTheme.border),
+          Divider(height: 1, color: SoftErpTheme.border),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.all(16),
@@ -1783,7 +1783,7 @@ class _DetailLineCompact extends StatelessWidget {
             width: 96,
             child: Text(
               label,
-              style: const TextStyle(
+              style: TextStyle(
                 color: SoftErpTheme.textSecondary,
                 fontWeight: FontWeight.w700,
                 fontSize: 12,
@@ -1793,7 +1793,7 @@ class _DetailLineCompact extends StatelessWidget {
           Expanded(
             child: Text(
               value,
-              style: const TextStyle(
+              style: TextStyle(
                 color: SoftErpTheme.textPrimary,
                 fontWeight: FontWeight.w800,
               ),
@@ -1881,7 +1881,7 @@ class _ChallanPhotoThumb extends StatelessWidget {
   }
 
   Widget _placeholder() {
-    return const Column(
+    return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         Icon(Icons.broken_image_outlined, color: SoftErpTheme.textSecondary),
@@ -1965,7 +1965,7 @@ class _LineItemsPanel extends StatelessWidget {
           const Text('Items', style: TextStyle(fontWeight: FontWeight.w900)),
           const SizedBox(height: 8),
           if (challan.items.isEmpty)
-            const Text(
+            Text(
               'No line item details loaded.',
               style: TextStyle(color: SoftErpTheme.textSecondary),
             )
@@ -1999,7 +1999,7 @@ class _LineItemsPanel extends StatelessWidget {
                     Text(
                       '$qtyLabel $qtyStr\n$wtLabel $wtStr',
                       textAlign: TextAlign.right,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: SoftErpTheme.textSecondary,
                         height: 1.35,
                       ),
@@ -2027,7 +2027,7 @@ class _ColumnEmptyState extends StatelessWidget {
         child: Text(
           'No $title challans for this report group.',
           textAlign: TextAlign.center,
-          style: const TextStyle(color: SoftErpTheme.textSecondary),
+          style: TextStyle(color: SoftErpTheme.textSecondary),
         ),
       ),
     );
@@ -2169,14 +2169,14 @@ class _ChallanTemplatePreviewPaneState
             DropdownButtonFormField<int>(
               initialValue: _selectedTemplate?.id,
               isExpanded: true,
-              icon: const Icon(
+              icon: Icon(
                 Icons.keyboard_arrow_down_rounded,
                 color: SoftErpTheme.textSecondary,
               ),
-              dropdownColor: Colors.white,
+              dropdownColor: SoftErpTheme.cardSurface,
               borderRadius: BorderRadius.circular(12),
               menuMaxHeight: 300,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
                 color: SoftErpTheme.textPrimary,
                 fontFamily: 'Segoe UI',
@@ -2184,18 +2184,18 @@ class _ChallanTemplatePreviewPaneState
               decoration: InputDecoration(
                 labelText: 'Template',
                 filled: true,
-                fillColor: Colors.white,
+                fillColor: SoftErpTheme.cardSurface,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: SoftErpTheme.border),
+                  borderSide: BorderSide(color: SoftErpTheme.border),
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: SoftErpTheme.border),
+                  borderSide: BorderSide(color: SoftErpTheme.border),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(
+                  borderSide: BorderSide(
                     color: SoftErpTheme.accent,
                     width: 1.5,
                   ),
@@ -2239,7 +2239,7 @@ class _ChallanTemplatePreviewPaneState
                     child: Text(
                       _error ?? 'No template preview available.',
                       textAlign: TextAlign.center,
-                      style: const TextStyle(color: SoftErpTheme.textSecondary),
+                      style: TextStyle(color: SoftErpTheme.textSecondary),
                     ),
                   ),
           ),
@@ -2257,9 +2257,9 @@ class _StatusPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = switch (status) {
-      DeliveryChallanStatus.draft => const Color(0xFF7B8194),
-      DeliveryChallanStatus.issued => const Color(0xFF1D8A62),
-      DeliveryChallanStatus.cancelled => const Color(0xFFB94A48),
+      DeliveryChallanStatus.draft => SoftErpTheme.adapt(const Color(0xFF7B8194)),
+      DeliveryChallanStatus.issued => SoftErpTheme.adapt(const Color(0xFF1D8A62)),
+      DeliveryChallanStatus.cancelled => SoftErpTheme.adapt(const Color(0xFFB94A48)),
     };
     return SoftPill(
       label: status.name.toUpperCase(),
@@ -2280,8 +2280,8 @@ class _TypePill extends StatelessWidget {
   Widget build(BuildContext context) {
     final isReception = type == ChallanType.reception;
     final color = isReception
-        ? const Color(0xFF15803D)
-        : const Color(0xFFB42318);
+        ? SoftErpTheme.adapt(const Color(0xFF15803D))
+        : SoftErpTheme.adapt(const Color(0xFFB42318));
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
@@ -2803,8 +2803,8 @@ class _ChallanEditorState extends State<_ChallanEditor> {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(24, 20, 18, 16),
-      decoration: const BoxDecoration(
-        color: Color(0xFFFBFBFB),
+      decoration: BoxDecoration(
+        color: SoftErpTheme.adaptFill(const Color(0xFFFBFBFB)),
         border: Border(bottom: BorderSide(color: SoftErpTheme.border)),
       ),
       child: Row(
@@ -2837,9 +2837,9 @@ class _ChallanEditorState extends State<_ChallanEditor> {
             tooltip: 'Close',
             onPressed: () => Navigator.of(context).maybePop(),
             style: IconButton.styleFrom(
-              backgroundColor: const Color(0xFFF8FAFC),
-              foregroundColor: const Color(0xFF334155),
-              side: const BorderSide(color: Color(0xFFD9E2F2)),
+              backgroundColor: SoftErpTheme.adaptFill(const Color(0xFFF8FAFC)),
+              foregroundColor: SoftErpTheme.adaptInk(const Color(0xFF334155)),
+              side: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFD9E2F2))),
             ),
             icon: const Icon(Icons.close_rounded),
           ),
@@ -2913,7 +2913,7 @@ class _ChallanEditorState extends State<_ChallanEditor> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -2965,7 +2965,7 @@ class _ChallanEditorState extends State<_ChallanEditor> {
               alignment: Alignment.centerLeft,
               child: Text(
                 challanNumberWarningText,
-                style: const TextStyle(
+                style: TextStyle(
                   color: SoftErpTheme.textSecondary,
                   fontSize: 12,
                 ),
@@ -3052,8 +3052,8 @@ class _ChallanEditorState extends State<_ChallanEditor> {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(24, 16, 24, 18),
-      decoration: const BoxDecoration(
-        color: Color(0xFFFBFBFB),
+      decoration: BoxDecoration(
+        color: SoftErpTheme.adaptFill(const Color(0xFFFBFBFB)),
         border: Border(top: BorderSide(color: SoftErpTheme.border)),
       ),
       child: Align(
@@ -3128,7 +3128,7 @@ class _ChallanEditorState extends State<_ChallanEditor> {
       decoration: InputDecoration(
         labelText: label,
         filled: true,
-        fillColor: Colors.white,
+        fillColor: SoftErpTheme.cardSurface,
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
       ),
     );
@@ -3142,7 +3142,7 @@ class _ChallanEditorState extends State<_ChallanEditor> {
         labelText: 'Challan No.',
         hintText: 'Leave empty to auto-generate',
         filled: true,
-        fillColor: _canEdit ? Colors.white : const Color(0xFFF7F8FC),
+        fillColor: _canEdit ? SoftErpTheme.cardSurface : SoftErpTheme.adaptFill(const Color(0xFFF7F8FC)),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
       ),
     );
@@ -3166,8 +3166,8 @@ class _ChallanEditorState extends State<_ChallanEditor> {
     return OutlinedButton(
       onPressed: _canEdit ? _toggleOrdersPanel : null,
       style: OutlinedButton.styleFrom(
-        foregroundColor: SoftErpTheme.accent,
-        side: const BorderSide(color: SoftErpTheme.border),
+        foregroundColor: SoftErpTheme.accentInk,
+        side: BorderSide(color: SoftErpTheme.border),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         visualDensity: VisualDensity.compact,
@@ -3220,7 +3220,7 @@ class _ChallanEditorState extends State<_ChallanEditor> {
             children: [
               Text(
                 'Client locked to ${_selectedOrders.first.clientName} for this challan.',
-                style: const TextStyle(color: SoftErpTheme.textSecondary),
+                style: TextStyle(color: SoftErpTheme.textSecondary),
               ),
               if (_gstinForOrder(_selectedOrders.first).isNotEmpty)
                 Container(
@@ -3235,7 +3235,7 @@ class _ChallanEditorState extends State<_ChallanEditor> {
                   ),
                   child: Text(
                     'GSTIN: ${_gstinForOrder(_selectedOrders.first)}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: SoftErpTheme.textSecondary,
                       fontSize: 11,
                       fontWeight: FontWeight.bold,
@@ -3258,14 +3258,14 @@ class _ChallanEditorState extends State<_ChallanEditor> {
     return DropdownButtonFormField<int>(
       initialValue: _selectedVendorId,
       isExpanded: true,
-      icon: const Icon(
+      icon: Icon(
         Icons.keyboard_arrow_down_rounded,
         color: SoftErpTheme.textSecondary,
       ),
-      dropdownColor: Colors.white,
+      dropdownColor: SoftErpTheme.cardSurface,
       borderRadius: BorderRadius.circular(14),
       menuMaxHeight: 300,
-      style: const TextStyle(
+      style: TextStyle(
         fontSize: 14,
         color: SoftErpTheme.textPrimary,
         fontFamily: 'Segoe UI',
@@ -3273,18 +3273,18 @@ class _ChallanEditorState extends State<_ChallanEditor> {
       decoration: InputDecoration(
         labelText: 'Vendor',
         filled: true,
-        fillColor: _canEdit ? Colors.white : const Color(0xFFF7F8FC),
+        fillColor: _canEdit ? SoftErpTheme.cardSurface : SoftErpTheme.adaptFill(const Color(0xFFF7F8FC)),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: SoftErpTheme.border),
+          borderSide: BorderSide(color: SoftErpTheme.border),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: SoftErpTheme.border),
+          borderSide: BorderSide(color: SoftErpTheme.border),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: SoftErpTheme.accent, width: 1.5),
+          borderSide: BorderSide(color: SoftErpTheme.accent, width: 1.5),
         ),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
@@ -3322,14 +3322,14 @@ class _ChallanEditorState extends State<_ChallanEditor> {
     return DropdownButtonFormField<int>(
       initialValue: _selectedClientId,
       isExpanded: true,
-      icon: const Icon(
+      icon: Icon(
         Icons.keyboard_arrow_down_rounded,
         color: SoftErpTheme.textSecondary,
       ),
-      dropdownColor: Colors.white,
+      dropdownColor: SoftErpTheme.cardSurface,
       borderRadius: BorderRadius.circular(14),
       menuMaxHeight: 300,
-      style: const TextStyle(
+      style: TextStyle(
         fontSize: 14,
         color: SoftErpTheme.textPrimary,
         fontFamily: 'Segoe UI',
@@ -3337,18 +3337,18 @@ class _ChallanEditorState extends State<_ChallanEditor> {
       decoration: InputDecoration(
         labelText: 'Customer / Material Owner',
         filled: true,
-        fillColor: _canEdit ? Colors.white : const Color(0xFFF7F8FC),
+        fillColor: _canEdit ? SoftErpTheme.cardSurface : SoftErpTheme.adaptFill(const Color(0xFFF7F8FC)),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: SoftErpTheme.border),
+          borderSide: BorderSide(color: SoftErpTheme.border),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: SoftErpTheme.border),
+          borderSide: BorderSide(color: SoftErpTheme.border),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: SoftErpTheme.accent, width: 1.5),
+          borderSide: BorderSide(color: SoftErpTheme.accent, width: 1.5),
         ),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
@@ -3383,14 +3383,14 @@ class _ChallanEditorState extends State<_ChallanEditor> {
     return DropdownButtonFormField<ChallanPurpose>(
       initialValue: _selectedPurpose,
       isExpanded: true,
-      icon: const Icon(
+      icon: Icon(
         Icons.keyboard_arrow_down_rounded,
         color: SoftErpTheme.textSecondary,
       ),
-      dropdownColor: Colors.white,
+      dropdownColor: SoftErpTheme.cardSurface,
       borderRadius: BorderRadius.circular(14),
       menuMaxHeight: 300,
-      style: const TextStyle(
+      style: TextStyle(
         fontSize: 14,
         color: SoftErpTheme.textPrimary,
         fontFamily: 'Segoe UI',
@@ -3398,18 +3398,18 @@ class _ChallanEditorState extends State<_ChallanEditor> {
       decoration: InputDecoration(
         labelText: 'Purpose / Workflow',
         filled: true,
-        fillColor: _canEdit ? Colors.white : const Color(0xFFF7F8FC),
+        fillColor: _canEdit ? SoftErpTheme.cardSurface : SoftErpTheme.adaptFill(const Color(0xFFF7F8FC)),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: SoftErpTheme.border),
+          borderSide: BorderSide(color: SoftErpTheme.border),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: SoftErpTheme.border),
+          borderSide: BorderSide(color: SoftErpTheme.border),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: SoftErpTheme.accent, width: 1.5),
+          borderSide: BorderSide(color: SoftErpTheme.accent, width: 1.5),
         ),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
@@ -3946,7 +3946,7 @@ class _OrdersFetchPanelState extends State<OrdersFetchPanel> {
             children: [
               Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'Select Order Line',
                       maxLines: 1,
@@ -3998,10 +3998,10 @@ class _OrdersFetchPanelState extends State<OrdersFetchPanel> {
               hintText: 'Search client, order, or items. Use commas for AND.',
               isDense: true,
               filled: true,
-              fillColor: Colors.white,
+              fillColor: SoftErpTheme.cardSurface,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: SoftErpTheme.border),
+                borderSide: BorderSide(color: SoftErpTheme.border),
               ),
             ),
           ),
@@ -4019,7 +4019,7 @@ class _OrdersFetchPanelState extends State<OrdersFetchPanel> {
                   color: SoftErpTheme.accent.withValues(alpha: 0.18),
                 ),
               ),
-              child: const Text(
+              child: Text(
                 'Client locked by the first selected order.',
                 style: TextStyle(
                   color: SoftErpTheme.textSecondary,
@@ -4042,7 +4042,7 @@ class _OrdersFetchPanelState extends State<OrdersFetchPanel> {
                     child: Text(
                       provider.errorMessage!,
                       textAlign: TextAlign.center,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: SoftErpTheme.dangerText,
                         fontWeight: FontWeight.w700,
                       ),
@@ -4071,7 +4071,7 @@ class _OrdersFetchPanelState extends State<OrdersFetchPanel> {
                   .where((group) => _matchesTokens(group, _tokens))
                   .toList(growable: false);
               if (groups.isEmpty) {
-                return const Center(
+                return Center(
                   child: Padding(
                     padding: EdgeInsets.all(24),
                     child: Text(
@@ -4163,7 +4163,7 @@ class _OrderFetchAccordion extends StatelessWidget {
       child: Container(
         margin: const EdgeInsets.only(bottom: 8),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: SoftErpTheme.cardSurface,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(color: SoftErpTheme.border),
         ),
@@ -4176,7 +4176,7 @@ class _OrderFetchAccordion extends StatelessWidget {
             group.title,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style: TextStyle(
               color: SoftErpTheme.textPrimary,
               fontSize: 14,
               fontWeight: FontWeight.w700,
@@ -4192,7 +4192,7 @@ class _OrderFetchAccordion extends StatelessWidget {
                   child: Text(
                     '${visibleItems.length} line${visibleItems.length == 1 ? '' : 's'} available',
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: SoftErpTheme.textSecondary,
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
@@ -4234,7 +4234,7 @@ class _OrderFetchLineRow extends StatelessWidget {
     final unit = variation.isEmpty ? '' : ' • $variation';
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         border: Border(
           bottom: BorderSide(color: SoftErpTheme.border, width: 0.5),
         ),
@@ -4256,7 +4256,7 @@ class _OrderFetchLineRow extends StatelessWidget {
                       : item.itemName.trim(),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: SoftErpTheme.textPrimary,
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
@@ -4267,7 +4267,7 @@ class _OrderFetchLineRow extends StatelessWidget {
                   'Qty: ${item.quantity}$unit',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: SoftErpTheme.textSecondary,
                     fontSize: 11,
                   ),
@@ -4297,10 +4297,10 @@ class _OrderFetchStatusBadge extends StatelessWidget {
     };
     final color = switch (status) {
       OrderStatus.draft => SoftErpTheme.textSecondary,
-      OrderStatus.notStarted => const Color(0xFF2563EB),
-      OrderStatus.inProgress => const Color(0xFF7C3AED),
-      OrderStatus.completed => const Color(0xFF15803D),
-      OrderStatus.delayed => const Color(0xFFB45309),
+      OrderStatus.notStarted => SoftErpTheme.adapt(const Color(0xFF2563EB)),
+      OrderStatus.inProgress => SoftErpTheme.adapt(const Color(0xFF7C3AED)),
+      OrderStatus.completed => SoftErpTheme.adapt(const Color(0xFF15803D)),
+      OrderStatus.delayed => SoftErpTheme.adapt(const Color(0xFFB45309)),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -4390,7 +4390,7 @@ class _ItemsEditor extends StatelessWidget {
               !isReception &&
               purpose != ChallanPurpose.jobWork &&
               orderOptions.isEmpty) ...[
-            const Padding(
+            Padding(
               padding: EdgeInsets.symmetric(vertical: 8),
               child: Text(
                 'Select at least one order first.',
@@ -4437,9 +4437,9 @@ class _ItemsEditor extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
+        color: SoftErpTheme.adaptFill(const Color(0xFFF8FAFC)),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
       ),
       child: Column(
         children: [
@@ -4544,14 +4544,14 @@ class _ItemsEditor extends StatelessWidget {
                 ),
                 initialValue: draft.orderItemId,
                 isExpanded: true,
-                icon: const Icon(
+                icon: Icon(
                   Icons.keyboard_arrow_down_rounded,
                   color: SoftErpTheme.textSecondary,
                 ),
-                dropdownColor: Colors.white,
+                dropdownColor: SoftErpTheme.cardSurface,
                 borderRadius: BorderRadius.circular(12),
                 menuMaxHeight: 300,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
                   color: SoftErpTheme.textPrimary,
                   fontFamily: 'Segoe UI',
@@ -4560,22 +4560,22 @@ class _ItemsEditor extends StatelessWidget {
                   labelText: 'Particulars',
                   isDense: true,
                   filled: true,
-                  fillColor: Colors.white,
+                  fillColor: SoftErpTheme.cardSurface,
                   contentPadding: const EdgeInsets.symmetric(
                     horizontal: 12,
                     vertical: 10,
                   ),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: SoftErpTheme.border),
+                    borderSide: BorderSide(color: SoftErpTheme.border),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: SoftErpTheme.border),
+                    borderSide: BorderSide(color: SoftErpTheme.border),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(
+                    borderSide: BorderSide(
                       color: SoftErpTheme.accent,
                       width: 1.5,
                     ),
@@ -4741,9 +4741,9 @@ class _ItemsEditor extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
+        color: SoftErpTheme.adaptFill(const Color(0xFFF8FAFC)),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
       ),
       child: Column(
         children: [
@@ -4763,26 +4763,26 @@ class _ItemsEditor extends StatelessWidget {
                         labelText: 'Item',
                         isDense: true,
                         filled: true,
-                        fillColor: Colors.white,
+                        fillColor: SoftErpTheme.cardSurface,
                         contentPadding: const EdgeInsets.symmetric(
                           horizontal: 12,
                           vertical: 10,
                         ),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(
+                          borderSide: BorderSide(
                             color: SoftErpTheme.border,
                           ),
                         ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(
+                          borderSide: BorderSide(
                             color: SoftErpTheme.border,
                           ),
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(
+                          borderSide: BorderSide(
                             color: SoftErpTheme.accent,
                             width: 1.5,
                           ),
@@ -4944,8 +4944,8 @@ class _ItemsEditor extends StatelessWidget {
                                 : draft.variationPathLabel,
                             style: TextStyle(
                               color: draft.variationPathLabel.isEmpty
-                                  ? Colors.red.shade700
-                                  : SoftErpTheme.accent,
+                                  ? SoftErpTheme.adaptInk(Colors.red.shade700)
+                                  : SoftErpTheme.accentInk,
                               fontSize: 13,
                               fontWeight: FontWeight.w500,
                               decoration: TextDecoration.underline,
@@ -5061,22 +5061,22 @@ class _ItemsEditor extends StatelessWidget {
         labelText: 'Unit',
         isDense: true,
         filled: true,
-        fillColor: Colors.white,
+        fillColor: SoftErpTheme.cardSurface,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 10,
           vertical: 12,
         ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: SoftErpTheme.border),
+          borderSide: BorderSide(color: SoftErpTheme.border),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: SoftErpTheme.border),
+          borderSide: BorderSide(color: SoftErpTheme.border),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: SoftErpTheme.accent, width: 1.5),
+          borderSide: BorderSide(color: SoftErpTheme.accent, width: 1.5),
         ),
       ),
       dialogTitle: 'Select Unit',
@@ -5151,12 +5151,12 @@ class _ItemsEditor extends StatelessWidget {
           runSpacing: 4,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            const Icon(Icons.swap_horiz, size: 14, color: Color(0xFF64748B)),
+            Icon(Icons.swap_horiz, size: 14, color: SoftErpTheme.adaptInk(const Color(0xFF64748B))),
             Text(
               'Converted: ${parts.join("  •  ")}',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
-                color: Color(0xFF64748B),
+                color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -5180,7 +5180,7 @@ class _ItemsEditor extends StatelessWidget {
         labelText: label,
         isDense: true,
         filled: true,
-        fillColor: Colors.white,
+        fillColor: SoftErpTheme.cardSurface,
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
       ),
     );
@@ -5194,7 +5194,7 @@ class _ItemsEditor extends StatelessWidget {
         labelText: label,
         isDense: true,
         filled: true,
-        fillColor: const Color(0xFFF7F8FC),
+        fillColor: SoftErpTheme.adaptFill(const Color(0xFFF7F8FC)),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
       ),
     );
@@ -5231,24 +5231,24 @@ class _ErrorBanner extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFF1F0),
+        color: SoftErpTheme.adaptFill(const Color(0xFFFFF1F0)),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFF0B8B5)),
+        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFF0B8B5))),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(
+          Icon(
             Icons.error_outline_rounded,
-            color: Color(0xFFB94A48),
+            color: SoftErpTheme.adaptInk(const Color(0xFFB94A48)),
             size: 18,
           ),
           const SizedBox(width: 8),
           Flexible(
             child: Text(
               _friendlyError(message),
-              style: const TextStyle(
-                color: Color(0xFF9F3430),
+              style: TextStyle(
+                color: SoftErpTheme.adaptInk(const Color(0xFF9F3430)),
                 fontWeight: FontWeight.w600,
                 fontSize: 13,
               ),
@@ -5827,7 +5827,7 @@ class _CompanyProfileEditorState extends State<_CompanyProfileEditor> {
       decoration: InputDecoration(
         labelText: label,
         filled: true,
-        fillColor: Colors.white,
+        fillColor: SoftErpTheme.cardSurface,
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
       ),
     );
@@ -6167,7 +6167,7 @@ class _TemplateNudgeBar extends StatelessWidget {
         children: [
           Text(
             'Template: ${template.name}',
-            style: const TextStyle(
+            style: TextStyle(
               color: SoftErpTheme.textPrimary,
               fontWeight: FontWeight.w800,
             ),
@@ -6175,7 +6175,7 @@ class _TemplateNudgeBar extends StatelessWidget {
           Text(
             'Offset X ${template.globalOffsetXmm.toStringAsFixed(1)}mm, '
             'Y ${template.globalOffsetYmm.toStringAsFixed(1)}mm',
-            style: const TextStyle(color: SoftErpTheme.textSecondary),
+            style: TextStyle(color: SoftErpTheme.textSecondary),
           ),
           const SizedBox(width: 6),
           _NudgeButton(
@@ -6235,13 +6235,13 @@ class _SelectedTemplateStrip extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.description_outlined,
                 size: 18,
-                color: SoftErpTheme.accent,
+                color: SoftErpTheme.accentInk,
               ),
               const SizedBox(width: 8),
-              const Text(
+              Text(
                 'Selected Template',
                 style: TextStyle(
                   color: SoftErpTheme.textPrimary,
@@ -6252,13 +6252,13 @@ class _SelectedTemplateStrip extends StatelessWidget {
               SoftPill(
                 label:
                     '${selectedTemplate.stockSize} on ${selectedTemplate.paperSize} • ${selectedTemplate.nUpLayout}-up',
-                background: Colors.white,
+                background: SoftErpTheme.cardSurface,
                 foreground: SoftErpTheme.textSecondary,
               ),
             ],
           ),
           const SizedBox(height: 6),
-          const Text(
+          Text(
             'Party, GSTIN, and date values come from the saved challan. The template only controls where those values print on paper.',
             style: TextStyle(color: SoftErpTheme.textSecondary, fontSize: 12),
           ),
@@ -6266,14 +6266,14 @@ class _SelectedTemplateStrip extends StatelessWidget {
           DropdownButtonFormField<int>(
             initialValue: selectedTemplate.id,
             isExpanded: true,
-            icon: const Icon(
+            icon: Icon(
               Icons.keyboard_arrow_down_rounded,
               color: SoftErpTheme.textSecondary,
             ),
-            dropdownColor: Colors.white,
+            dropdownColor: SoftErpTheme.cardSurface,
             borderRadius: BorderRadius.circular(14),
             menuMaxHeight: 300,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 14,
               color: SoftErpTheme.textPrimary,
               fontFamily: 'Segoe UI',
@@ -6281,18 +6281,18 @@ class _SelectedTemplateStrip extends StatelessWidget {
             decoration: InputDecoration(
               labelText: 'Template',
               filled: true,
-              fillColor: Colors.white,
+              fillColor: SoftErpTheme.cardSurface,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(color: SoftErpTheme.border),
+                borderSide: BorderSide(color: SoftErpTheme.border),
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(color: SoftErpTheme.border),
+                borderSide: BorderSide(color: SoftErpTheme.border),
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(
+                borderSide: BorderSide(
                   color: SoftErpTheme.accent,
                   width: 1.5,
                 ),
@@ -6323,8 +6323,8 @@ class _SelectedTemplateStrip extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               'Using default print position for: ${defaultedPrintPositions.join(', ')}. The challan data exists; add/move these blocks in the template editor for exact alignment.',
-              style: const TextStyle(
-                color: Color(0xFF9A3412),
+              style: TextStyle(
+                color: SoftErpTheme.adaptInk(const Color(0xFF9A3412)),
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
               ),
@@ -6357,7 +6357,7 @@ class _NudgeButton extends StatelessWidget {
       label: Text(label),
       style: OutlinedButton.styleFrom(
         foregroundColor: SoftErpTheme.textPrimary,
-        side: const BorderSide(color: SoftErpTheme.border),
+        side: BorderSide(color: SoftErpTheme.border),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
     );
@@ -6387,7 +6387,7 @@ class _ChallanDocument extends StatelessWidget {
         : challan.challanNo;
     return Container(
       width: 760,
-      color: Colors.white,
+      color: SoftErpTheme.cardSurface,
       padding: const EdgeInsets.all(18),
       child: Container(
         decoration: BoxDecoration(

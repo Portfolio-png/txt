@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:core_erp/core/services/export_service.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 class PrintIntent extends Intent {
   const PrintIntent();
@@ -53,7 +54,7 @@ class ExportPreviewDialog extends StatelessWidget {
               Flexible(
                 child: Container(
                   decoration: BoxDecoration(
-                    border: Border.all(color: Colors.grey.shade300),
+                    border: Border.all(color: SoftErpTheme.adaptFill(Colors.grey.shade300)),
                     borderRadius: BorderRadius.circular(4),
                   ),
                   child: SingleChildScrollView(
@@ -61,7 +62,7 @@ class ExportPreviewDialog extends StatelessWidget {
                     child: SingleChildScrollView(
                       child: DataTable(
                         headingRowColor: MaterialStateProperty.all(
-                          Colors.grey.shade100,
+                          SoftErpTheme.adaptFill(Colors.grey.shade100),
                         ),
                         columns: headers
                             .map((h) => DataColumn(label: Text(h)))

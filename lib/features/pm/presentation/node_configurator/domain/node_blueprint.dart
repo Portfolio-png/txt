@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 /// The Node Configurator's domain.
 ///
@@ -30,26 +31,26 @@ class SlotToneStyle {
   final Color border;
 }
 
-const Map<SlotTone, SlotToneStyle> kSlotToneStyles = <SlotTone, SlotToneStyle>{
+final Map<SlotTone, SlotToneStyle> kSlotToneStyles = <SlotTone, SlotToneStyle>{
   SlotTone.absent: SlotToneStyle(
-    foreground: Color(0xFF6C7386),
-    background: Color(0xFFF2F3F8),
-    border: Color(0xFFE0E3EE),
+    foreground: SoftErpTheme.textSecondary,
+    background: SoftErpTheme.adaptFill(const Color(0xFFF2F3F8)),
+    border: SoftErpTheme.adapt(const Color(0xFFE0E3EE)),
   ),
   SlotTone.bound: SlotToneStyle(
-    foreground: Color(0xFF4740B7),
-    background: Color(0xFFF1EEFF),
-    border: Color(0xFFD9D3FA),
+    foreground: SoftErpTheme.accentDeeper,
+    background: SoftErpTheme.accentSurface,
+    border: SoftErpTheme.adapt(const Color(0xFFD9D3FA)),
   ),
   SlotTone.pooled: SlotToneStyle(
-    foreground: Color(0xFF2E57C7),
-    background: Color(0xFFEBF2FF),
-    border: Color(0xFFC7D6F5),
+    foreground: SoftErpTheme.infoText,
+    background: SoftErpTheme.infoBg,
+    border: SoftErpTheme.adapt(const Color(0xFFC7D6F5)),
   ),
   SlotTone.deferred: SlotToneStyle(
-    foreground: Color(0xFF946200),
-    background: Color(0xFFFFF6E9),
-    border: Color(0xFFF3DFB8),
+    foreground: SoftErpTheme.warningText,
+    background: SoftErpTheme.warningBg,
+    border: SoftErpTheme.adapt(const Color(0xFFF3DFB8)),
   ),
 };
 

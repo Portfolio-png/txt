@@ -16,6 +16,7 @@ import '../../production_pipelines/data/repositories/pipeline_run_repository.dar
 import '../../production_pipelines/domain/pipeline_run.dart';
 import '../../production_pipelines/domain/node_run_status.dart';
 import 'package:collection/collection.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 class InventorySidebar extends StatefulWidget {
   const InventorySidebar({super.key});
@@ -119,8 +120,8 @@ class _InventorySidebarState extends State<InventorySidebar> {
     return Container(
       width: 320,
       decoration: BoxDecoration(
-        color: Colors.white,
-        border: const Border(left: BorderSide(color: Color(0xFFE2E8F0))),
+        color: SoftErpTheme.cardSurface,
+        border: Border(left: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0)))),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.05),
@@ -142,7 +143,7 @@ class _InventorySidebarState extends State<InventorySidebar> {
               ],
             ),
           ),
-          const Divider(height: 1, color: Color(0xFFE2E8F0)),
+          Divider(height: 1, color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
           Expanded(
             child: _activeTab == 0
                 ? _buildAssignStockTab(provider, groupsProvider, materials, availableMaterials, isSearching)
@@ -180,13 +181,13 @@ class _InventorySidebarState extends State<InventorySidebar> {
     final selectedNodeId = prodProvider.selectedNodeId;
 
     if (selectedNodeId == null || runProvider.runId == null) {
-      return const Center(
+      return Center(
         child: Padding(
           padding: EdgeInsets.all(24),
           child: Text(
             'Select a stage to reconcile',
             textAlign: TextAlign.center,
-            style: TextStyle(color: Color(0xFF64748B), fontSize: 13),
+            style: TextStyle(color: SoftErpTheme.adaptInk(const Color(0xFF64748B)), fontSize: 13),
           ),
         ),
       );
@@ -208,16 +209,16 @@ class _InventorySidebarState extends State<InventorySidebar> {
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
           decoration: BoxDecoration(
-            color: isActive ? const Color(0xFFEFF4FF) : Colors.transparent,
+            color: isActive ? SoftErpTheme.adaptFill(const Color(0xFFEFF4FF)) : Colors.transparent,
             borderRadius: BorderRadius.circular(6),
             border: Border.all(
-              color: isActive ? const Color(0xFF3B82F6) : const Color(0xFFE2E8F0),
+              color: isActive ? SoftErpTheme.adapt(const Color(0xFF3B82F6)) : SoftErpTheme.adapt(const Color(0xFFE2E8F0)),
             ),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, size: 16, color: isActive ? const Color(0xFF2563EB) : const Color(0xFF64748B)),
+              Icon(icon, size: 16, color: isActive ? SoftErpTheme.adaptInk(const Color(0xFF2563EB)) : SoftErpTheme.adaptInk(const Color(0xFF64748B))),
               const SizedBox(width: 6),
               Flexible(
                 child: Text(
@@ -227,7 +228,7 @@ class _InventorySidebarState extends State<InventorySidebar> {
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: isActive ? FontWeight.w700 : FontWeight.w600,
-                    color: isActive ? const Color(0xFF1E3A8A) : const Color(0xFF475569),
+                    color: isActive ? SoftErpTheme.adaptInk(const Color(0xFF1E3A8A)) : SoftErpTheme.adaptInk(const Color(0xFF475569)),
                   ),
                 ),
               ),
@@ -246,47 +247,47 @@ class _InventorySidebarState extends State<InventorySidebar> {
         controller: _searchController,
         onChanged: _handleSearchChanged,
         textInputAction: TextInputAction.search,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 13,
           fontWeight: FontWeight.w600,
-          color: Color(0xFF0F172A),
+          color: SoftErpTheme.adaptInk(const Color(0xFF0F172A)),
         ),
         decoration: InputDecoration(
           hintText: 'Search stock, barcode, supplier',
-          hintStyle: const TextStyle(
-            color: Color(0xFF94A3B8),
+          hintStyle: TextStyle(
+            color: SoftErpTheme.textMuted,
             fontWeight: FontWeight.w500,
           ),
-          prefixIcon: const Icon(
+          prefixIcon: Icon(
             Icons.search_rounded,
             size: 18,
-            color: Color(0xFF64748B),
+            color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
           ),
           suffixIcon: isSearching
               ? IconButton(
                   tooltip: 'Clear stock search',
                   icon: const Icon(Icons.close_rounded, size: 18),
-                  color: const Color(0xFF64748B),
+                  color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                   onPressed: _clearSearch,
                 )
               : null,
           filled: true,
-          fillColor: const Color(0xFFF8FAFC),
+          fillColor: SoftErpTheme.adaptFill(const Color(0xFFF8FAFC)),
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 12,
             vertical: 10,
           ),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(8),
-            borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+            borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(8),
-            borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+            borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(8),
-            borderSide: const BorderSide(color: Color(0xFF2563EB), width: 1.4),
+            borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFF2563EB)), width: 1.4),
           ),
         ),
       ),
@@ -308,7 +309,7 @@ class _InventorySidebarState extends State<InventorySidebar> {
           availableMaterials.isEmpty
               ? 'No available stock.'
               : 'No stock matches this search.',
-          style: const TextStyle(color: Color(0xFF94A3B8)),
+          style: TextStyle(color: SoftErpTheme.textMuted),
         ),
       );
     }
@@ -330,10 +331,10 @@ class _InventorySidebarState extends State<InventorySidebar> {
             padding: const EdgeInsets.only(left: 16, top: 12, bottom: 8),
             child: Text(
               groupName.toUpperCase(),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w800,
-                color: Color(0xFF64748B),
+                color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                 letterSpacing: 0.6,
               ),
             ),
@@ -423,13 +424,13 @@ class _QuantityRequestCard extends StatelessWidget {
       margin: const EdgeInsets.fromLTRB(12, 2, 12, 6),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: const Color(0xFFF0FDF4),
+        color: SoftErpTheme.adaptFill(const Color(0xFFF0FDF4)),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: const Color(0xFFBBF7D0)),
+        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFBBF7D0))),
       ),
       child: Row(
         children: [
-          const Icon(Icons.scale_rounded, size: 20, color: Color(0xFF15803D)),
+          Icon(Icons.scale_rounded, size: 20, color: SoftErpTheme.adaptInk(const Color(0xFF15803D))),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -439,10 +440,10 @@ class _QuantityRequestCard extends StatelessWidget {
                   request.label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFF14532D),
+                    color: SoftErpTheme.adaptInk(const Color(0xFF14532D)),
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -452,7 +453,7 @@ class _QuantityRequestCard extends StatelessWidget {
                   '${fmtQty(request.totalOnHand)} ${request.unit}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 13, color: Color(0xFF166534)),
+                  style: TextStyle(fontSize: 13, color: SoftErpTheme.adaptInk(const Color(0xFF166534))),
                 ),
               ],
             ),
@@ -499,7 +500,7 @@ class _ReconcilePanel extends StatelessWidget {
                         } catch (e) {
                           if (context.mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text('Failed to start: $e'), backgroundColor: Colors.red),
+                              SnackBar(content: Text('Failed to start: $e'), backgroundColor: SoftErpTheme.adaptFill(Colors.red)),
                             );
                           }
                         }
@@ -553,7 +554,7 @@ class _ReconcilePanel extends StatelessWidget {
         } catch (e) {
           if (context.mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('Failed to update stage: $e'), backgroundColor: Colors.red),
+              SnackBar(content: Text('Failed to update stage: $e'), backgroundColor: SoftErpTheme.adaptFill(Colors.red)),
             );
           }
         }
@@ -575,9 +576,9 @@ class _MaterialCard extends StatelessWidget {
     final inPipeline = material.linkedPipelineCount > 0;
 
     return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(bottom: BorderSide(color: Color(0xFFF1F5F9))),
+      decoration: BoxDecoration(
+        color: SoftErpTheme.cardSurface,
+        border: Border(bottom: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFF1F5F9)))),
       ),
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
@@ -585,27 +586,27 @@ class _MaterialCard extends StatelessWidget {
           width: 36,
           height: 36,
           decoration: BoxDecoration(
-            color: const Color(0xFFEFF4FF),
+            color: SoftErpTheme.adaptFill(const Color(0xFFEFF4FF)),
             borderRadius: BorderRadius.circular(8),
             border: Border.all(
-              color: inPipeline ? const Color(0xFFFBBF24) : Colors.transparent,
+              color: inPipeline ? SoftErpTheme.adapt(const Color(0xFFFBBF24)) : Colors.transparent,
               width: 1.5,
             ),
           ),
-          child: const Icon(
+          child: Icon(
             Icons.inventory_2_rounded,
             size: 18,
-            color: Color(0xFF3B82F6),
+            color: SoftErpTheme.adaptInk(const Color(0xFF3B82F6)),
           ),
         ),
         title: Text(
           material.name,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w600,
-            color: Color(0xFF0F172A),
+            color: SoftErpTheme.adaptInk(const Color(0xFF0F172A)),
           ),
         ),
         subtitle: Row(
@@ -615,10 +616,10 @@ class _MaterialCard extends StatelessWidget {
                 material.barcode,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w500,
-                  color: Color(0xFF64748B),
+                  color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                   fontFamily: 'monospace',
                 ),
               ),
@@ -632,15 +633,15 @@ class _MaterialCard extends StatelessWidget {
         trailing: Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
           decoration: BoxDecoration(
-            color: const Color(0xFFF8FAFC),
+            color: SoftErpTheme.adaptFill(const Color(0xFFF8FAFC)),
             borderRadius: BorderRadius.circular(6),
           ),
           child: Text(
             '${fmtQty(material.onHand)} ${material.unit}',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w700,
-              color: Color(0xFF334155),
+              color: SoftErpTheme.adaptInk(const Color(0xFF334155)),
             ),
           ),
         ),
@@ -657,15 +658,15 @@ class _PipelinePill extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
       decoration: BoxDecoration(
-        color: const Color(0xFFFBBF24).withValues(alpha: 0.2),
+        color: SoftErpTheme.adaptFill(const Color(0xFFFBBF24)).withValues(alpha: 0.2),
         borderRadius: BorderRadius.circular(4),
       ),
-      child: const Text(
+      child: Text(
         'In use',
         style: TextStyle(
           fontSize: 9,
           fontWeight: FontWeight.w700,
-          color: Color(0xFFB45309),
+          color: SoftErpTheme.adaptInk(const Color(0xFFB45309)),
           letterSpacing: 0.2,
         ),
       ),

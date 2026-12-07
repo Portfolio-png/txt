@@ -60,7 +60,7 @@ class _DxfBlankPickerState extends State<_DxfBlankPicker> {
         constraints: const BoxConstraints(maxHeight: 620),
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: SoftErpTheme.cardSurface,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: SoftErpTheme.border),
         ),
@@ -91,14 +91,14 @@ class _DxfBlankPickerState extends State<_DxfBlankPicker> {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(18, 14, 18, 12),
-      decoration: const BoxDecoration(
-        color: Color(0xFFFBFBFB),
+      decoration: BoxDecoration(
+        color: SoftErpTheme.adaptFill(const Color(0xFFFBFBFB)),
         border: Border(bottom: BorderSide(color: SoftErpTheme.border)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Which shape is the blank?',
             style: TextStyle(
               color: SoftErpTheme.textPrimary,
@@ -110,7 +110,7 @@ class _DxfBlankPickerState extends State<_DxfBlankPicker> {
           Text(
             '${widget.fileName} · ${widget.candidates.entitiesRead} shapes read '
             '· drawn in ${units.label}',
-            style: const TextStyle(
+            style: TextStyle(
               color: SoftErpTheme.textSecondary,
               fontSize: 12,
               fontWeight: FontWeight.w600,
@@ -129,11 +129,11 @@ class _DxfBlankPickerState extends State<_DxfBlankPicker> {
       margin: const EdgeInsets.fromLTRB(14, 12, 14, 0),
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFFBEB),
+        color: SoftErpTheme.adaptFill(const Color(0xFFFFFBEB)),
         borderRadius: BorderRadius.circular(SoftErpTheme.radiusSm),
-        border: Border.all(color: const Color(0xFFFDE68A)),
+        border: Border.all(color: SoftErpTheme.warningBorder),
       ),
-      child: const Row(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(
@@ -162,7 +162,7 @@ class _DxfBlankPickerState extends State<_DxfBlankPicker> {
   }
 
   Widget _empty() {
-    return const Padding(
+    return Padding(
       padding: EdgeInsets.all(32),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -209,7 +209,7 @@ class _DxfBlankPickerState extends State<_DxfBlankPicker> {
         child: Ink(
           padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
           decoration: BoxDecoration(
-            color: selected ? SoftErpTheme.accentSurface : Colors.white,
+            color: selected ? SoftErpTheme.accentSurface : SoftErpTheme.cardSurface,
             borderRadius: BorderRadius.circular(SoftErpTheme.radiusSm),
             border: Border.all(
               color: selected ? SoftErpTheme.accent : SoftErpTheme.border,
@@ -223,7 +223,7 @@ class _DxfBlankPickerState extends State<_DxfBlankPicker> {
                     : Icons.radio_button_unchecked_rounded,
                 size: 17,
                 color: selected
-                    ? SoftErpTheme.accent
+                    ? SoftErpTheme.accentInk
                     : SoftErpTheme.textSecondary,
               ),
               const SizedBox(width: 10),
@@ -245,7 +245,7 @@ class _DxfBlankPickerState extends State<_DxfBlankPicker> {
                     Text(
                       '${profile.kindLabel} · layer ${profile.layer}'
                       '${profile.kind == DxfProfileKind.layer ? ' · ${profile.entityCount} shapes' : ''}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: SoftErpTheme.textSecondary,
                         fontSize: 11.5,
                         fontWeight: FontWeight.w600,
@@ -265,13 +265,13 @@ class _DxfBlankPickerState extends State<_DxfBlankPicker> {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(18, 12, 18, 14),
-      decoration: const BoxDecoration(
-        color: Color(0xFFFBFBFB),
+      decoration: BoxDecoration(
+        color: SoftErpTheme.adaptFill(const Color(0xFFFBFBFB)),
         border: Border(top: BorderSide(color: SoftErpTheme.border)),
       ),
       child: Row(
         children: [
-          const Expanded(
+          Expanded(
             child: Text(
               'Smallest first — the blank is usually smaller than the plate.',
               style: TextStyle(

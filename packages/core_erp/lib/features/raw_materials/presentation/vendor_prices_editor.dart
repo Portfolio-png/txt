@@ -87,7 +87,7 @@ class VendorPricesEditor extends StatelessWidget {
       children: <Widget>[
         Row(
           children: <Widget>[
-            const Expanded(
+            Expanded(
               child: Text(
                 'Vendors and their prices',
                 style: TextStyle(
@@ -116,7 +116,7 @@ class VendorPricesEditor extends StatelessWidget {
             padding: const EdgeInsets.only(top: 4),
             child: Text(
               'No vendor yet. Add the vendors who sell this $noun, each with the price they quote.',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
                 color: SoftErpTheme.textSecondary,
               ),

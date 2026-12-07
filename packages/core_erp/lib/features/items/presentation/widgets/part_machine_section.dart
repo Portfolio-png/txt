@@ -857,7 +857,7 @@ class _PartMachineSectionState extends State<PartMachineSection> {
           if (widget.onHeading == null) ...[
             Text(
               _heading(editing),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w800,
                 color: SoftErpTheme.textPrimary,
@@ -867,7 +867,7 @@ class _PartMachineSectionState extends State<PartMachineSection> {
           ] else
             _reportHeading(_chipHeading(editing)),
           if (AppFlowHooks.createMachineFromSheet == null)
-            const Text(
+            Text(
               'Machines cannot be added from here in this build.',
               style: TextStyle(fontSize: 14, color: SoftErpTheme.textSecondary),
             )
@@ -1088,7 +1088,7 @@ class _PartMachineSectionState extends State<PartMachineSection> {
                     const SizedBox(height: 10),
                     Text(
                       _error!,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
                         color: SoftErpTheme.warningText,
@@ -1099,7 +1099,7 @@ class _PartMachineSectionState extends State<PartMachineSection> {
                     const SizedBox(height: 10),
                     Text(
                       _notice!,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
                         color: SoftErpTheme.textSecondary,

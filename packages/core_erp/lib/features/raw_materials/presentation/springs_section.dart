@@ -32,7 +32,7 @@ class SpringsSection extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          const Text(
+          Text(
             'Springs',
             style: TextStyle(
               fontSize: 18,
@@ -41,7 +41,7 @@ class SpringsSection extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 4),
-          const Text(
+          Text(
             'Each with its size, code and the vendors who sell it. Open one to change it.',
             style: TextStyle(fontSize: 14, color: SoftErpTheme.textSecondary),
           ),
@@ -49,7 +49,7 @@ class SpringsSection extends StatelessWidget {
           if (error != null)
             Text(
               error!,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
                 color: SoftErpTheme.dangerText,
               ),
@@ -60,7 +60,7 @@ class SpringsSection extends StatelessWidget {
               child: Center(child: CircularProgressIndicator()),
             )
           else if (list.isEmpty)
-            const Text(
+            Text(
               'No springs yet. Use Add spring below.',
               style: TextStyle(
                 fontSize: 14,
@@ -100,7 +100,7 @@ class _SpringRow extends StatelessWidget {
                 children: <Widget>[
                   Text(
                     spring.name,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w800,
                       color: SoftErpTheme.textPrimary,
@@ -133,7 +133,7 @@ class _SpringRow extends StatelessWidget {
                 ],
               ),
             ),
-            const Icon(
+            Icon(
               Icons.chevron_right_rounded,
               color: SoftErpTheme.textSecondary,
             ),
@@ -163,7 +163,7 @@ class _Pill extends StatelessWidget {
         style: TextStyle(
           fontSize: 13,
           fontWeight: FontWeight.w700,
-          color: strong ? SoftErpTheme.accentDark : SoftErpTheme.textSecondary,
+          color: strong ? SoftErpTheme.accentDarkInk : SoftErpTheme.textSecondary,
         ),
       ),
     );

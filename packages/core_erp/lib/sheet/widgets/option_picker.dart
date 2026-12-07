@@ -498,7 +498,7 @@ class _OptionsPickerSheetState extends State<_OptionsPickerSheet> {
         children: [
           Container(
             padding: const EdgeInsets.fromLTRB(12, 8, 6, 8),
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               color: SoftErpTheme.shellSurface,
               border: Border(
                 bottom: BorderSide(color: SoftErpTheme.sectionSurface),
@@ -510,7 +510,7 @@ class _OptionsPickerSheetState extends State<_OptionsPickerSheet> {
                   child: Text(
                     'Select ${widget.column.label}',
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w800,
                       color: SoftErpTheme.textSecondary,
@@ -634,7 +634,7 @@ class _OptionsPickerSheetState extends State<_OptionsPickerSheet> {
                 'Type: ${p.type.toUpperCase()}',
                 style: const TextStyle(fontSize: 14),
               ),
-              trailing: const Icon(
+              trailing: Icon(
                 Icons.business_rounded,
                 size: 16,
                 color: SoftErpTheme.textMuted,
@@ -661,7 +661,7 @@ class _OptionsPickerSheetState extends State<_OptionsPickerSheet> {
                 '${c.designation ?? ""} · ${c.phone ?? ""}',
                 style: const TextStyle(fontSize: 14),
               ),
-              trailing: const Icon(
+              trailing: Icon(
                 Icons.person_outline_rounded,
                 size: 16,
                 color: SoftErpTheme.textMuted,
@@ -680,14 +680,14 @@ class _OptionsPickerSheetState extends State<_OptionsPickerSheet> {
             build: (on) => tile(
               key: const ValueKey<String>('sheet_add_contact'),
               highlighted: on,
-              leading: const Icon(
+              leading: Icon(
                 Icons.person_add_alt_1_rounded,
-                color: SoftErpTheme.accent,
+                color: SoftErpTheme.accentInk,
               ),
               title: Text(
                 'Add "$_typed" at this company',
-                style: const TextStyle(
-                  color: SoftErpTheme.accent,
+                style: TextStyle(
+                  color: SoftErpTheme.accentInk,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -709,14 +709,14 @@ class _OptionsPickerSheetState extends State<_OptionsPickerSheet> {
           build: (on) => tile(
             key: ValueKey<String>('sheet_option_clear_${widget.column.id}'),
             highlighted: on,
-            leading: const Icon(
+            leading: Icon(
               Icons.backspace_outlined,
               size: 18,
               color: SoftErpTheme.textSecondary,
             ),
             title: Text(
               'Clear ${widget.column.label}',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
                 color: SoftErpTheme.textSecondary,
@@ -740,7 +740,7 @@ class _OptionsPickerSheetState extends State<_OptionsPickerSheet> {
                 ? null
                 : Text(
                     opt.detail,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13,
                       color: SoftErpTheme.textSecondary,
                     ),
@@ -755,14 +755,14 @@ class _OptionsPickerSheetState extends State<_OptionsPickerSheet> {
           take: () => widget.onAddNew(_typed),
           build: (on) => tile(
             highlighted: on,
-            leading: const Icon(
+            leading: Icon(
               Icons.add_circle_outline_rounded,
-              color: SoftErpTheme.accent,
+              color: SoftErpTheme.accentInk,
             ),
             title: Text(
               'Add "$_typed" under current path',
-              style: const TextStyle(
-                color: SoftErpTheme.accent,
+              style: TextStyle(
+                color: SoftErpTheme.accentInk,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -783,7 +783,7 @@ class _OptionsPickerSheetState extends State<_OptionsPickerSheet> {
               color: SoftErpTheme.successBg,
               borderRadius: BorderRadius.circular(SoftErpTheme.radiusXs),
             ),
-            child: const Text(
+            child: Text(
               'New',
               style: TextStyle(fontSize: 13, color: SoftErpTheme.successText),
             ),
@@ -853,7 +853,7 @@ class _OptionsPickerSheetState extends State<_OptionsPickerSheet> {
           Expanded(
             child: Text(
               message,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
                 color: SoftErpTheme.textSecondary,
               ),

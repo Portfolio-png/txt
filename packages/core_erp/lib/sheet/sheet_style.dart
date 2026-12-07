@@ -23,21 +23,21 @@ abstract final class SheetStyle {
       );
 
   /// A section's name, and the raw material panel's.
-  static const TextStyle sectionTitle = TextStyle(
+  static TextStyle get sectionTitle => TextStyle(
     fontSize: 17,
     fontWeight: FontWeight.w900,
     color: SoftErpTheme.textPrimary,
   );
 
   /// A heading inside a section: "Dies · …", "People at …".
-  static const TextStyle subHeading = TextStyle(
+  static TextStyle get subHeading => TextStyle(
     fontSize: 14,
     fontWeight: FontWeight.w800,
     color: SoftErpTheme.textPrimary,
   );
 
   /// An uppercase group heading: THE SHEET, OPERATION, THIS SHEET YIELDS.
-  static const TextStyle eyebrow = TextStyle(
+  static TextStyle get eyebrow => TextStyle(
     fontSize: 13,
     fontWeight: FontWeight.w800,
     color: SoftErpTheme.textSecondary,
@@ -45,25 +45,25 @@ abstract final class SheetStyle {
   );
 
   /// The name beside or above a value.
-  static const TextStyle label = TextStyle(
+  static TextStyle get label => TextStyle(
     fontSize: 13,
     fontWeight: FontWeight.w800,
     color: SoftErpTheme.textSecondary,
     letterSpacing: 0.5,
   );
 
-  static const TextStyle body = TextStyle(
+  static TextStyle get body => TextStyle(
     fontSize: 14,
     color: SoftErpTheme.textPrimary,
   );
 
-  static const TextStyle hint = TextStyle(
+  static TextStyle get hint => TextStyle(
     fontSize: 14,
     color: SoftErpTheme.textSecondary,
   );
 
   /// Empty values and separators.
-  static const TextStyle muted = TextStyle(
+  static TextStyle get muted => TextStyle(
     fontSize: 14,
     color: SoftErpTheme.textMuted,
   );
@@ -151,10 +151,10 @@ abstract final class SheetStyle {
       filled: true,
       fillColor: SoftErpTheme.cardSurfaceAlt,
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-      labelStyle: const TextStyle(fontSize: 14, color: SoftErpTheme.textSecondary),
+      labelStyle: TextStyle(fontSize: 14, color: SoftErpTheme.textSecondary),
       hintStyle: hint == null ? null : SheetStyle.muted,
-      helperStyle: const TextStyle(fontSize: 13, color: SoftErpTheme.textSecondary),
-      errorStyle: const TextStyle(fontSize: 13, color: SoftErpTheme.dangerText),
+      helperStyle: TextStyle(fontSize: 13, color: SoftErpTheme.textSecondary),
+      errorStyle: TextStyle(fontSize: 13, color: SoftErpTheme.dangerText),
       helperMaxLines: 2,
       errorMaxLines: 2,
       border: border(SoftErpTheme.border),
@@ -177,7 +177,7 @@ abstract final class SheetStyle {
         ),
         child: Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w800,
             color: SoftErpTheme.warningText,
@@ -193,6 +193,6 @@ abstract final class SheetStyle {
           color: SoftErpTheme.accent.withValues(alpha: 0.12),
           borderRadius: BorderRadius.circular(SoftErpTheme.radiusXs),
         ),
-        child: Icon(icon, size: 18, color: SoftErpTheme.accent),
+        child: Icon(icon, size: 18, color: SoftErpTheme.accentInk),
       );
 }

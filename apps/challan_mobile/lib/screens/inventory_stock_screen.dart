@@ -111,7 +111,7 @@ class _InventoryStockScreenState extends State<InventoryStockScreen> {
               child: Center(
                 child: Text(
                   '${groups.length} items',
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: SoftErpTheme.textSecondary,
                     fontWeight: FontWeight.w600,
                   ),
@@ -224,7 +224,7 @@ class _ItemStockCard extends StatelessWidget {
                   Expanded(
                     child: Text(
                       title,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 15.5,
                         fontWeight: FontWeight.w800,
                         color: SoftErpTheme.textPrimary,
@@ -234,7 +234,7 @@ class _ItemStockCard extends StatelessWidget {
                   const SizedBox(width: 12),
                   Text(
                     InventoryStockScreen._formatQty(item.total),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
                       color: SoftErpTheme.accent,
@@ -244,7 +244,7 @@ class _ItemStockCard extends StatelessWidget {
                     const SizedBox(width: 4),
                     Text(
                       unit,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12.5,
                         color: SoftErpTheme.textSecondary,
                       ),
@@ -254,7 +254,7 @@ class _ItemStockCard extends StatelessWidget {
                     const SizedBox(width: 4),
                     Text(
                       '| ${InventoryStockScreen._formatQty(item.total / item.factorToPrimary)} ${item.secondaryUnitSymbol}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
                         color: SoftErpTheme.textSecondary,
@@ -265,7 +265,7 @@ class _ItemStockCard extends StatelessWidget {
               ),
             ),
           ),
-          const Divider(height: 1, color: SoftErpTheme.border),
+          Divider(height: 1, color: SoftErpTheme.border),
           // Per-variation breakdown.
           for (final v in variations)
             InkWell(
@@ -283,7 +283,7 @@ class _ItemStockCard extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.subdirectory_arrow_right,
                       size: 16,
                       color: SoftErpTheme.textSecondary,
@@ -292,7 +292,7 @@ class _ItemStockCard extends StatelessWidget {
                     Expanded(
                       child: Text(
                         v.label.trim().isEmpty ? 'Default' : v.label.trim(),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13.5,
                           color: SoftErpTheme.textPrimary,
                         ),
@@ -302,7 +302,7 @@ class _ItemStockCard extends StatelessWidget {
                     Text(
                       InventoryStockScreen._formatQty(v.quantity) +
                           (unit.isEmpty ? '' : ' $unit'),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w700,
                         color: SoftErpTheme.textPrimary,
@@ -312,7 +312,7 @@ class _ItemStockCard extends StatelessWidget {
                       const SizedBox(width: 6),
                       Text(
                         '(${InventoryStockScreen._formatQty(v.quantity / item.factorToPrimary)} ${item.secondaryUnitSymbol})',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w500,
                           color: SoftErpTheme.textSecondary,
@@ -351,7 +351,7 @@ class _CenteredMessage extends StatelessWidget {
         Text(
           title,
           textAlign: TextAlign.center,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w700,
             color: SoftErpTheme.textPrimary,
@@ -363,7 +363,7 @@ class _CenteredMessage extends StatelessWidget {
           child: Text(
             message,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: SoftErpTheme.textSecondary),
+            style: TextStyle(color: SoftErpTheme.textSecondary),
           ),
         ),
       ],

@@ -29,7 +29,7 @@ class AccountActionRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final enabled = onTap != null;
-    final color = danger ? const Color(0xFFD64545) : SoftErpTheme.textPrimary;
+    final color = danger ? SoftErpTheme.adapt(const Color(0xFFD64545)) : SoftErpTheme.textPrimary;
     final row = Opacity(
       opacity: enabled ? 1 : 0.45,
       child: InkWell(
@@ -60,7 +60,7 @@ class AccountActionRow extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       subtitle,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: SoftErpTheme.textSecondary,
                         fontSize: 12,
                       ),
@@ -69,7 +69,7 @@ class AccountActionRow extends StatelessWidget {
                 ),
               ),
               if (enabled)
-                const Icon(
+                Icon(
                   Icons.chevron_right_rounded,
                   size: 20,
                   color: SoftErpTheme.textSecondary,
@@ -97,7 +97,7 @@ class AccountMetaChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: const Color(0xFFF3F5FA),
+        color: SoftErpTheme.adaptFill(const Color(0xFFF3F5FA)),
         borderRadius: BorderRadius.circular(9),
         border: Border.all(color: SoftErpTheme.border),
       ),
@@ -108,7 +108,7 @@ class AccountMetaChip extends StatelessWidget {
           const SizedBox(width: 6),
           Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               color: SoftErpTheme.textSecondary,
               fontSize: 12,
               fontWeight: FontWeight.w600,

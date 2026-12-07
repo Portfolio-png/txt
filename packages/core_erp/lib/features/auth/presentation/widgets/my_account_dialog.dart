@@ -57,7 +57,7 @@ class MyAccountDialog extends StatelessWidget {
           color: SoftErpTheme.accentSoft,
           border: Border.all(color: SoftErpTheme.borderStrong, width: 2),
         ),
-        child: const Icon(Icons.person, color: SoftErpTheme.accentDark, size: 27),
+        child: Icon(Icons.person, color: SoftErpTheme.accentDarkInk, size: 27),
       ),
       title: 'Account & Access',
       subtitle: 'Manage your login, access, and security.',
@@ -98,9 +98,9 @@ class _MyAccountBody extends StatelessWidget {
                       color: SoftErpTheme.accentSoft,
                       borderRadius: BorderRadius.circular(13),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.verified_user_outlined,
-                      color: SoftErpTheme.accentDark,
+                      color: SoftErpTheme.accentDarkInk,
                       size: 21,
                     ),
                   ),
@@ -111,7 +111,7 @@ class _MyAccountBody extends StatelessWidget {
                       children: [
                         Text(
                           user.email.isEmpty ? '(no email)' : user.email,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontWeight: FontWeight.w700,
                             color: SoftErpTheme.textPrimary,
                             fontSize: 14,
@@ -120,7 +120,7 @@ class _MyAccountBody extends StatelessWidget {
                         const SizedBox(height: 3),
                         Text(
                           '${user.name.isEmpty ? 'You' : user.name} · ${_roleLabel(user.role)}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: SoftErpTheme.textSecondary,
                             fontSize: 12.5,
                             fontWeight: FontWeight.w500,
@@ -299,7 +299,7 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
+            Text(
               'Your other devices are signed out when it changes; this one stays signed in.',
               style: TextStyle(fontSize: 14, color: SoftErpTheme.textSecondary),
             ),
@@ -326,7 +326,7 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
               Text(
                 _problem!,
                 key: const ValueKey<String>('my-password-problem'),
-                style: const TextStyle(fontSize: 14, color: SoftErpTheme.dangerText),
+                style: TextStyle(fontSize: 14, color: SoftErpTheme.dangerText),
               ),
             ],
           ],
@@ -468,7 +468,7 @@ Future<void> _showMyPermissions(BuildContext context, AuthUser user) {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text(
+                  Text(
                     'An admin changes these from People → your account.',
                     style: TextStyle(fontSize: 14, color: SoftErpTheme.textSecondary),
                   ),
@@ -491,7 +491,7 @@ Future<void> _showMyPermissions(BuildContext context, AuthUser user) {
                                   ),
                                   TextSpan(
                                     text: groups[module]!.join(' · '),
-                                    style: const TextStyle(color: SoftErpTheme.textSecondary),
+                                    style: TextStyle(color: SoftErpTheme.textSecondary),
                                   ),
                                 ]),
                                 style: const TextStyle(fontSize: 15),

@@ -56,8 +56,8 @@ class _PhoneSettingsSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final user = context.watch<AuthProvider>().user;
-    const label = TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: SoftErpTheme.textPrimary);
-    const detail = TextStyle(fontSize: 14, color: SoftErpTheme.textSecondary);
+    final label = TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: SoftErpTheme.textPrimary);
+    final detail = TextStyle(fontSize: 14, color: SoftErpTheme.textSecondary);
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(8, 0, 8, 16),
@@ -71,15 +71,15 @@ class _PhoneSettingsSheet extends StatelessWidget {
             ),
             if (user != null)
               ListTile(
-                leading: const Icon(Icons.person_outline, color: SoftErpTheme.accent),
+                leading: Icon(Icons.person_outline, color: SoftErpTheme.accent),
                 title: Text(user.name.isEmpty ? user.email : user.name, style: label),
                 subtitle: Text(user.email, style: detail),
               ),
             ListTile(
               key: const Key('settings_sync_health'),
-              leading: const Icon(Icons.monitor_heart_outlined, color: SoftErpTheme.accent),
-              title: const Text('Sync health', style: label),
-              subtitle: const Text('Connection, this phone\'s copy, what is waiting to send', style: detail),
+              leading: Icon(Icons.monitor_heart_outlined, color: SoftErpTheme.accent),
+              title: Text('Sync health', style: label),
+              subtitle: Text('Connection, this phone\'s copy, what is waiting to send', style: detail),
               trailing: const Icon(Icons.chevron_right),
               onTap: () {
                 final probe = context.read<SyncHealthProbe>();
@@ -89,8 +89,8 @@ class _PhoneSettingsSheet extends StatelessWidget {
             ),
             ListTile(
               key: const Key('settings_server'),
-              leading: const Icon(Icons.dns_outlined, color: SoftErpTheme.accent),
-              title: const Text('Server', style: label),
+              leading: Icon(Icons.dns_outlined, color: SoftErpTheme.accent),
+              title: Text('Server', style: label),
               subtitle: Text(session.serverUrl, style: detail),
               trailing: session.changeServer == null
                   ? null
@@ -108,9 +108,9 @@ class _PhoneSettingsSheet extends StatelessWidget {
             ),
             ListTile(
               key: const Key('settings_sign_out'),
-              leading: const Icon(Icons.logout, color: SoftErpTheme.dangerText),
-              title: const Text('Sign out', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: SoftErpTheme.dangerText)),
-              subtitle: const Text('Your PIN will need the server to sign in again', style: detail),
+              leading: Icon(Icons.logout, color: SoftErpTheme.dangerText),
+              title: Text('Sign out', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: SoftErpTheme.dangerText)),
+              subtitle: Text('Your PIN will need the server to sign in again', style: detail),
               onTap: () => _confirm(
                 context,
                 title: 'Sign out?',

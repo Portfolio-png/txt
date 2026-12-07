@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 
 import '../../domain/pen_paper_baseline.dart' show SheetCutAxis;
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 /// The sheet the Master Data was measured from, drawn in cabinet oblique and
 /// dimensioned the way a shop drawing dimensions one.
@@ -433,19 +434,19 @@ class SheetFigureBand {
 /// failed it: blue and fuchsia were ΔE 5.0 apart for a protanope. Every band
 /// also has an ink boundary and a label in the panel, which the 6–8 band
 /// requires. Change a hue and re-run the validator.
-const List<Color> sheetBandPalette = <Color>[
-  Color(0xFF4984BF),
-  Color(0xFFC7734B),
-  Color(0xFFA15E9C),
-  Color(0xFF2A9B7C),
-  Color(0xFF6863B1),
-  Color(0xFF909A45),
+List<Color> get sheetBandPalette => <Color>[
+  SoftErpTheme.adapt(const Color(0xFF4984BF)),
+  SoftErpTheme.adapt(const Color(0xFFC7734B)),
+  SoftErpTheme.adapt(const Color(0xFFA15E9C)),
+  SoftErpTheme.adapt(const Color(0xFF2A9B7C)),
+  SoftErpTheme.adapt(const Color(0xFF6863B1)),
+  SoftErpTheme.adapt(const Color(0xFF909A45)),
 ];
 
 /// Waste — the offcut — in warm grey, hatched on the drawing as a drawing
 /// office hatches what is not part of the job. Not a band hue and not the
 /// app's warning amber: "left over" is neither a part nor a problem.
-const Color sheetOffcutColour = Color(0xFFA39B8F);
+Color get sheetOffcutColour => SoftErpTheme.adapt(const Color(0xFFA39B8F));
 
 Color sheetBandColour(int index) =>
     sheetBandPalette[index % sheetBandPalette.length];
@@ -564,14 +565,14 @@ class _SheetPainter extends CustomPainter {
   // Drawing-office palette: hairline ink on white, the solid told apart by
   // three values of near-white rather than by colour. Colour on a drawing means
   // material, so spending it on the object itself leaves nothing to say with.
-  static const Color _ink = Color(0xFF1F2328);
-  static const Color _dimLine = Color(0xFF6B7280);
-  static const Color _thinLine = Color(0xFFAAB2BD);
-  static const Color _ghost = Color(0xFFC8CFD8);
-  static const Color _faceFront = Color(0xFFFCFCFD);
-  static const Color _faceTopBand = Color(0xFFEFF1F4);
-  static const Color _faceSideBand = Color(0xFFE2E6EB);
-  static const Color _trimHatch = Color(0xFFC9C5BD);
+  static Color get _ink => SoftErpTheme.adaptInk(const Color(0xFF1F2328));
+  static Color get _dimLine => SoftErpTheme.adapt(const Color(0xFF6B7280));
+  static Color get _thinLine => SoftErpTheme.adapt(const Color(0xFFAAB2BD));
+  static Color get _ghost => SoftErpTheme.adapt(const Color(0xFFC8CFD8));
+  static Color get _faceFront => SoftErpTheme.adaptFill(const Color(0xFFFCFCFD));
+  static Color get _faceTopBand => SoftErpTheme.adaptFill(const Color(0xFFEFF1F4));
+  static Color get _faceSideBand => SoftErpTheme.adaptFill(const Color(0xFFE2E6EB));
+  static Color get _trimHatch => SoftErpTheme.adapt(const Color(0xFFC9C5BD));
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -622,20 +623,20 @@ class _SheetPainter extends CustomPainter {
       _face(
         canvas,
         <Offset>[frontTL, frontTR, backTR, backTL],
-        known ? _faceTopBand : const Color(0xFFF8F9FB),
+        known ? _faceTopBand : SoftErpTheme.adaptFill(const Color(0xFFF8F9FB)),
         edge,
       );
       _face(
         canvas,
         <Offset>[frontTR, backTR, backBR, frontBR],
-        known ? _faceSideBand : const Color(0xFFF3F5F7),
+        known ? _faceSideBand : SoftErpTheme.adaptFill(const Color(0xFFF3F5F7)),
         edge,
       );
     }
     _face(
       canvas,
       <Offset>[frontTL, frontTR, frontBR, frontBL],
-      known ? _faceFront : const Color(0xFFFDFDFE),
+      known ? _faceFront : SoftErpTheme.adaptFill(const Color(0xFFFDFDFE)),
       edge,
     );
 
@@ -856,7 +857,7 @@ class _SheetPainter extends CustomPainter {
       // A nested strip a step stronger than the band it is cut from, so it
       // reads as on top of it; a dimmed region a step weaker.
       final strength = (nested ? 0.30 : 0.22) * (0.7 + 0.3 * emphasis);
-      final tint = Color.lerp(Colors.white, colour, strength)!;
+      final tint = Color.lerp(SoftErpTheme.cardSurface, colour, strength)!;
       final fill = Paint()..color = tint.withValues(alpha: fillProgress);
       _bandFill(canvas, at, band, acrossFrom, acrossTo, vertical, fill);
     }

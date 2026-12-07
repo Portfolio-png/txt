@@ -339,7 +339,7 @@ class _ComponentWorkflowPanelState extends State<ComponentWorkflowPanel> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       'Component Items',
                       style: TextStyle(
                         fontSize: 16,
@@ -348,7 +348,7 @@ class _ComponentWorkflowPanelState extends State<ComponentWorkflowPanel> {
                       ),
                     ),
                     const SizedBox(height: 4),
-                    const Text(
+                    Text(
                       'What this component is made of.',
                       style: TextStyle(
                         fontSize: 13,
@@ -374,7 +374,7 @@ class _ComponentWorkflowPanelState extends State<ComponentWorkflowPanel> {
               Expanded(
                 flex: 7,
                 child: selected == null
-                    ? const Center(
+                    ? Center(
                         child: Text(
                           'Pick an item on the left to configure it.',
                           style: TextStyle(color: SoftErpTheme.textSecondary),
@@ -385,7 +385,7 @@ class _ComponentWorkflowPanelState extends State<ComponentWorkflowPanel> {
                         children: [
                           Text(
                             'Configuring ${selected.displayName.trim().isEmpty ? selected.name : selected.displayName}',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w600,
                               color: SoftErpTheme.textPrimary,
@@ -396,7 +396,7 @@ class _ComponentWorkflowPanelState extends State<ComponentWorkflowPanel> {
                             child: ListView(
                               padding: const EdgeInsets.only(right: 12),
                               children: [
-                                const Text(
+                                Text(
                                   'Pipeline',
                                   style: TextStyle(
                                     fontSize: 14,
@@ -407,7 +407,7 @@ class _ComponentWorkflowPanelState extends State<ComponentWorkflowPanel> {
                                 const SizedBox(height: 8),
                                 ..._pipelineStep(selected),
                                 const SizedBox(height: 24),
-                                const Text(
+                                Text(
                                   'Machines',
                                   style: TextStyle(
                                     fontSize: 14,
@@ -418,7 +418,7 @@ class _ComponentWorkflowPanelState extends State<ComponentWorkflowPanel> {
                                 const SizedBox(height: 8),
                                 ..._linksStep(selected, machines: true),
                                 const SizedBox(height: 24),
-                                const Text(
+                                Text(
                                   'Dies',
                                   style: TextStyle(
                                     fontSize: 14,
@@ -491,15 +491,15 @@ class _ComponentWorkflowPanelState extends State<ComponentWorkflowPanel> {
           hintText: 'Search items, or type a new name — use + to add values',
           hintStyle: const TextStyle(fontSize: 12),
           filled: true,
-          fillColor: Colors.white,
+          fillColor: SoftErpTheme.cardSurface,
           contentPadding: const EdgeInsets.symmetric(vertical: 10),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(color: SoftErpTheme.border),
+            borderSide: BorderSide(color: SoftErpTheme.border),
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(color: SoftErpTheme.border),
+            borderSide: BorderSide(color: SoftErpTheme.border),
           ),
         ),
       ),
@@ -554,15 +554,15 @@ class _ComponentWorkflowPanelState extends State<ComponentWorkflowPanel> {
           hintText: 'Search pipelines, or create one',
           hintStyle: const TextStyle(fontSize: 12),
           filled: true,
-          fillColor: Colors.white,
+          fillColor: SoftErpTheme.cardSurface,
           contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(color: SoftErpTheme.border),
+            borderSide: BorderSide(color: SoftErpTheme.border),
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(color: SoftErpTheme.border),
+            borderSide: BorderSide(color: SoftErpTheme.border),
           ),
         ),
         searchHintText: 'Search pipelines...',
@@ -643,15 +643,15 @@ class _ComponentWorkflowPanelState extends State<ComponentWorkflowPanel> {
               : (machines ? 'Search to add another machine' : 'Search to add another die'),
           hintStyle: const TextStyle(fontSize: 12),
           filled: true,
-          fillColor: Colors.white,
+          fillColor: SoftErpTheme.cardSurface,
           contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(color: SoftErpTheme.border),
+            borderSide: BorderSide(color: SoftErpTheme.border),
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(color: SoftErpTheme.border),
+            borderSide: BorderSide(color: SoftErpTheme.border),
           ),
         ),
         searchHintText: machines ? 'Search machines...' : 'Search dies...',
@@ -701,7 +701,7 @@ class _PickRow extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: SoftErpTheme.cardSurface,
           borderRadius: BorderRadius.circular(9),
           border: Border.all(color: SoftErpTheme.border),
         ),
@@ -713,7 +713,7 @@ class _PickRow extends StatelessWidget {
               child: Text(
                 label,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
                   color: SoftErpTheme.textPrimary,
@@ -723,7 +723,7 @@ class _PickRow extends StatelessWidget {
             const SizedBox(width: 8),
             Text(
               detail,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 10.5,
                 color: SoftErpTheme.textSecondary,
               ),
@@ -745,7 +745,7 @@ class _Hint extends StatelessWidget {
     padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
     child: Text(
       text,
-      style: const TextStyle(
+      style: TextStyle(
         fontSize: 11,
         height: 1.35,
         fontStyle: FontStyle.italic,
@@ -774,7 +774,7 @@ class _AddAction extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: SoftErpTheme.cardSurface,
           borderRadius: BorderRadius.circular(999),
           border: Border.all(color: SoftErpTheme.border),
         ),
@@ -785,7 +785,7 @@ class _AddAction extends StatelessWidget {
             const SizedBox(width: 4),
             Text(
               label,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
                 color: SoftErpTheme.textPrimary,
@@ -810,7 +810,7 @@ class _Chip extends StatelessWidget {
     return Container(
       padding: EdgeInsets.fromLTRB(10, 8, onRemove == null ? 10 : 4, 8),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: SoftErpTheme.cardSurface,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: SoftErpTheme.border),
       ),
@@ -822,7 +822,7 @@ class _Chip extends StatelessWidget {
             child: Text(
               label,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w600,
                 color: SoftErpTheme.textPrimary,
@@ -863,7 +863,7 @@ class _ItemCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
-          color: selected ? SoftErpTheme.accentSoft : Colors.white,
+          color: selected ? SoftErpTheme.accentSoft : SoftErpTheme.cardSurface,
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
             color: selected ? SoftErpTheme.accent : SoftErpTheme.border,
@@ -877,7 +877,7 @@ class _ItemCard extends StatelessWidget {
               item.displayName.trim().isEmpty ? item.name : item.displayName,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
                 color: SoftErpTheme.textPrimary,
@@ -919,7 +919,7 @@ class _MachineCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: SoftErpTheme.cardSurface,
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: SoftErpTheme.border),
       ),
@@ -944,10 +944,10 @@ class _MachineCard extends StatelessWidget {
               height: 32,
               margin: const EdgeInsets.only(right: 12),
               decoration: BoxDecoration(
-                color: const Color(0xFFF1F5F9),
+                color: SoftErpTheme.adaptFill(const Color(0xFFF1F5F9)),
                 borderRadius: BorderRadius.circular(4),
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.precision_manufacturing_outlined,
                 size: 16,
                 color: SoftErpTheme.textSecondary,
@@ -961,7 +961,7 @@ class _MachineCard extends StatelessWidget {
                   machine.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
                     color: SoftErpTheme.textPrimary,
@@ -973,7 +973,7 @@ class _MachineCard extends StatelessWidget {
                     machine.assetId,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11,
                       color: SoftErpTheme.textSecondary,
                     ),
@@ -1010,7 +1010,7 @@ class _DieCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: SoftErpTheme.cardSurface,
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: SoftErpTheme.border),
       ),
@@ -1035,10 +1035,10 @@ class _DieCard extends StatelessWidget {
               height: 32,
               margin: const EdgeInsets.only(right: 12),
               decoration: BoxDecoration(
-                color: const Color(0xFFF1F5F9),
+                color: SoftErpTheme.adaptFill(const Color(0xFFF1F5F9)),
                 borderRadius: BorderRadius.circular(4),
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.hexagon_outlined,
                 size: 16,
                 color: SoftErpTheme.textSecondary,
@@ -1052,7 +1052,7 @@ class _DieCard extends StatelessWidget {
                   die.toolCode,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
                     color: SoftErpTheme.textPrimary,

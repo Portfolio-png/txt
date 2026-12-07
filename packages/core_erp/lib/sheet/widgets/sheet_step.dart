@@ -520,14 +520,14 @@ Future<StepChoice?> showStepSaveDialog(
           if (blockedReason != null) ...[
             Text(
               'It cannot be saved yet: $blockedReason',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
                 color: SoftErpTheme.dangerText,
               ),
             ),
             const SizedBox(height: 10),
           ],
-          const Text(
+          Text(
             'Ctrl+Enter — save and add another',
             style: TextStyle(fontSize: 13, color: SoftErpTheme.textSecondary),
           ),

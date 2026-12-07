@@ -181,7 +181,7 @@ class LengthUnitField extends StatelessWidget {
                       padding: const EdgeInsets.only(left: 12, top: 4),
                       child: Text(
                         helperText!,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
                           color: SoftErpTheme.textSecondary,
                         ),

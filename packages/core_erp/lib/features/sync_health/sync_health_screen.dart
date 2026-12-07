@@ -156,10 +156,10 @@ class _Card extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(icon, color: SoftErpTheme.accent),
+              Icon(icon, color: SoftErpTheme.accentInk),
               const SizedBox(width: 10),
               Expanded(
-                child: Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: SoftErpTheme.textPrimary)),
+                child: Text(title, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: SoftErpTheme.textPrimary)),
               ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -192,10 +192,10 @@ class _Row extends StatelessWidget {
         children: [
           SizedBox(
             width: 150,
-            child: Text(label, style: const TextStyle(fontSize: 14, color: SoftErpTheme.textSecondary)),
+            child: Text(label, style: TextStyle(fontSize: 14, color: SoftErpTheme.textSecondary)),
           ),
           Expanded(
-            child: Text(value, key: valueKey, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: SoftErpTheme.textPrimary)),
+            child: Text(value, key: valueKey, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: SoftErpTheme.textPrimary)),
           ),
         ],
       ),

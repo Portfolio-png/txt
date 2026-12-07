@@ -250,7 +250,7 @@ class _ChallanStagingScreenState extends State<ChallanStagingScreen> {
                               child: ClipRRect(
                                 borderRadius: BorderRadius.circular(16),
                                 child: Container(
-                                  decoration: const BoxDecoration(
+                                  decoration: BoxDecoration(
                                     border: Border(
                                       left: BorderSide(
                                         color: SoftErpTheme.accent,
@@ -263,11 +263,11 @@ class _ChallanStagingScreenState extends State<ChallanStagingScreen> {
                                     leading: CircleAvatar(
                                       radius: 22,
                                       backgroundColor: SoftErpTheme.accentSoft,
-                                      child: const Icon(Icons.qr_code, color: SoftErpTheme.accent, size: 22),
+                                      child: Icon(Icons.qr_code, color: SoftErpTheme.accent, size: 22),
                                     ),
                                     title: Text(
                                       item['barcode'],
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontWeight: FontWeight.bold, 
                                         fontSize: 16.0,
                                         color: SoftErpTheme.textPrimary,
@@ -277,7 +277,7 @@ class _ChallanStagingScreenState extends State<ChallanStagingScreen> {
                                       padding: const EdgeInsets.only(top: 4.0),
                                       child: Text(
                                         'Scanned at $timeStr',
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 13.0,
                                           color: SoftErpTheme.textSecondary,
                                         ),
@@ -347,7 +347,7 @@ class _ChallanStagingScreenState extends State<ChallanStagingScreen> {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
                     color: SoftErpTheme.textSecondary,
                     fontWeight: FontWeight.w600,
@@ -356,7 +356,7 @@ class _ChallanStagingScreenState extends State<ChallanStagingScreen> {
                 const SizedBox(height: 4),
                 Text(
                   value,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
                     color: SoftErpTheme.textPrimary,
                     fontWeight: FontWeight.bold,
@@ -503,7 +503,7 @@ class _PulsingRadarWidgetState extends State<PulsingRadarWidget>
                   ),
                 ],
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.qr_code_scanner,
                 size: 38,
                 color: SoftErpTheme.accent,

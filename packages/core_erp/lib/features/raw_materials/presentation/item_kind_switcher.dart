@@ -121,7 +121,7 @@ class _ItemKindSwitcherState extends State<ItemKindSwitcher> {
               padding: const EdgeInsets.all(24),
               child: Text(
                 'Could not open the spring: ${snapshot.error}',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 14,
                   color: SoftErpTheme.dangerText,
                 ),
@@ -172,7 +172,7 @@ class _ItemKindSwitcherState extends State<ItemKindSwitcher> {
               padding: const EdgeInsets.all(24),
               child: Text(
                 'Could not open the rivet: ${snapshot.error}',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 14,
                   color: SoftErpTheme.dangerText,
                 ),
@@ -285,7 +285,7 @@ class _Rail extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.fromLTRB(8, 4, 8, 10),
                       child: Text(
                         'EDITING',

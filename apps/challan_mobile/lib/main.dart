@@ -834,10 +834,10 @@ class MyApp extends StatelessWidget {
             elevation: 0,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(SoftErpTheme.radiusMd),
-              side: const BorderSide(color: SoftErpTheme.border),
+              side: BorderSide(color: SoftErpTheme.border),
             ),
           ),
-          appBarTheme: const AppBarTheme(
+          appBarTheme: AppBarTheme(
             backgroundColor: SoftErpTheme.cardSurface,
             foregroundColor: SoftErpTheme.textPrimary,
             elevation: 0,
@@ -849,15 +849,15 @@ class MyApp extends StatelessWidget {
             indicatorColor: SoftErpTheme.accentSoft,
             labelTextStyle: WidgetStateProperty.resolveWith((states) {
               if (states.contains(WidgetState.selected)) {
-                return const TextStyle(color: SoftErpTheme.accent, fontWeight: FontWeight.bold);
+                return TextStyle(color: SoftErpTheme.accent, fontWeight: FontWeight.bold);
               }
-              return const TextStyle(color: SoftErpTheme.textSecondary);
+              return TextStyle(color: SoftErpTheme.textSecondary);
             }),
             iconTheme: WidgetStateProperty.resolveWith((states) {
               if (states.contains(WidgetState.selected)) {
-                return const IconThemeData(color: SoftErpTheme.accent);
+                return IconThemeData(color: SoftErpTheme.accent);
               }
-              return const IconThemeData(color: SoftErpTheme.textSecondary);
+              return IconThemeData(color: SoftErpTheme.textSecondary);
             }),
           ),
           useMaterial3: true,

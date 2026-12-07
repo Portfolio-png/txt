@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:core_erp/core/widgets/app_card.dart';
 import 'package:core_erp/core/widgets/app_info_panel.dart';
 import 'package:core_erp/core/widgets/app_section_title.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 class PMInventoryUxExplorationSection extends StatelessWidget {
   const PMInventoryUxExplorationSection({
@@ -20,7 +21,7 @@ class PMInventoryUxExplorationSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final families = <_PMUxFamily>[
-      const _PMUxFamily(
+      _PMUxFamily(
         id: 'context',
         title: 'Keep inventory context visible',
         description:
@@ -32,7 +33,7 @@ class PMInventoryUxExplorationSection extends StatelessWidget {
             title: 'Split workspace',
             description:
                 'Builder on one side, summary on the other. Strong for comparison and confidence.',
-            accent: Color(0xFFEEF2FF),
+            accent: SoftErpTheme.adapt(const Color(0xFFEEF2FF)),
             mock: _PMSplitWorkspaceMock(),
           ),
           _PMUxMethod(
@@ -41,12 +42,12 @@ class PMInventoryUxExplorationSection extends StatelessWidget {
             title: 'Right-side drawer',
             description:
                 'A side panel that keeps the table visible underneath.',
-            accent: Color(0xFFEFF6FF),
+            accent: SoftErpTheme.adapt(const Color(0xFFEFF6FF)),
             mock: _PMDrawerMock(),
           ),
         ],
       ),
-      const _PMUxFamily(
+      _PMUxFamily(
         id: 'guided',
         title: 'Guide the user step by step',
         description:
@@ -58,12 +59,12 @@ class PMInventoryUxExplorationSection extends StatelessWidget {
             title: 'Stepper flow',
             description:
                 'Breaks the form into a sequence so users focus on one layer at a time.',
-            accent: Color(0xFFECFDF3),
+            accent: SoftErpTheme.adapt(const Color(0xFFECFDF3)),
             mock: _PMStepperMock(),
           ),
         ],
       ),
-      const _PMUxFamily(
+      _PMUxFamily(
         id: 'fast',
         title: 'Create quickly and move on',
         description:
@@ -74,7 +75,7 @@ class PMInventoryUxExplorationSection extends StatelessWidget {
             eyebrow: 'Method 04',
             title: 'Command sheet',
             description: 'A compact quick-create panel for repetitive entry.',
-            accent: Color(0xFFFFF7ED),
+            accent: SoftErpTheme.adapt(const Color(0xFFFFF7ED)),
             mock: _PMCommandSheetMock(),
           ),
         ],
@@ -116,9 +117,9 @@ class PMInventoryUxExplorationSection extends StatelessWidget {
             width: double.infinity,
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: const Color(0xFFF8FAFC),
+              color: SoftErpTheme.adaptFill(const Color(0xFFF8FAFC)),
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFFE5E7EB)),
+              border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE5E7EB))),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -133,7 +134,7 @@ class PMInventoryUxExplorationSection extends StatelessWidget {
                 Text(
                   family.description,
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: const Color(0xFF6B7280),
+                    color: SoftErpTheme.adapt(const Color(0xFF6B7280)),
                   ),
                 ),
                 const SizedBox(height: 14),
@@ -246,16 +247,16 @@ class _PMChoiceChip extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
-          color: selected ? const Color(0xFFEEF2FF) : Colors.white,
+          color: selected ? SoftErpTheme.adaptFill(const Color(0xFFEEF2FF)) : SoftErpTheme.cardSurface,
           borderRadius: BorderRadius.circular(999),
           border: Border.all(
-            color: selected ? const Color(0xFF6C63FF) : const Color(0xFFE5E7EB),
+            color: selected ? SoftErpTheme.adapt(const Color(0xFF6C63FF)) : SoftErpTheme.adapt(const Color(0xFFE5E7EB)),
           ),
         ),
         child: Text(
           label,
           style: Theme.of(context).textTheme.labelLarge?.copyWith(
-            color: selected ? const Color(0xFF4338CA) : const Color(0xFF374151),
+            color: selected ? SoftErpTheme.adapt(const Color(0xFF4338CA)) : SoftErpTheme.adapt(const Color(0xFF374151)),
             fontWeight: FontWeight.w700,
           ),
         ),
@@ -285,9 +286,9 @@ class _PMUxConceptCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: SoftErpTheme.cardSurface,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE5E7EB)),
+        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE5E7EB))),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -301,7 +302,7 @@ class _PMUxConceptCard extends StatelessWidget {
             child: Text(
               eyebrow,
               style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                color: const Color(0xFF111827),
+                color: SoftErpTheme.adapt(const Color(0xFF111827)),
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -318,7 +319,7 @@ class _PMUxConceptCard extends StatelessWidget {
             description,
             style: Theme.of(
               context,
-            ).textTheme.bodyMedium?.copyWith(color: const Color(0xFF6B7280)),
+            ).textTheme.bodyMedium?.copyWith(color: SoftErpTheme.adapt(const Color(0xFF6B7280))),
           ),
           const SizedBox(height: 18),
           child,
@@ -336,7 +337,7 @@ class _PMSplitWorkspaceMock extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
+        color: SoftErpTheme.adaptFill(const Color(0xFFF8FAFC)),
         borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
@@ -367,7 +368,7 @@ class _PMStepperMock extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
+        color: SoftErpTheme.adaptFill(const Color(0xFFF8FAFC)),
         borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
@@ -393,7 +394,7 @@ class _PMCommandSheetMock extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFF111827),
+        color: SoftErpTheme.adaptFill(const Color(0xFF111827)),
         borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
@@ -427,7 +428,7 @@ class _PMDrawerMock extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
+        color: SoftErpTheme.adaptFill(const Color(0xFFF8FAFC)),
         borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
@@ -450,18 +451,18 @@ class _PMDrawerMock extends StatelessWidget {
           Container(
             width: 150,
             padding: const EdgeInsets.all(12),
-            decoration: const BoxDecoration(
-              color: Colors.white,
+            decoration: BoxDecoration(
+              color: SoftErpTheme.cardSurface,
               borderRadius: BorderRadius.horizontal(right: Radius.circular(16)),
-              border: Border(left: BorderSide(color: Color(0xFFE5E7EB))),
+              border: Border(left: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFE5E7EB)))),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: const [
+              children: [
                 Text(
                   'New Group',
                   style: TextStyle(
-                    color: Color(0xFF111827),
+                    color: SoftErpTheme.adaptInk(const Color(0xFF111827)),
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -494,7 +495,7 @@ class _PMMockField extends StatelessWidget {
         Text(
           label,
           style: Theme.of(context).textTheme.labelMedium?.copyWith(
-            color: const Color(0xFF6B7280),
+            color: SoftErpTheme.adapt(const Color(0xFF6B7280)),
             fontWeight: FontWeight.w700,
           ),
         ),
@@ -503,9 +504,9 @@ class _PMMockField extends StatelessWidget {
           width: double.infinity,
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: SoftErpTheme.cardSurface,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: const Color(0xFFD7DEEA)),
+            border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFD7DEEA))),
           ),
           child: Text(value),
         ),
@@ -526,10 +527,10 @@ class _PMMockToggle extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: enabled ? const Color(0xFFF3F0FF) : Colors.white,
+        color: enabled ? SoftErpTheme.adaptFill(const Color(0xFFF3F0FF)) : SoftErpTheme.cardSurface,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: enabled ? const Color(0xFFC4B5FD) : const Color(0xFFE5E7EB),
+          color: enabled ? SoftErpTheme.adapt(const Color(0xFFC4B5FD)) : SoftErpTheme.adapt(const Color(0xFFE5E7EB)),
         ),
       ),
       child: Row(
@@ -547,8 +548,8 @@ class _PMMockToggle extends StatelessWidget {
             height: 22,
             decoration: BoxDecoration(
               color: enabled
-                  ? const Color(0xFF6C63FF)
-                  : const Color(0xFFD1D5DB),
+                  ? SoftErpTheme.adapt(const Color(0xFF6C63FF))
+                  : SoftErpTheme.adapt(const Color(0xFFD1D5DB)),
               borderRadius: BorderRadius.circular(999),
             ),
             alignment: enabled ? Alignment.centerRight : Alignment.centerLeft,
@@ -556,8 +557,8 @@ class _PMMockToggle extends StatelessWidget {
             child: Container(
               width: 18,
               height: 18,
-              decoration: const BoxDecoration(
-                color: Colors.white,
+              decoration: BoxDecoration(
+                color: SoftErpTheme.cardSurface,
                 shape: BoxShape.circle,
               ),
             ),
@@ -580,9 +581,9 @@ class _PMMockPreviewCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: SoftErpTheme.cardSurface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE5E7EB)),
+        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE5E7EB))),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -601,7 +602,7 @@ class _PMMockPreviewCard extends StatelessWidget {
                 line,
                 style: Theme.of(
                   context,
-                ).textTheme.bodySmall?.copyWith(color: const Color(0xFF6B7280)),
+                ).textTheme.bodySmall?.copyWith(color: SoftErpTheme.adapt(const Color(0xFF6B7280))),
               ),
             ),
           ),
@@ -630,17 +631,17 @@ class _PMStepRow extends StatelessWidget {
           width: 30,
           height: 30,
           decoration: BoxDecoration(
-            color: active ? const Color(0xFF6C63FF) : Colors.white,
+            color: active ? SoftErpTheme.adaptFill(const Color(0xFF6C63FF)) : SoftErpTheme.cardSurface,
             shape: BoxShape.circle,
             border: Border.all(
-              color: active ? const Color(0xFF6C63FF) : const Color(0xFFD1D5DB),
+              color: active ? SoftErpTheme.adapt(const Color(0xFF6C63FF)) : SoftErpTheme.adapt(const Color(0xFFD1D5DB)),
             ),
           ),
           alignment: Alignment.center,
           child: Text(
             '$index',
             style: TextStyle(
-              color: active ? Colors.white : const Color(0xFF6B7280),
+              color: active ? Colors.white : SoftErpTheme.adaptInk(const Color(0xFF6B7280)),
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -651,7 +652,7 @@ class _PMStepRow extends StatelessWidget {
             title,
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
               fontWeight: active ? FontWeight.w700 : FontWeight.w600,
-              color: active ? const Color(0xFF111827) : const Color(0xFF6B7280),
+              color: active ? SoftErpTheme.adapt(const Color(0xFF111827)) : SoftErpTheme.adapt(const Color(0xFF6B7280)),
             ),
           ),
         ),
@@ -706,7 +707,7 @@ class _PMDarkField extends StatelessWidget {
           Text(
             label,
             style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              color: const Color(0xFFCBD5E1),
+              color: SoftErpTheme.adapt(const Color(0xFFCBD5E1)),
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -735,12 +736,12 @@ class _PMMiniAction extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
         color: primary
-            ? const Color(0xFF6C63FF)
+            ? SoftErpTheme.adapt(const Color(0xFF6C63FF))
             : Colors.white.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
           color: primary
-              ? const Color(0xFF6C63FF)
+              ? SoftErpTheme.adapt(const Color(0xFF6C63FF))
               : Colors.white.withValues(alpha: 0.1),
         ),
       ),
@@ -768,7 +769,7 @@ class _PMGhostRow extends StatelessWidget {
       child: Container(
         height: 18,
         decoration: BoxDecoration(
-          color: const Color(0xFFE5E7EB),
+          color: SoftErpTheme.adaptFill(const Color(0xFFE5E7EB)),
           borderRadius: BorderRadius.circular(999),
         ),
       ),

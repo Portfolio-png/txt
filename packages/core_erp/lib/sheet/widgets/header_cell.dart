@@ -107,13 +107,13 @@ class _HeaderCellState extends State<HeaderCell> {
         decoration: BoxDecoration(
           color: SoftErpTheme.shellSurface,
           border: Border(
-            right: const BorderSide(color: SoftErpTheme.border),
-            bottom: const BorderSide(
+            right: BorderSide(color: SoftErpTheme.border),
+            bottom: BorderSide(
               color: SoftErpTheme.borderStrong,
               width: 1.5,
             ),
             top: isFocused
-                ? const BorderSide(color: SoftErpTheme.accent, width: 2)
+                ? BorderSide(color: SoftErpTheme.accent, width: 2)
                 : BorderSide.none,
           ),
         ),
@@ -134,7 +134,7 @@ class _HeaderCellState extends State<HeaderCell> {
                         controller: _nameController,
                         focusNode: _focusNode,
                         autofocus: true,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
                           color: SoftErpTheme.textPrimary,
@@ -237,14 +237,14 @@ class _HeaderCellState extends State<HeaderCell> {
         children: [
           Text(
             widget.column.kindTag,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w600,
               color: SoftErpTheme.textSecondary,
             ),
           ),
           if (widget.column.isDefault)
-            const Text(
+            Text(
               '*',
               style: TextStyle(
                 fontSize: 13,
@@ -269,7 +269,7 @@ class _HeaderCellState extends State<HeaderCell> {
         tooltip: 'Column options',
         padding: EdgeInsets.zero,
         iconSize: 13,
-        icon: const Icon(
+        icon: Icon(
           Icons.more_vert_rounded,
           size: 13,
           color: SoftErpTheme.textMuted,
@@ -307,7 +307,7 @@ class _HeaderCellState extends State<HeaderCell> {
           PopupMenuItem(
             value: 'remove',
             enabled: canRem,
-            child: const Text(
+            child: Text(
               'Remove column',
               style: TextStyle(fontSize: 14, color: SoftErpTheme.dangerText),
             ),
@@ -361,7 +361,7 @@ class _HeaderCellState extends State<HeaderCell> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               'Select a parent list column to its left, or set as Primary Group:',
               style: TextStyle(fontSize: 14, color: SoftErpTheme.textSecondary),
             ),
@@ -382,10 +382,10 @@ class _HeaderCellState extends State<HeaderCell> {
             ...candidateParents.map(
               (p) => ListTile(
                 dense: true,
-                leading: const Icon(
+                leading: Icon(
                   Icons.subdirectory_arrow_right_rounded,
                   size: 18,
-                  color: SoftErpTheme.accent,
+                  color: SoftErpTheme.accentInk,
                 ),
                 title: Text(
                   '${p.label} (Col ${p.position + 1})',

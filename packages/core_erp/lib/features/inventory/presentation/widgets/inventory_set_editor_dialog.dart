@@ -26,6 +26,7 @@ import '../../../groups/presentation/group_picker_field.dart';
 import '../../domain/inventory_set_definition.dart';
 import '../../domain/set_name_builder.dart';
 import '../providers/inventory_provider.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 /// The shelf handoff runs in two visible legs: the composition row drifts left
 /// and fades, then the shelf tile flies in from the right. Paced so the carry
@@ -626,9 +627,9 @@ class _InventorySetEditorDialogState extends State<InventorySetEditorDialog> {
       height: 76,
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 24),
-      decoration: const BoxDecoration(
-        color: Color(0xFFFBFBFB),
-        border: Border(bottom: BorderSide(color: Color(0xFFE7EBF0))),
+      decoration: BoxDecoration(
+        color: SoftErpTheme.adaptFill(const Color(0xFFFBFBFB)),
+        border: Border(bottom: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFE7EBF0)))),
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
       child: Row(
@@ -641,7 +642,7 @@ class _InventorySetEditorDialogState extends State<InventorySetEditorDialog> {
                 Text(
                   _isEditMode ? 'Edit Set' : 'Create Set',
                   style: _inventoryInterStyle(
-                    color: const Color(0xFF111827),
+                    color: SoftErpTheme.adaptInk(const Color(0xFF111827)),
                     size: 22,
                     weight: FontWeight.w700,
                   ),
@@ -650,7 +651,7 @@ class _InventorySetEditorDialogState extends State<InventorySetEditorDialog> {
                 Text(
                   'Build a named composition of exact item variations and quantities.',
                   style: _inventoryInterStyle(
-                    color: const Color(0xFF6B7280),
+                    color: SoftErpTheme.adaptInk(const Color(0xFF6B7280)),
                     size: 13,
                     weight: FontWeight.w400,
                   ),
@@ -670,9 +671,9 @@ class _InventorySetEditorDialogState extends State<InventorySetEditorDialog> {
       height: 76,
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 24),
-      decoration: const BoxDecoration(
-        color: Color(0xFFFBFBFB),
-        border: Border(top: BorderSide(color: Color(0xFFE7EBF0))),
+      decoration: BoxDecoration(
+        color: SoftErpTheme.adaptFill(const Color(0xFFFBFBFB)),
+        border: Border(top: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFE7EBF0)))),
         borderRadius: BorderRadius.vertical(bottom: Radius.circular(16)),
       ),
       child: Row(
@@ -708,7 +709,7 @@ class _InventorySetEditorDialogState extends State<InventorySetEditorDialog> {
               if (!_nameTyped) _followItems();
             }),
             style: _inventoryInterStyle(
-              color: const Color(0xFF0F172A),
+              color: SoftErpTheme.adaptInk(const Color(0xFF0F172A)),
               size: 14,
               weight: FontWeight.w500,
             ),
@@ -772,7 +773,7 @@ class _InventorySetEditorDialogState extends State<InventorySetEditorDialog> {
           Text(
             'Newest on top. Drag to rearrange, or tap one to reopen it.',
             style: _inventoryInterStyle(
-              color: const Color(0xFF64748B),
+              color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
               size: 12,
               weight: FontWeight.w400,
             ),
@@ -814,7 +815,7 @@ class _InventorySetEditorDialogState extends State<InventorySetEditorDialog> {
           Text(
             'Each row must point to an exact item variation instance.',
             style: _inventoryInterStyle(
-              color: const Color(0xFF64748B),
+              color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
               size: 12,
               weight: FontWeight.w400,
             ),
@@ -929,7 +930,7 @@ class _InventorySetEditorDialogState extends State<InventorySetEditorDialog> {
     );
 
     final surface = Material(
-      color: Colors.white,
+      color: SoftErpTheme.cardSurface,
       borderRadius: BorderRadius.circular(16),
       child: content,
     );
@@ -979,9 +980,9 @@ class _InventorySetEditorDialogState extends State<InventorySetEditorDialog> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
+        color: SoftErpTheme.adaptFill(const Color(0xFFF8FAFC)),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1038,7 +1039,7 @@ class _InventorySetEditorDialogState extends State<InventorySetEditorDialog> {
                   keyboardType: TextInputType.number,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                   style: _inventoryInterStyle(
-                    color: const Color(0xFF0F172A),
+                    color: SoftErpTheme.adaptInk(const Color(0xFF0F172A)),
                     size: 14,
                     weight: FontWeight.w600,
                   ),
@@ -1055,9 +1056,9 @@ class _InventorySetEditorDialogState extends State<InventorySetEditorDialog> {
                   onPressed: _lines.length == 1
                       ? null
                       : () => _removeLine(index),
-                  icon: const Icon(
+                  icon: Icon(
                     Icons.delete_outline_rounded,
-                    color: Color(0xFF94A3B8),
+                    color: SoftErpTheme.textMuted,
                   ),
                 ),
               ),
@@ -1068,23 +1069,23 @@ class _InventorySetEditorDialogState extends State<InventorySetEditorDialog> {
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(
-              color: const Color(0xFFF8FAFC),
+              color: SoftErpTheme.adaptFill(const Color(0xFFF8FAFC)),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: const Color(0xFFD8E0EA)),
+              border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFD8E0EA))),
             ),
             child: itemLabel == null
                 ? Row(
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.link_off_rounded,
                         size: 16,
-                        color: Color(0xFF94A3B8),
+                        color: SoftErpTheme.textMuted,
                       ),
                       const SizedBox(width: 8),
                       Text(
                         'Pick an exact item reference.',
                         style: _inventoryInterStyle(
-                          color: const Color(0xFF94A3B8),
+                          color: SoftErpTheme.textMuted,
                           size: 12,
                           weight: FontWeight.w500,
                         ),
@@ -1601,7 +1602,7 @@ class _InventorySetEditorDialogState extends State<InventorySetEditorDialog> {
     final names = _arrangement.included;
     final out = _arrangement.leftOut;
     if (names.length + out.length < 2) return const SizedBox.shrink();
-    const chipText = TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF0F172A));
+    final chipText = TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: SoftErpTheme.adaptInk(const Color(0xFF0F172A)));
     BoxDecoration pill(Color fill, Color line) => BoxDecoration(
       color: fill,
       borderRadius: BorderRadius.circular(8),
@@ -1627,10 +1628,10 @@ class _InventorySetEditorDialogState extends State<InventorySetEditorDialog> {
         ],
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          decoration: pill(const Color(0xFFEEF2FF), const Color(0xFFC7D2FE)),
+          decoration: pill(SoftErpTheme.adapt(const Color(0xFFEEF2FF)), SoftErpTheme.adapt(const Color(0xFFC7D2FE))),
           child: Text(
             current.trim(),
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Color(0xFF4F46E5)),
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: SoftErpTheme.adaptInk(const Color(0xFF4F46E5))),
           ),
         ),
       );
@@ -1658,12 +1659,12 @@ class _InventorySetEditorDialogState extends State<InventorySetEditorDialog> {
         ],
         child: Container(
           padding: const EdgeInsets.fromLTRB(10, 6, 4, 6),
-          decoration: pill(Colors.white, const Color(0xFFD8E0EA)),
+          decoration: pill(SoftErpTheme.cardSurface, SoftErpTheme.adapt(const Color(0xFFD8E0EA))),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(name, style: chipText),
-              const Icon(Icons.arrow_drop_down_rounded, size: 20, color: Color(0xFF6B7280)),
+              Icon(Icons.arrow_drop_down_rounded, size: 20, color: SoftErpTheme.adaptInk(const Color(0xFF6B7280))),
             ],
           ),
         ),
@@ -1677,7 +1678,7 @@ class _InventorySetEditorDialogState extends State<InventorySetEditorDialog> {
         children: [
           Text(
             'Arrange the name',
-            style: _inventoryInterStyle(color: const Color(0xFF6B7280), size: 13, weight: FontWeight.w800),
+            style: _inventoryInterStyle(color: SoftErpTheme.adaptInk(const Color(0xFF6B7280)), size: 13, weight: FontWeight.w800),
           ),
           const SizedBox(height: 6),
           Wrap(
@@ -1698,10 +1699,10 @@ class _InventorySetEditorDialogState extends State<InventorySetEditorDialog> {
                     onTap: () => _arrange(() => _arrangement.putBack(name)),
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                      decoration: pill(const Color(0xFFF8FAFC), const Color(0xFFE2E8F0)),
+                      decoration: pill(SoftErpTheme.adapt(const Color(0xFFF8FAFC)), SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
                       child: Text(
                         '+ $name',
-                        style: const TextStyle(fontSize: 14, color: Color(0xFF94A3B8)),
+                        style: TextStyle(fontSize: 14, color: SoftErpTheme.textMuted),
                       ),
                     ),
                   ),
@@ -1756,22 +1757,22 @@ class _InventorySetEditorDialogState extends State<InventorySetEditorDialog> {
       labelText: label,
       helperText: helper,
       filled: true,
-      fillColor: Colors.white,
+      fillColor: SoftErpTheme.cardSurface,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Color(0xFFD8E0EA)),
+        borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFD8E0EA))),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Color(0xFFD8E0EA)),
+        borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFD8E0EA))),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Color(0xFF6049E3)),
+        borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFF6049E3))),
       ),
       helperStyle: _inventoryInterStyle(
-        color: const Color(0xFF6B7280),
+        color: SoftErpTheme.adaptInk(const Color(0xFF6B7280)),
         size: 12,
         weight: FontWeight.w400,
       ),
@@ -1977,7 +1978,7 @@ class _ShelvedLineTileState extends State<_ShelvedLineTile>
           end: Offset.zero,
         ).animate(_entrance),
         child: Material(
-          color: const Color(0xFFF8FAFC),
+          color: SoftErpTheme.adaptFill(const Color(0xFFF8FAFC)),
           borderRadius: BorderRadius.circular(12),
           child: InkWell(
             borderRadius: BorderRadius.circular(12),
@@ -1986,7 +1987,7 @@ class _ShelvedLineTileState extends State<_ShelvedLineTile>
               padding: const EdgeInsets.fromLTRB(10, 10, 6, 12),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
+                border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -2008,16 +2009,16 @@ class _ShelvedLineTileState extends State<_ShelvedLineTile>
                               height: 24,
                               alignment: Alignment.center,
                               decoration: BoxDecoration(
-                                color: Colors.white,
+                                color: SoftErpTheme.cardSurface,
                                 borderRadius: BorderRadius.circular(7),
                                 border: Border.all(
-                                  color: const Color(0xFFD8E0EA),
+                                  color: SoftErpTheme.adapt(const Color(0xFFD8E0EA)),
                                 ),
                               ),
-                              child: const Icon(
+                              child: Icon(
                                 Icons.drag_handle_rounded,
                                 size: 15,
-                                color: Color(0xFF94A3B8),
+                                color: SoftErpTheme.textMuted,
                               ),
                             ),
                           ),
@@ -2031,7 +2032,7 @@ class _ShelvedLineTileState extends State<_ShelvedLineTile>
                             widget.itemLabel,
                             softWrap: true,
                             style: _inventoryInterStyle(
-                              color: const Color(0xFF0F172A),
+                              color: SoftErpTheme.adaptInk(const Color(0xFF0F172A)),
                               size: 13,
                               weight: FontWeight.w600,
                             ),
@@ -2048,9 +2049,9 @@ class _ShelvedLineTileState extends State<_ShelvedLineTile>
                           width: 26,
                           height: 26,
                         ),
-                        icon: const Icon(
+                        icon: Icon(
                           Icons.close_rounded,
-                          color: Color(0xFF94A3B8),
+                          color: SoftErpTheme.textMuted,
                         ),
                       ),
                     ],
@@ -2068,7 +2069,7 @@ class _ShelvedLineTileState extends State<_ShelvedLineTile>
                                 ? Icons.layers_clear_outlined
                                 : Icons.account_tree_outlined,
                             size: 12,
-                            color: const Color(0xFF94A3B8),
+                            color: SoftErpTheme.textMuted,
                           ),
                         ),
                         const SizedBox(width: 5),
@@ -2077,7 +2078,7 @@ class _ShelvedLineTileState extends State<_ShelvedLineTile>
                             widget.variationLabel,
                             softWrap: true,
                             style: _inventoryInterStyle(
-                              color: const Color(0xFF64748B),
+                              color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                               size: 11,
                               weight: FontWeight.w500,
                             ),
@@ -2090,14 +2091,14 @@ class _ShelvedLineTileState extends State<_ShelvedLineTile>
                             vertical: 3,
                           ),
                           decoration: BoxDecoration(
-                            color: Colors.white,
+                            color: SoftErpTheme.cardSurface,
                             borderRadius: BorderRadius.circular(999),
-                            border: Border.all(color: const Color(0xFFD8E0EA)),
+                            border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFD8E0EA))),
                           ),
                           child: Text(
                             '×${widget.quantity}',
                             style: _inventoryInterStyle(
-                              color: const Color(0xFF334155),
+                              color: SoftErpTheme.adaptInk(const Color(0xFF334155)),
                               size: 12,
                               weight: FontWeight.w700,
                             ),
@@ -2140,7 +2141,7 @@ class _SetPhotoField extends StatelessWidget {
         Text(
           'Set Photo',
           style: _inventoryInterStyle(
-            color: const Color(0xFF334155),
+            color: SoftErpTheme.adaptInk(const Color(0xFF334155)),
             size: 13,
             weight: FontWeight.w700,
           ),
@@ -2153,7 +2154,7 @@ class _SetPhotoField extends StatelessWidget {
               width: 92,
               height: 92,
               child: Material(
-                color: const Color(0xFFF8FAFC),
+                color: SoftErpTheme.adaptFill(const Color(0xFFF8FAFC)),
                 borderRadius: BorderRadius.circular(14),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(14),
@@ -2161,7 +2162,7 @@ class _SetPhotoField extends StatelessWidget {
                   child: Ink(
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: const Color(0xFFD8E0EA)),
+                      border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFD8E0EA))),
                     ),
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(14),
@@ -2180,19 +2181,19 @@ class _SetPhotoField extends StatelessWidget {
                               photoUrl,
                               fit: BoxFit.cover,
                               errorBuilder: (context, error, stackTrace) =>
-                                  const Center(
+                                  Center(
                                     child: Icon(
                                       Icons.broken_image_outlined,
                                       size: 20,
-                                      color: Color(0xFF94A3B8),
+                                      color: SoftErpTheme.textMuted,
                                     ),
                                   ),
                             )
-                          : const Center(
+                          : Center(
                               child: Icon(
                                 Icons.add_photo_alternate_outlined,
                                 size: 22,
-                                color: Color(0xFF94A3B8),
+                                color: SoftErpTheme.textMuted,
                               ),
                             ),
                     ),
@@ -2211,7 +2212,7 @@ class _SetPhotoField extends StatelessWidget {
                         : 'Add a photo so this set is recognisable at a glance '
                               'in card view.',
                     style: _inventoryInterStyle(
-                      color: const Color(0xFF64748B),
+                      color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                       size: 11.5,
                       weight: FontWeight.w400,
                     ),
@@ -2343,7 +2344,7 @@ class _SetSelectionPreviewCardState extends State<_SetSelectionPreviewCard> {
                 ? 'Pick items in the composition to preview them here.'
                 : 'Tap the collage to list everything that is selected.',
             style: _inventoryInterStyle(
-              color: const Color(0xFF64748B),
+              color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
               size: 12,
               weight: FontWeight.w400,
             ),
@@ -2373,23 +2374,23 @@ class _SetSelectionPreviewCardState extends State<_SetSelectionPreviewCard> {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 28),
       decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
+        color: SoftErpTheme.adaptFill(const Color(0xFFF8FAFC)),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
       ),
       child: Column(
         children: [
-          const Icon(
+          Icon(
             Icons.photo_library_outlined,
             size: 26,
-            color: Color(0xFF94A3B8),
+            color: SoftErpTheme.textMuted,
           ),
           const SizedBox(height: 10),
           Text(
             'No selections yet',
             textAlign: TextAlign.center,
             style: _inventoryInterStyle(
-              color: const Color(0xFF94A3B8),
+              color: SoftErpTheme.textMuted,
               size: 12,
               weight: FontWeight.w600,
             ),
@@ -2422,9 +2423,9 @@ class _SetSelectionPreviewCardState extends State<_SetSelectionPreviewCard> {
           width: double.infinity,
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            color: const Color(0xFFF8FAFC),
+            color: SoftErpTheme.adaptFill(const Color(0xFFF8FAFC)),
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFFE2E8F0)),
+            border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
           ),
           child: LayoutBuilder(
             builder: (context, constraints) {
@@ -2474,7 +2475,7 @@ class _SetSelectionPreviewCardState extends State<_SetSelectionPreviewCard> {
                 '$selectionCount selection${selectionCount == 1 ? '' : 's'}'
                 ' • $totalUnits unit${totalUnits == 1 ? '' : 's'}',
                 style: _inventoryInterStyle(
-                  color: const Color(0xFF475569),
+                  color: SoftErpTheme.adaptInk(const Color(0xFF475569)),
                   size: 12,
                   weight: FontWeight.w600,
                 ),
@@ -2483,7 +2484,7 @@ class _SetSelectionPreviewCardState extends State<_SetSelectionPreviewCard> {
             Text(
               _isListExpanded ? 'Hide list' : 'Show list',
               style: _inventoryInterStyle(
-                color: const Color(0xFF6049E3),
+                color: SoftErpTheme.adaptInk(const Color(0xFF6049E3)),
                 size: 12,
                 weight: FontWeight.w600,
               ),
@@ -2494,7 +2495,7 @@ class _SetSelectionPreviewCardState extends State<_SetSelectionPreviewCard> {
                   ? Icons.keyboard_arrow_up_rounded
                   : Icons.keyboard_arrow_down_rounded,
               size: 18,
-              color: const Color(0xFF6049E3),
+              color: SoftErpTheme.adaptInk(const Color(0xFF6049E3)),
             ),
           ],
         ),
@@ -2506,9 +2507,9 @@ class _SetSelectionPreviewCardState extends State<_SetSelectionPreviewCard> {
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
+        color: SoftErpTheme.adaptFill(const Color(0xFFF8FAFC)),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
       ),
       child: Row(
         children: [
@@ -2532,7 +2533,7 @@ class _SetSelectionPreviewCardState extends State<_SetSelectionPreviewCard> {
                   entry.itemLabel,
                   softWrap: true,
                   style: _inventoryInterStyle(
-                    color: const Color(0xFF0F172A),
+                    color: SoftErpTheme.adaptInk(const Color(0xFF0F172A)),
                     size: 13,
                     weight: FontWeight.w600,
                   ),
@@ -2548,7 +2549,7 @@ class _SetSelectionPreviewCardState extends State<_SetSelectionPreviewCard> {
                             ? Icons.layers_clear_outlined
                             : Icons.account_tree_outlined,
                         size: 12,
-                        color: const Color(0xFF94A3B8),
+                        color: SoftErpTheme.textMuted,
                       ),
                     ),
                     const SizedBox(width: 4),
@@ -2557,7 +2558,7 @@ class _SetSelectionPreviewCardState extends State<_SetSelectionPreviewCard> {
                         entry.variationLabel,
                         softWrap: true,
                         style: _inventoryInterStyle(
-                          color: const Color(0xFF64748B),
+                          color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                           size: 11,
                           weight: FontWeight.w500,
                         ),
@@ -2572,14 +2573,14 @@ class _SetSelectionPreviewCardState extends State<_SetSelectionPreviewCard> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: SoftErpTheme.cardSurface,
               borderRadius: BorderRadius.circular(999),
-              border: Border.all(color: const Color(0xFFD8E0EA)),
+              border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFD8E0EA))),
             ),
             child: Text(
               '×${entry.quantity}',
               style: _inventoryInterStyle(
-                color: const Color(0xFF334155),
+                color: SoftErpTheme.adaptInk(const Color(0xFF334155)),
                 size: 12,
                 weight: FontWeight.w700,
               ),
@@ -2627,7 +2628,7 @@ class _SetSelectionTile extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
-                  color: const Color(0xE60F172A),
+                  color: SoftErpTheme.adaptFill(const Color(0xE60F172A)),
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
@@ -2654,11 +2655,11 @@ class _SetSelectionTilePlaceholder extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DecoratedBox(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xFFFDFBF6), Color(0xFFF1F5F9)],
+          colors: [SoftErpTheme.adaptFill(const Color(0xFFFDFBF6)), SoftErpTheme.adaptFill(const Color(0xFFF1F5F9))],
         ),
       ),
       child: Center(
@@ -2669,7 +2670,7 @@ class _SetSelectionTilePlaceholder extends StatelessWidget {
             child: Text(
               _selectionToken(label),
               style: _inventoryInterStyle(
-                color: const Color(0xFF6049E3),
+                color: SoftErpTheme.adaptInk(const Color(0xFF6049E3)),
                 size: 18,
                 weight: FontWeight.w800,
               ),
@@ -2691,9 +2692,9 @@ class _SetSelectionOverflowTile extends StatelessWidget {
     return Container(
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: const Color(0xFFEEF2FF),
+        color: SoftErpTheme.adaptFill(const Color(0xFFEEF2FF)),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFD8DCF7)),
+        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFD8DCF7))),
       ),
       child: FittedBox(
         fit: BoxFit.scaleDown,
@@ -2702,7 +2703,7 @@ class _SetSelectionOverflowTile extends StatelessWidget {
           child: Text(
             '+$count',
             style: _inventoryInterStyle(
-              color: const Color(0xFF6049E3),
+              color: SoftErpTheme.adaptInk(const Color(0xFF6049E3)),
               size: 18,
               weight: FontWeight.w800,
             ),
@@ -2734,19 +2735,19 @@ class _ReadOnlyReferenceChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
       decoration: BoxDecoration(
-        color: const Color(0xFFF1F5F9),
+        color: SoftErpTheme.adaptFill(const Color(0xFFF1F5F9)),
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 14, color: const Color(0xFF64748B)),
+          Icon(icon, size: 14, color: SoftErpTheme.adaptInk(const Color(0xFF64748B))),
           const SizedBox(width: 6),
           Text(
             label,
             style: _inventoryInterStyle(
-              color: const Color(0xFF475569),
+              color: SoftErpTheme.adaptInk(const Color(0xFF475569)),
               size: 12,
               weight: FontWeight.w600,
             ),
@@ -2769,9 +2770,9 @@ class _CreateGroupSurfaceCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: SoftErpTheme.cardSurface,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.03),
@@ -2786,7 +2787,7 @@ class _CreateGroupSurfaceCard extends StatelessWidget {
           Text(
             title,
             style: _inventoryInterStyle(
-              color: const Color(0xFF1E293B),
+              color: SoftErpTheme.adaptInk(const Color(0xFF1E293B)),
               size: 16,
               weight: FontWeight.w700,
             ),

@@ -197,7 +197,7 @@ class _ItemDetailPanelState extends State<ItemDetailPanel> {
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(24),
-        side: const BorderSide(color: SoftErpTheme.borderStrong),
+        side: BorderSide(color: SoftErpTheme.borderStrong),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -205,7 +205,7 @@ class _ItemDetailPanelState extends State<ItemDetailPanel> {
           Container(
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               color: SoftErpTheme.cardSurface,
               border: Border(bottom: BorderSide(color: SoftErpTheme.border)),
             ),
@@ -220,7 +220,7 @@ class _ItemDetailPanelState extends State<ItemDetailPanel> {
                           title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: SoftErpTheme.textPrimary,
                             fontSize: 18,
                             fontWeight: FontWeight.w800,
@@ -235,17 +235,17 @@ class _ItemDetailPanelState extends State<ItemDetailPanel> {
                             vertical: 3,
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFFEF3C7),
+                            color: SoftErpTheme.adaptFill(const Color(0xFFFEF3C7)),
                             borderRadius: BorderRadius.circular(6),
-                            border: Border.all(color: const Color(0xFFFDE68A)),
+                            border: Border.all(color: SoftErpTheme.warningBorder),
                           ),
-                          child: const Row(
+                          child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Icon(
                                 Icons.recycling_rounded,
                                 size: 13,
-                                color: Color(0xFFD97706),
+                                color: SoftErpTheme.adaptInk(const Color(0xFFD97706)),
                               ),
                               SizedBox(width: 4),
                               Text(
@@ -253,7 +253,7 @@ class _ItemDetailPanelState extends State<ItemDetailPanel> {
                                 style: TextStyle(
                                   fontSize: 10.5,
                                   fontWeight: FontWeight.w800,
-                                  color: Color(0xFFB45309),
+                                  color: SoftErpTheme.adaptInk(const Color(0xFFB45309)),
                                   letterSpacing: 0.3,
                                 ),
                               ),
@@ -299,7 +299,7 @@ class _ItemDetailPanelState extends State<ItemDetailPanel> {
                 IconButton(
                   tooltip: 'Close',
                   onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(
+                  icon: Icon(
                     Icons.close_rounded,
                     color: SoftErpTheme.textPrimary,
                   ),
@@ -576,7 +576,7 @@ class _ItemImagePreview extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFFF7F8FC),
+        color: SoftErpTheme.adaptFill(const Color(0xFFF7F8FC)),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: SoftErpTheme.border),
       ),
@@ -592,9 +592,9 @@ class _ItemImagePreview extends StatelessWidget {
                   : onOpenImage,
               child: Container(
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: SoftErpTheme.cardSurface,
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: const Color(0xFFE1E5F0)),
+                  border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE1E5F0))),
                 ),
                 child: Stack(
                   children: [
@@ -603,7 +603,7 @@ class _ItemImagePreview extends StatelessWidget {
                       Positioned.fill(
                         child: Container(
                           decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.72),
+                            color: SoftErpTheme.adaptFill(Colors.white).withValues(alpha: 0.72),
                             borderRadius: BorderRadius.circular(14),
                           ),
                           child: const Center(
@@ -683,8 +683,8 @@ class _ItemImagePreview extends StatelessWidget {
               code,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: SoftErpTheme.accentDark,
+              style: TextStyle(
+                color: SoftErpTheme.accentDarkInk,
                 fontSize: 22,
                 fontWeight: FontWeight.w900,
               ),
@@ -695,7 +695,7 @@ class _ItemImagePreview extends StatelessWidget {
             item.name,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style: TextStyle(
               color: SoftErpTheme.textPrimary,
               fontSize: 14,
               fontWeight: FontWeight.w800,
@@ -723,7 +723,7 @@ class _ImageActionButton extends StatelessWidget {
     return Tooltip(
       message: tooltip,
       child: Material(
-        color: const Color(0xF8FFFFFF),
+        color: SoftErpTheme.adaptFill(const Color(0xF8FFFFFF)),
         borderRadius: BorderRadius.circular(10),
         child: InkWell(
           borderRadius: BorderRadius.circular(10),
@@ -734,7 +734,7 @@ class _ImageActionButton extends StatelessWidget {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: const Color(0xFFD9E1F3)),
+              border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFD9E1F3))),
             ),
             child: Icon(icon, color: SoftErpTheme.textSecondary, size: 20),
           ),
@@ -830,15 +830,15 @@ class _ItemCadFileCardState extends State<_ItemCadFileCard> {
               height: 44,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: const Color(0xFFF1F5F9),
+                color: SoftErpTheme.adaptFill(const Color(0xFFF1F5F9)),
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: const Color(0xFFE1E5F0)),
+                border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE1E5F0))),
               ),
               child: Text(
                 _extension,
                 maxLines: 1,
                 overflow: TextOverflow.clip,
-                style: const TextStyle(
+                style: TextStyle(
                   color: SoftErpTheme.textSecondary,
                   fontSize: 10,
                   fontWeight: FontWeight.w800,
@@ -852,7 +852,7 @@ class _ItemCadFileCardState extends State<_ItemCadFileCard> {
                 _fileName,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   color: SoftErpTheme.textPrimary,
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
@@ -972,7 +972,7 @@ class _ItemVariationSection extends StatelessWidget {
       title: 'Variation Tree',
       children: [
         if (rootNodes.isEmpty)
-          const Text(
+          Text(
             'No variation tree configured.',
             style: TextStyle(
               color: SoftErpTheme.textSecondary,
@@ -1019,14 +1019,14 @@ class _VariationTreeNodeWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     final isProperty = node.kind == ItemVariationNodeKind.property;
     final Color badgeBg = isProperty
-        ? const Color(0xFFEEF2FE)
-        : const Color(0xFFF0FDF4);
+        ? SoftErpTheme.adaptFill(const Color(0xFFEEF2FE))
+        : SoftErpTheme.adaptFill(const Color(0xFFF0FDF4));
     final Color badgeText = isProperty
-        ? const Color(0xFF3B82F6)
-        : const Color(0xFF16A34A);
+        ? SoftErpTheme.adaptInk(const Color(0xFF3B82F6))
+        : SoftErpTheme.adaptInk(const Color(0xFF16A34A));
     final Color badgeBorder = isProperty
-        ? const Color(0xFFBFDBFE)
-        : const Color(0xFFBBF7D0);
+        ? SoftErpTheme.adapt(const Color(0xFFBFDBFE))
+        : SoftErpTheme.adapt(const Color(0xFFBBF7D0));
     final IconData icon = isProperty
         ? Icons.account_tree_outlined
         : Icons.label_outlined;
@@ -1049,7 +1049,7 @@ class _VariationTreeNodeWidget extends StatelessWidget {
                   alignment: Alignment.center,
                   child:
                       i < parentHasNextSibling.length && parentHasNextSibling[i]
-                      ? Container(width: 1.5, color: const Color(0xFFCBD5E1))
+                      ? Container(width: 1.5, color: SoftErpTheme.adaptFill(const Color(0xFFCBD5E1)))
                       : null,
                 ),
               if (depth > 0)
@@ -1063,7 +1063,7 @@ class _VariationTreeNodeWidget extends StatelessWidget {
                         child: Container(
                           width: 1.5,
                           height: isLastChild ? 16 : 32,
-                          color: const Color(0xFFCBD5E1),
+                          color: SoftErpTheme.adaptFill(const Color(0xFFCBD5E1)),
                           margin: const EdgeInsets.only(left: 11),
                         ),
                       ),
@@ -1072,7 +1072,7 @@ class _VariationTreeNodeWidget extends StatelessWidget {
                         child: Container(
                           width: 12,
                           height: 1.5,
-                          color: const Color(0xFFCBD5E1),
+                          color: SoftErpTheme.adaptFill(const Color(0xFFCBD5E1)),
                           margin: const EdgeInsets.only(left: 11),
                         ),
                       ),
@@ -1150,7 +1150,7 @@ class _DetailCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: SoftErpTheme.cardSurface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: SoftErpTheme.border),
       ),
@@ -1159,7 +1159,7 @@ class _DetailCard extends StatelessWidget {
         children: [
           Text(
             title,
-            style: const TextStyle(
+            style: TextStyle(
               color: SoftErpTheme.textPrimary,
               fontSize: 16,
               fontWeight: FontWeight.w900,
@@ -1189,7 +1189,7 @@ class _FactRow extends StatelessWidget {
         children: [
           Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               color: SoftErpTheme.textSecondary,
               fontSize: 12,
               fontWeight: FontWeight.w700,
@@ -1198,7 +1198,7 @@ class _FactRow extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             value.trim().isEmpty ? '-' : value,
-            style: const TextStyle(
+            style: TextStyle(
               color: SoftErpTheme.textPrimary,
               fontSize: 14,
               fontWeight: FontWeight.w800,
@@ -1240,7 +1240,7 @@ class _FactWrapRow extends StatelessWidget {
         children: [
           Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               color: SoftErpTheme.textSecondary,
               fontSize: 12,
               fontWeight: FontWeight.w700,
@@ -1250,7 +1250,7 @@ class _FactWrapRow extends StatelessWidget {
           if (filtered.isEmpty)
             Text(
               emptyText,
-              style: const TextStyle(
+              style: TextStyle(
                 color: SoftErpTheme.textSecondary,
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
@@ -1273,7 +1273,7 @@ class _FactWrapRow extends StatelessWidget {
                       padding: const EdgeInsets.only(bottom: 4),
                       child: Text(
                         value,
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: SoftErpTheme.textSecondary,
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
@@ -1301,12 +1301,12 @@ class _DetailChip extends StatelessWidget {
       decoration: BoxDecoration(
         color: SoftErpTheme.accentSoft,
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: const Color(0xFFDCD6FF)),
+        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFDCD6FF))),
       ),
       child: Text(
         label,
-        style: const TextStyle(
-          color: SoftErpTheme.accentDark,
+        style: TextStyle(
+          color: SoftErpTheme.accentDarkInk,
           fontSize: 12,
           fontWeight: FontWeight.w800,
         ),
@@ -1488,7 +1488,7 @@ class _UsageFactRowState extends State<_UsageFactRow> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Usage',
             style: TextStyle(
               color: SoftErpTheme.textSecondary,
@@ -1510,7 +1510,7 @@ class _UsageFactRowState extends State<_UsageFactRow> {
                       '${widget.item.usageCount} linked record(s)',
                       style: TextStyle(
                         color: widget.item.usageCount > 0
-                            ? SoftErpTheme.accent
+                            ? SoftErpTheme.accentInk
                             : SoftErpTheme.textPrimary,
                         fontSize: 14,
                         fontWeight: FontWeight.w800,
@@ -1527,7 +1527,7 @@ class _UsageFactRowState extends State<_UsageFactRow> {
                           ? Icons.keyboard_arrow_up
                           : Icons.keyboard_arrow_down,
                       size: 16,
-                      color: SoftErpTheme.accent,
+                      color: SoftErpTheme.accentInk,
                     ),
                   ],
                 ],
@@ -1543,7 +1543,7 @@ class _UsageFactRowState extends State<_UsageFactRow> {
                 child: CircularProgressIndicator(strokeWidth: 2),
               )
             else if (_records == null || _records!.isEmpty)
-              const Text(
+              Text(
                 'No usage details found.',
                 style: TextStyle(
                   color: SoftErpTheme.textSecondary,
@@ -1555,7 +1555,7 @@ class _UsageFactRowState extends State<_UsageFactRow> {
                 margin: const EdgeInsets.only(top: 4),
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: SoftErpTheme.cardSurface,
                   border: Border.all(color: SoftErpTheme.border),
                   borderRadius: BorderRadius.circular(4),
                 ),
@@ -1569,7 +1569,7 @@ class _UsageFactRowState extends State<_UsageFactRow> {
                         children: [
                           Text(
                             record.title,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
                               color: SoftErpTheme.textPrimary,
@@ -1578,7 +1578,7 @@ class _UsageFactRowState extends State<_UsageFactRow> {
                           if (record.subtitle.isNotEmpty)
                             Text(
                               record.subtitle,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12,
                                 color: SoftErpTheme.textSecondary,
                               ),
@@ -1586,7 +1586,7 @@ class _UsageFactRowState extends State<_UsageFactRow> {
                           if (record.status != null)
                             Text(
                               'Status: ${record.status}',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 11,
                                 color: SoftErpTheme.textSecondary,
                               ),

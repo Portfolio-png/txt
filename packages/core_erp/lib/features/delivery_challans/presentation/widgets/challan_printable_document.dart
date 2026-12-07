@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../domain/delivery_challan.dart';
 import '../providers/delivery_challan_provider.dart';
 import '../../../items/presentation/providers/items_provider.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 /// The print-preview rendering of a challan: an A4-ish white page with the
 /// company header, party/reference band, line-item table and signature footer.
@@ -54,7 +55,7 @@ class ChallanPrintableDocument extends StatelessWidget {
 
     return Container(
       width: documentWidth,
-      color: Colors.white,
+      color: SoftErpTheme.cardSurface,
       padding: const EdgeInsets.all(18),
       child: Container(
         decoration: BoxDecoration(

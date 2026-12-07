@@ -1343,7 +1343,7 @@ class _ReportToolbar extends StatelessWidget {
           if (dateFrom != null || dateTo != null)
             SoftPill(
               label: 'Clear Dates',
-              leading: const Icon(
+              leading: Icon(
                 Icons.close_rounded,
                 size: 16,
                 color: SoftErpTheme.textSecondary,
@@ -1406,7 +1406,7 @@ class _FilterChip extends StatelessWidget {
       backgroundColor: SoftErpTheme.cardSurfaceAlt,
       selectedColor: SoftErpTheme.accent.withValues(alpha: 0.14),
       checkmarkColor: SoftErpTheme.accent,
-      side: const BorderSide(color: SoftErpTheme.border),
+      side: BorderSide(color: SoftErpTheme.border),
       labelStyle: TextStyle(
         color: selected ? SoftErpTheme.accent : SoftErpTheme.textSecondary,
         fontWeight: FontWeight.w700,
@@ -1437,15 +1437,15 @@ InputDecoration _reportInputDecoration({
     fillColor: SoftErpTheme.cardSurface,
     border: OutlineInputBorder(
       borderRadius: BorderRadius.circular(16),
-      borderSide: const BorderSide(color: SoftErpTheme.border),
+      borderSide: BorderSide(color: SoftErpTheme.border),
     ),
     enabledBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(16),
-      borderSide: const BorderSide(color: SoftErpTheme.border),
+      borderSide: BorderSide(color: SoftErpTheme.border),
     ),
     focusedBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(16),
-      borderSide: const BorderSide(color: SoftErpTheme.accent, width: 1.4),
+      borderSide: BorderSide(color: SoftErpTheme.accent, width: 1.4),
     ),
   );
 }
@@ -2036,7 +2036,7 @@ class _AuditorOrderItemsDropdown extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.account_tree_outlined,
                 size: 16,
                 color: SoftErpTheme.textSecondary,
@@ -2045,7 +2045,7 @@ class _AuditorOrderItemsDropdown extends StatelessWidget {
               Expanded(
                 child: Text(
                   title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontWeight: FontWeight.w900,
                     color: SoftErpTheme.textPrimary,
                   ),
@@ -2053,7 +2053,7 @@ class _AuditorOrderItemsDropdown extends StatelessWidget {
               ),
               Text(
                 '${rows.length} line${rows.length == 1 ? '' : 's'}',
-                style: const TextStyle(
+                style: TextStyle(
                   color: SoftErpTheme.textSecondary,
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
@@ -2099,7 +2099,7 @@ class _AuditorOrderItemLine extends StatelessWidget {
                 const SizedBox(height: 3),
                 Text(
                   'HSN ${row.hsnCode.isEmpty ? '-' : row.hsnCode}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: SoftErpTheme.textSecondary,
                     fontSize: 12,
                   ),
@@ -2154,7 +2154,7 @@ class _AuditorLineMetric extends StatelessWidget {
       children: [
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             color: SoftErpTheme.textSecondary,
             fontSize: 11,
             fontWeight: FontWeight.w700,
@@ -2235,7 +2235,7 @@ class _ReportTableHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: SoftErpTheme.cardSurfaceAlt,
         border: Border(bottom: BorderSide(color: SoftErpTheme.border)),
       ),
@@ -2255,7 +2255,7 @@ class _ReportHeaderCell extends StatelessWidget {
       label,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: const TextStyle(
+      style: TextStyle(
         color: SoftErpTheme.textSecondary,
         fontSize: 12,
         fontWeight: FontWeight.w900,
@@ -2617,7 +2617,7 @@ class _MiscTable extends StatelessWidget {
                           ),
                           Text(
                             row.itemName,
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: SoftErpTheme.textSecondary,
                               fontSize: 12,
                             ),
@@ -2641,7 +2641,7 @@ class _MiscTable extends StatelessWidget {
                           ),
                           Text(
                             'Waste: ${_fmt(row.wasteWeightKg)} kg (${_fmt(row.wastePercentage)}%)',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
                               color: SoftErpTheme.dangerText,
@@ -2807,7 +2807,7 @@ class _InvoiceDraftSidebarState extends State<_InvoiceDraftSidebar> {
                         ),
                         Text(
                           'DC: ${controller.row.dcNumber}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
                             color: SoftErpTheme.textSecondary,
                           ),
@@ -3164,7 +3164,7 @@ class _ConversionOverrideDialogState extends State<_ConversionOverrideDialog> {
             ),
             if (_predefinedConversions.isNotEmpty) ...[
               const SizedBox(height: 14),
-              const Text(
+              Text(
                 'Select from Item Master:',
                 style: TextStyle(
                   fontSize: 12,
@@ -3387,7 +3387,7 @@ class _ReportLoadingState extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
         color: SoftErpTheme.cardSurfaceAlt,
         elevated: false,
-        child: const Row(
+        child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             SizedBox(
@@ -3425,7 +3425,7 @@ class _ReportErrorState extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(
+          Icon(
             Icons.error_outline_rounded,
             size: 42,
             color: SoftErpTheme.dangerText,
@@ -3674,7 +3674,7 @@ class _ChallanPreviewSidebarState extends State<_ChallanPreviewSidebar> {
                     Expanded(
                       child: Text(
                         challan.challanNo,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w900,
                           color: SoftErpTheme.textPrimary,
@@ -3742,7 +3742,7 @@ class _ChallanPreviewSidebarState extends State<_ChallanPreviewSidebar> {
               radius: SoftErpTheme.radiusSm,
               elevated: false,
               color: SoftErpTheme.warningBg.withValues(alpha: 0.55),
-              child: const Text(
+              child: Text(
                 'No active template is listed locally. If this challan was issued with a saved snapshot, the backend preview will still use that frozen template.',
                 style: TextStyle(
                   color: SoftErpTheme.textPrimary,
@@ -3798,7 +3798,7 @@ class _TemplateDataCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
+          Text(
             'Fields sent to template',
             style: TextStyle(
               fontWeight: FontWeight.w900,
@@ -3817,7 +3817,7 @@ class _TemplateDataCard extends StatelessWidget {
                 : (challan.customerGstin.isEmpty ? '-' : challan.customerGstin),
           ),
           _DetailLine('Date', _date(challan.date)),
-          const Divider(color: SoftErpTheme.border),
+          Divider(color: SoftErpTheme.border),
           for (final line in challan.items)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
@@ -3831,7 +3831,7 @@ class _TemplateDataCard extends StatelessWidget {
                   children: [
                     Text(
                       line.particulars,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontWeight: FontWeight.w800,
                         color: SoftErpTheme.textPrimary,
                       ),
@@ -3839,7 +3839,7 @@ class _TemplateDataCard extends StatelessWidget {
                     if (line.note.isNotEmpty)
                       Text(
                         line.note,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
                           fontStyle: FontStyle.italic,
                           color: SoftErpTheme.textSecondary,
@@ -3898,7 +3898,7 @@ class _TemplateFallbackPreview extends StatelessWidget {
               color: SoftErpTheme.warningBg.withValues(alpha: 0.6),
               child: Text(
                 'Template PDF unavailable: $errorMessage',
-                style: const TextStyle(
+                style: TextStyle(
                   color: SoftErpTheme.textPrimary,
                   fontWeight: FontWeight.w700,
                 ),
@@ -3968,7 +3968,7 @@ class _TemplateTableHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Row(
+    return Row(
       children: [
         Expanded(flex: 4, child: Text('Item', style: _tableHeaderStyle)),
         Expanded(flex: 2, child: Text('HSN', style: _tableHeaderStyle)),
@@ -3988,7 +3988,7 @@ class _TemplateTableRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 8),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: SoftErpTheme.border)),
       ),
       child: Row(
@@ -4003,7 +4003,7 @@ class _TemplateTableRow extends StatelessWidget {
                 if (line.note.isNotEmpty)
                   Text(
                     line.note,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11,
                       fontStyle: FontStyle.italic,
                       color: SoftErpTheme.textSecondary,
@@ -4041,7 +4041,7 @@ class _MiniMetric extends StatelessWidget {
       ),
       child: Text(
         '$label: $value',
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 12,
           fontWeight: FontWeight.w700,
           color: SoftErpTheme.textSecondary,
@@ -4173,7 +4173,7 @@ class _InvoicesSidebarState extends State<_InvoicesSidebar> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text(
+                Text(
                   'Linked invoices',
                   style: TextStyle(
                     fontWeight: FontWeight.w900,
@@ -4284,7 +4284,7 @@ class _InvoiceReferenceTile extends StatelessWidget {
           style: const TextStyle(fontWeight: FontWeight.w800),
         ),
         subtitle: Text('${invoice.status} • ${_date(invoice.invoiceDate)}'),
-        trailing: const Icon(
+        trailing: Icon(
           Icons.chevron_right_rounded,
           color: SoftErpTheme.textSecondary,
         ),
@@ -4318,7 +4318,7 @@ class _InvoiceDetailCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   invoice.invoiceNo,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w900,
                     color: SoftErpTheme.textPrimary,
@@ -4430,7 +4430,7 @@ class _InvoiceDetailCard extends StatelessWidget {
           _DetailLine('Date', _date(invoice.invoiceDate)),
           _DetailLine('Client', invoice.clientName),
           _DetailLine('GSTIN', invoice.gstin.isEmpty ? '-' : invoice.gstin),
-          const Divider(color: SoftErpTheme.border),
+          Divider(color: SoftErpTheme.border),
           for (final line in invoice.lines)
             SoftSurface(
               margin: const EdgeInsets.only(bottom: 8),
@@ -4465,7 +4465,7 @@ class _InvoiceDetailCard extends StatelessWidget {
                 ],
               ),
             ),
-          const Divider(color: SoftErpTheme.border),
+          Divider(color: SoftErpTheme.border),
           _DetailLine('Total Qty', _fmt(invoice.totalQuantity)),
           _DetailLine('Taxable', _money(invoice.taxableValue)),
           _DetailLine('CGST', _money(invoice.cgstAmount)),
@@ -4477,7 +4477,7 @@ class _InvoiceDetailCard extends StatelessWidget {
   }
 }
 
-const TextStyle _tableHeaderStyle = TextStyle(
+TextStyle get _tableHeaderStyle => TextStyle(
   fontSize: 12,
   fontWeight: FontWeight.w900,
   color: SoftErpTheme.textSecondary,

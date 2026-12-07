@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../production_pipelines/domain/material_batch.dart';
 import '../providers/production_run_provider.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 /// A tactile, draggable token representing a [MaterialBatch] parked at a node.
 class BatchChip extends StatelessWidget {
@@ -84,13 +85,13 @@ class _ChipBody extends StatelessWidget {
       padding: const EdgeInsets.only(left: 7),
       alignment: Alignment.centerLeft,
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: SoftErpTheme.cardSurface,
         borderRadius: BorderRadius.circular(11), // Pill shape
-        border: Border.all(color: const Color(0xFF0EA5E9), width: 1.25),
+        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFF0EA5E9)), width: 1.25),
         boxShadow: elevated
             ? [
                 BoxShadow(
-                  color: const Color(0xFF0EA5E9).withValues(alpha: 0.15),
+                  color: SoftErpTheme.adapt(const Color(0xFF0EA5E9)).withValues(alpha: 0.15),
                   blurRadius: 12,
                   offset: const Offset(0, 4),
                 )
@@ -103,8 +104,8 @@ class _ChipBody extends StatelessWidget {
           Container(
             width: 5,
             height: 5,
-            decoration: const BoxDecoration(
-              color: Color(0xFF0EA5E9),
+            decoration: BoxDecoration(
+              color: SoftErpTheme.adaptFill(const Color(0xFF0EA5E9)),
               shape: BoxShape.circle,
             ),
           ),
@@ -114,10 +115,10 @@ class _ChipBody extends StatelessWidget {
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 10,
                 fontWeight: FontWeight.w700,
-                color: Color(0xFF0F172A),
+                color: SoftErpTheme.adaptInk(const Color(0xFF0F172A)),
               ),
             ),
           ),
@@ -136,18 +137,18 @@ class _ChipBody extends StatelessWidget {
                     width: 22,
                     height: 22,
                     alignment: Alignment.center,
-                    decoration: const BoxDecoration(
+                    decoration: BoxDecoration(
                       border: Border(
                         left: BorderSide(
-                          color: Color(0xFFE2E8F0),
+                          color: SoftErpTheme.adapt(const Color(0xFFE2E8F0)),
                           width: 1,
                         ),
                       ),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.undo_rounded,
                       size: 12,
-                      color: Color(0xFF64748B),
+                      color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                     ),
                   ),
                 ),
@@ -208,35 +209,35 @@ class _BatchSplitDialogState extends State<BatchSplitDialog> {
             children: [
               Text(
                 'Move to "${widget.targetNodeName}"',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.w900,
-                  color: Color(0xFF1E293B),
+                  color: SoftErpTheme.adaptInk(const Color(0xFF1E293B)),
                 ),
               ),
               const SizedBox(height: 6),
               Text(
                 '${widget.batch.materialName} • ${fmtQty(max)}$unitStr available',
-                style: const TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
+                style: TextStyle(fontSize: 12.5, color: SoftErpTheme.adaptInk(const Color(0xFF64748B))),
               ),
               const SizedBox(height: 20),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text(
+                  Text(
                     'Quantity to move',
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
-                      color: Color(0xFF334155),
+                      color: SoftErpTheme.adaptInk(const Color(0xFF334155)),
                     ),
                   ),
                   Text(
                     '${fmtQty(_qty)}$unitStr',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w900,
-                      color: Color(0xFF2563EB),
+                      color: SoftErpTheme.adaptInk(const Color(0xFF2563EB)),
                     ),
                   ),
                 ],
@@ -264,10 +265,10 @@ class _BatchSplitDialogState extends State<BatchSplitDialog> {
                   if (isPartial)
                     Text(
                       'Splits • ${fmtQty(max - _qty)}$unitStr stays',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
-                        color: Color(0xFF94A3B8),
+                        color: SoftErpTheme.textMuted,
                       ),
                     ),
                 ],
@@ -311,8 +312,8 @@ class _PresetButton extends StatelessWidget {
       style: OutlinedButton.styleFrom(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
         minimumSize: Size.zero,
-        side: const BorderSide(color: Color(0xFFCBD5E1)),
-        foregroundColor: const Color(0xFF475569),
+        side: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFCBD5E1))),
+        foregroundColor: SoftErpTheme.adaptInk(const Color(0xFF475569)),
         textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
       ),
       child: Text(label),

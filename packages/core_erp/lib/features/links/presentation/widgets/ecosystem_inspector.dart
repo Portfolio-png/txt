@@ -127,7 +127,7 @@ class EcosystemInspectorSheet extends StatelessWidget {
       subtitle: subtitle,
       onClose: () => Navigator.of(context).maybePop(),
       body: missing
-          ? const Padding(
+          ? Padding(
               padding: EdgeInsets.symmetric(vertical: 36),
               child: Center(
                 child: Text(
@@ -203,7 +203,7 @@ class _InspectorFact extends StatelessWidget {
         children: [
           Text(
             label.toUpperCase(),
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w800,
               letterSpacing: 0.6,
@@ -213,7 +213,7 @@ class _InspectorFact extends StatelessWidget {
           const SizedBox(height: 3),
           Text(
             value,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w800,
               color: SoftErpTheme.textPrimary,

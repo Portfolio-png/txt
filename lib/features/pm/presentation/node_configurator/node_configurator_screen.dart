@@ -247,7 +247,7 @@ class _NodeConfiguratorScreenState extends State<NodeConfiguratorScreen> {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             SizedBox(width: 300, child: _buildLibraryPane()),
-                            const VerticalDivider(
+                            VerticalDivider(
                               width: 1,
                               color: SoftErpTheme.border,
                             ),
@@ -290,7 +290,7 @@ class _NodeConfiguratorScreenState extends State<NodeConfiguratorScreen> {
     final visible = _visibleLibrary;
 
     return Container(
-      color: Colors.white,
+      color: SoftErpTheme.cardSurface,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -345,10 +345,10 @@ class _NodeConfiguratorScreenState extends State<NodeConfiguratorScreen> {
               ],
             ),
           ),
-          const Divider(height: 1, color: SoftErpTheme.border),
+          Divider(height: 1, color: SoftErpTheme.border),
           Expanded(
             child: visible.isEmpty
-                ? const Center(
+                ? Center(
                     child: Text(
                       'Nothing matches.',
                       style: TextStyle(
@@ -631,7 +631,7 @@ class _NodeConfiguratorScreenState extends State<NodeConfiguratorScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (routes.isEmpty)
-            const Row(
+            Row(
               children: [
                 Icon(
                   Icons.info_outline,
@@ -788,7 +788,7 @@ class _NodeConfiguratorScreenState extends State<NodeConfiguratorScreen> {
                 onPressed: errors.isEmpty ? () => _save(asCopy: true) : null,
               ),
               if (_dirty && errors.isEmpty)
-                const Text(
+                Text(
                   'Unsaved changes',
                   style: TextStyle(
                     fontSize: 12,
@@ -862,7 +862,7 @@ class _LossRouteRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 10),
-          const Icon(
+          Icon(
             Icons.arrow_right_alt,
             size: 16,
             color: SoftErpTheme.textSecondary,
@@ -937,7 +937,7 @@ class _KindToggle extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
-                color: option == kind ? Colors.white : Colors.transparent,
+                color: option == kind ? SoftErpTheme.cardSurface : Colors.transparent,
                 borderRadius: BorderRadius.circular(999),
                 border: Border.all(
                   color: option == kind
@@ -990,7 +990,7 @@ class _UnitPicker extends StatelessWidget {
             height: 26,
             child: Text(
               family.label.toUpperCase(),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 9.5,
                 fontWeight: FontWeight.w800,
                 letterSpacing: 0.8,
@@ -1019,7 +1019,7 @@ class _UnitPicker extends StatelessWidget {
                   ),
                   Text(
                     option.name,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11.5,
                       color: SoftErpTheme.textSecondary,
                     ),
@@ -1032,7 +1032,7 @@ class _UnitPicker extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.fromLTRB(8, 4, 4, 4),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: SoftErpTheme.cardSurface,
           borderRadius: BorderRadius.circular(7),
           border: Border.all(color: SoftErpTheme.border),
         ),
@@ -1041,13 +1041,13 @@ class _UnitPicker extends StatelessWidget {
           children: [
             Text(
               unit?.symbol ?? unitId,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
                 color: SoftErpTheme.textPrimary,
               ),
             ),
-            const Icon(
+            Icon(
               Icons.expand_more,
               size: 14,
               color: SoftErpTheme.textSecondary,
@@ -1085,13 +1085,13 @@ class _AddLossButton extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.add, size: 14, color: SoftErpTheme.accentDeeper),
+            Icon(Icons.add, size: 14, color: SoftErpTheme.accentDeeper),
             const SizedBox(width: 5),
             Icon(icon, size: 13, color: SoftErpTheme.textSecondary),
             const SizedBox(width: 5),
             Text(
               label,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
                 color: SoftErpTheme.textPrimary,
@@ -1127,8 +1127,8 @@ class _ConfiguratorHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 8, 16, 8),
-      decoration: const BoxDecoration(
-        color: Colors.white,
+      decoration: BoxDecoration(
+        color: SoftErpTheme.cardSurface,
         border: Border(bottom: BorderSide(color: SoftErpTheme.border)),
       ),
       child: Row(
@@ -1140,7 +1140,7 @@ class _ConfiguratorHeader extends StatelessWidget {
             color: SoftErpTheme.textPrimary,
           ),
           const SizedBox(width: 2),
-          const Flexible(
+          Flexible(
             child: Text(
               'Node Configurator',
               maxLines: 1,
@@ -1157,7 +1157,7 @@ class _ConfiguratorHeader extends StatelessWidget {
             Container(
               width: 6,
               height: 6,
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: SoftErpTheme.warningText,
               ),
@@ -1174,7 +1174,7 @@ class _ConfiguratorHeader extends StatelessWidget {
               label: Text(showLibraryPane ? 'Configure' : 'Library'),
               style: OutlinedButton.styleFrom(
                 foregroundColor: SoftErpTheme.textPrimary,
-                side: const BorderSide(color: SoftErpTheme.border),
+                side: BorderSide(color: SoftErpTheme.border),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(11),
                 ),
@@ -1222,7 +1222,7 @@ class _SectionCard extends StatelessWidget {
             children: [
               Text(
                 title,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13.5,
                   fontWeight: FontWeight.w800,
                   color: SoftErpTheme.textPrimary,
@@ -1264,7 +1264,7 @@ class _Dropdown<T> extends StatelessWidget {
       height: 46,
       padding: const EdgeInsets.symmetric(horizontal: 12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: SoftErpTheme.cardSurface,
         borderRadius: BorderRadius.circular(11),
         border: Border.all(color: SoftErpTheme.border),
       ),
@@ -1273,14 +1273,14 @@ class _Dropdown<T> extends StatelessWidget {
           value: value,
           hint: Text(
             hint,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12.5,
               color: SoftErpTheme.textSecondary,
             ),
           ),
           isExpanded: true,
           icon: const Icon(Icons.expand_more, size: 18),
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 12.5,
             fontWeight: FontWeight.w600,
             color: SoftErpTheme.textPrimary,
@@ -1314,7 +1314,7 @@ class _FilterPill extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          color: selected ? SoftErpTheme.accentSoft : const Color(0xFFFDFDFF),
+          color: selected ? SoftErpTheme.accentSoft : SoftErpTheme.adaptFill(const Color(0xFFFDFDFF)),
           borderRadius: BorderRadius.circular(999),
           border: Border.all(
             color: selected ? SoftErpTheme.accent : SoftErpTheme.border,

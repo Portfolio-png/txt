@@ -191,9 +191,9 @@ class _GlobalUnitsLibraryDialogState extends State<GlobalUnitsLibraryDialog> {
               children: [
                 Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.public,
-                      color: SoftErpTheme.accent,
+                      color: SoftErpTheme.accentInk,
                       size: 28,
                     ),
                     const SizedBox(width: 12),
@@ -212,7 +212,7 @@ class _GlobalUnitsLibraryDialogState extends State<GlobalUnitsLibraryDialog> {
               ],
             ),
             const SizedBox(height: 8),
-            const Text(
+            Text(
               'Select standard units from the global catalog to enable them for your team.',
               style: TextStyle(color: SoftErpTheme.textSecondary),
             ),
@@ -276,7 +276,7 @@ class _GlobalUnitsLibraryDialogState extends State<GlobalUnitsLibraryDialog> {
                             const SizedBox(width: 8),
                             Text(
                               family,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w700,
                                 color: SoftErpTheme.textPrimary,
@@ -287,7 +287,7 @@ class _GlobalUnitsLibraryDialogState extends State<GlobalUnitsLibraryDialog> {
                         const SizedBox(height: 12),
                         Container(
                           decoration: BoxDecoration(
-                            border: Border.all(color: const Color(0xFFE2E8F0)),
+                            border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Column(
@@ -322,12 +322,12 @@ class _GlobalUnitsLibraryDialogState extends State<GlobalUnitsLibraryDialog> {
                                         vertical: 2,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: const Color(0xFFF1F5F9),
+                                        color: SoftErpTheme.adaptFill(const Color(0xFFF1F5F9)),
                                         borderRadius: BorderRadius.circular(4),
                                       ),
                                       child: Text(
                                         unitDef['symbol'],
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 12,
                                           color: SoftErpTheme.textSecondary,
                                         ),

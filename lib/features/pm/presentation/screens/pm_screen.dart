@@ -58,7 +58,7 @@ class _PMScreenState extends State<PMScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F5F9),
+      backgroundColor: SoftErpTheme.adaptFill(const Color(0xFFF4F5F9)),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
@@ -245,9 +245,9 @@ class _PMScreenState extends State<PMScreen> {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: SoftErpTheme.cardSurface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE5E7EB)),
+        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE5E7EB))),
         boxShadow: const [
           BoxShadow(
             color: Color(0x08000000),
@@ -265,13 +265,13 @@ class _PMScreenState extends State<PMScreen> {
               color: SoftErpTheme.accent.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: const Icon(Icons.table_chart_rounded, color: SoftErpTheme.accent, size: 24),
+            child: Icon(Icons.table_chart_rounded, color: SoftErpTheme.accentInk, size: 24),
           ),
           const SizedBox(width: 16),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: const [
+              children: [
                 Text(
                   'Item Master 1: Alloy, Form, Thickness & Process Tooling Lab',
                   style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: SoftErpTheme.textPrimary),

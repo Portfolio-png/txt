@@ -26,7 +26,7 @@ class ModulePlaceholderScreen extends StatelessWidget {
             children: [
               Container(
                 padding: const EdgeInsets.all(20),
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   color: SoftErpTheme.accentSoft,
                   shape: BoxShape.circle,
                 ),
@@ -42,7 +42,7 @@ class ModulePlaceholderScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 8),
-              const Text(
+              Text(
                 'This module is not available on mobile yet.',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: SoftErpTheme.textSecondary, fontSize: 15),

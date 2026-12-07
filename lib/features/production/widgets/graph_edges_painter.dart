@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import '../../production_pipelines/domain/process_node.dart';
 import '../../production_pipelines/domain/material_flow.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 class GraphEdgesPainter extends CustomPainter {
   GraphEdgesPainter({
@@ -24,7 +25,7 @@ class GraphEdgesPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     // Draw Dot Grid
     final dotPaint = Paint()
-      ..color = const Color(0xFFE2E8F0)
+      ..color = SoftErpTheme.adapt(const Color(0xFFE2E8F0))
       ..style = PaintingStyle.fill;
 
     for (double x = 0; x < size.width; x += 20) {
@@ -34,7 +35,7 @@ class GraphEdgesPainter extends CustomPainter {
     }
 
     final linePaint = Paint()
-      ..color = const Color(0xFF94A3B8)
+      ..color = SoftErpTheme.textMuted
       ..strokeWidth = 2.5
       ..strokeCap = StrokeCap.round
       ..style = PaintingStyle.stroke;
@@ -67,7 +68,7 @@ class GraphEdgesPainter extends CustomPainter {
         arrowPath.close();
 
         final arrowPaint = Paint()
-          ..color = const Color(0xFF94A3B8)
+          ..color = SoftErpTheme.textMuted
           ..style = PaintingStyle.fill;
         canvas.drawPath(arrowPath, arrowPaint);
       }

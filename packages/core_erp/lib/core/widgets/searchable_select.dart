@@ -304,7 +304,7 @@ class SearchableSelectField<T> extends FormField<T> {
                                  borderRadius: BorderRadius.circular(
                                    SoftErpTheme.radiusControl,
                                  ),
-                                 borderSide: const BorderSide(
+                                 borderSide: BorderSide(
                                    color: SoftErpTheme.accent,
                                    width: 1.4,
                                  ),
@@ -801,16 +801,16 @@ class _SearchableSelectMenu<T> extends StatelessWidget {
     return FocusTraversalGroup(
       child: Material(
         elevation: 4,
-        color: Colors.white,
+        color: SoftErpTheme.cardSurface,
         shadowColor: const Color(0x14000000),
-        surfaceTintColor: Colors.white,
+        surfaceTintColor: SoftErpTheme.cardSurface,
         borderRadius: BorderRadius.circular(14),
         child: Container(
           constraints: BoxConstraints(maxHeight: maxHeight),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: SoftErpTheme.cardSurface,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0xFFE2E8F0)),
+            border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
           ),
           clipBehavior: Clip.antiAlias,
           child: Column(
@@ -829,7 +829,7 @@ class _SearchableSelectMenu<T> extends StatelessWidget {
                     title!,
                     style: Theme.of(context).textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w700,
-                      color: const Color(0xFF2F3744),
+                      color: SoftErpTheme.adapt(const Color(0xFF2F3744)),
                       fontSize: MediaQuery.of(context).size.width >= 600
                           ? 16.0
                           : 14.0,
@@ -882,7 +882,7 @@ class _SearchableSelectMenu<T> extends StatelessWidget {
                     decoration: InputDecoration(
                       hintText: searchHintText,
                       hintStyle: TextStyle(
-                        color: const Color(0xFF7B8494),
+                        color: SoftErpTheme.adaptInk(const Color(0xFF7B8494)),
                         fontSize: MediaQuery.of(context).size.width >= 600
                             ? 15.0
                             : 13.0,
@@ -893,10 +893,10 @@ class _SearchableSelectMenu<T> extends StatelessWidget {
                         size: MediaQuery.of(context).size.width >= 600
                             ? 22.0
                             : 18.0,
-                        color: const Color(0xFF7B8494),
+                        color: SoftErpTheme.adaptInk(const Color(0xFF7B8494)),
                       ),
                       filled: true,
-                      fillColor: const Color(0xFFF7F8FB),
+                      fillColor: SoftErpTheme.adaptFill(const Color(0xFFF7F8FB)),
                       contentPadding: EdgeInsets.symmetric(
                         horizontal: 12,
                         vertical: MediaQuery.of(context).size.width >= 600
@@ -905,15 +905,15 @@ class _SearchableSelectMenu<T> extends StatelessWidget {
                       ),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(10),
-                        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                        borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
                       ),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(10),
-                        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                        borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(10),
-                        borderSide: const BorderSide(color: Color(0xFF7C6BFF)),
+                        borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFF7C6BFF))),
                       ),
                     ),
                   ),
@@ -937,7 +937,7 @@ class _SearchableSelectMenu<T> extends StatelessWidget {
                           child: Text(
                             emptyText,
                             style: Theme.of(context).textTheme.bodyMedium
-                                ?.copyWith(color: const Color(0xFF6B7280)),
+                                ?.copyWith(color: SoftErpTheme.adapt(const Color(0xFF6B7280))),
                             textAlign: TextAlign.center,
                           ),
                         ),
@@ -1058,12 +1058,12 @@ class _SearchableSelectOptionTileState<T>
     final backgroundColor = active
         ? (baseColor != null
               ? baseColor.withValues(alpha: 0.25)
-              : const Color(0xFFEDE9FF))
+              : SoftErpTheme.adaptFill(const Color(0xFFEDE9FF)))
         : widget.isSelected
-        ? const Color(0xFFF3F0FF)
+        ? SoftErpTheme.adaptFill(const Color(0xFFF3F0FF))
         : (baseColor != null
               ? baseColor.withValues(alpha: 0.08)
-              : Colors.white);
+              : SoftErpTheme.cardSurface);
 
     void selectOption() {
       _closeMenu(context, widget.option);
@@ -1140,7 +1140,7 @@ class _SearchableSelectOptionTileState<T>
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            color: const Color(0xFF2F3744),
+                            color: SoftErpTheme.adaptInk(const Color(0xFF2F3744)),
                             fontSize: MediaQuery.of(context).size.width >= 600
                                 ? 15.0
                                 : 13.0,
@@ -1155,7 +1155,7 @@ class _SearchableSelectOptionTileState<T>
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              color: const Color(0xFF7B8494),
+                              color: SoftErpTheme.adaptInk(const Color(0xFF7B8494)),
                               fontSize:
                                   MediaQuery.of(context).size.width >= 600
                                   ? 13.0
@@ -1178,7 +1178,7 @@ class _SearchableSelectOptionTileState<T>
                     size: MediaQuery.of(context).size.width >= 600
                         ? 22.0
                         : 18.0,
-                    color: const Color(0xFF6C63FF),
+                    color: SoftErpTheme.adaptInk(const Color(0xFF6C63FF)),
                   ),
                 ),
                 if (widget.onDelete != null)
@@ -1191,7 +1191,7 @@ class _SearchableSelectOptionTileState<T>
                         widget.deleteBlockedReason ??
                         'Remove “${widget.option.label}” from the list',
                     visualDensity: VisualDensity.compact,
-                    color: const Color(0xFFB91C1C),
+                    color: SoftErpTheme.adaptInk(const Color(0xFFB91C1C)),
                     // An ×: "take this out of the list" (owner, 2026-12-02).
                     icon: const Icon(Icons.close_rounded, size: 20),
                     onPressed: widget.deleteBlockedReason != null
@@ -1276,8 +1276,8 @@ class _SearchableSelectCreateTileState<T>
   @override
   Widget build(BuildContext context) {
     final backgroundColor = _isFocused || widget.highlighted
-        ? const Color(0xFFEDE9FF)
-        : const Color(0xFFF8FAFF);
+        ? SoftErpTheme.adaptFill(const Color(0xFFEDE9FF))
+        : SoftErpTheme.adaptFill(const Color(0xFFF8FAFF));
 
     return FocusableActionDetector(
       shortcuts: const <ShortcutActivator, Intent>{
@@ -1327,7 +1327,7 @@ class _SearchableSelectCreateTileState<T>
                         size: MediaQuery.of(context).size.width >= 600
                             ? 22.0
                             : 18.0,
-                        color: const Color(0xFF7C6BFF),
+                        color: SoftErpTheme.adaptInk(const Color(0xFF7C6BFF)),
                       ),
                 SizedBox(
                   width: MediaQuery.of(context).size.width >= 600 ? 12.0 : 10.0,
@@ -1336,7 +1336,7 @@ class _SearchableSelectCreateTileState<T>
                   child: Text(
                     widget.label,
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: const Color(0xFF5E49E6),
+                      color: SoftErpTheme.accentInk,
                       fontWeight: FontWeight.w600,
                       fontSize: MediaQuery.of(context).size.width >= 600
                           ? 15.0

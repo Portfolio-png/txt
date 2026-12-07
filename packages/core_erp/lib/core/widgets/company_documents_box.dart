@@ -174,11 +174,11 @@ class CompanyDocumentsBox extends StatelessWidget {
   Widget _header({required int? count, bool busy = false, required VoidCallback? onAdd}) {
     return Row(
       children: [
-        const Icon(Icons.folder_copy_outlined, size: 18, color: SoftErpTheme.textSecondary),
+        Icon(Icons.folder_copy_outlined, size: 18, color: SoftErpTheme.textSecondary),
         const SizedBox(width: 8),
         Text(
           count == null || count == 0 ? 'Documents' : 'Documents · $count',
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.w700,
             color: SoftErpTheme.textPrimary,
@@ -223,9 +223,12 @@ class CompanyDocumentsBox extends StatelessWidget {
     );
   }
 
-  Widget _emptyLine(String text, {Color colour = SoftErpTheme.textSecondary}) => Padding(
+  Widget _emptyLine(String text, {Color? colour}) => Padding(
     padding: const EdgeInsets.only(top: 2, bottom: 4, right: 8),
-    child: Text(text, style: TextStyle(fontSize: 14, color: colour)),
+    child: Text(
+      text,
+      style: TextStyle(fontSize: 14, color: colour ?? SoftErpTheme.textSecondary),
+    ),
   );
 
   /// Name it, then where it comes from: the phone's camera, or a file here.
@@ -341,7 +344,7 @@ class CompanyDocumentsBox extends StatelessWidget {
               child: Image.network(
                 url,
                 fit: BoxFit.contain,
-                errorBuilder: (context, error, stack) => const Center(
+                errorBuilder: (context, error, stack) => Center(
                   child: Icon(Icons.broken_image_outlined, size: 40, color: SoftErpTheme.textMuted),
                 ),
               ),
@@ -481,19 +484,19 @@ class _DocumentRow extends StatelessWidget {
               errorBuilder: (context, error, stack) =>
                   Icon(_icon, size: 20, color: SoftErpTheme.textSecondary),
             )
-          : Icon(_icon, size: compact ? 18 : 22, color: SoftErpTheme.accent),
+          : Icon(_icon, size: compact ? 18 : 22, color: SoftErpTheme.accentInk),
     );
     final name = Text(
       document.title,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: SoftErpTheme.textPrimary),
+      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: SoftErpTheme.textPrimary),
     );
     final detail = Text(
       meta,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: const TextStyle(fontSize: 13, color: SoftErpTheme.textSecondary),
+      style: TextStyle(fontSize: 13, color: SoftErpTheme.textSecondary),
     );
     return InkWell(
       onTap: onOpen,
@@ -570,7 +573,7 @@ class _HeldRow extends StatelessWidget {
               borderRadius: BorderRadius.circular(SoftErpTheme.radiusXs),
               border: Border.all(color: SoftErpTheme.border),
             ),
-            child: const Icon(Icons.upload_file_rounded, size: 18, color: SoftErpTheme.accent),
+            child: Icon(Icons.upload_file_rounded, size: 18, color: SoftErpTheme.accentInk),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -581,14 +584,14 @@ class _HeldRow extends StatelessWidget {
                   document.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: SoftErpTheme.textPrimary),
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: SoftErpTheme.textPrimary),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   '$kind · ${formatDocumentSize(document.sizeBytes)} · saved with the company',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 13, color: SoftErpTheme.textSecondary),
+                  style: TextStyle(fontSize: 13, color: SoftErpTheme.textSecondary),
                 ),
               ],
             ),
@@ -638,7 +641,7 @@ class _WaitingRow extends StatelessWidget {
                   borderRadius: BorderRadius.circular(SoftErpTheme.radiusXs),
                   border: Border.all(color: SoftErpTheme.warningBorder),
                 ),
-                child: const Icon(Icons.phone_iphone_rounded, size: 18, color: SoftErpTheme.warningText),
+                child: Icon(Icons.phone_iphone_rounded, size: 18, color: SoftErpTheme.warningText),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -647,9 +650,9 @@ class _WaitingRow extends StatelessWidget {
                     children: [
                       TextSpan(
                         text: title,
-                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: SoftErpTheme.textPrimary),
+                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: SoftErpTheme.textPrimary),
                       ),
-                      const TextSpan(
+                      TextSpan(
                         text: '   On phone · waiting',
                         style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: SoftErpTheme.warningText),
                       ),
@@ -659,7 +662,7 @@ class _WaitingRow extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              const Padding(
+              Padding(
                 padding: EdgeInsets.symmetric(horizontal: 12),
                 child: Icon(Icons.close_rounded, size: 18, color: SoftErpTheme.textSecondary),
               ),

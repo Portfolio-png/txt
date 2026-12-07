@@ -161,7 +161,7 @@ class _CardScaleControl extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
+            Icon(
               Icons.photo_size_select_large_rounded,
               size: 18,
               color: SoftErpTheme.textSecondary,
@@ -170,10 +170,10 @@ class _CardScaleControl extends StatelessWidget {
             Expanded(
               child: SliderTheme(
                 data: SliderTheme.of(context).copyWith(
-                  activeTrackColor: const Color(0xFF2563EB),
-                  thumbColor: const Color(0xFF2563EB),
-                  overlayColor: const Color(0xFF2563EB).withValues(alpha: 0.18),
-                  inactiveTrackColor: const Color(0xFFE2E8F0),
+                  activeTrackColor: SoftErpTheme.adapt(const Color(0xFF2563EB)),
+                  thumbColor: SoftErpTheme.adapt(const Color(0xFF2563EB)),
+                  overlayColor: SoftErpTheme.adaptFill(const Color(0xFF2563EB)).withValues(alpha: 0.18),
+                  inactiveTrackColor: SoftErpTheme.adapt(const Color(0xFFE2E8F0)),
                   trackHeight: 2.5,
                 ),
                 child: Slider.adaptive(
@@ -263,12 +263,12 @@ class _DieCardState extends State<_DieCard> {
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 150),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: SoftErpTheme.cardSurface,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
                   color: _hovered
                       ? SoftErpTheme.accent.withValues(alpha: 0.5)
-                      : const Color(0xFFE6E8F0),
+                      : SoftErpTheme.adapt(const Color(0xFFE6E8F0)),
                   width: _hovered ? 1.5 : 1.0,
                 ),
                 boxShadow: _hovered
@@ -307,7 +307,7 @@ class _DieCardState extends State<_DieCard> {
                         ),
                         Container(
                           padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-                          color: const Color(0xFFF8F8FC),
+                          color: SoftErpTheme.adaptFill(const Color(0xFFF8F8FC)),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             mainAxisSize: MainAxisSize.min,
@@ -315,7 +315,7 @@ class _DieCardState extends State<_DieCard> {
                               Text(
                                 dieItemName(context, die),
                                 key: ValueKey<String>('die-card-name-${die.id}'),
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontWeight: FontWeight.w700,
                                   fontSize: 13.5,
                                   color: SoftErpTheme.textPrimary,
@@ -326,7 +326,7 @@ class _DieCardState extends State<_DieCard> {
                               const SizedBox(height: 2),
                               Text(
                                 die.toolCode,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   color: SoftErpTheme.textSecondary,
                                   fontSize: 11.5,
                                   fontWeight: FontWeight.w500,
@@ -371,11 +371,11 @@ class _DieCardState extends State<_DieCard> {
 
   Widget _buildPlaceholder() {
     return Container(
-      color: const Color(0xFFF3F4F6),
-      child: const Center(
+      color: SoftErpTheme.adaptFill(const Color(0xFFF3F4F6)),
+      child: Center(
         child: Icon(
           Icons.build_circle_outlined,
-          color: Color(0xFF9CA3AF),
+          color: SoftErpTheme.adaptInk(const Color(0xFF9CA3AF)),
           size: 48,
         ),
       ),
@@ -386,24 +386,24 @@ class _DieCardState extends State<_DieCard> {
 (Color, Color, Color) _dieStatusColors(DieStatus status) {
   return switch (status) {
     DieStatus.ready => (
-      const Color(0xFFECFDF5),
-      const Color(0xFF0F766E),
-      const Color(0xFFBFEAD8),
+      SoftErpTheme.adapt(const Color(0xFFECFDF5)),
+      SoftErpTheme.adapt(const Color(0xFF0F766E)),
+      SoftErpTheme.adapt(const Color(0xFFBFEAD8)),
     ),
     DieStatus.inProduction => (
-      const Color(0xFFEFF6FF),
-      const Color(0xFF1D4ED8),
-      const Color(0xFFBFDBFE),
+      SoftErpTheme.adapt(const Color(0xFFEFF6FF)),
+      SoftErpTheme.adapt(const Color(0xFF1D4ED8)),
+      SoftErpTheme.adapt(const Color(0xFFBFDBFE)),
     ),
     DieStatus.needsRepair => (
-      const Color(0xFFFEF2F2),
-      const Color(0xFF991B1B),
-      const Color(0xFFFECACA),
+      SoftErpTheme.adapt(const Color(0xFFFEF2F2)),
+      SoftErpTheme.adapt(const Color(0xFF991B1B)),
+      SoftErpTheme.adapt(const Color(0xFFFECACA)),
     ),
     DieStatus.obsolete => (
-      const Color(0xFFF3F4F6),
-      const Color(0xFF4B5563),
-      const Color(0xFFE5E7EB),
+      SoftErpTheme.adapt(const Color(0xFFF3F4F6)),
+      SoftErpTheme.adapt(const Color(0xFF4B5563)),
+      SoftErpTheme.adapt(const Color(0xFFE5E7EB)),
     ),
   };
 }
@@ -461,9 +461,9 @@ class _CardMoreButton extends StatelessWidget {
         width: 30,
         height: 30,
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: SoftErpTheme.cardSurface,
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: const Color(0xFFE2E8F0)),
+          border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
           boxShadow: const [
             BoxShadow(
               color: Color(0x14000000),
@@ -472,7 +472,7 @@ class _CardMoreButton extends StatelessWidget {
             ),
           ],
         ),
-        child: const Icon(
+        child: Icon(
           Icons.more_horiz_rounded,
           size: 16,
           color: SoftErpTheme.textPrimary,
@@ -500,7 +500,7 @@ class _MenuEntry extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = destructive
-        ? const Color(0xFFDC2626)
+        ? SoftErpTheme.adapt(const Color(0xFFDC2626))
         : SoftErpTheme.textPrimary;
     return Row(
       children: [
@@ -519,7 +519,7 @@ class _MenuEntry extends StatelessWidget {
         if (hint != null)
           Text(
             hint!,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11,
               color: SoftErpTheme.textSecondary,
               fontWeight: FontWeight.w500,
@@ -600,9 +600,9 @@ class _DieRow extends StatelessWidget {
               ),
               if (die.ownership == DieOwnership.customerOwned) ...[
                 const SizedBox(height: 4),
-                const SoftInlineText(
+                SoftInlineText(
                   'Customer Owned',
-                  color: Color(0xFF6B7280),
+                  color: SoftErpTheme.adaptInk(const Color(0xFF6B7280)),
                   weight: FontWeight.w600,
                 ),
               ],
@@ -663,13 +663,13 @@ class _DieRow extends StatelessWidget {
       width: 48,
       height: 48,
       decoration: BoxDecoration(
-        color: const Color(0xFFF3F4F6),
+        color: SoftErpTheme.adaptFill(const Color(0xFFF3F4F6)),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: const Color(0xFFE5E7EB)),
+        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE5E7EB))),
       ),
-      child: const Icon(
+      child: Icon(
         Icons.build_circle_outlined,
-        color: Color(0xFF9CA3AF),
+        color: SoftErpTheme.adaptInk(const Color(0xFF9CA3AF)),
         size: 24,
       ),
     );
@@ -697,12 +697,12 @@ class _StrokeBar extends StatelessWidget {
 
     // Pick color based on wear level
     final barColor = fraction == null
-        ? const Color(0xFF94A3B8)
+        ? SoftErpTheme.textMuted
         : fraction >= 0.9
-        ? const Color(0xFFDC2626)
+        ? SoftErpTheme.adapt(const Color(0xFFDC2626))
         : fraction >= 0.7
-        ? const Color(0xFFD97706)
-        : const Color(0xFF2563EB);
+        ? SoftErpTheme.adapt(const Color(0xFFD97706))
+        : SoftErpTheme.adapt(const Color(0xFF2563EB));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -710,7 +710,7 @@ class _StrokeBar extends StatelessWidget {
       children: [
         Text(
           max != null ? '$count / $max' : '$count',
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w600,
             color: SoftErpTheme.textPrimary,
@@ -723,7 +723,7 @@ class _StrokeBar extends StatelessWidget {
               height: 5,
               width: constraints.maxWidth * 0.85,
               decoration: BoxDecoration(
-                color: const Color(0xFFE5E7EB),
+                color: SoftErpTheme.adaptFill(const Color(0xFFE5E7EB)),
                 borderRadius: BorderRadius.circular(4),
               ),
               child: FractionallySizedBox(

@@ -141,7 +141,7 @@ class _CompanyProfileDialogState extends State<CompanyProfileDialog> {
             children: [
               Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'Company Profile',
                       style: TextStyle(
@@ -160,7 +160,7 @@ class _CompanyProfileDialogState extends State<CompanyProfileDialog> {
                   ),
                 ],
               ),
-              const Text(
+              Text(
                 'Printed at the top of every delivery and reception challan.',
                 style: TextStyle(
                   fontSize: 12.5,
@@ -289,14 +289,14 @@ class _CompanyProfileDialogState extends State<CompanyProfileDialog> {
           labelText: required ? '$label *' : label,
           hintText: hint,
           filled: true,
-          fillColor: const Color(0xFFF9FAFB),
+          fillColor: SoftErpTheme.adaptFill(const Color(0xFFF9FAFB)),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(8),
-            borderSide: const BorderSide(color: Color(0xFFD7DBE7)),
+            borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFD7DBE7))),
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(8),
-            borderSide: const BorderSide(color: Color(0xFFD7DBE7)),
+            borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFD7DBE7))),
           ),
         ),
         validator: required
@@ -324,12 +324,12 @@ class _LetterheadPreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const muted = TextStyle(fontSize: 11.5, color: Color(0xFF64748B));
+    final muted = TextStyle(fontSize: 11.5, color: SoftErpTheme.adaptInk(const Color(0xFF64748B)));
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: SoftErpTheme.cardSurface,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: SoftErpTheme.border),
       ),
@@ -338,7 +338,7 @@ class _LetterheadPreview extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
                   'DELIVERY CHALLAN',
                   textAlign: TextAlign.center,
@@ -346,17 +346,17 @@ class _LetterheadPreview extends StatelessWidget {
                     fontSize: 12,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 0.4,
-                    color: Color(0xFF2B3245),
+                    color: SoftErpTheme.adaptInk(const Color(0xFF2B3245)),
                   ),
                 ),
               ),
               if (mobile.trim().isNotEmpty)
                 Text(
                   'Mobile: ${mobile.trim()}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFF2B3245),
+                    color: SoftErpTheme.adaptInk(const Color(0xFF2B3245)),
                   ),
                 ),
             ],
@@ -371,8 +371,8 @@ class _LetterheadPreview extends StatelessWidget {
               fontSize: 20,
               fontWeight: FontWeight.w900,
               color: companyName.trim().isEmpty
-                  ? const Color(0xFFB6BDCC)
-                  : const Color(0xFF2B3245),
+                  ? SoftErpTheme.adaptInk(const Color(0xFFB6BDCC))
+                  : SoftErpTheme.adaptInk(const Color(0xFF2B3245)),
             ),
           ),
           if (businessDescription.trim().isNotEmpty) ...[

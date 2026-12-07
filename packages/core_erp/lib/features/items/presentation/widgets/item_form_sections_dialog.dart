@@ -30,7 +30,7 @@ class ItemFormSectionsDialog extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    const Expanded(
+                    Expanded(
                       child: Text(
                         'Item Form Sections',
                         style: TextStyle(
@@ -48,7 +48,7 @@ class ItemFormSectionsDialog extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 4),
-                const Text(
+                Text(
                   'Applies to every new item you create, on every screen. Only '
                   'your account is affected.',
                   style: TextStyle(
@@ -240,13 +240,13 @@ class _MediaGroupState extends State<_MediaGroup> {
               padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
               child: Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.perm_media_outlined,
                     size: 18,
                     color: SoftErpTheme.textSecondary,
                   ),
                   const SizedBox(width: 10),
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'Media',
                       style: TextStyle(
@@ -258,7 +258,7 @@ class _MediaGroupState extends State<_MediaGroup> {
                   ),
                   Text(
                     '$enabledCount of ${ItemFormSectionsEditor._mediaKeys.length} on',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11.5,
                       color: SoftErpTheme.textSecondary,
                     ),
@@ -332,7 +332,7 @@ class _SectionToggleTile extends StatelessWidget {
               children: [
                 Text(
                   label,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
                     color: SoftErpTheme.textPrimary,
@@ -341,7 +341,7 @@ class _SectionToggleTile extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   description,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11.5,
                     height: 1.35,
                     color: SoftErpTheme.textSecondary,

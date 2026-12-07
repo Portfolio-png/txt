@@ -479,7 +479,7 @@ class RouteCreationPanelState extends State<RouteCreationPanel> {
   Widget build(BuildContext context) {
     _reportDirty();
     if (_serviceMissing) {
-      return const Padding(
+      return Padding(
         padding: EdgeInsets.symmetric(vertical: 24),
         child: Text(
           'Routing is not available in this build.',
@@ -495,14 +495,14 @@ class RouteCreationPanelState extends State<RouteCreationPanel> {
       children: [
         Text(
           'Which part does this route belong to?',
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.w600,
             color: SoftErpTheme.textPrimary,
           ),
         ),
         const SizedBox(height: 4),
-        const Text(
+        Text(
           'A route is the stages one part goes through, so it needs the part '
           'first. Variants are listed too — each carries its own route.',
           style: TextStyle(fontSize: 14, color: SoftErpTheme.textSecondary),
@@ -530,7 +530,7 @@ class RouteCreationPanelState extends State<RouteCreationPanel> {
             '“${widget.pendingPartName!.trim()}” isn’t saved yet. Save the '
             'part and it is picked here — your stages are kept.',
             key: const ValueKey<String>('route_part_pending'),
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 14,
               color: SoftErpTheme.warningText,
             ),
@@ -540,7 +540,7 @@ class RouteCreationPanelState extends State<RouteCreationPanel> {
         if (_error != null) ...[
           Text(
             _error!,
-            style: TextStyle(fontSize: 14, color: Colors.red.shade700),
+            style: TextStyle(fontSize: 14, color: SoftErpTheme.adaptInk(Colors.red.shade700)),
           ),
           const SizedBox(height: 12),
         ],

@@ -154,7 +154,7 @@ class ExistingPartConflictDialog extends StatelessWidget {
         width: 680,
         constraints: const BoxConstraints(maxWidth: 720, maxHeight: 760),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: SoftErpTheme.cardSurface,
           borderRadius: BorderRadius.circular(16),
           boxShadow: [
             BoxShadow(
@@ -163,7 +163,7 @@ class ExistingPartConflictDialog extends StatelessWidget {
               offset: const Offset(0, 10),
             ),
           ],
-          border: Border.all(color: const Color(0xFFE2E8F0)),
+          border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -178,13 +178,13 @@ class ExistingPartConflictDialog extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFFEF3C7),
+                      color: SoftErpTheme.adaptFill(const Color(0xFFFEF3C7)),
                       borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: const Color(0xFFFDE68A)),
+                      border: Border.all(color: SoftErpTheme.warningBorder),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.warning_amber_rounded,
-                      color: Color(0xFFD97706),
+                      color: SoftErpTheme.adaptInk(const Color(0xFFD97706)),
                       size: 24,
                     ),
                   ),
@@ -201,20 +201,20 @@ class ExistingPartConflictDialog extends StatelessWidget {
                                 vertical: 2,
                               ),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFFFFBEB),
+                                color: SoftErpTheme.adaptFill(const Color(0xFFFFFBEB)),
                                 borderRadius: BorderRadius.circular(6),
                                 border: Border.all(
-                                  color: const Color(0xFFFDE68A),
+                                  color: SoftErpTheme.warningBorder,
                                 ),
                               ),
                               child: Text(
                                 hasTabOpen
                                     ? 'TAB ALREADY OPEN'
                                     : 'PART ALREADY EXISTS',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 10.5,
                                   fontWeight: FontWeight.w800,
-                                  color: Color(0xFFB45309),
+                                  color: SoftErpTheme.adaptInk(const Color(0xFFB45309)),
                                   letterSpacing: 0.5,
                                 ),
                               ),
@@ -226,7 +226,7 @@ class ExistingPartConflictDialog extends StatelessWidget {
                           hasTabOpen
                               ? 'This Part is Already Open'
                               : 'Part already exists in Item Master',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.w800,
                             color: SoftErpTheme.textPrimary,
@@ -237,7 +237,7 @@ class ExistingPartConflictDialog extends StatelessWidget {
                           const SizedBox(height: 3),
                           Text(
                             conflictMessage!,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12.5,
                               color: SoftErpTheme.textSecondary,
                             ),
@@ -249,7 +249,7 @@ class ExistingPartConflictDialog extends StatelessWidget {
                   IconButton(
                     icon: const Icon(Icons.close_rounded, size: 20),
                     tooltip: 'Close',
-                    color: const Color(0xFF64748B),
+                    color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                     onPressed: () => Navigator.of(
                       context,
                     ).pop(ExistingPartConflictAction.cancel),
@@ -258,7 +258,7 @@ class ExistingPartConflictDialog extends StatelessWidget {
               ),
             ),
 
-            const Divider(height: 1, color: Color(0xFFF1F5F9)),
+            Divider(height: 1, color: SoftErpTheme.adapt(const Color(0xFFF1F5F9))),
 
             // Content body
             Flexible(
@@ -275,15 +275,15 @@ class ExistingPartConflictDialog extends StatelessWidget {
                       Container(
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFEEF2FF),
+                          color: SoftErpTheme.adaptFill(const Color(0xFFEEF2FF)),
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: const Color(0xFFC7D2FE)),
+                          border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFC7D2FE))),
                         ),
                         child: Row(
                           children: [
-                            const Icon(
+                            Icon(
                               Icons.tab_rounded,
-                              color: Color(0xFF4F46E5),
+                              color: SoftErpTheme.adaptInk(const Color(0xFF4F46E5)),
                               size: 22,
                             ),
                             const SizedBox(width: 12),
@@ -293,17 +293,17 @@ class ExistingPartConflictDialog extends StatelessWidget {
                                 children: [
                                   Text(
                                     'Tab ${openInTabRow! + 1} ($otherTabTitle)',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontWeight: FontWeight.w700,
-                                      color: Color(0xFF312E81),
+                                      color: SoftErpTheme.adaptInk(const Color(0xFF312E81)),
                                       fontSize: 13.5,
                                     ),
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
                                     'Tab ${openInTabRow! + 1} holds this exact part in this sheet. You can switch to it directly to avoid duplicate entries.',
-                                    style: const TextStyle(
-                                      color: Color(0xFF4338CA),
+                                    style: TextStyle(
+                                      color: SoftErpTheme.adaptInk(const Color(0xFF4338CA)),
                                       fontSize: 12,
                                     ),
                                   ),
@@ -329,7 +329,7 @@ class ExistingPartConflictDialog extends StatelessWidget {
                     // Card 1: Item Master Details
                     _buildSectionCard(
                       icon: Icons.inventory_2_outlined,
-                      iconColor: const Color(0xFF4F46E5),
+                      iconColor: SoftErpTheme.adaptInk(const Color(0xFF4F46E5)),
                       title: 'Item Master Details',
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -344,9 +344,9 @@ class ExistingPartConflictDialog extends StatelessWidget {
                                   width: 72,
                                   height: 72,
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFFF8FAFC),
+                                    color: SoftErpTheme.adaptFill(const Color(0xFFF8FAFC)),
                                     border: Border.all(
-                                      color: const Color(0xFFE2E8F0),
+                                      color: SoftErpTheme.adapt(const Color(0xFFE2E8F0)),
                                     ),
                                     borderRadius: BorderRadius.circular(10),
                                   ),
@@ -359,19 +359,19 @@ class ExistingPartConflictDialog extends StatelessWidget {
                                                 context,
                                                 error,
                                                 stackTrace,
-                                              ) => const Center(
+                                              ) => Center(
                                                 child: Icon(
                                                   Icons.broken_image_outlined,
                                                   size: 28,
-                                                  color: Color(0xFF94A3B8),
+                                                  color: SoftErpTheme.textMuted,
                                                 ),
                                               ),
                                         )
-                                      : const Center(
+                                      : Center(
                                           child: Icon(
                                             Icons.inventory_2_outlined,
                                             size: 32,
-                                            color: Color(0xFF94A3B8),
+                                            color: SoftErpTheme.textMuted,
                                           ),
                                         ),
                                 ),
@@ -386,7 +386,7 @@ class ExistingPartConflictDialog extends StatelessWidget {
                                         Expanded(
                                           child: Text(
                                             partName,
-                                            style: const TextStyle(
+                                            style: TextStyle(
                                               fontSize: 17,
                                               fontWeight: FontWeight.w800,
                                               color: SoftErpTheme.textPrimary,
@@ -396,10 +396,10 @@ class ExistingPartConflictDialog extends StatelessWidget {
                                         if (part != null)
                                           Text(
                                             'Item #${part!.id}',
-                                            style: const TextStyle(
+                                            style: TextStyle(
                                               fontSize: 12,
                                               fontWeight: FontWeight.w600,
-                                              color: Color(0xFF64748B),
+                                              color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                                             ),
                                           ),
                                       ],
@@ -418,19 +418,19 @@ class ExistingPartConflictDialog extends StatelessWidget {
                                               vertical: 3,
                                             ),
                                             decoration: BoxDecoration(
-                                              color: const Color(0xFFF3E8FF),
+                                              color: SoftErpTheme.adaptFill(const Color(0xFFF3E8FF)),
                                               borderRadius:
                                                   BorderRadius.circular(6),
                                               border: Border.all(
-                                                color: const Color(0xFFE9D5FF),
+                                                color: SoftErpTheme.adapt(const Color(0xFFE9D5FF)),
                                               ),
                                             ),
                                             child: Text(
                                               partCode,
-                                              style: const TextStyle(
+                                              style: TextStyle(
                                                 fontSize: 12,
                                                 fontWeight: FontWeight.w800,
-                                                color: Color(0xFF6B21A8),
+                                                color: SoftErpTheme.adaptInk(const Color(0xFF6B21A8)),
                                               ),
                                             ),
                                           ),
@@ -441,26 +441,26 @@ class ExistingPartConflictDialog extends StatelessWidget {
                                               vertical: 3,
                                             ),
                                             decoration: BoxDecoration(
-                                              color: const Color(0xFFEFF6FF),
+                                              color: SoftErpTheme.adaptFill(const Color(0xFFEFF6FF)),
                                               borderRadius:
                                                   BorderRadius.circular(6),
                                               border: Border.all(
-                                                color: const Color(0xFFBFDBFE),
+                                                color: SoftErpTheme.adapt(const Color(0xFFBFDBFE)),
                                               ),
                                             ),
                                             child: Text(
                                               'Part #$partNo',
-                                              style: const TextStyle(
+                                              style: TextStyle(
                                                 fontSize: 12,
                                                 fontWeight: FontWeight.w700,
-                                                color: Color(0xFF1D4ED8),
+                                                color: SoftErpTheme.adaptInk(const Color(0xFF1D4ED8)),
                                               ),
                                             ),
                                           ),
                                         if (resolvedGroupPath.isNotEmpty)
                                           Text(
                                             resolvedGroupPath,
-                                            style: const TextStyle(
+                                            style: TextStyle(
                                               fontSize: 12.5,
                                               color: SoftErpTheme.textSecondary,
                                               fontWeight: FontWeight.w500,
@@ -472,10 +472,10 @@ class ExistingPartConflictDialog extends StatelessWidget {
                                     // Creator line
                                     Row(
                                       children: [
-                                        const Icon(
+                                        Icon(
                                           Icons.account_circle_outlined,
                                           size: 15,
-                                          color: Color(0xFF64748B),
+                                          color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                                         ),
                                         const SizedBox(width: 6),
                                         Expanded(
@@ -483,9 +483,9 @@ class ExistingPartConflictDialog extends StatelessWidget {
                                             'Created by: ${creatorName ?? 'Operator'}'
                                             '${creatorRole != null && creatorRole!.isNotEmpty ? ' ($creatorRole)' : ''}'
                                             '${part?.createdAt != null ? ' · ${_formatDate(part!.createdAt)}' : ''}',
-                                            style: const TextStyle(
+                                            style: TextStyle(
                                               fontSize: 12,
-                                              color: Color(0xFF64748B),
+                                              color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                                               fontWeight: FontWeight.w500,
                                             ),
                                             overflow: TextOverflow.ellipsis,
@@ -501,7 +501,7 @@ class ExistingPartConflictDialog extends StatelessWidget {
 
                           if (specs.isNotEmpty) ...[
                             const SizedBox(height: 14),
-                            const Divider(height: 1, color: Color(0xFFE2E8F0)),
+                            Divider(height: 1, color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
                             const SizedBox(height: 12),
                             Wrap(
                               spacing: 8,
@@ -514,24 +514,24 @@ class ExistingPartConflictDialog extends StatelessWidget {
                                       vertical: 5,
                                     ),
                                     decoration: BoxDecoration(
-                                      color: Colors.white,
+                                      color: SoftErpTheme.cardSurface,
                                       borderRadius: BorderRadius.circular(6),
                                       border: Border.all(
-                                        color: const Color(0xFFCBD5E1),
+                                        color: SoftErpTheme.adapt(const Color(0xFFCBD5E1)),
                                       ),
                                     ),
                                     child: Text.rich(
                                       TextSpan(
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 12,
                                           color: SoftErpTheme.textPrimary,
                                         ),
                                         children: [
                                           TextSpan(
                                             text: '${entry.key}: ',
-                                            style: const TextStyle(
+                                            style: TextStyle(
                                               fontWeight: FontWeight.w700,
-                                              color: Color(0xFF475569),
+                                              color: SoftErpTheme.adaptInk(const Color(0xFF475569)),
                                             ),
                                           ),
                                           TextSpan(
@@ -556,14 +556,14 @@ class ExistingPartConflictDialog extends StatelessWidget {
                     // Card 2: Die Process Master Details
                     _buildSectionCard(
                       icon: Icons.build_circle_outlined,
-                      iconColor: const Color(0xFF0F766E),
+                      iconColor: SoftErpTheme.adaptInk(const Color(0xFF0F766E)),
                       title: 'Die Process Master Details',
                       trailing: part != null
                           ? Text(
                               '${part!.dies.length} ${part!.dies.length == 1 ? 'die' : 'dies'}',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12,
-                                color: Color(0xFF64748B),
+                                color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                                 fontWeight: FontWeight.w600,
                               ),
                             )
@@ -573,21 +573,21 @@ class ExistingPartConflictDialog extends StatelessWidget {
                               children: [
                                 for (int i = 0; i < part!.dies.length; i++) ...[
                                   if (i > 0)
-                                    const Divider(
+                                    Divider(
                                       height: 12,
-                                      color: Color(0xFFE2E8F0),
+                                      color: SoftErpTheme.adapt(const Color(0xFFE2E8F0)),
                                     ),
                                   _buildDieItem(part!.dies[i]),
                                 ],
                               ],
                             )
-                          : const Padding(
+                          : Padding(
                               padding: EdgeInsets.symmetric(vertical: 4),
                               child: Text(
                                 'No dies currently attached to this part in Die Process Master.',
                                 style: TextStyle(
                                   fontSize: 12.5,
-                                  color: Color(0xFF94A3B8),
+                                  color: SoftErpTheme.textMuted,
                                   fontStyle: FontStyle.italic,
                                 ),
                               ),
@@ -599,14 +599,14 @@ class ExistingPartConflictDialog extends StatelessWidget {
                     // Card 3: Machine Master Details
                     _buildSectionCard(
                       icon: Icons.precision_manufacturing_outlined,
-                      iconColor: const Color(0xFF0284C7),
+                      iconColor: SoftErpTheme.adaptInk(const Color(0xFF0284C7)),
                       title: 'Machine Master Details',
                       trailing: part != null
                           ? Text(
                               '${part!.machines.length} ${part!.machines.length == 1 ? 'machine' : 'machines'}',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12,
-                                color: Color(0xFF64748B),
+                                color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                                 fontWeight: FontWeight.w600,
                               ),
                             )
@@ -620,21 +620,21 @@ class ExistingPartConflictDialog extends StatelessWidget {
                                   i++
                                 ) ...[
                                   if (i > 0)
-                                    const Divider(
+                                    Divider(
                                       height: 12,
-                                      color: Color(0xFFE2E8F0),
+                                      color: SoftErpTheme.adapt(const Color(0xFFE2E8F0)),
                                     ),
                                   _buildMachineItem(part!.machines[i]),
                                 ],
                               ],
                             )
-                          : const Padding(
+                          : Padding(
                               padding: EdgeInsets.symmetric(vertical: 4),
                               child: Text(
                                 'No machines currently assigned to this part in Machine Master.',
                                 style: TextStyle(
                                   fontSize: 12.5,
-                                  color: Color(0xFF94A3B8),
+                                  color: SoftErpTheme.textMuted,
                                   fontStyle: FontStyle.italic,
                                 ),
                               ),
@@ -645,7 +645,7 @@ class ExistingPartConflictDialog extends StatelessWidget {
               ),
             ),
 
-            const Divider(height: 1, color: Color(0xFFF1F5F9)),
+            Divider(height: 1, color: SoftErpTheme.adapt(const Color(0xFFF1F5F9))),
 
             // Action bar
             Padding(
@@ -728,9 +728,9 @@ class ExistingPartConflictDialog extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
+        color: SoftErpTheme.adaptFill(const Color(0xFFF8FAFC)),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -742,7 +742,7 @@ class ExistingPartConflictDialog extends StatelessWidget {
               Expanded(
                 child: Text(
                   title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w700,
                     color: SoftErpTheme.textPrimary,
@@ -768,16 +768,16 @@ class ExistingPartConflictDialog extends StatelessWidget {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
           decoration: BoxDecoration(
-            color: const Color(0xFFCCFBF1),
+            color: SoftErpTheme.adaptFill(const Color(0xFFCCFBF1)),
             borderRadius: BorderRadius.circular(6),
-            border: Border.all(color: const Color(0xFF99F6E4)),
+            border: Border.all(color: SoftErpTheme.adapt(const Color(0xFF99F6E4))),
           ),
           child: Text(
             die.toolCode.isNotEmpty ? die.toolCode : 'Die #${die.id}',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w800,
-              color: Color(0xFF0F766E),
+              color: SoftErpTheme.adaptInk(const Color(0xFF0F766E)),
             ),
           ),
         ),
@@ -788,7 +788,7 @@ class ExistingPartConflictDialog extends StatelessWidget {
             children: [
               Text(
                 'Type: $type · Maker: ${die.madeBy.isNotEmpty ? die.madeBy : 'In-house'}',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w600,
                   color: SoftErpTheme.textPrimary,
@@ -798,9 +798,9 @@ class ExistingPartConflictDialog extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   'Location: ${die.whereKept}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11.5,
-                    color: Color(0xFF64748B),
+                    color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                   ),
                 ),
               ],
@@ -820,18 +820,18 @@ class ExistingPartConflictDialog extends StatelessWidget {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
           decoration: BoxDecoration(
-            color: const Color(0xFFE0F2FE),
+            color: SoftErpTheme.adaptFill(const Color(0xFFE0F2FE)),
             borderRadius: BorderRadius.circular(6),
-            border: Border.all(color: const Color(0xFFBAE6FD)),
+            border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFBAE6FD))),
           ),
           child: Text(
             machine.assetId.isNotEmpty
                 ? machine.assetId
                 : 'Mach #${machine.id}',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w800,
-              color: Color(0xFF0369A1),
+              color: SoftErpTheme.adaptInk(const Color(0xFF0369A1)),
             ),
           ),
         ),
@@ -842,7 +842,7 @@ class ExistingPartConflictDialog extends StatelessWidget {
             children: [
               Text(
                 '$label · ${machine.machineMake.isNotEmpty ? machine.machineMake : 'Standard'}',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w600,
                   color: SoftErpTheme.textPrimary,
@@ -852,9 +852,9 @@ class ExistingPartConflictDialog extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   'Capacity: ${(machine.capacityKgf! / 1000).toStringAsFixed(1)} T · SPM: ${machine.strokesPerMinute ?? '-'}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11.5,
-                    color: Color(0xFF64748B),
+                    color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
                   ),
                 ),
               ],

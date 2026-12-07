@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 class AppSectionTitle extends StatelessWidget {
   const AppSectionTitle({
@@ -25,7 +26,7 @@ class AppSectionTitle extends StatelessWidget {
                 title,
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w700,
-                  color: const Color(0xFF1F2937),
+                  color: SoftErpTheme.adapt(const Color(0xFF1F2937)),
                 ),
               ),
               if (subtitle != null) ...[
@@ -33,7 +34,7 @@ class AppSectionTitle extends StatelessWidget {
                 Text(
                   subtitle!,
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: const Color(0xFF6B7280),
+                    color: SoftErpTheme.adapt(const Color(0xFF6B7280)),
                   ),
                 ),
               ],

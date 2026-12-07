@@ -171,7 +171,7 @@ class _MarginHealthBadgeState extends State<MarginHealthBadge> {
   }
 
   List<Widget> _knownLines() => [
-    const Text(
+    Text(
       'Development margin',
       style: TextStyle(
         fontSize: 14,
@@ -180,7 +180,7 @@ class _MarginHealthBadgeState extends State<MarginHealthBadge> {
       ),
     ),
     const SizedBox(height: 4),
-    const Text(
+    Text(
       'What was quoted for making this part’s dies, against what that '
       'cost.',
       style: TextStyle(fontSize: 13, color: SoftErpTheme.textSecondary),
@@ -198,7 +198,7 @@ class _MarginHealthBadgeState extends State<MarginHealthBadge> {
   ];
 
   List<Widget> _unknownLines() => [
-    const Text(
+    Text(
       'Not costed',
       style: TextStyle(
         fontSize: 14,
@@ -217,7 +217,7 @@ class _MarginHealthBadgeState extends State<MarginHealthBadge> {
           : 'A quotation of ${rupeeStamp(widget.quotation!)} is '
                 'recorded, but what the die making cost has not been '
                 'entered. An unknown cost is not a cost of nothing.',
-      style: const TextStyle(fontSize: 13, color: SoftErpTheme.textSecondary),
+      style: TextStyle(fontSize: 13, color: SoftErpTheme.textSecondary),
     ),
   ];
 

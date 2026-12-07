@@ -578,14 +578,14 @@ class _PenPaperBaselineWidgetState extends State<PenPaperBaselineWidget> {
             color: SoftErpTheme.accentSoft,
             borderRadius: BorderRadius.circular(SoftErpTheme.radiusXs),
           ),
-          child: const Icon(
+          child: Icon(
             Icons.science_outlined,
-            color: SoftErpTheme.accent,
+            color: SoftErpTheme.accentInk,
             size: 18,
           ),
         ),
         const SizedBox(width: 10),
-        const Expanded(
+        Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -766,7 +766,7 @@ class _PenPaperBaselineWidgetState extends State<PenPaperBaselineWidget> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(
+              Icon(
                 Icons.content_cut_rounded,
                 size: 18,
                 color: SoftErpTheme.textSecondary,
@@ -776,7 +776,7 @@ class _PenPaperBaselineWidgetState extends State<PenPaperBaselineWidget> {
                 child: Text(
                   trim,
                   key: const ValueKey<String>('material-edge-trim'),
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: SoftErpTheme.textSecondary,
                     fontSize: 14,
                     height: 1.35,
@@ -829,7 +829,7 @@ class _PenPaperBaselineWidgetState extends State<PenPaperBaselineWidget> {
   Widget _buildPlanStrip() {
     return Row(
       children: [
-        const Icon(
+        Icon(
           Icons.edit_note_rounded,
           size: 16,
           color: SoftErpTheme.textSecondary,
@@ -839,7 +839,7 @@ class _PenPaperBaselineWidgetState extends State<PenPaperBaselineWidget> {
           child: Text(
             'Counts typed over the sheet plan.',
             key: const ValueKey<String>('material-plan-note'),
-            style: const TextStyle(
+            style: TextStyle(
               color: SoftErpTheme.textSecondary,
               fontSize: 13,
               height: 1.35,
@@ -951,7 +951,7 @@ class _PenPaperBaselineWidgetState extends State<PenPaperBaselineWidget> {
 
   Widget _buildStageByStageForm(List<PenPaperStageReconciliation> stages) {
     if (stages.isEmpty) {
-      return const Text(
+      return Text(
         'No stages to record yet.',
         style: TextStyle(color: SoftErpTheme.textSecondary, fontSize: 13),
       );
@@ -1011,13 +1011,13 @@ InputDecoration _softDecoration({
     isDense: true,
     filled: true,
     fillColor: SoftErpTheme.cardSurfaceAlt,
-    labelStyle: const TextStyle(
+    labelStyle: TextStyle(
       color: SoftErpTheme.textSecondary,
       fontSize: 13,
       fontWeight: FontWeight.w600,
     ),
-    hintStyle: const TextStyle(color: SoftErpTheme.textSecondary, fontSize: 13),
-    suffixStyle: const TextStyle(
+    hintStyle: TextStyle(color: SoftErpTheme.textSecondary, fontSize: 13),
+    suffixStyle: TextStyle(
       color: SoftErpTheme.textSecondary,
       fontSize: 13,
       fontWeight: FontWeight.w700,
@@ -1044,7 +1044,7 @@ Widget _kgField({
     inputFormatters: [
       FilteringTextInputFormatter.allow(RegExp(r'^[0-9]*\.?[0-9]*')),
     ],
-    style: const TextStyle(
+    style: TextStyle(
       color: SoftErpTheme.textPrimary,
       fontSize: 14,
       fontWeight: FontWeight.w600,
@@ -1064,7 +1064,7 @@ Widget _notesField({
     controller: controller,
     enabled: enabled,
     maxLines: 2,
-    style: const TextStyle(color: SoftErpTheme.textPrimary, fontSize: 13.5),
+    style: TextStyle(color: SoftErpTheme.textPrimary, fontSize: 13.5),
     decoration: _softDecoration(
       label: 'Notes',
       hint: 'e.g. Sample production trial from batch #1',
@@ -1112,7 +1112,7 @@ class _LossToggle extends StatelessWidget {
                     : Icons.radio_button_unchecked_rounded,
                 size: 15,
                 color: selected
-                    ? SoftErpTheme.accent
+                    ? SoftErpTheme.accentInk
                     : SoftErpTheme.textSecondary,
               ),
               const SizedBox(width: 7),
@@ -1211,7 +1211,7 @@ class _BalanceStrip extends StatelessWidget {
         const SizedBox(height: 3),
         Text(
           value,
-          style: const TextStyle(
+          style: TextStyle(
             color: SoftErpTheme.textPrimary,
             fontSize: 14,
             fontWeight: FontWeight.w700,
@@ -1253,16 +1253,16 @@ class _StageRow extends StatelessWidget {
             width: 24,
             height: 24,
             alignment: Alignment.center,
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               color: SoftErpTheme.accentSoft,
               shape: BoxShape.circle,
             ),
             child: Text(
               '${index + 1}',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w800,
-                color: SoftErpTheme.accent,
+                color: SoftErpTheme.accentInk,
               ),
             ),
           ),
@@ -1274,7 +1274,7 @@ class _StageRow extends StatelessWidget {
                 Text(
                   stage.stageName,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: SoftErpTheme.textPrimary,
                     fontWeight: FontWeight.w700,
                     fontSize: 13,
@@ -1285,7 +1285,7 @@ class _StageRow extends StatelessWidget {
                   '${stage.inputKg.toStringAsFixed(1)} kg in · '
                   '${stage.outputKg.toStringAsFixed(1)} kg out · '
                   '${stage.yieldPercentage.toStringAsFixed(1)}% yield',
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: SoftErpTheme.textSecondary,
                     fontSize: 13,
                   ),
@@ -1299,7 +1299,7 @@ class _StageRow extends StatelessWidget {
               message:
                   '${delta.abs().toStringAsFixed(1)} kg '
                   '${delta > 0 ? 'unaccounted for' : 'over-accounted'}',
-              child: const Icon(
+              child: Icon(
                 Icons.error_outline_rounded,
                 size: 16,
                 color: SoftErpTheme.warningText,
@@ -1313,7 +1313,7 @@ class _StageRow extends StatelessWidget {
               icon: const Icon(Icons.edit_outlined, size: 15),
               label: const Text('Edit'),
               style: TextButton.styleFrom(
-                foregroundColor: SoftErpTheme.accent,
+                foregroundColor: SoftErpTheme.accentInk,
                 textStyle: const TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
@@ -1585,7 +1585,7 @@ class _MeasureColumn extends StatelessWidget {
   /// What the average is per: a sheet in, a piece out.
   final String perWhat;
 
-  static const _heading = SheetStyle.eyebrow;
+  static TextStyle get _heading => SheetStyle.eyebrow;
 
   @override
   Widget build(BuildContext context) {
@@ -1605,7 +1605,7 @@ class _MeasureColumn extends StatelessWidget {
               borderRadius: const BorderRadius.vertical(
                 top: Radius.circular(SoftErpTheme.radiusSm - 1),
               ),
-              border: const Border(
+              border: Border(
                 bottom: BorderSide(color: SoftErpTheme.border),
               ),
             ),
@@ -1633,7 +1633,7 @@ class _MeasureColumn extends StatelessWidget {
                   key: nameKey,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: SoftErpTheme.textPrimary,
                     fontSize: 15,
                     fontWeight: FontWeight.w800,
@@ -1641,7 +1641,7 @@ class _MeasureColumn extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
                 // Weight above Qty, each a number's width — not the column's.
-                const Text('WEIGHT', style: _heading),
+                Text('WEIGHT', style: _heading),
                 const SizedBox(height: 4),
                 _numberWidth(
                   _CellField(
@@ -1654,7 +1654,7 @@ class _MeasureColumn extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 10),
-                const Text('QTY', style: _heading),
+                Text('QTY', style: _heading),
                 const SizedBox(height: 4),
                 // Its own width: the count's breakdown under its box takes
                 // the column's.
@@ -1663,7 +1663,7 @@ class _MeasureColumn extends StatelessWidget {
                   const SizedBox(height: 6),
                   Text(
                     'Averages ${perPiece.toStringAsFixed(3)} kg per $perWhat',
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: SoftErpTheme.textSecondary,
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
@@ -1725,7 +1725,7 @@ class _CellField extends StatelessWidget {
             : FilteringTextInputFormatter.allow(RegExp(r'^[0-9]*\.?[0-9]*')),
       ],
       onChanged: (_) => onChanged(),
-      style: const TextStyle(
+      style: TextStyle(
         color: SoftErpTheme.textPrimary,
         fontSize: 14,
         fontWeight: FontWeight.w700,
@@ -1734,7 +1734,7 @@ class _CellField extends StatelessWidget {
         isDense: true,
         hintText: hint,
         suffixText: suffix,
-        suffixStyle: const TextStyle(
+        suffixStyle: TextStyle(
           color: SoftErpTheme.textMuted,
           fontSize: 13,
           fontWeight: FontWeight.w700,
@@ -1746,11 +1746,11 @@ class _CellField extends StatelessWidget {
             : SoftErpTheme.cardSurface,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(SoftErpTheme.radiusControl),
-          borderSide: const BorderSide(color: SoftErpTheme.borderStrong),
+          borderSide: BorderSide(color: SoftErpTheme.borderStrong),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(SoftErpTheme.radiusControl),
-          borderSide: const BorderSide(color: SoftErpTheme.borderStrong),
+          borderSide: BorderSide(color: SoftErpTheme.borderStrong),
         ),
       ),
     );
@@ -1796,7 +1796,7 @@ class _LossRow extends StatelessWidget {
             ? null
             : Text(
                 resolved!,
-                style: const TextStyle(
+                style: TextStyle(
                   color: SoftErpTheme.textSecondary,
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
@@ -1816,7 +1816,7 @@ class _LossRow extends StatelessWidget {
                 Icon(
                   enabled ? Icons.check_circle_rounded : Icons.circle_outlined,
                   size: 15,
-                  color: enabled ? SoftErpTheme.accent : SoftErpTheme.textMuted,
+                  color: enabled ? SoftErpTheme.accentInk : SoftErpTheme.textMuted,
                 ),
                 const SizedBox(width: 6),
                 Expanded(

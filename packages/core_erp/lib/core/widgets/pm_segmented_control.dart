@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 class PMFigmaSegmentedControl extends StatelessWidget {
   const PMFigmaSegmentedControl({
@@ -27,10 +28,10 @@ class PMFigmaSegmentedControl extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const gradient = LinearGradient(
+    final gradient = LinearGradient(
       begin: Alignment.topCenter,
       end: Alignment.bottomCenter,
-      colors: [Color(0xFF5E5BF9), Color(0xFF413F9C)],
+      colors: [SoftErpTheme.adaptFill(const Color(0xFF5E5BF9)), SoftErpTheme.adaptFill(const Color(0xFF413F9C))],
       stops: [0, 1],
     );
     final usesGradient = variant == PMFigmaSegmentedControlVariant.gradient;
@@ -53,7 +54,7 @@ class PMFigmaSegmentedControl extends StatelessWidget {
         height: segmentHeight + (shellPadding * 2),
         padding: EdgeInsets.all(shellPadding),
         decoration: BoxDecoration(
-          color: const Color(0xFFF5F7F9),
+          color: SoftErpTheme.adaptFill(const Color(0xFFF5F7F9)),
           borderRadius: BorderRadius.circular(999),
         ),
         child: Stack(
@@ -67,7 +68,7 @@ class PMFigmaSegmentedControl extends StatelessWidget {
                 width: segmentWidth,
                 height: segmentHeight,
                 decoration: BoxDecoration(
-                  color: usesGradient ? null : Colors.white,
+                  color: usesGradient ? null : SoftErpTheme.cardSurface,
                   gradient: usesGradient ? gradient : null,
                   borderRadius: BorderRadius.circular(999),
                   boxShadow: const [
@@ -142,12 +143,12 @@ class _PMFigmaSegmentChip extends StatelessWidget {
     final usesGradient = variant == PMFigmaSegmentedControlVariant.gradient;
     final activeTextColor = usesGradient
         ? Colors.white
-        : const Color(0xFF1100FF);
-    final inactiveTextColor = const Color(0xFF1C2632);
+        : SoftErpTheme.adaptInk(const Color(0xFF1100FF));
+    final inactiveTextColor = SoftErpTheme.adaptInk(const Color(0xFF1C2632));
     final hasCount = count != null;
     final countBackground = isSelected
-        ? (usesGradient ? const Color(0x24FFFFFF) : const Color(0xFFE8E7FF))
-        : const Color(0xFFF0F2F8);
+        ? (usesGradient ? const Color(0x24FFFFFF) : SoftErpTheme.adaptFill(const Color(0xFFE8E7FF)))
+        : SoftErpTheme.adaptFill(const Color(0xFFF0F2F8));
     final countForeground = isSelected ? activeTextColor : inactiveTextColor;
 
     return Material(

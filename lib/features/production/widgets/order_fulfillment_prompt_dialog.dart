@@ -9,6 +9,7 @@ import 'package:core_erp/features/orders/presentation/providers/orders_provider.
 import 'package:core_erp/features/delivery_challans/presentation/providers/delivery_challan_provider.dart';
 import 'package:core_erp/features/delivery_challans/domain/delivery_challan.dart';
 import 'package:core_erp/features/delivery_challans/data/delivery_challan_repository.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 class OrderFulfillmentPromptDialog extends StatefulWidget {
   const OrderFulfillmentPromptDialog({
@@ -40,9 +41,9 @@ class _OrderFulfillmentPromptDialogState
       if (!mounted) return;
       Navigator.of(context).pop();
       showAppSnack(
-        const SnackBar(
+        SnackBar(
           content: Text('Order marked as completed!'),
-          backgroundColor: Color(0xFF16A34A),
+          backgroundColor: SoftErpTheme.adaptFill(const Color(0xFF16A34A)),
         ),
       );
     } catch (e) {
@@ -50,7 +51,7 @@ class _OrderFulfillmentPromptDialogState
       showAppSnack(
         SnackBar(
           content: Text('Failed to complete order: $e'),
-          backgroundColor: const Color(0xFFDC2626),
+          backgroundColor: SoftErpTheme.adaptFill(const Color(0xFFDC2626)),
         ),
       );
     } finally {
@@ -115,9 +116,9 @@ class _OrderFulfillmentPromptDialogState
 
       if (challan != null) {
         showAppSnack(
-          const SnackBar(
+          SnackBar(
             content: Text('Delivery Challan drafted successfully!'),
-            backgroundColor: Color(0xFF16A34A),
+            backgroundColor: SoftErpTheme.adaptFill(const Color(0xFF16A34A)),
           ),
         );
       }
@@ -126,7 +127,7 @@ class _OrderFulfillmentPromptDialogState
       showAppSnack(
         SnackBar(
           content: Text('Failed to draft challan: $e'),
-          backgroundColor: const Color(0xFFDC2626),
+          backgroundColor: SoftErpTheme.adaptFill(const Color(0xFFDC2626)),
         ),
       );
     } finally {
@@ -143,7 +144,7 @@ class _OrderFulfillmentPromptDialogState
     final isFulfilled = totalNow >= order.quantity;
 
     return Dialog(
-      backgroundColor: const Color(0xFF18181B),
+      backgroundColor: SoftErpTheme.adaptFill(const Color(0xFF18181B)),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: Container(
         width: 500,
@@ -157,8 +158,8 @@ class _OrderFulfillmentPromptDialogState
                 Icon(
                   isFulfilled ? Icons.check_circle : Icons.info,
                   color: isFulfilled
-                      ? const Color(0xFF22C55E)
-                      : const Color(0xFF3B82F6),
+                      ? SoftErpTheme.adaptInk(const Color(0xFF22C55E))
+                      : SoftErpTheme.adaptInk(const Color(0xFF3B82F6)),
                   size: 28,
                 ),
                 const SizedBox(width: 12),
@@ -173,7 +174,7 @@ class _OrderFulfillmentPromptDialogState
                   ),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.close, color: Color(0xFFA1A1AA)),
+                  icon: Icon(Icons.close, color: SoftErpTheme.adaptInk(const Color(0xFFA1A1AA))),
                   onPressed: _isProcessing ? null : () => Navigator.of(context).pop(),
                 ),
               ],
@@ -181,16 +182,16 @@ class _OrderFulfillmentPromptDialogState
             const SizedBox(height: 16),
             Text(
               'Run Yield: ${widget.yieldProduced} ${order.unitDisplayLabel}',
-              style: const TextStyle(
-                color: Color(0xFFE4E4E7),
+              style: TextStyle(
+                color: SoftErpTheme.adaptInk(const Color(0xFFE4E4E7)),
                 fontSize: 16,
               ),
             ),
             const SizedBox(height: 8),
             Text(
               'Order ${order.orderNo} for ${order.clientName} requires ${order.quantity} ${order.unitDisplayLabel}.',
-              style: const TextStyle(
-                color: Color(0xFFA1A1AA),
+              style: TextStyle(
+                color: SoftErpTheme.adaptInk(const Color(0xFFA1A1AA)),
                 fontSize: 14,
               ),
             ),
@@ -200,10 +201,10 @@ class _OrderFulfillmentPromptDialogState
               child: LinearProgressIndicator(
                 value: progress,
                 minHeight: 12,
-                backgroundColor: const Color(0xFF27272A),
+                backgroundColor: SoftErpTheme.adaptFill(const Color(0xFF27272A)),
                 color: isFulfilled
-                    ? const Color(0xFF22C55E)
-                    : const Color(0xFF3B82F6),
+                    ? SoftErpTheme.adaptInk(const Color(0xFF22C55E))
+                    : SoftErpTheme.adaptInk(const Color(0xFF3B82F6)),
               ),
             ),
             const SizedBox(height: 12),
@@ -212,16 +213,16 @@ class _OrderFulfillmentPromptDialogState
               children: [
                 Text(
                   '${totalNow.toInt()} / ${order.quantity} delivered',
-                  style: const TextStyle(
-                    color: Color(0xFFA1A1AA),
+                  style: TextStyle(
+                    color: SoftErpTheme.adaptInk(const Color(0xFFA1A1AA)),
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
                 Text(
                   '${(progress * 100).toStringAsFixed(1)}%',
-                  style: const TextStyle(
-                    color: Color(0xFFA1A1AA),
+                  style: TextStyle(
+                    color: SoftErpTheme.adaptInk(const Color(0xFFA1A1AA)),
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
                   ),

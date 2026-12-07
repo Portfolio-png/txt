@@ -401,7 +401,7 @@ class _RivetFormDialogState extends State<RivetFormDialog> {
                     padding: const EdgeInsets.only(top: 6, left: 4),
                     child: Text(
                       field.errorText!,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
                         color: SoftErpTheme.dangerText,
                       ),
@@ -541,7 +541,7 @@ class _DrawingPane extends StatelessWidget {
             focused: focused,
           ),
           const SizedBox(height: 14),
-          const Text(
+          Text(
             'ITEM NAME',
             style: TextStyle(
               fontSize: 13,
@@ -554,7 +554,7 @@ class _DrawingPane extends StatelessWidget {
           SelectableText(
             name,
             key: const ValueKey<String>('rivet-name-preview'),
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.w800,
               color: SoftErpTheme.textPrimary,
@@ -576,17 +576,17 @@ class _DrawingPane extends StatelessWidget {
                 ),
                 child: Text(
                   'Code ${code.trim()}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w800,
-                    color: SoftErpTheme.accentDark,
+                    color: SoftErpTheme.accentDarkInk,
                   ),
                 ),
               ),
             ),
           ],
           const SizedBox(height: 8),
-          const Text(
+          Text(
             'Built from the blocks in Naming Format. It changes as you type.',
             style: TextStyle(fontSize: 14, color: SoftErpTheme.textSecondary),
           ),
@@ -607,7 +607,7 @@ class _SectionTitle extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 10),
       child: Text(
         text,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 16,
           fontWeight: FontWeight.w800,
           color: SoftErpTheme.textPrimary,
@@ -633,7 +633,7 @@ class _ErrorBanner extends StatelessWidget {
       ),
       child: Row(
         children: <Widget>[
-          const Icon(
+          Icon(
             Icons.error_outline_rounded,
             color: SoftErpTheme.dangerText,
           ),
@@ -641,7 +641,7 @@ class _ErrorBanner extends StatelessWidget {
           Expanded(
             child: Text(
               message,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
                 color: SoftErpTheme.dangerText,
                 fontWeight: FontWeight.w600,

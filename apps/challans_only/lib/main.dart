@@ -131,30 +131,30 @@ class MyApp extends StatelessWidget {
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: SoftErpTheme.border),
+          borderSide: BorderSide(color: SoftErpTheme.border),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: SoftErpTheme.border),
+          borderSide: BorderSide(color: SoftErpTheme.border),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: SoftErpTheme.accent, width: 1.5),
+          borderSide: BorderSide(color: SoftErpTheme.accent, width: 1.5),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: SoftErpTheme.dangerBg),
+          borderSide: BorderSide(color: SoftErpTheme.dangerBg),
         ),
         focusedErrorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: SoftErpTheme.dangerText, width: 1.5),
+          borderSide: BorderSide(color: SoftErpTheme.dangerText, width: 1.5),
         ),
-        labelStyle: const TextStyle(
+        labelStyle: TextStyle(
           color: SoftErpTheme.textSecondary,
           fontWeight: FontWeight.w500,
           fontSize: 14,
         ),
-        hintStyle: const TextStyle(
+        hintStyle: TextStyle(
           color: SoftErpTheme.textSecondary,
           fontSize: 14,
         ),
@@ -164,15 +164,15 @@ class MyApp extends StatelessWidget {
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(18),
-          side: const BorderSide(color: SoftErpTheme.border),
+          side: BorderSide(color: SoftErpTheme.border),
         ),
-        titleTextStyle: const TextStyle(
+        titleTextStyle: TextStyle(
           fontSize: 20,
           fontWeight: FontWeight.w800,
           color: SoftErpTheme.textPrimary,
           fontFamily: 'Segoe UI',
         ),
-        contentTextStyle: const TextStyle(
+        contentTextStyle: TextStyle(
           fontSize: 14,
           color: SoftErpTheme.textSecondary,
           fontFamily: 'Segoe UI',
@@ -186,7 +186,7 @@ class MyApp extends StatelessWidget {
           foregroundColor: Colors.white,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
-            side: const BorderSide(color: SoftErpTheme.accentDark),
+            side: BorderSide(color: SoftErpTheme.accentDark),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
           textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14, fontFamily: 'Segoe UI'),
@@ -205,7 +205,7 @@ class MyApp extends StatelessWidget {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: SoftErpTheme.textPrimary,
-          side: const BorderSide(color: SoftErpTheme.border),
+          side: BorderSide(color: SoftErpTheme.border),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
           ),

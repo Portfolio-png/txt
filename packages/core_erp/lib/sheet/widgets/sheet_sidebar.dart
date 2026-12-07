@@ -99,7 +99,7 @@ class SheetSidebar extends StatelessWidget {
 
     return Container(
       width: width,
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: SoftErpTheme.cardSurface,
         border: Border(right: BorderSide(color: SoftErpTheme.border)),
       ),
@@ -122,7 +122,7 @@ class SheetSidebar extends StatelessWidget {
                     section,
                     isSelected: section.id == activeSection,
                   ),
-                const Divider(
+                Divider(
                   height: 24,
                   thickness: 1,
                   color: SoftErpTheme.sectionSurface,
@@ -132,7 +132,7 @@ class SheetSidebar extends StatelessWidget {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Flexible(
+                      Flexible(
                         child: Text(
                           'COLUMN TREE',
                           overflow: TextOverflow.ellipsis,
@@ -147,7 +147,7 @@ class SheetSidebar extends StatelessWidget {
                       const SizedBox(width: 8),
                       Text(
                         '${sheet.columns.length} columns',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
                           color: SoftErpTheme.textSecondary,
                         ),
@@ -182,7 +182,7 @@ class SheetSidebar extends StatelessWidget {
             SoftErpTheme.cardSurface,
           ],
         ),
-        border: const Border(bottom: BorderSide(color: SoftErpTheme.border)),
+        border: Border(bottom: BorderSide(color: SoftErpTheme.border)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -230,10 +230,10 @@ class SheetSidebar extends StatelessWidget {
                     code,
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.right,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w800,
-                      color: SoftErpTheme.accent,
+                      color: SoftErpTheme.accentInk,
                       letterSpacing: 0.5,
                     ),
                   ),
@@ -256,7 +256,7 @@ class SheetSidebar extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             groupPath.isEmpty ? 'Not filed under a group yet' : groupPath,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w600,
               color: SoftErpTheme.textSecondary,
@@ -276,7 +276,7 @@ class SheetSidebar extends StatelessWidget {
                   child: Text(
                     footnote!,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
                       color: SoftErpTheme.textSecondary,
@@ -295,7 +295,7 @@ class SheetSidebar extends StatelessWidget {
     padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
     child: Text(
       text,
-      style: const TextStyle(
+      style: TextStyle(
         fontSize: 13,
         fontWeight: FontWeight.w800,
         color: SoftErpTheme.textSecondary,
@@ -318,21 +318,21 @@ class SheetSidebar extends StatelessWidget {
         leading: Icon(
           section.icon,
           size: 20,
-          color: isSelected ? SoftErpTheme.accent : SoftErpTheme.textSecondary,
+          color: isSelected ? SoftErpTheme.accentInk : SoftErpTheme.textSecondary,
         ),
         title: Text(
           section.title,
           style: TextStyle(
             fontSize: 15,
             fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-            color: isSelected ? SoftErpTheme.accent : SoftErpTheme.textPrimary,
+            color: isSelected ? SoftErpTheme.accentInk : SoftErpTheme.textPrimary,
           ),
         ),
         subtitle: Text(
           section.subtitle,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 13,
             color: SoftErpTheme.textSecondary,
           ),

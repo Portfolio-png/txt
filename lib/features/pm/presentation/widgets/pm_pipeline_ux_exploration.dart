@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:core_erp/core/widgets/app_card.dart';
 import 'package:core_erp/core/widgets/app_info_panel.dart';
 import 'package:core_erp/core/widgets/app_section_title.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 // --- DATA STRUCTURES ---
 
@@ -204,9 +205,9 @@ class _PMPipelineUxExplorationSectionState
             constraints: const BoxConstraints(minHeight: 420),
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: SoftErpTheme.cardSurface,
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: const Color(0xFFE5E7EB)),
+              border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE5E7EB))),
               boxShadow: [
                 BoxShadow(
                   color: Colors.black.withValues(alpha: 0.02),
@@ -273,15 +274,15 @@ class _PMPipelineUxExplorationSectionState
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Visual Node Grid Canvas',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF1E293B)),
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: SoftErpTheme.adaptInk(const Color(0xFF1E293B))),
                 ),
                 Text(
                   _isLinkingMode
                       ? 'Select the target node to link from ${_canvasNodes.firstWhere((n) => n.id == _linkSourceId).name}'
                       : 'Drag elements or tap them to view properties, link inputs, or edit configurations.',
-                  style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                  style: TextStyle(fontSize: 12, color: SoftErpTheme.adaptInk(const Color(0xFF64748B))),
                 ),
               ],
             ),
@@ -304,12 +305,12 @@ class _PMPipelineUxExplorationSectionState
                   );
                 });
               },
-              icon: const Icon(Icons.add, size: 18, color: Color(0xFF3B82F6)),
-              label: const Text('Add Step Node', style: TextStyle(color: Color(0xFF3B82F6), fontWeight: FontWeight.bold)),
+              icon: Icon(Icons.add, size: 18, color: SoftErpTheme.adaptInk(const Color(0xFF3B82F6))),
+              label: Text('Add Step Node', style: TextStyle(color: SoftErpTheme.adaptInk(const Color(0xFF3B82F6)), fontWeight: FontWeight.bold)),
             ),
             const SizedBox(width: 8),
             IconButton(
-              icon: const Icon(Icons.refresh, color: Colors.grey),
+              icon: Icon(Icons.refresh, color: SoftErpTheme.adaptInk(Colors.grey)),
               tooltip: 'Reset Grid',
               onPressed: () {
                 setState(() {
@@ -339,9 +340,9 @@ class _PMPipelineUxExplorationSectionState
         Container(
           height: 240,
           decoration: BoxDecoration(
-            color: const Color(0xFFF8FAFC),
+            color: SoftErpTheme.adaptFill(const Color(0xFFF8FAFC)),
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFFE2E8F0)),
+            border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(16),
@@ -395,12 +396,12 @@ class _PMPipelineUxExplorationSectionState
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: SoftErpTheme.cardSurface,
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
                             color: isLinkSource
-                                ? Colors.orange
-                                : (isSelected ? const Color(0xFF3B82F6) : const Color(0xFFCBD5E1)),
+                                ? SoftErpTheme.adapt(Colors.orange)
+                                : (isSelected ? SoftErpTheme.adapt(const Color(0xFF3B82F6)) : SoftErpTheme.adapt(const Color(0xFFCBD5E1))),
                             width: isSelected || isLinkSource ? 2 : 1,
                           ),
                           boxShadow: [
@@ -420,8 +421,8 @@ class _PMPipelineUxExplorationSectionState
                               height: 8,
                               decoration: BoxDecoration(
                                 color: node.status == 'Running'
-                                    ? Colors.green
-                                    : (node.status == 'Idle' ? Colors.orange : Colors.grey),
+                                    ? SoftErpTheme.adaptInk(Colors.green)
+                                    : (node.status == 'Idle' ? SoftErpTheme.adaptInk(Colors.orange) : SoftErpTheme.adaptInk(Colors.grey)),
                                 shape: BoxShape.circle,
                               ),
                             ),
@@ -431,15 +432,15 @@ class _PMPipelineUxExplorationSectionState
                               children: [
                                 Text(
                                   node.name,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontWeight: FontWeight.bold,
                                     fontSize: 12,
-                                    color: Color(0xFF1E293B),
+                                    color: SoftErpTheme.adaptInk(const Color(0xFF1E293B)),
                                   ),
                                 ),
                                 Text(
                                   node.machine,
-                                  style: const TextStyle(fontSize: 10, color: Color(0xFF64748B)),
+                                  style: TextStyle(fontSize: 10, color: SoftErpTheme.adaptInk(const Color(0xFF64748B))),
                                 ),
                               ],
                             ),
@@ -459,9 +460,9 @@ class _PMPipelineUxExplorationSectionState
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: const Color(0xFFEFF6FF),
+              color: SoftErpTheme.adaptFill(const Color(0xFFEFF6FF)),
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: const Color(0xFFBFDBFE)),
+              border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFBFDBFE))),
             ),
             child: Row(
               children: [
@@ -471,19 +472,19 @@ class _PMPipelineUxExplorationSectionState
                     children: [
                       Text(
                         'Active Node: ${selectedNode.name}',
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF1E3A8A)),
+                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: SoftErpTheme.adaptInk(const Color(0xFF1E3A8A))),
                       ),
                       const SizedBox(height: 4),
                       Row(
                         children: [
-                          _Badge(label: selectedNode.stage, color: Colors.blue.shade100, textColor: Colors.blue.shade800),
+                          _Badge(label: selectedNode.stage, color: SoftErpTheme.adaptFill(Colors.blue.shade100), textColor: SoftErpTheme.adaptInk(Colors.blue.shade800)),
                           const SizedBox(width: 6),
-                          _Badge(label: selectedNode.machine, color: Colors.grey.shade200, textColor: Colors.black87),
+                          _Badge(label: selectedNode.machine, color: SoftErpTheme.adaptFill(Colors.grey.shade200), textColor: Colors.black87),
                           const SizedBox(width: 6),
                           _Badge(
                             label: '${selectedNode.throughput} t/h',
-                            color: Colors.green.shade100,
-                            textColor: Colors.green.shade800,
+                            color: SoftErpTheme.adaptFill(Colors.green.shade100),
+                            textColor: SoftErpTheme.adaptInk(Colors.green.shade800),
                           ),
                         ],
                       ),
@@ -495,7 +496,7 @@ class _PMPipelineUxExplorationSectionState
                   children: [
                     ElevatedButton.icon(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF3B82F6),
+                        backgroundColor: SoftErpTheme.adaptFill(const Color(0xFF3B82F6)),
                         foregroundColor: Colors.white,
                         elevation: 0,
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -511,8 +512,8 @@ class _PMPipelineUxExplorationSectionState
                     ),
                     OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.red.shade700,
-                        side: BorderSide(color: Colors.red.shade200),
+                        foregroundColor: SoftErpTheme.adaptInk(Colors.red.shade700),
+                        side: BorderSide(color: SoftErpTheme.adapt(Colors.red.shade200)),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                       ),
                       onPressed: () {
@@ -535,9 +536,9 @@ class _PMPipelineUxExplorationSectionState
             width: double.infinity,
             padding: const EdgeInsets.symmetric(vertical: 14),
             alignment: Alignment.center,
-            child: const Text(
+            child: Text(
               'Select a node to link connections or edit physical attributes.',
-              style: TextStyle(color: Color(0xFF64748B), fontStyle: FontStyle.italic, fontSize: 13),
+              style: TextStyle(color: SoftErpTheme.adaptInk(const Color(0xFF64748B)), fontStyle: FontStyle.italic, fontSize: 13),
             ),
           ),
       ],
@@ -550,13 +551,13 @@ class _PMPipelineUxExplorationSectionState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        Text(
           'Stage Swimlane Board',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF1E293B)),
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: SoftErpTheme.adaptInk(const Color(0xFF1E293B))),
         ),
-        const Text(
+        Text(
           'Pipeline broken down by department or physical stages. Click arrows to shift process steps or tap cards to configure.',
-          style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+          style: TextStyle(fontSize: 12, color: SoftErpTheme.adaptInk(const Color(0xFF64748B))),
         ),
         const SizedBox(height: 16),
         // Columns view
@@ -569,9 +570,9 @@ class _PMPipelineUxExplorationSectionState
                 margin: const EdgeInsets.symmetric(horizontal: 4),
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF1F5F9),
+                  color: SoftErpTheme.adaptFill(const Color(0xFFF1F5F9)),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                  border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -580,18 +581,18 @@ class _PMPipelineUxExplorationSectionState
                       children: [
                         Text(
                           stage,
-                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: Color(0xFF475569)),
+                          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: SoftErpTheme.adaptInk(const Color(0xFF475569))),
                         ),
                         const Spacer(),
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                           decoration: BoxDecoration(
-                            color: Colors.white,
+                            color: SoftErpTheme.cardSurface,
                             borderRadius: BorderRadius.circular(99),
                           ),
                           child: Text(
                             '${stageNodes.length}',
-                            style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF64748B)),
+                            style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: SoftErpTheme.adaptInk(const Color(0xFF64748B))),
                           ),
                         ),
                       ],
@@ -603,10 +604,10 @@ class _PMPipelineUxExplorationSectionState
                         margin: const EdgeInsets.only(bottom: 8),
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: isSelected ? const Color(0xFFEFF6FF) : Colors.white,
+                          color: isSelected ? SoftErpTheme.adaptFill(const Color(0xFFEFF6FF)) : SoftErpTheme.cardSurface,
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(
-                            color: isSelected ? const Color(0xFF3B82F6) : const Color(0xFFE2E8F0),
+                            color: isSelected ? SoftErpTheme.adapt(const Color(0xFF3B82F6)) : SoftErpTheme.adapt(const Color(0xFFE2E8F0)),
                             width: isSelected ? 1.5 : 1,
                           ),
                           boxShadow: [
@@ -624,19 +625,19 @@ class _PMPipelineUxExplorationSectionState
                             children: [
                               Text(
                                 node.name,
-                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: Color(0xFF1E293B)),
+                                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: SoftErpTheme.adaptInk(const Color(0xFF1E293B))),
                               ),
                               const SizedBox(height: 4),
                               Text(
                                 node.machine,
-                                style: const TextStyle(fontSize: 9, color: Color(0xFF64748B)),
+                                style: TextStyle(fontSize: 9, color: SoftErpTheme.adaptInk(const Color(0xFF64748B))),
                               ),
                               const SizedBox(height: 6),
                               Row(
                                 children: [
                                   Text(
                                     '${node.throughput} t/h',
-                                    style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Color(0xFF0F766E)),
+                                    style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: SoftErpTheme.adaptInk(const Color(0xFF0F766E))),
                                   ),
                                   const Spacer(),
                                   // Left Arrow
@@ -648,7 +649,7 @@ class _PMPipelineUxExplorationSectionState
                                           node.stage = _stages[currentIdx - 1];
                                         });
                                       },
-                                      child: const Icon(Icons.arrow_back_ios, size: 10, color: Color(0xFF94A3B8)),
+                                      child: Icon(Icons.arrow_back_ios, size: 10, color: SoftErpTheme.textMuted),
                                     ),
                                   const SizedBox(width: 6),
                                   // Right Arrow
@@ -660,7 +661,7 @@ class _PMPipelineUxExplorationSectionState
                                           node.stage = _stages[currentIdx + 1];
                                         });
                                       },
-                                      child: const Icon(Icons.arrow_forward_ios, size: 10, color: Color(0xFF94A3B8)),
+                                      child: Icon(Icons.arrow_forward_ios, size: 10, color: SoftErpTheme.textMuted),
                                     ),
                                 ],
                               ),
@@ -691,16 +692,16 @@ class _PMPipelineUxExplorationSectionState
                         width: double.infinity,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.5),
+                          color: SoftErpTheme.adaptFill(Colors.white).withValues(alpha: 0.5),
                           borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: const Color(0xFFCBD5E1), style: BorderStyle.solid),
+                          border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFCBD5E1)), style: BorderStyle.solid),
                         ),
-                        child: const Row(
+                        child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(Icons.add, size: 12, color: Color(0xFF64748B)),
+                            Icon(Icons.add, size: 12, color: SoftErpTheme.adaptInk(const Color(0xFF64748B))),
                             SizedBox(width: 4),
-                            Text('Add process', style: TextStyle(fontSize: 10, color: Color(0xFF64748B), fontWeight: FontWeight.bold)),
+                            Text('Add process', style: TextStyle(fontSize: 10, color: SoftErpTheme.adaptInk(const Color(0xFF64748B)), fontWeight: FontWeight.bold)),
                           ],
                         ),
                       ),
@@ -720,9 +721,9 @@ class _PMPipelineUxExplorationSectionState
               return Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
+                  color: SoftErpTheme.adaptFill(const Color(0xFFF8FAFC)),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                  border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
                 ),
                 child: Row(
                   children: [
@@ -731,12 +732,12 @@ class _PMPipelineUxExplorationSectionState
                       children: [
                         Text(
                           'Configure: ${node.name}',
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF1E293B)),
+                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: SoftErpTheme.adaptInk(const Color(0xFF1E293B))),
                         ),
                         const SizedBox(height: 4),
                         Text(
                           'Department: ${node.stage}  |  Machine: ${node.machine}',
-                          style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                          style: TextStyle(fontSize: 11, color: SoftErpTheme.adaptInk(const Color(0xFF64748B))),
                         ),
                       ],
                     ),
@@ -752,7 +753,7 @@ class _PMPipelineUxExplorationSectionState
                           _selectedKanbanNodeId = null;
                         });
                       },
-                      child: const Text('Delete', style: TextStyle(color: Colors.red, fontSize: 12)),
+                      child: Text('Delete', style: TextStyle(color: SoftErpTheme.adaptInk(Colors.red), fontSize: 12)),
                     ),
                   ],
                 ),
@@ -769,13 +770,13 @@ class _PMPipelineUxExplorationSectionState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        Text(
           'Linear Flow with Decision Branches',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF1E293B)),
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: SoftErpTheme.adaptInk(const Color(0xFF1E293B))),
         ),
-        const Text(
+        Text(
           'Clean, top-to-bottom procedural workflow sequence. Shows conditional paths dynamically.',
-          style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+          style: TextStyle(fontSize: 12, color: SoftErpTheme.adaptInk(const Color(0xFF64748B))),
         ),
         const SizedBox(height: 20),
         // Sequence layout
@@ -808,14 +809,14 @@ class _PMPipelineUxExplorationSectionState
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                         decoration: BoxDecoration(
-                          color: Colors.green.shade50,
+                          color: SoftErpTheme.adaptFill(Colors.green.shade50),
                           borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: Colors.green.shade200),
+                          border: Border.all(color: SoftErpTheme.adaptFill(Colors.green.shade200)),
                         ),
-                        child: const Text('PASS ROUTE (Quality Target Met)', style: TextStyle(color: Colors.green, fontSize: 9, fontWeight: FontWeight.bold)),
+                        child: Text('PASS ROUTE (Quality Target Met)', style: TextStyle(color: SoftErpTheme.adaptInk(Colors.green), fontSize: 9, fontWeight: FontWeight.bold)),
                       ),
                       const SizedBox(height: 12),
-                      ..._timelinePassBranch.map((node) => _buildTimelineStepCard(node, null, color: Colors.green.shade50)),
+                      ..._timelinePassBranch.map((node) => _buildTimelineStepCard(node, null, color: SoftErpTheme.adaptFill(Colors.green.shade50))),
                     ],
                   ),
                 ),
@@ -827,14 +828,14 @@ class _PMPipelineUxExplorationSectionState
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                         decoration: BoxDecoration(
-                          color: Colors.red.shade50,
+                          color: SoftErpTheme.adaptFill(Colors.red.shade50),
                           borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: Colors.red.shade200),
+                          border: Border.all(color: SoftErpTheme.adaptFill(Colors.red.shade200)),
                         ),
-                        child: const Text('RE-ROUTE (Target Not Met)', style: TextStyle(color: Colors.red, fontSize: 9, fontWeight: FontWeight.bold)),
+                        child: Text('RE-ROUTE (Target Not Met)', style: TextStyle(color: SoftErpTheme.adaptInk(Colors.red), fontSize: 9, fontWeight: FontWeight.bold)),
                       ),
                       const SizedBox(height: 12),
-                      ..._timelineFailBranch.map((node) => _buildTimelineStepCard(node, null, color: Colors.red.shade50)),
+                      ..._timelineFailBranch.map((node) => _buildTimelineStepCard(node, null, color: SoftErpTheme.adaptFill(Colors.red.shade50))),
                     ],
                   ),
                 ),
@@ -850,9 +851,9 @@ class _PMPipelineUxExplorationSectionState
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: color ?? const Color(0xFFF8FAFC),
+        color: color ?? SoftErpTheme.adaptFill(const Color(0xFFF8FAFC)),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
       ),
       child: Row(
         children: [
@@ -860,8 +861,8 @@ class _PMPipelineUxExplorationSectionState
             Container(
               width: 24,
               height: 24,
-              decoration: const BoxDecoration(
-                color: Color(0xFF1E293B),
+              decoration: BoxDecoration(
+                color: SoftErpTheme.adaptFill(const Color(0xFF1E293B)),
                 shape: BoxShape.circle,
               ),
               alignment: Alignment.center,
@@ -878,18 +879,18 @@ class _PMPipelineUxExplorationSectionState
               children: [
                 Text(
                   node.name,
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF1E293B)),
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: SoftErpTheme.adaptInk(const Color(0xFF1E293B))),
                 ),
                 Text(
                   'Machine: ${node.machine} | ${node.stage}',
-                  style: const TextStyle(fontSize: 10, color: Color(0xFF64748B)),
+                  style: TextStyle(fontSize: 10, color: SoftErpTheme.adaptInk(const Color(0xFF64748B))),
                 ),
               ],
             ),
           ),
           Text(
             '${node.throughput} t/h',
-            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFF475569)),
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: SoftErpTheme.adaptInk(const Color(0xFF475569))),
           ),
         ],
       ),
@@ -902,7 +903,7 @@ class _PMPipelineUxExplorationSectionState
       child: Stack(
         alignment: Alignment.center,
         children: [
-          Container(width: 2, height: 36, color: const Color(0xFFE2E8F0)),
+          Container(width: 2, height: 36, color: SoftErpTheme.adaptFill(const Color(0xFFE2E8F0))),
           Positioned(
             child: InkWell(
               onTap: () {
@@ -923,19 +924,19 @@ class _PMPipelineUxExplorationSectionState
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: SoftErpTheme.cardSurface,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                  border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
                   boxShadow: [
                     BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 2),
                   ],
                 ),
-                child: const Row(
+                child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.add, size: 10, color: Colors.blue),
+                    Icon(Icons.add, size: 10, color: SoftErpTheme.adaptInk(Colors.blue)),
                     SizedBox(width: 4),
-                    Text('Insert step', style: TextStyle(fontSize: 9, color: Colors.blue, fontWeight: FontWeight.bold)),
+                    Text('Insert step', style: TextStyle(fontSize: 9, color: SoftErpTheme.adaptInk(Colors.blue), fontWeight: FontWeight.bold)),
                   ],
                 ),
               ),
@@ -952,10 +953,10 @@ class _PMPipelineUxExplorationSectionState
       child: Stack(
         alignment: Alignment.center,
         children: [
-          Container(width: 2, height: 48, color: const Color(0xFFE2E8F0)),
-          const Positioned(
+          Container(width: 2, height: 48, color: SoftErpTheme.adaptFill(const Color(0xFFE2E8F0))),
+          Positioned(
             bottom: 0,
-            child: Icon(Icons.keyboard_arrow_down, color: Color(0xFF94A3B8), size: 16),
+            child: Icon(Icons.keyboard_arrow_down, color: SoftErpTheme.textMuted, size: 16),
           ),
         ],
       ),
@@ -968,13 +969,13 @@ class _PMPipelineUxExplorationSectionState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        Text(
           'Natural Language Generator (Gen-AI Router)',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF1E293B)),
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: SoftErpTheme.adaptInk(const Color(0xFF1E293B))),
         ),
-        const Text(
+        Text(
           'Specify your operational requirements, and watch the system construct the stages, configure the physical assets, and trace the routing layout.',
-          style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+          style: TextStyle(fontSize: 12, color: SoftErpTheme.adaptInk(const Color(0xFF64748B))),
         ),
         const SizedBox(height: 16),
         // Interactive prompt input
@@ -987,15 +988,15 @@ class _PMPipelineUxExplorationSectionState
                 decoration: InputDecoration(
                   hintText: 'Enter routing prompt...',
                   filled: true,
-                  fillColor: const Color(0xFFF8FAFC),
+                  fillColor: SoftErpTheme.adaptFill(const Color(0xFFF8FAFC)),
                   contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                    borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                    borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
                   ),
                 ),
               ),
@@ -1003,7 +1004,7 @@ class _PMPipelineUxExplorationSectionState
             const SizedBox(width: 8),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF0F172A),
+                backgroundColor: SoftErpTheme.adaptFill(const Color(0xFF0F172A)),
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -1041,12 +1042,12 @@ class _PMPipelineUxExplorationSectionState
           Container(
             height: 150,
             alignment: Alignment.center,
-            child: const Column(
+            child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                CircularProgressIndicator(strokeWidth: 3, color: Color(0xFF0F172A)),
+                CircularProgressIndicator(strokeWidth: 3, color: SoftErpTheme.adaptInk(const Color(0xFF0F172A))),
                 SizedBox(height: 12),
-                Text('AI generating optimal machine routing stages...', style: TextStyle(color: Color(0xFF64748B), fontSize: 13)),
+                Text('AI generating optimal machine routing stages...', style: TextStyle(color: SoftErpTheme.adaptInk(const Color(0xFF64748B)), fontSize: 13)),
               ],
             ),
           )
@@ -1054,17 +1055,17 @@ class _PMPipelineUxExplorationSectionState
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              Text(
                 'AI Router Output (Generated Layout)',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFF475569)),
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: SoftErpTheme.adaptInk(const Color(0xFF475569))),
               ),
               const SizedBox(height: 8),
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF0FDF4),
+                  color: SoftErpTheme.adaptFill(const Color(0xFFF0FDF4)),
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: const Color(0xFFBBF7D0)),
+                  border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFBBF7D0))),
                 ),
                 child: Column(
                   children: _aiGeneratedNodes.asMap().entries.map((entry) {
@@ -1077,8 +1078,8 @@ class _PMPipelineUxExplorationSectionState
                           Container(
                             width: 20,
                             height: 20,
-                            decoration: const BoxDecoration(
-                              color: Color(0xFF16A34A),
+                            decoration: BoxDecoration(
+                              color: SoftErpTheme.adaptFill(const Color(0xFF16A34A)),
                               shape: BoxShape.circle,
                             ),
                             alignment: Alignment.center,
@@ -1093,7 +1094,7 @@ class _PMPipelineUxExplorationSectionState
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(node.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-                                Text('Department: ${node.stage}  |  Assigned Machine: ${node.machine}', style: const TextStyle(fontSize: 10, color: Color(0xFF64748B))),
+                                Text('Department: ${node.stage}  |  Assigned Machine: ${node.machine}', style: TextStyle(fontSize: 10, color: SoftErpTheme.adaptInk(const Color(0xFF64748B)))),
                               ],
                             ),
                           ),
@@ -1110,9 +1111,9 @@ class _PMPipelineUxExplorationSectionState
           Container(
             height: 120,
             alignment: Alignment.center,
-            child: const Text(
+            child: Text(
               'Click Generate Route to test natural language parsing.',
-              style: TextStyle(color: Color(0xFF94A3B8), fontStyle: FontStyle.italic),
+              style: TextStyle(color: SoftErpTheme.textMuted, fontStyle: FontStyle.italic),
             ),
           ),
       ],
@@ -1145,10 +1146,10 @@ class _ParadigmTabButton extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF0F172A) : Colors.white,
+          color: isSelected ? SoftErpTheme.adaptFill(const Color(0xFF0F172A)) : SoftErpTheme.cardSurface,
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
-            color: isSelected ? const Color(0xFF0F172A) : const Color(0xFFE2E8F0),
+            color: isSelected ? SoftErpTheme.adapt(const Color(0xFF0F172A)) : SoftErpTheme.adapt(const Color(0xFFE2E8F0)),
           ),
         ),
         child: Row(
@@ -1157,14 +1158,14 @@ class _ParadigmTabButton extends StatelessWidget {
             Icon(
               icon,
               size: 16,
-              color: isSelected ? Colors.white : const Color(0xFF64748B),
+              color: isSelected ? Colors.white : SoftErpTheme.adaptInk(const Color(0xFF64748B)),
             ),
             const SizedBox(width: 8),
             Text(
               label,
               style: TextStyle(
                 fontSize: 12,
-                color: isSelected ? Colors.white : const Color(0xFF334155),
+                color: isSelected ? Colors.white : SoftErpTheme.adaptInk(const Color(0xFF334155)),
                 fontWeight: FontWeight.bold,
               ),
             ),
@@ -1189,13 +1190,13 @@ class _PromptSuggestionChip extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          color: const Color(0xFFF1F5F9),
+          color: SoftErpTheme.adaptFill(const Color(0xFFF1F5F9)),
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: const Color(0xFFE2E8F0)),
+          border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
         ),
         child: Text(
           text,
-          style: const TextStyle(fontSize: 11, color: Color(0xFF475569)),
+          style: TextStyle(fontSize: 11, color: SoftErpTheme.adaptInk(const Color(0xFF475569))),
         ),
       ),
     );
@@ -1229,7 +1230,7 @@ class _DotGridPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = const Color(0xFFCBD5E1).withValues(alpha: 0.4)
+      ..color = SoftErpTheme.adapt(const Color(0xFFCBD5E1)).withValues(alpha: 0.4)
       ..strokeWidth = 2;
 
     const space = 20.0;
@@ -1253,12 +1254,12 @@ class _CanvasConnectionsPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = const Color(0xFF94A3B8)
+      ..color = SoftErpTheme.textMuted
       ..strokeWidth = 2.0
       ..style = PaintingStyle.stroke;
 
     final arrowPaint = Paint()
-      ..color = const Color(0xFF94A3B8)
+      ..color = SoftErpTheme.textMuted
       ..style = PaintingStyle.fill;
 
     for (final conn in connections) {

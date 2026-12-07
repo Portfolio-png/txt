@@ -518,7 +518,7 @@ Widget _markedIf(bool marked, int columnId, Widget child) {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        Text(
           'Differs',
           style: TextStyle(
             fontSize: 13,
@@ -1046,7 +1046,7 @@ class _PartFieldState extends State<_PartField> {
                 decoration: SheetStyle.field(
                   suffixIcon: _locked
                       ? null
-                      : const Icon(
+                      : Icon(
                           Icons.arrow_drop_down_rounded,
                           color: SoftErpTheme.textSecondary,
                         ),
@@ -1061,7 +1061,7 @@ class _PartFieldState extends State<_PartField> {
                         overflow: TextOverflow.ellipsis,
                         style: label.isEmpty
                             ? SheetStyle.muted
-                            : const TextStyle(
+                            : TextStyle(
                                 fontSize: 14,
                                 color: SoftErpTheme.textPrimary,
                               ),
@@ -1080,7 +1080,7 @@ class _PartFieldState extends State<_PartField> {
                             SoftErpTheme.radiusXs,
                           ),
                         ),
-                        child: const Text(
+                        child: Text(
                           'New',
                           style: TextStyle(
                             fontSize: 13,

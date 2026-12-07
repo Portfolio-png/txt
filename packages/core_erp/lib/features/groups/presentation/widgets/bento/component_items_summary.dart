@@ -23,7 +23,7 @@ class ComponentItemsSummary extends StatelessWidget {
         .toList(growable: false);
 
     if (members.isEmpty) {
-      return const Text(
+      return Text(
         'No items added yet.',
         style: TextStyle(fontSize: 12, color: SoftErpTheme.textSecondary),
       );
@@ -69,7 +69,7 @@ class _ItemSummaryTileState extends State<_ItemSummaryTile> {
                     widget.item.displayName.trim().isEmpty ? widget.item.name : widget.item.displayName,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                       color: SoftErpTheme.textPrimary,
@@ -112,13 +112,13 @@ class _ItemSummaryTileState extends State<_ItemSummaryTile> {
             width: 60,
             child: Text(
               label,
-              style: const TextStyle(fontSize: 11, color: SoftErpTheme.textSecondary),
+              style: TextStyle(fontSize: 11, color: SoftErpTheme.textSecondary),
             ),
           ),
           Expanded(
             child: Text(
               value,
-              style: const TextStyle(fontSize: 11, color: SoftErpTheme.textPrimary),
+              style: TextStyle(fontSize: 11, color: SoftErpTheme.textPrimary),
             ),
           ),
         ],

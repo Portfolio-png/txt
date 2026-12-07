@@ -26,13 +26,13 @@ class BoardingPassCard extends StatelessWidget {
     this.barcode,
     this.token = 'IT',
     this.caption = 'No image',
-    this.accent = const Color(0xFFE4C17C),
+    Color? accent,
     this.isScrap = false,
     this.cardColor,
     this.borderColor,
     this.badge,
     this.onTap,
-  });
+  }) : _accent = accent;
 
   final String title;
   final String subtitle;
@@ -44,7 +44,9 @@ class BoardingPassCard extends StatelessWidget {
   final String? barcode;
   final String token;
   final String caption;
-  final Color accent;
+  // Null = the gold accent, read at build so it follows dark mode.
+  final Color? _accent;
+  Color get accent => _accent ?? SoftErpTheme.adapt(const Color(0xFFE4C17C));
   final bool isScrap;
   final Color? cardColor;
   final Color? borderColor;
@@ -56,10 +58,10 @@ class BoardingPassCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final effectiveCardColor =
-        cardColor ?? (isScrap ? const Color(0xFFFFFDF8) : Colors.white);
+        cardColor ?? (isScrap ? SoftErpTheme.adaptFill(const Color(0xFFFFFDF8)) : SoftErpTheme.cardSurface);
     final effectiveBorderColor =
         borderColor ??
-        (isScrap ? const Color(0xFFFED7AA) : const Color(0xFFE9EBF2));
+        (isScrap ? SoftErpTheme.adapt(const Color(0xFFFED7AA)) : SoftErpTheme.adapt(const Color(0xFFE9EBF2)));
 
     return Material(
       color: effectiveCardColor,
@@ -187,7 +189,7 @@ class BoardingPassCard extends StatelessWidget {
                   title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 23,
                     letterSpacing: -0.4,
@@ -200,7 +202,7 @@ class BoardingPassCard extends StatelessWidget {
                     subtitle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
                       color: SoftErpTheme.textSecondary,
@@ -221,8 +223,8 @@ class BoardingPassCard extends StatelessWidget {
           Container(
             width: 128,
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 18),
-            decoration: const BoxDecoration(
-              border: Border(left: BorderSide(color: Color(0xFFE9EBF2))),
+            decoration: BoxDecoration(
+              border: Border(left: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFE9EBF2)))),
             ),
             child: Center(
               child: _barcodeStrip(height: double.infinity, vertical: true),
@@ -264,9 +266,9 @@ class BoardingPassCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
       decoration: BoxDecoration(
-        color: const Color(0xFFFEF3C7).withValues(alpha: 0.95),
+        color: SoftErpTheme.adaptFill(const Color(0xFFFEF3C7)).withValues(alpha: 0.95),
         borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: const Color(0xFFFDE68A)),
+        border: Border.all(color: SoftErpTheme.warningBorder),
         boxShadow: const [
           BoxShadow(
             color: Color(0x14B45309),
@@ -275,17 +277,17 @@ class BoardingPassCard extends StatelessWidget {
           ),
         ],
       ),
-      child: const Row(
+      child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.recycling_rounded, size: 12, color: Color(0xFFD97706)),
+          Icon(Icons.recycling_rounded, size: 12, color: SoftErpTheme.adaptInk(const Color(0xFFD97706))),
           SizedBox(width: 4),
           Text(
             'SCRAP',
             style: TextStyle(
               fontSize: 10,
               fontWeight: FontWeight.w800,
-              color: Color(0xFFB45309),
+              color: SoftErpTheme.adaptInk(const Color(0xFFB45309)),
               letterSpacing: 0.5,
             ),
           ),
@@ -295,14 +297,14 @@ class BoardingPassCard extends StatelessWidget {
   }
 
   Widget _placeholder(BuildContext context, {bool shimmer = false}) {
-    final effectiveAccent = isScrap ? const Color(0xFFD97706) : accent;
-    final tokenBg = isScrap ? const Color(0xFFFEF3C7) : SoftErpTheme.accentSoft;
+    final effectiveAccent = isScrap ? SoftErpTheme.adapt(const Color(0xFFD97706)) : accent;
+    final tokenBg = isScrap ? SoftErpTheme.adaptFill(const Color(0xFFFEF3C7)) : SoftErpTheme.accentSoft;
     final tokenColor = isScrap
-        ? const Color(0xFFB45309)
+        ? SoftErpTheme.adapt(const Color(0xFFB45309))
         : SoftErpTheme.accentDark;
     final gradientColors = isScrap
-        ? const [Color(0xFFFFFDF8), Color(0xFFFEF3C7)]
-        : const [Color(0xFFFDFBF6), Color(0xFFEFF1F8)];
+        ? [SoftErpTheme.adapt(const Color(0xFFFFFDF8)), SoftErpTheme.adapt(const Color(0xFFFEF3C7))]
+        : [SoftErpTheme.adapt(const Color(0xFFFDFBF6)), SoftErpTheme.adapt(const Color(0xFFEFF1F8))];
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -357,7 +359,7 @@ class BoardingPassCard extends StatelessWidget {
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
                         color: isScrap
-                            ? const Color(0xFF92400E)
+                            ? SoftErpTheme.adaptInk(const Color(0xFF92400E))
                             : SoftErpTheme.textSecondary,
                       ),
                     ),
@@ -377,12 +379,12 @@ class BoardingPassCard extends StatelessWidget {
     for (var i = 0; i < shown.length; i++) {
       if (i > 0) {
         cells.add(
-          const SizedBox(
+          SizedBox(
             height: 30,
             child: VerticalDivider(
               width: 13,
               thickness: 1,
-              color: Color(0xFFEDEFF5),
+              color: SoftErpTheme.adapt(const Color(0xFFEDEFF5)),
             ),
           ),
         );
@@ -402,11 +404,11 @@ class BoardingPassCard extends StatelessWidget {
           d.label.toUpperCase(),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 9.5,
             fontWeight: FontWeight.w700,
             letterSpacing: 0.4,
-            color: Color(0xFF9AA1B2),
+            color: SoftErpTheme.adaptInk(const Color(0xFF9AA1B2)),
           ),
         ),
         const SizedBox(height: 2),
@@ -414,7 +416,7 @@ class BoardingPassCard extends StatelessWidget {
           d.value.isEmpty ? '—' : d.value,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 12.5,
             fontWeight: FontWeight.w700,
             color: SoftErpTheme.textPrimary,
@@ -430,8 +432,8 @@ class BoardingPassCard extends StatelessWidget {
       barcode: Barcode.code128(),
       data: code,
       drawText: false,
-      color: const Color(0xFF111827),
-      backgroundColor: Colors.white,
+      color: SoftErpTheme.barcodeInk,
+      backgroundColor: SoftErpTheme.barcodePaper,
     );
     if (vertical) {
       return Column(
@@ -443,7 +445,7 @@ class BoardingPassCard extends StatelessWidget {
             code,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 9,
               fontWeight: FontWeight.w600,
               color: SoftErpTheme.textSecondary,
@@ -464,7 +466,7 @@ class BoardingPassCard extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.right,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 10,
               fontWeight: FontWeight.w600,
               color: SoftErpTheme.textSecondary,
@@ -496,7 +498,7 @@ class _Perforation extends StatelessWidget {
                 width: dash,
                 height: 1,
                 margin: const EdgeInsets.only(right: gap),
-                color: const Color(0xFFDFE2EC),
+                color: SoftErpTheme.adaptFill(const Color(0xFFDFE2EC)),
               ),
             ),
           );

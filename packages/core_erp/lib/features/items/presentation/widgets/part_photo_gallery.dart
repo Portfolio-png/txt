@@ -499,7 +499,7 @@ class _PartPhotoGalleryState extends State<PartPhotoGallery> {
               key: const ValueKey<String>('gallery_title'),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.w800,
                 color: SoftErpTheme.textPrimary,
@@ -509,7 +509,7 @@ class _PartPhotoGalleryState extends State<PartPhotoGallery> {
             Text(
               'Each view of the ${widget._thing} — front, side, a section. The main one is '
               'shown wherever the ${widget._thing} is.',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
                 color: SoftErpTheme.textSecondary,
               ),
@@ -563,7 +563,7 @@ class _PartPhotoGalleryState extends State<PartPhotoGallery> {
         border: Border.all(color: SoftErpTheme.border),
       ),
       child: shown == null
-          ? const Center(
+          ? Center(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -737,7 +737,7 @@ class _PartPhotoGalleryState extends State<PartPhotoGallery> {
         color: SoftErpTheme.cardSurface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(SoftErpTheme.radiusSm),
-          side: const BorderSide(color: SoftErpTheme.borderStrong, width: 1.5),
+          side: BorderSide(color: SoftErpTheme.borderStrong, width: 1.5),
         ),
         child: InkWell(
           key: ValueKey<String>('gallery_add_$index'),
@@ -745,11 +745,11 @@ class _PartPhotoGalleryState extends State<PartPhotoGallery> {
             borderRadius: BorderRadius.circular(SoftErpTheme.radiusSm),
           ),
           onTap: enabled ? _add : null,
-          child: const Center(
+          child: Center(
             child: Icon(
               Icons.add_rounded,
               size: 36,
-              color: SoftErpTheme.accent,
+              color: SoftErpTheme.accentInk,
             ),
           ),
         ),
@@ -763,12 +763,12 @@ class _PartPhotoGalleryState extends State<PartPhotoGallery> {
       color: SoftErpTheme.warningBg,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(SoftErpTheme.radiusSm),
-        side: const BorderSide(color: SoftErpTheme.warningBorder, width: 1.5),
+        side: BorderSide(color: SoftErpTheme.warningBorder, width: 1.5),
       ),
       child: InkWell(
         key: ValueKey<String>('gallery_on_phone_$index'),
         onTap: () => _takeBackFromPhone(requests),
-        child: const Column(
+        child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(
@@ -807,7 +807,7 @@ class _PartPhotoGalleryState extends State<PartPhotoGallery> {
         children: [
           Text(
             '${_photos.length} of $maxPartPhotos',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.w800,
               color: SoftErpTheme.textPrimary,
@@ -817,7 +817,7 @@ class _PartPhotoGalleryState extends State<PartPhotoGallery> {
           if (full)
             Tooltip(
               message: 'A ${widget._thing} keeps up to $maxPartPhotos photos',
-              child: const Row(
+              child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(
@@ -841,7 +841,7 @@ class _PartPhotoGalleryState extends State<PartPhotoGallery> {
               ),
             )
           else
-            const Text(
+            Text(
               'photos',
               style: TextStyle(fontSize: 14, color: SoftErpTheme.textSecondary),
             ),
@@ -859,12 +859,12 @@ class _PartPhotoGalleryState extends State<PartPhotoGallery> {
               ? Text(
                   error,
                   key: const ValueKey<String>('gallery_error'),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
                     color: SoftErpTheme.dangerText,
                   ),
                 )
-              : const Text(
+              : Text(
                   'Click a photo to see it big · ★ makes it the main one',
                   style: TextStyle(fontSize: 14, color: SoftErpTheme.textMuted),
                 ),
@@ -940,8 +940,8 @@ class _PartPhotoGalleryState extends State<PartPhotoGallery> {
   }) => Tooltip(
     message: tooltip,
     child: Material(
-      color: Colors.white.withValues(alpha: 0.92),
-      shape: const CircleBorder(side: BorderSide(color: SoftErpTheme.border)),
+      color: SoftErpTheme.adaptFill(Colors.white).withValues(alpha: 0.92),
+      shape: CircleBorder(side: BorderSide(color: SoftErpTheme.border)),
       child: InkWell(
         key: key,
         customBorder: const CircleBorder(),
@@ -962,7 +962,7 @@ class _PartPhotoGalleryState extends State<PartPhotoGallery> {
     required BoxFit fit,
   }) {
     Widget broken(BuildContext context, Object error, StackTrace? stack) =>
-        const Center(
+        Center(
           child: Icon(
             Icons.broken_image_outlined,
             size: 32,

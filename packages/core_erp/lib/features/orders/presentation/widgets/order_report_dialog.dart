@@ -189,7 +189,7 @@ class _OrderReportDialogState extends State<OrderReportDialog> {
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(24, 18, 24, 24),
       child: DefaultTextStyle.merge(
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 13.5,
           color: SoftErpTheme.textPrimary,
           fontFeatures: [FontFeature.tabularFigures()],
@@ -210,7 +210,7 @@ class _OrderReportDialogState extends State<OrderReportDialog> {
 
     if (report.runs.isEmpty) {
       widgets.add(
-        const Padding(
+        Padding(
           padding: EdgeInsets.symmetric(vertical: 24),
           child: Text(
             'No production runs are linked to this order yet. '
@@ -324,7 +324,7 @@ class _OrderReportDialogState extends State<OrderReportDialog> {
                     if (report.clientName.isNotEmpty)
                       Text(
                         report.clientName,
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: SoftErpTheme.textSecondary,
                           fontWeight: FontWeight.w700,
                         ),
@@ -387,7 +387,7 @@ class _OrderReportDialogState extends State<OrderReportDialog> {
         children: [
           Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               color: SoftErpTheme.textSecondary,
               fontSize: 11,
               fontWeight: FontWeight.w800,
@@ -418,7 +418,7 @@ class _OrderReportDialogState extends State<OrderReportDialog> {
               itemName,
               textAlign: TextAlign.right,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 color: SoftErpTheme.textSecondary,
                 fontWeight: FontWeight.w700,
               ),
@@ -447,7 +447,7 @@ class _OrderReportDialogState extends State<OrderReportDialog> {
     return Padding(
       padding: const EdgeInsets.only(left: 12, bottom: 8),
       child: Row(
-        children: const [
+        children: [
           Expanded(child: Text('Line', style: _tableHeaderStyle)),
           SizedBox(
             width: 116,
@@ -491,7 +491,7 @@ class _OrderReportDialogState extends State<OrderReportDialog> {
       padding: const EdgeInsets.only(bottom: 6),
       child: Text(
         title,
-        style: const TextStyle(
+        style: TextStyle(
           fontWeight: FontWeight.w900,
           fontSize: 12.5,
           letterSpacing: 1.1,
@@ -506,7 +506,7 @@ class _OrderReportDialogState extends State<OrderReportDialog> {
       padding: const EdgeInsets.only(left: 12, bottom: 4),
       child: Text(
         text,
-        style: const TextStyle(color: SoftErpTheme.textSecondary),
+        style: TextStyle(color: SoftErpTheme.textSecondary),
       ),
     );
   }
@@ -660,7 +660,7 @@ class _OrderReportDialogState extends State<OrderReportDialog> {
             child: Text(
               detail ?? '',
               textAlign: TextAlign.right,
-              style: const TextStyle(
+              style: TextStyle(
                 color: SoftErpTheme.textSecondary,
                 fontSize: 12,
               ),
@@ -766,7 +766,7 @@ class _OrderReportDialogState extends State<OrderReportDialog> {
   }
 }
 
-const TextStyle _tableHeaderStyle = TextStyle(
+TextStyle get _tableHeaderStyle => TextStyle(
   color: SoftErpTheme.textSecondary,
   fontSize: 11,
   fontWeight: FontWeight.w900,

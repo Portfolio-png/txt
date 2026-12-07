@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 enum PipelineStatus { running, waiting, blocked, idle }
 
@@ -194,27 +195,27 @@ class FloorOpsTokens {
   final Color selection;
   final Color muted;
 
-  static const factoryMap = FloorOpsTokens(
-    backgroundBase: Color(0xFFF1F5F9),
-    surfacePanel: Color(0xFFFFFFFF),
-    surfaceFloating: Color(0xF7FFFFFF),
-    surfaceCanvas: Color(0xFFF8FAFC),
-    mapGround: Color(0xFFF1F5F9),
-    mapDraftLine: Color(0xFFE2E8F0),
-    mapBlock: Color(0xFFFFFFFF),
-    mapBlockMuted: Color(0xFFF8FAFC),
-    mapBlockSelected: Color(0xFFEFF6FF),
-    mapBlockBorder: Color(0xFFE2E8F0),
-    mapRoute: Color(0xFFCBD5E1),
-    mapRouteSelected: Color(0xFF3B82F6),
-    textPrimary: Color(0xFF1E293B),
-    textSecondary: Color(0xFF64748B),
-    borderSubtle: Color(0xFFE2E8F0),
-    success: Color(0xFF10B981),
-    warning: Color(0xFFF59E0B),
-    danger: Color(0xFFEF4444),
-    selection: Color(0xFF3B82F6),
-    muted: Color(0xFF94A3B8),
+  static FloorOpsTokens get factoryMap => FloorOpsTokens(
+    backgroundBase: SoftErpTheme.adaptFill(const Color(0xFFF1F5F9)),
+    surfacePanel: SoftErpTheme.cardSurface,
+    surfaceFloating: SoftErpTheme.adaptFill(const Color(0xF7FFFFFF)),
+    surfaceCanvas: SoftErpTheme.adaptFill(const Color(0xFFF8FAFC)),
+    mapGround: SoftErpTheme.adapt(const Color(0xFFF1F5F9)),
+    mapDraftLine: SoftErpTheme.adapt(const Color(0xFFE2E8F0)),
+    mapBlock: SoftErpTheme.cardSurface,
+    mapBlockMuted: SoftErpTheme.adaptInk(const Color(0xFFF8FAFC)),
+    mapBlockSelected: SoftErpTheme.adapt(const Color(0xFFEFF6FF)),
+    mapBlockBorder: SoftErpTheme.adapt(const Color(0xFFE2E8F0)),
+    mapRoute: SoftErpTheme.adapt(const Color(0xFFCBD5E1)),
+    mapRouteSelected: SoftErpTheme.adapt(const Color(0xFF3B82F6)),
+    textPrimary: SoftErpTheme.adaptInk(const Color(0xFF1E293B)),
+    textSecondary: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
+    borderSubtle: SoftErpTheme.adapt(const Color(0xFFE2E8F0)),
+    success: SoftErpTheme.adapt(const Color(0xFF10B981)),
+    warning: SoftErpTheme.adapt(const Color(0xFFF59E0B)),
+    danger: SoftErpTheme.adapt(const Color(0xFFEF4444)),
+    selection: SoftErpTheme.adapt(const Color(0xFF3B82F6)),
+    muted: SoftErpTheme.textMuted,
   );
 
   Color pipelineStatus(PipelineStatus status) {

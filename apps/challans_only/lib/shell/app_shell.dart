@@ -465,7 +465,7 @@ class _ShellCompanyBrand extends StatelessWidget {
           Container(
             width: 49,
             height: 49,
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               shape: BoxShape.circle,
               gradient: SoftErpTheme.accentGradient,
             ),

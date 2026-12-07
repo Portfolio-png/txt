@@ -113,7 +113,7 @@ class PartVersionBar extends StatelessWidget {
         children: [
           Text(
             'Versions of $partName',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w800,
               color: SoftErpTheme.textPrimary,

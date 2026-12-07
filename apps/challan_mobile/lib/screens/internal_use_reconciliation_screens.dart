@@ -123,11 +123,11 @@ class _InUseReconciliationWizardState extends State<InUseReconciliationWizard> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.lock_outline_rounded, size: 48, color: SoftErpTheme.textSecondary),
+                Icon(Icons.lock_outline_rounded, size: 48, color: SoftErpTheme.textSecondary),
                 const SizedBox(height: 12),
                 const Text('Permission Required', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 8),
-                const Text(
+                Text(
                   'You do not have permission to reconcile in-use challans. Please ask your administrator for the "In-use reconciliation" capability.',
                   textAlign: TextAlign.center,
                   style: TextStyle(color: SoftErpTheme.textSecondary),
@@ -294,7 +294,7 @@ class _SelectChallanStepState extends State<_SelectChallanStep> {
   @override
   Widget build(BuildContext context) {
     if (_loading) {
-      return const Center(
+      return Center(
           child: CircularProgressIndicator(color: SoftErpTheme.accent));
     }
     if (_error != null) {
@@ -360,7 +360,7 @@ class _SelectChallanStepState extends State<_SelectChallanStep> {
                   color: SoftErpTheme.accent.withOpacity(0.1),
                   borderRadius: BorderRadius.circular(14),
                 ),
-                child: const Icon(Icons.precision_manufacturing_rounded,
+                child: Icon(Icons.precision_manufacturing_rounded,
                     color: SoftErpTheme.accent),
               ),
               const SizedBox(width: 16),
@@ -375,7 +375,7 @@ class _SelectChallanStepState extends State<_SelectChallanStep> {
                     Text('Order: $orderLabel',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                             color: SoftErpTheme.textSecondary, fontSize: 13)),
                     const SizedBox(height: 8),
                     Wrap(
@@ -390,7 +390,7 @@ class _SelectChallanStepState extends State<_SelectChallanStep> {
                   ],
                 ),
               ),
-              const Icon(Icons.chevron_right_rounded,
+              Icon(Icons.chevron_right_rounded,
                   color: SoftErpTheme.textSecondary),
             ],
           ),
@@ -406,7 +406,7 @@ class _SelectChallanStepState extends State<_SelectChallanStep> {
           borderRadius: BorderRadius.circular(999),
         ),
         child: Text(text,
-            style: const TextStyle(
+            style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
                 color: SoftErpTheme.textSecondary)),
@@ -552,7 +552,7 @@ class _ReconcileStepState extends State<_ReconcileStep> {
   @override
   Widget build(BuildContext context) {
     if (_submitting) {
-      return const Center(
+      return Center(
           child: CircularProgressIndicator(color: SoftErpTheme.accent));
     }
     final items = widget.challan.items;
@@ -628,7 +628,7 @@ class _ReconcileStepState extends State<_ReconcileStep> {
                     if (subtitle != null) ...[
                       const SizedBox(height: 2),
                       Text(subtitle,
-                          style: const TextStyle(
+                          style: TextStyle(
                               fontSize: 12,
                               color: SoftErpTheme.textSecondary)),
                     ],
@@ -639,7 +639,7 @@ class _ReconcileStepState extends State<_ReconcileStep> {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  const Text('TAKEN (KG)',
+                  Text('TAKEN (KG)',
                       style: TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.w700,
@@ -734,7 +734,7 @@ class _ReconcileStepState extends State<_ReconcileStep> {
               isDense: true,
               hintText: '0',
               suffixText: 'kg',
-              suffixStyle: const TextStyle(
+              suffixStyle: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                   color: SoftErpTheme.textSecondary),
@@ -806,7 +806,7 @@ class _ReconcileDoneStep extends StatelessWidget {
                   '${_fmtQty(settled)} kg returned to inventory under the Primary Group'
                   '${orderLabel.isEmpty ? '.' : ', and order $orderLabel tracking updated.'}',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
+                  style: TextStyle(
                       color: SoftErpTheme.textSecondary, fontSize: 14),
                 ),
                 const SizedBox(height: 24),
@@ -838,7 +838,7 @@ class _ReconcileDoneStep extends StatelessWidget {
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size.fromHeight(54),
                     foregroundColor: SoftErpTheme.accent,
-                    side: const BorderSide(color: SoftErpTheme.accent),
+                    side: BorderSide(color: SoftErpTheme.accent),
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(18)),
                   ),

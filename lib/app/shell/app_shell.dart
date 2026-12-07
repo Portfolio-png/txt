@@ -180,11 +180,14 @@ class _AppShellState extends State<AppShell> {
                     body: SafeArea(
                       top: !isMobile,
                       child: Container(
-                        decoration: const BoxDecoration(
+                        decoration: BoxDecoration(
                           gradient: LinearGradient(
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
-                            colors: [Color(0xFFE8E8F0), Color(0xFFA7B9F9)],
+                            colors: [
+                              SoftErpTheme.canvas,
+                              SoftErpTheme.canvasAlt,
+                            ],
                           ),
                         ),
                         child: Stack(
@@ -607,7 +610,7 @@ class _PaperShortcutManagerState extends State<PaperShortcutManager> {
       anchorRect: relativeRect,
       title: 'Create new',
       searchHintText: 'Search...',
-      options: const [
+      options: [
         SearchableSelectOption(value: 'order', label: 'new order'),
         SearchableSelectOption(value: 'item', label: 'new item'),
         SearchableSelectOption(value: 'client', label: 'new client'),
@@ -615,22 +618,22 @@ class _PaperShortcutManagerState extends State<PaperShortcutManager> {
         SearchableSelectOption(
           value: 'machine',
           label: 'new machine',
-          highlightColor: Color(0xFFE4C17C),
+          highlightColor: SoftErpTheme.adaptFill(const Color(0xFFE4C17C)),
         ),
         SearchableSelectOption(
           value: 'receipt_challan',
           label: 'new receipt challan',
-          highlightColor: Color(0xFFE84A5F),
+          highlightColor: SoftErpTheme.adaptFill(const Color(0xFFE84A5F)),
         ),
         SearchableSelectOption(
           value: 'die',
           label: 'new die',
-          highlightColor: Color(0xFFB0B3B8),
+          highlightColor: SoftErpTheme.adaptFill(const Color(0xFFB0B3B8)),
         ),
         SearchableSelectOption(
           value: 'pipeline',
           label: 'new pipeline',
-          highlightColor: Color(0xFF43B047),
+          highlightColor: SoftErpTheme.adaptFill(const Color(0xFF43B047)),
         ),
       ],
     ).then((option) {
@@ -987,7 +990,7 @@ class _ShellCompanyBrand extends StatelessWidget {
               Container(
                 width: 36,
                 height: 36,
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   gradient: SoftErpTheme.accentGradient,
                 ),
@@ -995,9 +998,9 @@ class _ShellCompanyBrand extends StatelessWidget {
                   child: Container(
                     width: 20,
                     height: 20,
-                    decoration: const BoxDecoration(
+                    decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: Color(0xFFF3F5FE),
+                      color: SoftErpTheme.shellSurface,
                     ),
                   ),
                 ),
@@ -1311,7 +1314,7 @@ class _ModulePlaceholder extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 42, color: SoftErpTheme.accent),
+              Icon(icon, size: 42, color: SoftErpTheme.accentInk),
               const SizedBox(height: 16),
               Text(
                 title,
@@ -1349,7 +1352,7 @@ class _FloatingSidebarHandle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.white,
+      color: SoftErpTheme.cardSurface,
       elevation: 3,
       shadowColor: const Color(0x33000000),
       borderRadius: isLeft

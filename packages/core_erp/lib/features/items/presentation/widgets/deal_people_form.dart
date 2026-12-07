@@ -26,6 +26,7 @@ import '../../../../sheet/sheet_draft.dart';
 import '../../../../sheet/sheet_style.dart';
 import '../../../../sheet/widgets/sheet_save_button.dart';
 import '../../../../sheet/widgets/sheet_step.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 /// The Client section as an ordinary form: the deal (company,
 /// quotation, when it was recorded) and the people at that company, each a
@@ -571,7 +572,7 @@ class _DealPeopleFormState extends State<DealPeopleForm> {
           style: SheetStyle.subHeading,
         ),
         const SizedBox(height: 2),
-        const Text(
+        Text(
           'Everyone you deal with there. Tick whoever this part’s deal was done with.',
           style: SheetStyle.hint,
         ),
@@ -846,15 +847,15 @@ class _DealPeopleFormState extends State<DealPeopleForm> {
                   vertical: 9,
                 ),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFFF6E9),
+                  color: SoftErpTheme.warningBg,
                   borderRadius: BorderRadius.circular(999),
                 ),
-                child: const Text(
+                child: Text(
                   'Not saved yet',
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFF946200),
+                    color: SoftErpTheme.warningText,
                   ),
                 ),
               ),

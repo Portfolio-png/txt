@@ -689,7 +689,7 @@ class _OrdersHeader extends StatelessWidget {
                 icon: const Icon(Icons.insights_rounded, size: 20),
                 style: IconButton.styleFrom(
                   backgroundColor: SoftErpTheme.accentSoft,
-                  foregroundColor: SoftErpTheme.accent,
+                  foregroundColor: SoftErpTheme.accentInk,
                   side: BorderSide(
                     color: SoftErpTheme.accent.withValues(alpha: 0.25),
                   ),
@@ -706,13 +706,13 @@ class _OrdersHeader extends StatelessWidget {
             border: Border.all(color: SoftErpTheme.accentDark.withAlpha(50)),
             borderRadius: BorderRadius.circular(999),
           ),
-          child: const Row(
+          child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
                 Icons.filter_list_rounded,
                 size: 18,
-                color: SoftErpTheme.accentDark,
+                color: SoftErpTheme.accentDarkInk,
               ),
               SizedBox(width: 8),
               Text(
@@ -721,7 +721,7 @@ class _OrdersHeader extends StatelessWidget {
                   fontSize: 14,
                   fontFamily: 'Segoe UI',
                   fontWeight: FontWeight.w600,
-                  color: SoftErpTheme.accentDark,
+                  color: SoftErpTheme.accentDarkInk,
                 ),
               ),
             ],
@@ -800,8 +800,8 @@ class _OrdersPrimaryButton extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(22),
-        gradient: const LinearGradient(
-          colors: [Color(0xFF6A66F2), Color(0xFF5C6BF2)],
+        gradient: LinearGradient(
+          colors: [SoftErpTheme.adapt(const Color(0xFF6A66F2)), SoftErpTheme.adapt(const Color(0xFF5C6BF2))],
         ),
         boxShadow: SoftErpTheme.subtleShadow,
       ),
@@ -936,7 +936,7 @@ class _OrdersControlRow extends StatelessWidget {
               padding: const EdgeInsets.only(right: 4),
               child: Text(
                 '$selectedCount Selected',
-                style: const TextStyle(
+                style: TextStyle(
                   color: SoftErpTheme.textSecondary,
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
@@ -954,7 +954,7 @@ class _OrdersControlRow extends StatelessWidget {
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(color: SoftErpTheme.border),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.close_rounded,
                   size: 16,
                   color: SoftErpTheme.textSecondary,
@@ -1076,14 +1076,14 @@ class _FilterChipButton<T> extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14),
         decoration: BoxDecoration(
           color: SoftErpTheme.cardSurface,
-          border: Border.all(color: const Color(0xFFD4DBEE)),
+          border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFD4DBEE))),
           borderRadius: radius,
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             if (isFirst) ...[
-              const Icon(
+              Icon(
                 Icons.filter_alt_outlined,
                 size: 15,
                 color: SoftErpTheme.textSecondary,
@@ -1092,7 +1092,7 @@ class _FilterChipButton<T> extends StatelessWidget {
             ],
             Text(
               '$label: ',
-              style: const TextStyle(
+              style: TextStyle(
                 color: SoftErpTheme.textSecondary,
                 fontFamily: 'Segoe UI',
                 fontSize: 13,
@@ -1101,7 +1101,7 @@ class _FilterChipButton<T> extends StatelessWidget {
             ),
             Text(
               valueLabel,
-              style: const TextStyle(
+              style: TextStyle(
                 color: SoftErpTheme.textPrimary,
                 fontFamily: 'Segoe UI',
                 fontSize: 13,
@@ -1109,7 +1109,7 @@ class _FilterChipButton<T> extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 4),
-            const Icon(
+            Icon(
               Icons.keyboard_arrow_down_rounded,
               size: 16,
               color: SoftErpTheme.textSecondary,
@@ -1238,7 +1238,7 @@ class _SummaryCardState extends State<_SummaryCard> {
         child: SoftSurface(
           radius: 22,
           color: widget.isActive
-              ? const Color(0xFFF7F8FC)
+              ? SoftErpTheme.adaptFill(const Color(0xFFF7F8FC))
               : (_isHovered
                     ? SoftErpTheme.cardSurface
                     : SoftErpTheme.cardSurface.withValues(alpha: 0.8)),
@@ -1252,7 +1252,7 @@ class _SummaryCardState extends State<_SummaryCard> {
               Expanded(
                 child: Text(
                   widget.label,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: SoftErpTheme.textPrimary,
                     fontSize: 16,
                     fontWeight: FontWeight.w400,
@@ -1261,7 +1261,7 @@ class _SummaryCardState extends State<_SummaryCard> {
               ),
               Text(
                 '${widget.value}',
-                style: const TextStyle(
+                style: TextStyle(
                   color: SoftErpTheme.textPrimary,
                   fontSize: 32,
                   fontFamily: 'Segoe UI',
@@ -1353,16 +1353,16 @@ class _OrdersTableCard extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(
+                Icon(
                   Icons.receipt_long_outlined,
                   size: 42,
-                  color: SoftErpTheme.accentDark,
+                  color: SoftErpTheme.accentDarkInk,
                 ),
                 const SizedBox(height: 12),
                 Text(
                   title,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: SoftErpTheme.textPrimary,
                     fontSize: 22,
                     fontWeight: FontWeight.w700,
@@ -1372,7 +1372,7 @@ class _OrdersTableCard extends StatelessWidget {
                 Text(
                   message,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: SoftErpTheme.textSecondary,
                     fontSize: 14,
                     fontWeight: FontWeight.w500,
@@ -1411,22 +1411,22 @@ class _OrdersTableCard extends StatelessWidget {
                     vertical: 10,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF1F8EF),
+                    color: SoftErpTheme.adaptFill(const Color(0xFFF1F8EF)),
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: const Color(0xFFCFE2CC)),
+                    border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFCFE2CC))),
                   ),
-                  child: const Row(
+                  child: Row(
                     children: [
                       Icon(
                         Icons.check_circle_outline_rounded,
                         size: 16,
-                        color: Color(0xFF3E9152),
+                        color: SoftErpTheme.adaptInk(const Color(0xFF3E9152)),
                       ),
                       SizedBox(width: 8),
                       Text(
                         'No urgent orders — all on track',
                         style: TextStyle(
-                          color: Color(0xFF3E9152),
+                          color: SoftErpTheme.adaptInk(const Color(0xFF3E9152)),
                           fontSize: 12.5,
                           fontWeight: FontWeight.w700,
                         ),
@@ -1679,7 +1679,7 @@ class _HeaderCell extends StatelessWidget {
         Flexible(
           child: Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               color: SoftErpTheme.textSecondary,
               fontSize: 12,
               fontWeight: FontWeight.w600,
@@ -1689,7 +1689,7 @@ class _HeaderCell extends StatelessWidget {
         ),
         if (showChevron) ...[
           const SizedBox(width: 4),
-          const Icon(
+          Icon(
             Icons.keyboard_arrow_down_rounded,
             size: 14,
             color: SoftErpTheme.textSecondary,
@@ -1768,7 +1768,7 @@ class _ColumnFilterPanelState extends State<_ColumnFilterPanel> {
         children: [
           Text(
             widget.title,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.bold,
               color: SoftErpTheme.textPrimary,
@@ -1787,15 +1787,15 @@ class _ColumnFilterPanelState extends State<_ColumnFilterPanel> {
                 ),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(8),
-                  borderSide: const BorderSide(color: SoftErpTheme.border),
+                  borderSide: BorderSide(color: SoftErpTheme.border),
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(8),
-                  borderSide: const BorderSide(color: SoftErpTheme.border),
+                  borderSide: BorderSide(color: SoftErpTheme.border),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(8),
-                  borderSide: const BorderSide(color: SoftErpTheme.accentDark),
+                  borderSide: BorderSide(color: SoftErpTheme.accentDark),
                 ),
               ),
               onChanged: (val) {
@@ -1804,7 +1804,7 @@ class _ColumnFilterPanelState extends State<_ColumnFilterPanel> {
             ),
           ],
           const SizedBox(height: 20),
-          const Text(
+          Text(
             'Sort',
             style: TextStyle(
               fontSize: 14,
@@ -1817,7 +1817,7 @@ class _ColumnFilterPanelState extends State<_ColumnFilterPanel> {
             contentPadding: EdgeInsets.zero,
             title: const Text('Ascending (A-Z)'),
             trailing: _sortAscending == true
-                ? const Icon(Icons.check, color: SoftErpTheme.accentDark)
+                ? Icon(Icons.check, color: SoftErpTheme.accentDarkInk)
                 : null,
             onTap: () {
               setState(() => _sortAscending = true);
@@ -1828,7 +1828,7 @@ class _ColumnFilterPanelState extends State<_ColumnFilterPanel> {
             contentPadding: EdgeInsets.zero,
             title: const Text('Descending (Z-A)'),
             trailing: _sortAscending == false
-                ? const Icon(Icons.check, color: SoftErpTheme.accentDark)
+                ? Icon(Icons.check, color: SoftErpTheme.accentDarkInk)
                 : null,
             onTap: () {
               setState(() => _sortAscending = false);
@@ -1839,7 +1839,7 @@ class _ColumnFilterPanelState extends State<_ColumnFilterPanel> {
             contentPadding: EdgeInsets.zero,
             title: const Text('Default / None'),
             trailing: _sortAscending == null
-                ? const Icon(Icons.check, color: SoftErpTheme.accentDark)
+                ? Icon(Icons.check, color: SoftErpTheme.accentDarkInk)
                 : null,
             onTap: () {
               setState(() => _sortAscending = null);
@@ -1906,14 +1906,14 @@ class _OrderDataRowState extends State<_OrderDataRow> {
         : _primaryQuickAction(group.items.first, urgency);
     final isCompleted = group.overallStatus == OrderStatus.completed;
     final baseColor = isCompleted
-        ? const Color(0xFFF9FBFF).withValues(alpha: 0.8)
+        ? SoftErpTheme.adapt(const Color(0xFFF9FBFF)).withValues(alpha: 0.8)
         : SoftErpTheme.cardSurface.withValues(alpha: 0.8);
     final hoverColor = isCompleted
-        ? const Color(0xFFFFFFFF)
-        : const Color(0xFFFFFFFF);
+        ? SoftErpTheme.cardSurface
+        : SoftErpTheme.cardSurface;
     final selectedColor = isCompleted
-        ? const Color(0xFFF1F5FF)
-        : const Color(0xFFF2EFFF);
+        ? SoftErpTheme.adaptFill(const Color(0xFFF1F5FF))
+        : SoftErpTheme.adaptFill(const Color(0xFFF2EFFF));
 
     return MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
@@ -1984,8 +1984,8 @@ class _OrderDataRowState extends State<_OrderDataRow> {
                               fontWeight: FontWeight.w800,
                               fontSize: 15.5,
                             ),
-                            secondaryStyle: const TextStyle(
-                              color: Color(0xFF8892A8),
+                            secondaryStyle: TextStyle(
+                              color: SoftErpTheme.adaptInk(const Color(0xFF8892A8)),
                               fontSize: 11,
                               fontWeight: FontWeight.w600,
                             ),
@@ -2023,7 +2023,7 @@ class _OrderDataRowState extends State<_OrderDataRow> {
                             group.poNumber.isEmpty ? '—' : group.poNumber,
                             width: layout.poWidth,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: SoftErpTheme.textSecondary,
                               fontSize: 12.5,
                               fontWeight: FontWeight.w600,
@@ -2052,7 +2052,7 @@ class _OrderDataRowState extends State<_OrderDataRow> {
                                   ),
                             ),
                             width: layout.startDateWidth,
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: SoftErpTheme.textSecondary,
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
@@ -2198,9 +2198,9 @@ class _OrderDataRowState extends State<_OrderDataRow> {
 
   Color _priorityMarkerColor(_OrderUrgency urgency) {
     return switch (urgency) {
-      _OrderUrgency.overdue => const Color(0xFFD15D5D),
-      _OrderUrgency.nearDue => const Color(0xFFD08A2A),
-      _OrderUrgency.none => const Color(0xFFCAD2E8),
+      _OrderUrgency.overdue => SoftErpTheme.adapt(const Color(0xFFD15D5D)),
+      _OrderUrgency.nearDue => SoftErpTheme.adapt(const Color(0xFFD08A2A)),
+      _OrderUrgency.none => SoftErpTheme.adapt(const Color(0xFFCAD2E8)),
     };
   }
 
@@ -2282,7 +2282,7 @@ Future<void> _handleDelete(BuildContext context, OrderGroup group) async {
             child: const Text('Cancel'),
           ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            style: ElevatedButton.styleFrom(backgroundColor: SoftErpTheme.adaptFill(Colors.red)),
             onPressed: () => Navigator.of(ctx).pop(true),
             child: const Text('Delete'),
           ),
@@ -2330,7 +2330,7 @@ void _showDeletionSummary(
                   padding: const EdgeInsets.symmetric(vertical: 4),
                   child: Row(
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.inventory_2_outlined,
                         size: 16,
                         color: SoftErpTheme.textSecondary,
@@ -2348,15 +2348,15 @@ void _showDeletionSummary(
                           vertical: 2,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.grey.shade100,
+                          color: SoftErpTheme.adaptFill(Colors.grey.shade100),
                           borderRadius: BorderRadius.circular(4),
-                          border: Border.all(color: Colors.grey.shade300),
+                          border: Border.all(color: SoftErpTheme.adaptFill(Colors.grey.shade300)),
                         ),
                         child: Text(
                           item.reason,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 10,
-                            color: Colors.grey,
+                            color: SoftErpTheme.adaptInk(Colors.grey),
                           ),
                         ),
                       ),
@@ -2395,7 +2395,7 @@ class _DissolutionDialogState extends State<_DissolutionDialog> {
       width: 450,
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: SoftErpTheme.cardSurface,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
@@ -2512,27 +2512,27 @@ class _QuickHintButton extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
           decoration: BoxDecoration(
             color: emphasized
-                ? const Color(0xFFEDF0FF)
-                : const Color(0xFFF6F7FC),
+                ? SoftErpTheme.adapt(const Color(0xFFEDF0FF))
+                : SoftErpTheme.adapt(const Color(0xFFF6F7FC)),
             borderRadius: BorderRadius.circular(999),
             border: Border.all(
-              color: emphasized ? const Color(0xFFC6CCF6) : SoftErpTheme.border,
+              color: emphasized ? SoftErpTheme.adapt(const Color(0xFFC6CCF6)) : SoftErpTheme.border,
             ),
           ),
           child: busy
-              ? const SizedBox(
+              ? SizedBox(
                   width: 12,
                   height: 12,
                   child: CircularProgressIndicator(
                     strokeWidth: 1.8,
-                    color: SoftErpTheme.accentDark,
+                    color: SoftErpTheme.accentDarkInk,
                   ),
                 )
               : Text(
                   label,
                   style: TextStyle(
                     color: emphasized
-                        ? SoftErpTheme.accentDark
+                        ? SoftErpTheme.accentDarkInk
                         : SoftErpTheme.textSecondary,
                     fontSize: 10.5,
                     fontWeight: FontWeight.w600,
@@ -2615,7 +2615,7 @@ class _InlineRowActions extends StatelessWidget {
               padding: EdgeInsets.zero,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
-                side: const BorderSide(color: SoftErpTheme.border),
+                side: BorderSide(color: SoftErpTheme.border),
               ),
               onSelected: (value) {
                 if (value == 'view') onView();
@@ -2748,7 +2748,7 @@ class _DataCell extends StatelessWidget {
           softWrap: false,
           maxLines: 1,
           overflow: overflow,
-          style: const TextStyle(
+          style: TextStyle(
             color: SoftErpTheme.textPrimary,
             fontSize: 14,
           ).merge(style),
@@ -2787,7 +2787,7 @@ class _GroupedDataCell extends StatelessWidget {
               primary,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 color: SoftErpTheme.textPrimary,
                 fontSize: 15,
                 fontWeight: FontWeight.w600,
@@ -2798,7 +2798,7 @@ class _GroupedDataCell extends StatelessWidget {
               secondary,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 color: SoftErpTheme.textSecondary,
                 fontSize: 12,
                 fontWeight: FontWeight.w500,
@@ -2828,8 +2828,8 @@ class _DueDateCell extends StatelessWidget {
   Widget build(BuildContext context) {
     final urgencyColor = switch (urgency) {
       _OrderUrgency.none => SoftErpTheme.textSecondary,
-      _OrderUrgency.nearDue => const Color(0xFFB37310),
-      _OrderUrgency.overdue => const Color(0xFFC76565),
+      _OrderUrgency.nearDue => SoftErpTheme.adapt(const Color(0xFFB37310)),
+      _OrderUrgency.overdue => SoftErpTheme.adapt(const Color(0xFFC76565)),
     };
     final keySuffix = switch (urgency) {
       _OrderUrgency.none => 'none',
@@ -2907,7 +2907,7 @@ class _RowActionButtonState extends State<_RowActionButton> {
           height: 34,
           decoration: BoxDecoration(
             color: _hovered
-                ? const Color(0xFFEAEFFF)
+                ? SoftErpTheme.adapt(const Color(0xFFEAEFFF))
                 : SoftErpTheme.cardSurfaceAlt,
             borderRadius: BorderRadius.circular(12),
             border: Border.all(color: SoftErpTheme.border),
@@ -2925,7 +2925,7 @@ class _RowActionButtonState extends State<_RowActionButton> {
             Icons.more_horiz_rounded,
             size: 18,
             color: _hovered
-                ? SoftErpTheme.accentDark
+                ? SoftErpTheme.accentDarkInk
                 : SoftErpTheme.textSecondary,
           ),
         ),
@@ -2957,9 +2957,9 @@ class _StatusPill extends StatelessWidget {
     switch (status) {
       case OrderStatus.draft:
         scheme = (
-          bg: const Color(0xFFF1EEF8),
+          bg: SoftErpTheme.adaptFill(const Color(0xFFF1EEF8)),
           border: const Color(0x00FFFFFF),
-          text: const Color(0xFF6D5E8C),
+          text: SoftErpTheme.adaptInk(const Color(0xFF6D5E8C)),
         );
         break;
       case OrderStatus.notStarted:
@@ -2968,7 +2968,8 @@ class _StatusPill extends StatelessWidget {
         scheme = (
           bg: c.withValues(alpha: 0.15),
           border: const Color(0x00FFFFFF),
-          text: c,
+          // Configured on the server for a light page; lightened in dark.
+          text: SoftErpTheme.adaptInk(c),
         );
         break;
       case OrderStatus.inProgress:
@@ -2977,7 +2978,8 @@ class _StatusPill extends StatelessWidget {
         scheme = (
           bg: c.withValues(alpha: 0.15),
           border: const Color(0x00FFFFFF),
-          text: c,
+          // Configured on the server for a light page; lightened in dark.
+          text: SoftErpTheme.adaptInk(c),
         );
         break;
       case OrderStatus.completed:
@@ -2986,12 +2988,13 @@ class _StatusPill extends StatelessWidget {
         scheme = (
           bg: c.withValues(alpha: 0.15),
           border: const Color(0x00FFFFFF),
-          text: c,
+          // Configured on the server for a light page; lightened in dark.
+          text: SoftErpTheme.adaptInk(c),
         );
         break;
       case OrderStatus.delayed:
         scheme = (
-          bg: const Color(0xFFFDEDEE),
+          bg: SoftErpTheme.dangerBg,
           border: const Color(0x00FFFFFF),
           text: SoftErpTheme.dangerText,
         );
@@ -3652,8 +3655,8 @@ class _OrderEditorSheetState extends State<_OrderEditorSheet> {
                       : _selectedSubContractorName != null
                       ? 'Sub-contractor: $_selectedSubContractorName (Tap to change)'
                       : '1 sub-contractor chosen (Tap to change)',
-                  style: const TextStyle(
-                    color: Color(0xFF3B82F6),
+                  style: TextStyle(
+                    color: SoftErpTheme.adaptInk(const Color(0xFF3B82F6)),
                     decoration: TextDecoration.underline,
                     fontSize: 14,
                   ),
@@ -3882,7 +3885,7 @@ class _OrderEditorSheetState extends State<_OrderEditorSheet> {
               onPressed: () => _showGlobalItemHistoryDialog(index),
               icon: const Icon(Icons.history_rounded, size: 18),
               label: const Text('History'),
-              style: TextButton.styleFrom(foregroundColor: SoftErpTheme.accent),
+              style: TextButton.styleFrom(foregroundColor: SoftErpTheme.accentInk),
             ),
             const SizedBox(width: 8),
             TextButton.icon(
@@ -4016,8 +4019,8 @@ class _OrderEditorSheetState extends State<_OrderEditorSheet> {
               padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 4),
               child: Text(
                 displayLabel,
-                style: const TextStyle(
-                  color: SoftErpTheme.accent,
+                style: TextStyle(
+                  color: SoftErpTheme.accentInk,
                   fontSize: 13,
                   fontWeight: FontWeight.w500,
                   decoration: TextDecoration.underline,
@@ -4076,7 +4079,7 @@ class _OrderEditorSheetState extends State<_OrderEditorSheet> {
           decoration: _inputDecoration(hintText: 'Select Set'),
           child: Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Select Set',
                   style: TextStyle(
@@ -4085,7 +4088,7 @@ class _OrderEditorSheetState extends State<_OrderEditorSheet> {
                   ),
                 ),
               ),
-              const Icon(
+              Icon(
                 Icons.expand_more_rounded,
                 size: 20,
                 color: SoftErpTheme.textSecondary,
@@ -4294,7 +4297,7 @@ class _OrderEditorSheetState extends State<_OrderEditorSheet> {
               padding: EdgeInsets.zero,
               minimumSize: const Size(0, 24),
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              foregroundColor: SoftErpTheme.accentDark,
+              foregroundColor: SoftErpTheme.accentDarkInk,
               textStyle: const TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w700,
@@ -5880,12 +5883,12 @@ class _OrderEditorSheetState extends State<_OrderEditorSheet> {
     return InputDecoration(
       hintText: hintText,
       helperText: helperText,
-      helperStyle: const TextStyle(
+      helperStyle: TextStyle(
         color: SoftErpTheme.accentDeeper,
         fontSize: 11,
         fontWeight: FontWeight.w700,
       ),
-      hintStyle: const TextStyle(
+      hintStyle: TextStyle(
         color: SoftErpTheme.textSecondary,
         fontSize: 14,
       ),
@@ -5909,15 +5912,15 @@ class _OrderEditorSheetState extends State<_OrderEditorSheet> {
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: SoftErpTheme.border),
+        borderSide: BorderSide(color: SoftErpTheme.border),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: SoftErpTheme.border),
+        borderSide: BorderSide(color: SoftErpTheme.border),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: SoftErpTheme.accent),
+        borderSide: BorderSide(color: SoftErpTheme.accent),
       ),
     );
   }
@@ -6025,7 +6028,7 @@ class _OrderLifecycleEditorSheetState
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'Status',
                     style: TextStyle(
                       fontSize: 12,
@@ -6043,9 +6046,9 @@ class _OrderLifecycleEditorSheetState
                             : Icons.schedule,
                         size: 16,
                         color: _status == OrderStatus.completed
-                            ? Colors.green
+                            ? SoftErpTheme.adaptInk(Colors.green)
                             : _status == OrderStatus.inProgress
-                            ? Colors.blue
+                            ? SoftErpTheme.adaptInk(Colors.blue)
                             : SoftErpTheme.textSecondary,
                       ),
                       const SizedBox(width: 8),
@@ -6054,7 +6057,7 @@ class _OrderLifecycleEditorSheetState
                         style: const TextStyle(fontWeight: FontWeight.w500),
                       ),
                       const Spacer(),
-                      const Text(
+                      Text(
                         'Derived from pipeline',
                         style: TextStyle(
                           fontSize: 12,
@@ -6295,7 +6298,7 @@ class _OrderDetailsModalState extends State<_OrderDetailsModal> {
       child: Container(
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: SoftErpTheme.cardSurface,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(color: SoftErpTheme.border),
           boxShadow: SoftErpTheme.raisedShadow,
@@ -6308,7 +6311,7 @@ class _OrderDetailsModalState extends State<_OrderDetailsModal> {
               child: Stack(
                 alignment: Alignment.center,
                 children: [
-                  const Text(
+                  Text(
                     'Order Details',
                     style: TextStyle(
                       color: SoftErpTheme.textPrimary,
@@ -6371,7 +6374,7 @@ class _OrderDetailsModalState extends State<_OrderDetailsModal> {
             Container(
               height: 72,
               padding: const EdgeInsets.symmetric(horizontal: 24),
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 border: Border(top: BorderSide(color: SoftErpTheme.border)),
               ),
               child: Row(
@@ -6557,7 +6560,7 @@ class _OrderTimelineStrip extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
       decoration: BoxDecoration(
-        color: const Color(0xFFFAF9FF),
+        color: SoftErpTheme.adaptFill(const Color(0xFFFAF9FF)),
         borderRadius: BorderRadius.circular(10),
       ),
       child: Column(
@@ -6565,10 +6568,10 @@ class _OrderTimelineStrip extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Text(
+              Text(
                 'Order Timeline :',
                 style: TextStyle(
-                  color: Color(0xFF565168),
+                  color: SoftErpTheme.adaptInk(const Color(0xFF565168)),
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
                 ),
@@ -6635,8 +6638,8 @@ class _TimelineStep extends StatelessWidget {
         : isActive
         ? SoftErpTheme.accent
         : isComplete
-        ? const Color(0xFF48C7A4)
-        : const Color(0xFFD5D2DE);
+        ? SoftErpTheme.adapt(const Color(0xFF48C7A4))
+        : SoftErpTheme.adapt(const Color(0xFFD5D2DE));
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -6649,8 +6652,8 @@ class _TimelineStep extends StatelessWidget {
             color: isComplete
                 ? color
                 : isActive || isWarning
-                ? Colors.white
-                : const Color(0xFFF7F7FA),
+                ? SoftErpTheme.cardSurface
+                : SoftErpTheme.adaptFill(const Color(0xFFF7F7FA)),
           ),
           child: isComplete
               ? const Icon(Icons.check_rounded, size: 15, color: Colors.white)
@@ -6669,7 +6672,7 @@ class _TimelineStep extends StatelessWidget {
         Text(
           label,
           style: TextStyle(
-            color: const Color(0xFF565168),
+            color: SoftErpTheme.adaptInk(const Color(0xFF565168)),
             fontSize: 14,
             fontWeight: isActive ? FontWeight.w700 : FontWeight.w600,
           ),
@@ -6691,7 +6694,7 @@ class _TimelineConnector extends StatelessWidget {
       height: 2,
       margin: const EdgeInsets.symmetric(horizontal: 10),
       decoration: BoxDecoration(
-        color: isComplete ? const Color(0xFF48C7A4) : const Color(0xFFE2DFEA),
+        color: isComplete ? SoftErpTheme.adaptFill(const Color(0xFF48C7A4)) : SoftErpTheme.adapt(const Color(0xFFE2DFEA)),
         borderRadius: BorderRadius.circular(99),
       ),
     );
@@ -6716,7 +6719,7 @@ class _OrderDetailsTabs extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(4),
         decoration: BoxDecoration(
-          color: const Color(0xFFF7F6FB),
+          color: SoftErpTheme.adaptFill(const Color(0xFFF7F6FB)),
           borderRadius: BorderRadius.circular(14),
           border: Border.all(color: SoftErpTheme.border),
         ),
@@ -6773,7 +6776,7 @@ class _OrderDetailPanelCard extends StatelessWidget {
       height: double.infinity,
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: const Color(0xFFFAF9FF),
+        color: SoftErpTheme.adaptFill(const Color(0xFFFAF9FF)),
         borderRadius: BorderRadius.circular(10),
       ),
       child: child,
@@ -6798,8 +6801,8 @@ class _OrderDetailField extends StatelessWidget {
           width: 155,
           child: Text(
             label,
-            style: const TextStyle(
-              color: Color(0xFF888888),
+            style: TextStyle(
+              color: SoftErpTheme.adaptInk(const Color(0xFF888888)),
               fontSize: 14,
               fontWeight: FontWeight.w500,
             ),
@@ -6811,8 +6814,8 @@ class _OrderDetailField extends StatelessWidget {
               valueWidget ??
               Text(
                 value!,
-                style: const TextStyle(
-                  color: Color(0xFF282828),
+                style: TextStyle(
+                  color: SoftErpTheme.adaptInk(const Color(0xFF282828)),
                   fontSize: 16,
                   fontWeight: FontWeight.w500,
                 ),
@@ -6844,16 +6847,16 @@ class _OrderItemsDetailCard extends StatelessWidget {
       height: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
       decoration: BoxDecoration(
-        color: const Color(0xFFFCFBFF),
+        color: SoftErpTheme.adaptFill(const Color(0xFFFCFBFF)),
         borderRadius: BorderRadius.circular(10),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Orders Items',
             style: TextStyle(
-              color: Color(0xFF565168),
+              color: SoftErpTheme.adaptInk(const Color(0xFF565168)),
               fontSize: 14,
               fontWeight: FontWeight.w700,
             ),
@@ -6889,17 +6892,17 @@ class _OrderItemsDetailCard extends StatelessWidget {
                             Container(
                               width: 6,
                               height: 6,
-                              decoration: const BoxDecoration(
-                                color: Color(0xFF48C7A4),
+                              decoration: BoxDecoration(
+                                color: SoftErpTheme.adaptFill(const Color(0xFF48C7A4)),
                                 shape: BoxShape.circle,
                               ),
                             ),
                             const SizedBox(width: 6),
-                            const Text(
+                            Text(
                               'Pipeline assigned',
                               style: TextStyle(
                                 fontSize: 12,
-                                color: Color(0xFF48C7A4),
+                                color: SoftErpTheme.adaptInk(const Color(0xFF48C7A4)),
                               ),
                             ),
                           ],
@@ -6919,10 +6922,10 @@ class _OrderItemsDetailCard extends StatelessWidget {
                   ],
                   productionWidget: prodWidget,
                   actionWidget: IconButton(
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.edit_outlined,
                       size: 20,
-                      color: SoftErpTheme.accent,
+                      color: SoftErpTheme.accentInk,
                     ),
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints(),
@@ -6974,7 +6977,7 @@ class _OrderItemsGridRow extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
       decoration: BoxDecoration(
-        color: isHeader ? const Color(0xFFF3EFFD) : Colors.white,
+        color: isHeader ? SoftErpTheme.adaptFill(const Color(0xFFF3EFFD)) : SoftErpTheme.cardSurface,
         borderRadius: BorderRadius.circular(10),
       ),
       child: Row(
@@ -6989,7 +6992,7 @@ class _OrderItemsGridRow extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: const Color(0xFF565168),
+                    color: SoftErpTheme.adaptInk(const Color(0xFF565168)),
                     fontSize: 14,
                     fontWeight: isHeader ? FontWeight.w500 : FontWeight.w700,
                   ),
@@ -6999,10 +7002,10 @@ class _OrderItemsGridRow extends StatelessWidget {
           Expanded(
             flex: 1,
             child: isHeader
-                ? const Text(
+                ? Text(
                     'Production',
                     style: TextStyle(
-                      color: Color(0xFF565168),
+                      color: SoftErpTheme.adaptInk(const Color(0xFF565168)),
                       fontSize: 14,
                       fontWeight: FontWeight.w500,
                     ),
@@ -7429,7 +7432,7 @@ class _MasterDataInsightCard extends StatelessWidget {
         : switch (insight.source) {
             MasterDataSource.pair => (
               SoftErpTheme.successText,
-              const Color(0xFFECFDF5),
+              SoftErpTheme.adapt(const Color(0xFFECFDF5)),
               Icons.verified_rounded,
             ),
             MasterDataSource.die ||
@@ -7441,7 +7444,7 @@ class _MasterDataInsightCard extends StatelessWidget {
             ),
             MasterDataSource.fresh => (
               SoftErpTheme.warningText,
-              const Color(0xFFFFFBEB),
+              SoftErpTheme.adapt(const Color(0xFFFFFBEB)),
               Icons.fiber_new_rounded,
             ),
           };
@@ -7480,7 +7483,7 @@ class _MasterDataInsightCard extends StatelessWidget {
             insight.title,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style: TextStyle(
               color: SoftErpTheme.textPrimary,
               fontSize: 13,
               fontWeight: FontWeight.w800,
@@ -7540,7 +7543,7 @@ class _MasterDataInsightCard extends StatelessWidget {
           tone,
         ),
         if (insight.measuredCount == 1)
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(top: 4),
             child: Text(
               'One measured record — not yet an average.',
@@ -7609,7 +7612,7 @@ class _MasterDataInsightCard extends StatelessWidget {
           ],
         ),
         if (!insight.matched)
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(top: 6),
             child: Text(
               'Nothing measured for this pair yet — record it before planning '
@@ -7641,7 +7644,7 @@ class _MasterDataInsightCard extends StatelessWidget {
       children: [
         Text(
           label.toUpperCase(),
-          style: const TextStyle(
+          style: TextStyle(
             color: SoftErpTheme.textSecondary,
             fontSize: 9,
             fontWeight: FontWeight.w800,
@@ -7667,7 +7670,7 @@ class _MasterDataInsightCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: SoftErpTheme.cardSurface,
         borderRadius: BorderRadius.circular(5),
         border: Border.all(color: tone.withValues(alpha: 0.4)),
       ),
@@ -7694,7 +7697,7 @@ class _TrackEntryCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 11, 12, 11),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: SoftErpTheme.cardSurface,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: SoftErpTheme.border),
       ),
@@ -7710,7 +7713,7 @@ class _TrackEntryCard extends StatelessWidget {
                   entry.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: SoftErpTheme.textPrimary,
                     fontSize: 12.5,
                     fontWeight: FontWeight.w800,
@@ -7724,7 +7727,7 @@ class _TrackEntryCard extends StatelessWidget {
             entry.detail,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style: TextStyle(
               color: SoftErpTheme.textSecondary,
               fontSize: 11.5,
               fontWeight: FontWeight.w600,
@@ -7733,7 +7736,7 @@ class _TrackEntryCard extends StatelessWidget {
           const Spacer(),
           Text(
             _formatTrackStamp(entry.at),
-            style: const TextStyle(
+            style: TextStyle(
               color: SoftErpTheme.textSecondary,
               fontSize: 10.5,
               fontWeight: FontWeight.w700,
@@ -7745,7 +7748,7 @@ class _TrackEntryCard extends StatelessWidget {
               entry.actor,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 color: SoftErpTheme.textSecondary,
                 fontSize: 10.5,
                 fontStyle: FontStyle.italic,
@@ -7775,7 +7778,7 @@ class _OrderDetailEmptyState extends StatelessWidget {
       child: Center(
         child: Text(
           message,
-          style: const TextStyle(
+          style: TextStyle(
             color: SoftErpTheme.textSecondary,
             fontSize: 14,
             fontWeight: FontWeight.w700,
@@ -7796,12 +7799,12 @@ class _SoftWarningBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
       decoration: BoxDecoration(
-        color: const Color(0xFFFDEDEE),
+        color: SoftErpTheme.dangerBg,
         borderRadius: BorderRadius.circular(99),
       ),
       child: Text(
         label,
-        style: const TextStyle(
+        style: TextStyle(
           color: SoftErpTheme.dangerText,
           fontSize: 11,
           fontWeight: FontWeight.w800,
@@ -7870,7 +7873,7 @@ class _OrderPoDocumentTile extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: const Color(0xFFF8F7FC),
+        color: SoftErpTheme.inputFill,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: SoftErpTheme.border),
       ),
@@ -7881,7 +7884,7 @@ class _OrderPoDocumentTile extends StatelessWidget {
                 ? Icons.picture_as_pdf_outlined
                 : Icons.image_outlined,
             size: 20,
-            color: SoftErpTheme.accent,
+            color: SoftErpTheme.accentInk,
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -7994,13 +7997,13 @@ class _OrderTraceContentState extends State<_OrderTraceContent> {
           return Center(
             child: Text(
               'Failed to load trace: ${snap.error}',
-              style: const TextStyle(color: SoftErpTheme.textSecondary),
+              style: TextStyle(color: SoftErpTheme.textSecondary),
             ),
           );
         }
         final trace = snap.data!;
         if (trace.runs.isEmpty && trace.returns.isEmpty) {
-          return const Center(
+          return Center(
             child: Text(
               'No production lineage recorded for this order yet.',
               style: TextStyle(color: SoftErpTheme.textSecondary),
@@ -8030,16 +8033,16 @@ class _OrderTraceContentState extends State<_OrderTraceContent> {
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFFFDF2F2),
+        color: SoftErpTheme.adaptFill(const Color(0xFFFDF2F2)),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFF3C6C6)),
+        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFF3C6C6))),
       ),
       child: Row(
         children: [
-          const Icon(
+          Icon(
             Icons.assignment_late_outlined,
             size: 18,
-            color: Color(0xFFC0392B),
+            color: SoftErpTheme.adaptInk(const Color(0xFFC0392B)),
           ),
           const SizedBox(width: 8),
           Expanded(
@@ -8054,7 +8057,7 @@ class _OrderTraceContentState extends State<_OrderTraceContent> {
           ),
           Text(
             r.status,
-            style: const TextStyle(
+            style: TextStyle(
               color: SoftErpTheme.textSecondary,
               fontSize: 11,
             ),
@@ -8069,7 +8072,7 @@ class _OrderTraceContentState extends State<_OrderTraceContent> {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFFF8F8FC),
+        color: SoftErpTheme.adaptFill(const Color(0xFFF8F8FC)),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: SoftErpTheme.border),
       ),
@@ -8078,10 +8081,10 @@ class _OrderTraceContentState extends State<_OrderTraceContent> {
         children: [
           Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.account_tree_outlined,
                 size: 18,
-                color: SoftErpTheme.accent,
+                color: SoftErpTheme.accentInk,
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -8109,7 +8112,7 @@ class _OrderTraceContentState extends State<_OrderTraceContent> {
           ],
           if (run.sheets.isNotEmpty) ...[
             const SizedBox(height: 12),
-            const Text(
+            Text(
               'Consumed vendor sheets',
               style: TextStyle(
                 fontSize: 11,
@@ -8121,7 +8124,7 @@ class _OrderTraceContentState extends State<_OrderTraceContent> {
             for (final sheet in run.sheets) _sheetRow(sheet),
           ] else ...[
             const SizedBox(height: 8),
-            const Text(
+            Text(
               'No per-sheet consumption captured for this run (SKU-level only).',
               style: TextStyle(fontSize: 11, color: SoftErpTheme.textSecondary),
             ),
@@ -8135,7 +8138,7 @@ class _OrderTraceContentState extends State<_OrderTraceContent> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: const Color(0xFFEFF0FB),
+        color: SoftErpTheme.adaptFill(const Color(0xFFEFF0FB)),
         borderRadius: BorderRadius.circular(8),
       ),
       child: Text(
@@ -8144,10 +8147,10 @@ class _OrderTraceContentState extends State<_OrderTraceContent> {
           if (s.machineAssetId.isNotEmpty) 'M:${s.machineAssetId}',
           if (s.dieToolCode.isNotEmpty) 'D:${s.dieToolCode}',
         ].join('  ·  '),
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 11.5,
           fontWeight: FontWeight.w600,
-          color: Color(0xFF3B3599),
+          color: SoftErpTheme.adaptInk(const Color(0xFF3B3599)),
         ),
       ),
     );
@@ -8167,7 +8170,8 @@ class _OrderTraceContentState extends State<_OrderTraceContent> {
                 barcode: Barcode.code128(),
                 data: sheet.parentCode,
                 drawText: false,
-                color: SoftErpTheme.textPrimary,
+                color: SoftErpTheme.barcodeInk,
+                backgroundColor: SoftErpTheme.barcodeBackground,
               ),
             ),
           const SizedBox(width: 10),
@@ -8193,7 +8197,7 @@ class _OrderTraceContentState extends State<_OrderTraceContent> {
                       'RC ${sheet.receptionChallanNo}',
                     if (sheet.retro) 'SKU-level (legacy)',
                   ].join('  ·  '),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
                     color: SoftErpTheme.textSecondary,
                   ),
@@ -8216,7 +8220,7 @@ class _TraceSectionLabel extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 8, top: 4),
       child: Text(
         label.toUpperCase(),
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 11,
           letterSpacing: 0.8,
           fontWeight: FontWeight.w800,
@@ -8381,8 +8385,8 @@ class _LogReturnDialogState extends State<_LogReturnDialog> {
                 const SizedBox(height: 10),
                 Text(
                   _error!,
-                  style: const TextStyle(
-                    color: Color(0xFFC0392B),
+                  style: TextStyle(
+                    color: SoftErpTheme.adaptInk(const Color(0xFFC0392B)),
                     fontSize: 12,
                   ),
                 ),
@@ -8462,15 +8466,15 @@ class _OrdersMessageBanner extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFF2EF),
+        color: SoftErpTheme.adaptFill(const Color(0xFFFFF2EF)),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFF1B8AE)),
+        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFF1B8AE))),
       ),
       child: Row(
         children: [
-          const Icon(
+          Icon(
             Icons.error_outline_rounded,
-            color: Color(0xFFC2410C),
+            color: SoftErpTheme.adaptInk(const Color(0xFFC2410C)),
             size: 18,
           ),
           const SizedBox(width: 10),
@@ -8478,7 +8482,7 @@ class _OrdersMessageBanner extends StatelessWidget {
             child: Text(
               message,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: const Color(0xFF9A3412),
+                color: SoftErpTheme.adapt(const Color(0xFF9A3412)),
                 fontWeight: FontWeight.w500,
               ),
             ),
@@ -8553,7 +8557,7 @@ class _SourceSetBadge extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
+            Icon(
               Icons.widgets_outlined,
               size: 12,
               color: SoftErpTheme.accentDeeper,
@@ -8561,7 +8565,7 @@ class _SourceSetBadge extends StatelessWidget {
             const SizedBox(width: 5),
             Text(
               label,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
                 color: SoftErpTheme.accentDeeper,
@@ -8676,16 +8680,16 @@ class _OrderUnitConversionDialogState
                     width: double.infinity,
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFFEF2F2),
+                      color: SoftErpTheme.adaptFill(const Color(0xFFFEF2F2)),
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: const Color(0xFFFECACA)),
+                      border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFFECACA))),
                     ),
                     child: Text(
                       'Warning: You are mapping a conversion to the system default Primary Unit (-). '
                       'The Primary Unit serves as an unquantified baseline placeholder. '
                       'Establishing fixed conversion ratios against it can severely impact inventory valuation, yield reporting, and downstream production accounting.',
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: const Color(0xFFB91C1C),
+                        color: SoftErpTheme.adapt(const Color(0xFFB91C1C)),
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -8759,12 +8763,12 @@ class _OrderUnitConversionDialogState
                   decoration: BoxDecoration(
                     color: SoftErpTheme.accentSoft,
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: const Color(0xFFDAD4FF)),
+                    border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFDAD4FF))),
                   ),
                   child: Text(
                     'Example: if 1 Piece weighs 0.25 Kg, choose Kilogram and enter 0.25.',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: SoftErpTheme.accentDark,
+                      color: SoftErpTheme.accentDarkInk,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -8820,18 +8824,18 @@ InputDecoration _unitDialogDecoration(
     labelText: labelText,
     hintText: hintText,
     filled: true,
-    fillColor: const Color(0xFFF8F7FC),
+    fillColor: SoftErpTheme.inputFill,
     border: OutlineInputBorder(
       borderRadius: BorderRadius.circular(14),
-      borderSide: const BorderSide(color: SoftErpTheme.border),
+      borderSide: BorderSide(color: SoftErpTheme.border),
     ),
     enabledBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(14),
-      borderSide: const BorderSide(color: SoftErpTheme.border),
+      borderSide: BorderSide(color: SoftErpTheme.border),
     ),
     focusedBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(14),
-      borderSide: const BorderSide(color: SoftErpTheme.accent),
+      borderSide: BorderSide(color: SoftErpTheme.accent),
     ),
     labelStyle: Theme.of(context).textTheme.bodySmall?.copyWith(
       color: SoftErpTheme.textSecondary,
@@ -8882,7 +8886,7 @@ class _OrderEditorPanel extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(32, 34, 32, 24),
       decoration: BoxDecoration(
-        color: const Color(0xFFFCFBFF),
+        color: SoftErpTheme.adaptFill(const Color(0xFFFCFBFF)),
         borderRadius: BorderRadius.circular(10),
       ),
       child: child,
@@ -8907,7 +8911,7 @@ class _OrderItemsCountBadge extends StatelessWidget {
       child: Text(
         '$count ${count == 1 ? 'item' : 'items'}',
         style: Theme.of(context).textTheme.labelMedium?.copyWith(
-          color: SoftErpTheme.accentDark,
+          color: SoftErpTheme.accentDarkInk,
           fontWeight: FontWeight.w800,
         ),
       ),
@@ -9059,13 +9063,13 @@ class _OrderHeaderActionButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final foregroundColor = isActive
-        ? SoftErpTheme.accentDark
+        ? SoftErpTheme.accentDarkInk
         : SoftErpTheme.textPrimary;
     final backgroundColor = isActive
-        ? const Color(0xFFF1EDFF)
-        : const Color(0xFFFDFDFF);
+        ? SoftErpTheme.adaptFill(const Color(0xFFF1EDFF))
+        : SoftErpTheme.adaptFill(const Color(0xFFFDFDFF));
     final borderColor = isActive
-        ? const Color(0xFFD7CCFF)
+        ? SoftErpTheme.adapt(const Color(0xFFD7CCFF))
         : SoftErpTheme.border;
     final child = compact
         ? Tooltip(
@@ -9204,7 +9208,7 @@ class _OrderUploadPanel extends StatelessWidget {
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size.fromHeight(42),
                     foregroundColor: SoftErpTheme.textPrimary,
-                    side: const BorderSide(color: SoftErpTheme.borderStrong),
+                    side: BorderSide(color: SoftErpTheme.borderStrong),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
                     ),
@@ -9239,7 +9243,7 @@ class _OrderUploadEmptyState extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: 180),
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: SoftErpTheme.cardSurface,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: SoftErpTheme.border),
       ),
@@ -9318,8 +9322,8 @@ class _PendingPoDocumentTile extends StatelessWidget {
     final statusColor = switch (document.status) {
       PoUploadStatus.pending => SoftErpTheme.textSecondary,
       PoUploadStatus.uploading => SoftErpTheme.accent,
-      PoUploadStatus.uploaded => const Color(0xFF15803D),
-      PoUploadStatus.failed => const Color(0xFFB91C1C),
+      PoUploadStatus.uploaded => SoftErpTheme.adapt(const Color(0xFF15803D)),
+      PoUploadStatus.failed => SoftErpTheme.adapt(const Color(0xFFB91C1C)),
     };
     final statusText = switch (document.status) {
       PoUploadStatus.pending => 'Pending',
@@ -9330,7 +9334,7 @@ class _PendingPoDocumentTile extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFFF8F7FC),
+        color: SoftErpTheme.inputFill,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: SoftErpTheme.border),
       ),
@@ -9340,7 +9344,7 @@ class _PendingPoDocumentTile extends StatelessWidget {
             document.contentType == 'application/pdf'
                 ? Icons.picture_as_pdf_outlined
                 : Icons.image_outlined,
-            color: SoftErpTheme.accent,
+            color: SoftErpTheme.accentInk,
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -9371,7 +9375,7 @@ class _PendingPoDocumentTile extends StatelessWidget {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: const Color(0xFFB91C1C),
+                      color: SoftErpTheme.adapt(const Color(0xFFB91C1C)),
                     ),
                   ),
                 ],
@@ -9406,7 +9410,7 @@ class _OrderItemsHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const style = TextStyle(
+    final style = TextStyle(
       color: SoftErpTheme.textPrimary,
       fontSize: 12,
       fontWeight: FontWeight.w700,
@@ -9415,21 +9419,21 @@ class _OrderItemsHeader extends StatelessWidget {
       height: 52,
       padding: const EdgeInsets.symmetric(horizontal: 24),
       decoration: BoxDecoration(
-        color: const Color(0xFFF3EFFD),
+        color: SoftErpTheme.adaptFill(const Color(0xFFF3EFFD)),
         borderRadius: BorderRadius.circular(10),
       ),
       child: Row(
         children: [
-          const Expanded(flex: 28, child: Text('Item', style: style)),
+          Expanded(flex: 28, child: Text('Item', style: style)),
           const SizedBox(width: _OrderItemsHeader._columnGap),
-          const Expanded(flex: 18, child: Text('Client Code', style: style)),
+          Expanded(flex: 18, child: Text('Client Code', style: style)),
           const SizedBox(width: _OrderItemsHeader._columnGap),
-          const Expanded(flex: 12, child: Text('Qty', style: style)),
+          Expanded(flex: 12, child: Text('Qty', style: style)),
           const SizedBox(width: _OrderItemsHeader._columnGap),
-          const Expanded(flex: 18, child: Text('Unit', style: style)),
+          Expanded(flex: 18, child: Text('Unit', style: style)),
           if (showCompletionDate) ...[
             const SizedBox(width: _OrderItemsHeader._columnGap),
-            const Expanded(
+            Expanded(
               flex: 24,
               child: Text('Completion Date', style: style),
             ),
@@ -9447,7 +9451,7 @@ class _InertCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Align(
+    return Align(
       alignment: Alignment.centerLeft,
       child: Text(
         '—',
@@ -9483,9 +9487,9 @@ class _OrderItemsRow extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: SoftErpTheme.cardSurface,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFFF0EEF8)),
+        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFF0EEF8))),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -9514,13 +9518,13 @@ class _OrderItemsRow extends StatelessWidget {
                     child: InkWell(
                       onTap: onHistory,
                       borderRadius: BorderRadius.circular(16),
-                      child: const SizedBox(
+                      child: SizedBox(
                         width: 32,
                         height: 32,
                         child: Icon(
                           Icons.history_rounded,
                           size: 18,
-                          color: SoftErpTheme.accent,
+                          color: SoftErpTheme.accentInk,
                         ),
                       ),
                     ),
@@ -9531,7 +9535,7 @@ class _OrderItemsRow extends StatelessWidget {
                     child: InkWell(
                       onTap: onDuplicate,
                       borderRadius: BorderRadius.circular(16),
-                      child: const SizedBox(
+                      child: SizedBox(
                         width: 32,
                         height: 32,
                         child: Icon(
@@ -9547,13 +9551,13 @@ class _OrderItemsRow extends StatelessWidget {
                   child: InkWell(
                     onTap: onDelete,
                     borderRadius: BorderRadius.circular(16),
-                    child: const SizedBox(
+                    child: SizedBox(
                       width: 32,
                       height: 32,
                       child: Icon(
                         Icons.delete_outline_rounded,
                         size: 18,
-                        color: Color(0xFFEF4444),
+                        color: SoftErpTheme.adaptInk(const Color(0xFFEF4444)),
                       ),
                     ),
                   ),
@@ -9631,7 +9635,7 @@ class _ItemWiseCompletionToggleState extends State<_ItemWiseCompletionToggle> {
                     onChanged: widget.onChanged,
                     activeColor: SoftErpTheme.accent,
                     materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    side: const BorderSide(color: Color(0xFFD4CEFA)),
+                    side: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFD4CEFA))),
                   ),
                 ),
               ),
@@ -9740,9 +9744,9 @@ class _AddOrderItemButton extends StatelessWidget {
         icon: Icon(icon, size: 16),
         label: Text(label),
         style: OutlinedButton.styleFrom(
-          foregroundColor: SoftErpTheme.accent,
-          backgroundColor: const Color(0xFFFDFCFF),
-          side: const BorderSide(color: Color(0xFFD4CEFA)),
+          foregroundColor: SoftErpTheme.accentInk,
+          backgroundColor: SoftErpTheme.adaptFill(const Color(0xFFFDFCFF)),
+          side: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFD4CEFA))),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           alignment: Alignment.centerLeft,
           shape: RoundedRectangleBorder(
@@ -9783,10 +9787,10 @@ class _OrderEditorFooterButton extends StatelessWidget {
         onPressed: isLoading ? null : onPressed,
         style: FilledButton.styleFrom(
           elevation: 0,
-          backgroundColor: isPrimary ? SoftErpTheme.accent : Colors.white,
+          backgroundColor: isPrimary ? SoftErpTheme.accent : SoftErpTheme.cardSurface,
           disabledBackgroundColor: isPrimary
               ? SoftErpTheme.accent.withValues(alpha: 0.45)
-              : Colors.white,
+              : SoftErpTheme.cardSurface,
           foregroundColor: isPrimary ? Colors.white : SoftErpTheme.textPrimary,
           disabledForegroundColor: isPrimary
               ? Colors.white70
@@ -9875,7 +9879,7 @@ class _DateField extends StatelessWidget {
           onTap: onTap,
           decoration: InputDecoration(
             hintText: 'Enter',
-            hintStyle: const TextStyle(
+            hintStyle: TextStyle(
               color: SoftErpTheme.textSecondary,
               fontSize: 14,
             ),
@@ -9886,22 +9890,22 @@ class _DateField extends StatelessWidget {
               horizontal: 14,
               vertical: 13,
             ),
-            suffixIcon: const Icon(
+            suffixIcon: Icon(
               Icons.calendar_today_outlined,
               size: 18,
               color: SoftErpTheme.textSecondary,
             ),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
-              borderSide: const BorderSide(color: SoftErpTheme.border),
+              borderSide: BorderSide(color: SoftErpTheme.border),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
-              borderSide: const BorderSide(color: SoftErpTheme.border),
+              borderSide: BorderSide(color: SoftErpTheme.border),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
-              borderSide: const BorderSide(color: SoftErpTheme.accent),
+              borderSide: BorderSide(color: SoftErpTheme.accent),
             ),
           ),
         ),
@@ -9935,7 +9939,7 @@ class _DependencyMessage extends StatelessWidget {
       decoration: BoxDecoration(
         color: SoftErpTheme.warningBg,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE6CC9D)),
+        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE6CC9D))),
       ),
       child: Text(
         'Orders need $missing before a record can be created.',

@@ -111,7 +111,7 @@ class _GlobalMaterialsLibraryDialogState
           children: [
             Row(
               children: [
-                const Icon(Icons.public, color: SoftErpTheme.accent, size: 28),
+                Icon(Icons.public, color: SoftErpTheme.accentInk, size: 28),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
@@ -127,8 +127,8 @@ class _GlobalMaterialsLibraryDialogState
                   icon: const Icon(Icons.download_outlined, size: 18),
                   label: const Text('Download'),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: SoftErpTheme.accent,
-                    side: const BorderSide(color: SoftErpTheme.accent),
+                    foregroundColor: SoftErpTheme.accentInk,
+                    side: BorderSide(color: SoftErpTheme.accent),
                   ),
                 ),
                 const SizedBox(width: 4),
@@ -144,7 +144,7 @@ class _GlobalMaterialsLibraryDialogState
               'g/cm³. Tick one to add it to your materials, or download the '
               'whole list. $inMasterCount of ${globalMaterials.length} are in '
               'your master.',
-              style: const TextStyle(color: SoftErpTheme.textSecondary),
+              style: TextStyle(color: SoftErpTheme.textSecondary),
             ),
             const SizedBox(height: 24),
             Expanded(
@@ -177,7 +177,7 @@ class _GlobalMaterialsLibraryDialogState
                             const SizedBox(width: 8),
                             Text(
                               globalMaterialCategoryLabel(category),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w700,
                                 color: SoftErpTheme.textPrimary,
@@ -186,7 +186,7 @@ class _GlobalMaterialsLibraryDialogState
                             const SizedBox(width: 8),
                             Text(
                               '${materials.length}',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 13,
                                 color: SoftErpTheme.textSecondary,
                               ),
@@ -196,7 +196,7 @@ class _GlobalMaterialsLibraryDialogState
                         const SizedBox(height: 12),
                         Container(
                           decoration: BoxDecoration(
-                            border: Border.all(color: const Color(0xFFE2E8F0)),
+                            border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Column(
@@ -259,12 +259,12 @@ class _MaterialTile extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
             decoration: BoxDecoration(
-              color: const Color(0xFFF1F5F9),
+              color: SoftErpTheme.adaptFill(const Color(0xFFF1F5F9)),
               borderRadius: BorderRadius.circular(4),
             ),
             child: Text(
               material.densityLabel,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
                 color: SoftErpTheme.textSecondary,
                 fontFeatures: [FontFeature.tabularFigures()],

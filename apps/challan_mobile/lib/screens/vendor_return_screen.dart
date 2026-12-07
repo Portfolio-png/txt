@@ -283,7 +283,7 @@ class _VendorReturnScreenState extends State<VendorReturnScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(_itemName,
-              style: const TextStyle(
+              style: TextStyle(
                   fontWeight: FontWeight.w900,
                   fontSize: 18,
                   color: SoftErpTheme.textPrimary)),
@@ -320,14 +320,14 @@ class _VendorReturnScreenState extends State<VendorReturnScreen> {
           SizedBox(
             width: 110,
             child: Text(k,
-                style: const TextStyle(
+                style: TextStyle(
                     color: SoftErpTheme.textSecondary,
                     fontWeight: FontWeight.w600,
                     fontSize: 13)),
           ),
           Expanded(
             child: Text(v,
-                style: const TextStyle(
+                style: TextStyle(
                     fontWeight: FontWeight.w700,
                     fontSize: 13,
                     color: SoftErpTheme.textPrimary)),
@@ -374,7 +374,7 @@ class _MessageCard extends StatelessWidget {
                         fontWeight: FontWeight.w800, color: color)),
                 const SizedBox(height: 4),
                 Text(message,
-                    style: const TextStyle(
+                    style: TextStyle(
                         color: SoftErpTheme.textPrimary, fontSize: 13)),
               ],
             ),

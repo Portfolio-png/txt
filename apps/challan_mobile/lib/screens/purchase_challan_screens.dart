@@ -142,7 +142,7 @@ class ChallanTabScreen extends StatelessWidget {
                   ];
 
                   if (tiles.isEmpty) {
-                    return const Padding(
+                    return Padding(
                       padding: EdgeInsets.symmetric(vertical: 48),
                       child: Column(
                         children: [
@@ -251,14 +251,14 @@ class _ChoiceCard extends StatelessWidget {
                   title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: SoftErpTheme.textPrimary),
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: SoftErpTheme.textPrimary),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   subtitle,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 13, color: SoftErpTheme.textSecondary, fontWeight: FontWeight.w500),
+                  style: TextStyle(fontSize: 13, color: SoftErpTheme.textSecondary, fontWeight: FontWeight.w500),
                 ),
               ],
             ),
@@ -526,15 +526,15 @@ class _PurchaseGroupBrowseScreenState extends State<PurchaseGroupBrowseScreen> {
                               leading: Container(
                                 padding: const EdgeInsets.all(10),
                                 decoration: BoxDecoration(color: SoftErpTheme.accent.withOpacity(0.1), borderRadius: BorderRadius.circular(12)),
-                                child: const Icon(Icons.folder_open_rounded, color: SoftErpTheme.accent),
+                                child: Icon(Icons.folder_open_rounded, color: SoftErpTheme.accent),
                               ),
                               title: Text(group.name, style: const TextStyle(fontWeight: FontWeight.w700)),
-                              subtitle: Text('${groupItems.length} items', style: const TextStyle(fontSize: 12, color: SoftErpTheme.textSecondary)),
+                              subtitle: Text('${groupItems.length} items', style: TextStyle(fontSize: 12, color: SoftErpTheme.textSecondary)),
                               children: groupItems.map((item) => ListTile(
                                 leading: const Icon(Icons.inventory_2_rounded, color: Colors.grey),
                                 title: Text(item.displayName, style: const TextStyle(fontWeight: FontWeight.w600)),
                                 subtitle: Text('ID: ${item.id}'),
-                                trailing: const Icon(Icons.add_circle_outline_rounded, color: SoftErpTheme.accent),
+                                trailing: Icon(Icons.add_circle_outline_rounded, color: SoftErpTheme.accent),
                                 onTap: () => _pickItem(item),
                               )).toList(),
                             ),
@@ -655,7 +655,7 @@ class _FavoriteItemBrowseScreenState extends State<FavoriteItemBrowseScreen> {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 decoration: BoxDecoration(color: SoftErpTheme.accent.withOpacity(0.12), borderRadius: BorderRadius.circular(999)),
-                child: Text('$addedInGroup in challan', style: const TextStyle(color: SoftErpTheme.accent, fontWeight: FontWeight.w800, fontSize: 12)),
+                child: Text('$addedInGroup in challan', style: TextStyle(color: SoftErpTheme.accent, fontWeight: FontWeight.w800, fontSize: 12)),
               ),
             ),
           if (widget.lines.isNotEmpty)
@@ -699,7 +699,7 @@ class _FavoriteItemBrowseScreenState extends State<FavoriteItemBrowseScreen> {
                   icon: Icons.favorite_rounded,
                   title: displayName.isEmpty ? 'Unknown Item' : displayName,
                   subtitle: item.variationPathLabel.isNotEmpty ? item.variationPathLabel : 'Standard',
-                  trailing: const Icon(Icons.add_circle_outline_rounded, color: SoftErpTheme.accent),
+                  trailing: Icon(Icons.add_circle_outline_rounded, color: SoftErpTheme.accent),
                   onTap: () => _pickFav(item),
                 );
               },
@@ -862,7 +862,7 @@ class _PurchaseItemBrowseScreenState extends State<PurchaseItemBrowseScreen> {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 decoration: BoxDecoration(color: SoftErpTheme.accent.withOpacity(0.12), borderRadius: BorderRadius.circular(999)),
-                child: Text('$addedInGroup in challan', style: const TextStyle(color: SoftErpTheme.accent, fontWeight: FontWeight.w800, fontSize: 12)),
+                child: Text('$addedInGroup in challan', style: TextStyle(color: SoftErpTheme.accent, fontWeight: FontWeight.w800, fontSize: 12)),
               ),
             ),
           if (widget.lines.isNotEmpty)
@@ -925,7 +925,7 @@ class _PurchaseItemBrowseScreenState extends State<PurchaseItemBrowseScreen> {
                   icon: Icons.inventory_2_rounded,
                   title: item.displayName,
                   subtitle: 'ID: ${item.id}',
-                  trailing: const Icon(Icons.add_circle_outline_rounded, color: SoftErpTheme.accent),
+                  trailing: Icon(Icons.add_circle_outline_rounded, color: SoftErpTheme.accent),
                   onTap: () => _pickItem(item),
                 );
               },
@@ -1101,7 +1101,7 @@ class _PurchaseQuantitySheetState extends State<_PurchaseQuantitySheet> {
             ),
           ),
           const SizedBox(height: 20),
-          const Text('Set Quantity', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: SoftErpTheme.textPrimary)),
+          Text('Set Quantity', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: SoftErpTheme.textPrimary)),
           const SizedBox(height: 20),
           // Sheets pile up here at the top, scrolling within their own region —
           // so adding sheets never pushes the +/- stepper or Confirm around.
@@ -1281,7 +1281,7 @@ class _SheetWeightCard extends StatelessWidget {
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: SoftErpTheme.textPrimary),
+                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: SoftErpTheme.textPrimary),
                 ),
               ),
               const SizedBox(width: 12),
@@ -1446,13 +1446,13 @@ class _BrowseTile extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: SoftErpTheme.textPrimary)),
+                    Text(title, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: SoftErpTheme.textPrimary)),
                     const SizedBox(height: 2),
-                    Text(subtitle, style: const TextStyle(color: SoftErpTheme.textSecondary, fontSize: 13, fontWeight: FontWeight.w500)),
+                    Text(subtitle, style: TextStyle(color: SoftErpTheme.textSecondary, fontSize: 13, fontWeight: FontWeight.w500)),
                   ],
                 ),
               ),
-              trailing ?? const Icon(Icons.chevron_right_rounded, color: SoftErpTheme.textSecondary),
+              trailing ?? Icon(Icons.chevron_right_rounded, color: SoftErpTheme.textSecondary),
             ],
           ),
         ),

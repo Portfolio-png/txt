@@ -31,7 +31,7 @@ class PMEntityColorSection extends StatelessWidget {
               return Flex(
                 direction: isNarrow ? Axis.vertical : Axis.horizontal,
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: const [
+                children: [
                   Expanded(
                     child: _EntitySwatchCard(
                       kind: 'Item',
@@ -73,16 +73,16 @@ class PMEntityColorSection extends StatelessWidget {
           const SizedBox(height: 16),
           AppCard(
             padding: const EdgeInsets.all(16),
-            backgroundColor: const Color(0xFFF8F7FF),
-            borderColor: const Color(0xFFE0DEFF),
+            backgroundColor: SoftErpTheme.adaptFill(const Color(0xFFF8F7FF)),
+            borderColor: SoftErpTheme.adapt(const Color(0xFFE0DEFF)),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: const [
+              children: [
                 Text(
                   'Why not success green / warning amber',
                   style: TextStyle(
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFF111827),
+                    color: SoftErpTheme.adaptInk(const Color(0xFF111827)),
                   ),
                 ),
                 SizedBox(height: 8),
@@ -93,7 +93,7 @@ class PMEntityColorSection extends StatelessWidget {
                   'pair is blue vs teal — distinct from both, and from the '
                   'accent indigo that marks selection.',
                   style: TextStyle(
-                    color: Color(0xFF4B5563),
+                    color: SoftErpTheme.adaptInk(const Color(0xFF4B5563)),
                     fontSize: 12.5,
                     height: 1.5,
                   ),
@@ -103,7 +103,7 @@ class PMEntityColorSection extends StatelessWidget {
                   'Where it appears',
                   style: TextStyle(
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFF111827),
+                    color: SoftErpTheme.adaptInk(const Color(0xFF111827)),
                   ),
                 ),
                 SizedBox(height: 6),
@@ -112,7 +112,7 @@ class PMEntityColorSection extends StatelessWidget {
                   'an inventory set lists its members with these dots.\n'
                   '• The legend beside those lists.',
                   style: TextStyle(
-                    color: Color(0xFF4B5563),
+                    color: SoftErpTheme.adaptInk(const Color(0xFF4B5563)),
                     fontSize: 12.5,
                     height: 1.6,
                   ),
@@ -198,8 +198,8 @@ class _EntitySwatchCard extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             meaning,
-            style: const TextStyle(
-              color: Color(0xFF4B5563),
+            style: TextStyle(
+              color: SoftErpTheme.adaptInk(const Color(0xFF4B5563)),
               fontSize: 12.5,
               height: 1.5,
             ),
@@ -216,27 +216,27 @@ class _EntitySwatchCard extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: [foreground, background, border][index],
                       borderRadius: BorderRadius.circular(4),
-                      border: Border.all(color: const Color(0xFFD1D5DB)),
+                      border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFD1D5DB))),
                     ),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       token,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: 'monospace',
                         fontSize: 11.5,
-                        color: Color(0xFF374151),
+                        color: SoftErpTheme.adaptInk(const Color(0xFF374151)),
                       ),
                     ),
                   ),
                   Text(
                     _hex([foreground, background, border][index]),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontFamily: 'monospace',
                       fontSize: 11.5,
                       fontWeight: FontWeight.w700,
-                      color: Color(0xFF6B7280),
+                      color: SoftErpTheme.adaptInk(const Color(0xFF6B7280)),
                     ),
                   ),
                 ],

@@ -86,14 +86,14 @@ class _ItemPricingDialogState extends State<ItemPricingDialog> {
                     ),
                   ),
                   const SizedBox(height: 6),
-                  const Text(
+                  Text(
                     'Specify the unit price for each item to calculate totals.',
                     style: TextStyle(color: SoftErpTheme.textSecondary),
                   ),
                 ],
               ),
             ),
-            const Divider(height: 1, color: SoftErpTheme.border),
+            Divider(height: 1, color: SoftErpTheme.border),
             Expanded(
               child: ListView.separated(
                 padding: const EdgeInsets.all(24),
@@ -135,13 +135,13 @@ class _ItemPricingDialogState extends State<ItemPricingDialog> {
                             ),
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(10),
-                              borderSide: const BorderSide(
+                              borderSide: BorderSide(
                                 color: SoftErpTheme.border,
                               ),
                             ),
                             enabledBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(10),
-                              borderSide: const BorderSide(
+                              borderSide: BorderSide(
                                 color: SoftErpTheme.border,
                               ),
                             ),
@@ -164,7 +164,7 @@ class _ItemPricingDialogState extends State<ItemPricingDialog> {
                               Icons.expand_more_rounded,
                               size: 18,
                             ),
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: SoftErpTheme.textPrimary,
                               fontSize: 14,
                             ),
@@ -191,7 +191,7 @@ class _ItemPricingDialogState extends State<ItemPricingDialog> {
                 },
               ),
             ),
-            const Divider(height: 1, color: SoftErpTheme.border),
+            Divider(height: 1, color: SoftErpTheme.border),
             Padding(
               padding: const EdgeInsets.all(24),
               child: Row(

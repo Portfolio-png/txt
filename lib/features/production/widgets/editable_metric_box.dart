@@ -3,6 +3,7 @@ import 'package:core_erp/core/widgets/app_toast.dart';
 import 'package:provider/provider.dart';
 import '../../production_pipelines/data/repositories/pipeline_run_repository.dart';
 import '../providers/production_run_provider.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 class EditableMetricBox extends StatefulWidget {
   const EditableMetricBox({
@@ -96,16 +97,16 @@ class _EditableMetricBoxState extends State<EditableMetricBox> {
                   child: Text(
                     widget.label,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.w700,
-                      color: Color(0xFF94A3B8),
+                      color: SoftErpTheme.textMuted,
                       letterSpacing: 0.8,
                     ),
                   ),
                 ),
                 const SizedBox(width: 4),
-                const Icon(Icons.edit, size: 10, color: Color(0xFF94A3B8)),
+                Icon(Icons.edit, size: 10, color: SoftErpTheme.textMuted),
               ],
             ),
             const SizedBox(height: 3),
@@ -113,10 +114,10 @@ class _EditableMetricBoxState extends State<EditableMetricBox> {
               valStr,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
-                color: Color(0xFF334155),
+                color: SoftErpTheme.adaptInk(const Color(0xFF334155)),
               ),
             ),
           ],
@@ -135,10 +136,10 @@ class _EditableMetricBoxState extends State<EditableMetricBox> {
           Text(
             widget.label,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 10,
               fontWeight: FontWeight.w700,
-              color: Color(0xFF94A3B8),
+              color: SoftErpTheme.textMuted,
               letterSpacing: 0.8,
             ),
           ),
@@ -147,10 +148,10 @@ class _EditableMetricBoxState extends State<EditableMetricBox> {
             val,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w600,
-              color: Color(0xFF334155),
+              color: SoftErpTheme.adaptInk(const Color(0xFF334155)),
             ),
           ),
         ],

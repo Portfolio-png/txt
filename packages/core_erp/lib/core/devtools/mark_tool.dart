@@ -9,6 +9,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 /// One place someone pointed at and said what it is.
 @immutable
@@ -534,9 +535,9 @@ class _MarkBadge extends StatelessWidget {
       height: 22,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: const Color(0xFFFF3B30),
+        color: SoftErpTheme.adaptFill(const Color(0xFFFF3B30)),
         shape: BoxShape.circle,
-        border: Border.all(color: Colors.white, width: 2),
+        border: Border.all(color: SoftErpTheme.cardSurface, width: 2),
         boxShadow: const [
           BoxShadow(color: Color(0x55000000), blurRadius: 4, offset: Offset(0, 1)),
         ],
@@ -588,7 +589,7 @@ class _MarkBar extends StatelessWidget {
     // labels are a handful, so they are laid out as chips rather than hidden
     // behind a menu that cannot open.
     return Material(
-      color: const Color(0xFF14161F),
+      color: SoftErpTheme.adaptFill(const Color(0xFF14161F)),
       child: SafeArea(
         top: false,
         child: Padding(
@@ -605,7 +606,7 @@ class _MarkBar extends StatelessWidget {
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
-                const Icon(Icons.adjust, size: 20, color: Color(0xFFFF3B30)),
+                Icon(Icons.adjust, size: 20, color: SoftErpTheme.adaptInk(const Color(0xFFFF3B30))),
                 const SizedBox(width: 10),
                 const Text(
                   'Marking',
@@ -637,7 +638,7 @@ class _MarkBar extends StatelessWidget {
                     fontSize: 13,
                     fontWeight: lost > 0 ? FontWeight.w800 : FontWeight.w400,
                     color: lost > 0
-                        ? const Color(0xFFFF8A80)
+                        ? SoftErpTheme.adaptInk(const Color(0xFFFF8A80))
                         : Colors.white60,
                   ),
                 ),
@@ -682,7 +683,7 @@ class _LabelChip extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
         decoration: BoxDecoration(
-          color: selected ? const Color(0xFFFF3B30) : const Color(0xFF2A2E3D),
+          color: selected ? SoftErpTheme.adaptFill(const Color(0xFFFF3B30)) : SoftErpTheme.adapt(const Color(0xFF2A2E3D)),
           borderRadius: BorderRadius.circular(999),
         ),
         child: Text(
@@ -721,7 +722,7 @@ class _BarAction extends StatelessWidget {
           style: TextStyle(
             fontSize: 13.5,
             fontWeight: FontWeight.w700,
-            color: danger ? const Color(0xFFFF8A80) : Colors.white,
+            color: danger ? SoftErpTheme.adaptInk(const Color(0xFFFF8A80)) : Colors.white,
           ),
         ),
       ),

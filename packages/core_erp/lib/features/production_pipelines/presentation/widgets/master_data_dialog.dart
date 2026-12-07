@@ -1063,7 +1063,7 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
         if (step.index > 0)
           Padding(
             padding: EdgeInsets.symmetric(horizontal: compact ? 2 : 8),
-            child: const Icon(
+            child: Icon(
               Icons.chevron_right_rounded,
               size: 16,
               color: SoftErpTheme.textSecondary,
@@ -1083,7 +1083,7 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
       return Container(
         width: double.infinity,
         padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           color: SoftErpTheme.shellSurface,
           border: Border(bottom: BorderSide(color: SoftErpTheme.border)),
         ),
@@ -1096,7 +1096,7 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(22, 10, 22, 10),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: SoftErpTheme.shellSurface,
         border: Border(bottom: BorderSide(color: SoftErpTheme.border)),
       ),
@@ -1104,7 +1104,7 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
         children: [
           for (final step in _MasterStep.values) ...[
             if (step.index > 0)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.symmetric(horizontal: 8),
                 child: Icon(
                   Icons.chevron_right_rounded,
@@ -1129,7 +1129,7 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
               textAlign: TextAlign.right,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 color: SoftErpTheme.textSecondary,
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
@@ -1321,7 +1321,7 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
     final was = plan.feederName.isNotEmpty ? plan.feederName : plan.feederMake;
     return Row(
       children: [
-        const SizedBox(
+        SizedBox(
           width: _labelWidth,
           child: Text('FEEDER', style: _rowLabel),
         ),
@@ -1419,7 +1419,7 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              Text(
                 'Which form does the raw material come in?',
                 style: TextStyle(
                   fontSize: 16,
@@ -1436,7 +1436,7 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
                           : 'No form has been picked yet.'
                     : 'Pick Sheet, Strip, Coil or Roll above. Nothing is saved '
                           'or reviewed until one is picked.',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 14,
                   color: SoftErpTheme.warningText,
                   height: 1.4,
@@ -1459,7 +1459,7 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
         compact ? 12 : 22,
         10,
       ),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: SoftErpTheme.shellSurface,
         border: Border(bottom: BorderSide(color: SoftErpTheme.border)),
       ),
@@ -1580,7 +1580,7 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('LENGTH', style: _fieldLabel),
+          Text('LENGTH', style: _fieldLabel),
           const SizedBox(height: 5),
           Container(
             key: ValueKey<String>('${_form.name}-length-undefined'),
@@ -1593,7 +1593,7 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
             ),
             child: Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Text(
                     'Undefined',
                     overflow: TextOverflow.ellipsis,
@@ -1686,7 +1686,7 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
     });
   }
 
-  static const TextStyle _fieldLabel = SheetStyle.label;
+  static TextStyle get _fieldLabel => SheetStyle.label;
 
   /// The press's advance per part, for this form.
   Widget _bandPitchRow() {
@@ -1741,7 +1741,7 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
     return Text(
       key: ValueKey<String>('${_form.name}-yield'),
       line,
-      style: const TextStyle(
+      style: TextStyle(
         color: SoftErpTheme.textPrimary,
         fontSize: 14,
         fontWeight: FontWeight.w700,
@@ -1893,7 +1893,7 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
       children: [
         Row(
           children: [
-            const Expanded(
+            Expanded(
               child: Text('AS IT WILL BE RECORDED', style: SheetStyle.eyebrow),
             ),
             TextButton.icon(
@@ -1940,7 +1940,7 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(22, 16, 14, 14),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: SoftErpTheme.shellSurface,
         border: Border(bottom: BorderSide(color: SoftErpTheme.border)),
       ),
@@ -1951,7 +1951,7 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Master Data',
                   style: TextStyle(
                     color: SoftErpTheme.textPrimary,
@@ -1964,7 +1964,7 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
                   _resolvedItemName.trim().isEmpty
                       ? 'Recorded on $on'
                       : '${_resolvedItemName.trim()} · on $on',
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: SoftErpTheme.textSecondary,
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
@@ -1980,7 +1980,7 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
               style: IconButton.styleFrom(
                 backgroundColor: SoftErpTheme.shellSurface,
                 foregroundColor: SoftErpTheme.textPrimary,
-                side: const BorderSide(color: SoftErpTheme.borderStrong),
+                side: BorderSide(color: SoftErpTheme.borderStrong),
               ),
               icon: const Icon(Icons.close_rounded),
             ),
@@ -2002,7 +2002,7 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('THE SHEET', style: SheetStyle.eyebrow),
+          Text('THE SHEET', style: SheetStyle.eyebrow),
           const SizedBox(height: 8),
           Expanded(
             child: SheetDimensionFigure(
@@ -2035,7 +2035,7 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
           const SizedBox(height: 6),
           Text(
             _summaryLine(),
-            style: const TextStyle(
+            style: TextStyle(
               color: SoftErpTheme.textSecondary,
               fontSize: 13,
               fontWeight: FontWeight.w700,
@@ -2174,7 +2174,7 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
         const SizedBox(height: 6),
         Text(
           '“$unreadable” in the Thickness column is not a measurement.',
-          style: const TextStyle(
+          style: TextStyle(
             color: SoftErpTheme.warningText,
             fontSize: 14,
             fontWeight: FontWeight.w700,
@@ -2197,7 +2197,7 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
         children: [
           Row(
             children: [
-              const Text('OPERATION', style: SheetStyle.eyebrow),
+              Text('OPERATION', style: SheetStyle.eyebrow),
               const SizedBox(width: 6),
               // The definitions live under a hover rather than on the panel:
               // they are read once and then never again, and left inline they
@@ -2244,7 +2244,7 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
                   ),
                 ),
                 preferBelow: true,
-                child: const Icon(
+                child: Icon(
                   Icons.help_outline_rounded,
                   size: 15,
                   color: SoftErpTheme.textSecondary,
@@ -2305,7 +2305,7 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
     final planned = _baseline.plannedPartName.trim();
     return Row(
       children: [
-        const SizedBox(
+        SizedBox(
           width: _labelWidth,
           child: Text('PART', style: _rowLabel),
         ),
@@ -2323,13 +2323,13 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
               hint: Text(
                 planned.isEmpty ? 'Typed by hand' : planned,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   color: SoftErpTheme.textSecondary,
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              style: const TextStyle(
+              style: TextStyle(
                 color: SoftErpTheme.textPrimary,
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
@@ -2346,13 +2346,13 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
                   borderRadius: BorderRadius.circular(
                     SoftErpTheme.radiusControl,
                   ),
-                  borderSide: const BorderSide(color: SoftErpTheme.border),
+                  borderSide: BorderSide(color: SoftErpTheme.border),
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(
                     SoftErpTheme.radiusControl,
                   ),
-                  borderSide: const BorderSide(color: SoftErpTheme.border),
+                  borderSide: BorderSide(color: SoftErpTheme.border),
                 ),
               ),
               items: <DropdownMenuItem<int>>[
@@ -2388,7 +2388,7 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
   /// column, else whatever this record was given.
   String get _alloy => (widget.alloy ?? _baseline.materialName).trim();
 
-  static const TextStyle _rowLabel = SheetStyle.label;
+  static TextStyle get _rowLabel => SheetStyle.label;
 
   /// The label column beside a value — wide enough for TRIM SIDES at 13px,
   /// which the old 74 (and one stray 78) wrapped.
@@ -2474,7 +2474,7 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
             initialValue: PenPaperBaseline.grades.contains(grade) ? grade : '',
             isDense: true,
             isExpanded: true,
-            style: const TextStyle(
+            style: TextStyle(
               color: SoftErpTheme.textPrimary,
               fontSize: 14,
               fontWeight: FontWeight.w700,
@@ -2532,13 +2532,13 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
   Widget _stripCut() {
     final liner = _linerMm;
     final die = widget.dieLabel ?? 'the die';
-    const note = TextStyle(
+    final note = TextStyle(
       fontSize: 14,
       height: 1.35,
       fontWeight: FontWeight.w600,
       color: SoftErpTheme.textSecondary,
     );
-    const warn = TextStyle(
+    final warn = TextStyle(
       fontSize: 14,
       height: 1.35,
       fontWeight: FontWeight.w700,
@@ -2556,7 +2556,7 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('STRIP CUT', style: SheetStyle.eyebrow),
+          Text('STRIP CUT', style: SheetStyle.eyebrow),
           const SizedBox(height: 6),
           ...children,
         ],
@@ -2599,7 +2599,7 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
           Text(
             value,
             key: ValueKey<String>(key),
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w800,
               color: SoftErpTheme.textPrimary,
@@ -2662,7 +2662,7 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
     final enabled = !widget.readOnly;
     return Row(
       children: [
-        const SizedBox(
+        SizedBox(
           width: _labelWidth,
           child: Text('VENDOR', style: _rowLabel),
         ),
@@ -2759,7 +2759,7 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
       children: [
         Row(
           children: [
-            const SizedBox(
+            SizedBox(
               width: _labelWidth,
               child: Text('EDGE TRIM', style: _rowLabel),
             ),
@@ -2775,7 +2775,7 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
               ),
             ),
             const SizedBox(width: 6),
-            const SizedBox(
+            SizedBox(
               width: 28,
               child: Text(
                 'mm',
@@ -2794,7 +2794,7 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
           crossAxisAlignment: WrapCrossAlignment.center,
           runSpacing: 4,
           children: [
-            const SizedBox(
+            SizedBox(
               width: _labelWidth,
               child: Text('TRIM SIDES', style: _rowLabel),
             ),
@@ -2828,7 +2828,7 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
       children: [
         Row(
           children: [
-            const Text('SHEAR INTO', style: SheetStyle.subHeading),
+            Text('SHEAR INTO', style: SheetStyle.subHeading),
             const Spacer(),
             _UnitPicker(
               symbol: _unitFor(_primaryRegion).symbol,
@@ -2844,7 +2844,7 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
           padding: const EdgeInsets.only(top: 6),
           child: Row(
             children: [
-              const Text(
+              Text(
                 'into',
                 style: TextStyle(
                   color: SoftErpTheme.textSecondary,
@@ -2904,9 +2904,9 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: 12),
-        const Divider(height: 1, color: SoftErpTheme.border),
+        Divider(height: 1, color: SoftErpTheme.border),
         const SizedBox(height: 10),
-        const Text('THEN CUT A REGION', style: SheetStyle.eyebrow),
+        Text('THEN CUT A REGION', style: SheetStyle.eyebrow),
         const SizedBox(height: 8),
         for (final region in regions) _regionRow(region),
       ],
@@ -2954,7 +2954,7 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
                     '${_faceLength(region.widthMm).split(' ').first} × '
                     '${_faceLength(region.heightMm)}'
                     '${region.copies > 1 ? '  ·  ${region.copies}×' : ''}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: SoftErpTheme.textSecondary,
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
@@ -2966,7 +2966,7 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
                     padding: const EdgeInsets.only(right: 6),
                     child: Text(
                       '$made cut${made == 1 ? '' : 's'}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: SoftErpTheme.successText,
                         fontSize: 13,
                         fontWeight: FontWeight.w800,
@@ -3051,7 +3051,7 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
             onChanged: _onBandsChanged,
           ),
         ),
-        const Padding(
+        Padding(
           padding: EdgeInsets.symmetric(horizontal: 6),
           child: Text(
             '×',
@@ -3155,9 +3155,9 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: 10),
-        const Divider(height: 1, color: SoftErpTheme.border),
+        Divider(height: 1, color: SoftErpTheme.border),
         const SizedBox(height: 8),
-        const Text('THIS SHEET YIELDS', style: SheetStyle.eyebrow),
+        Text('THIS SHEET YIELDS', style: SheetStyle.eyebrow),
         const SizedBox(height: 6),
         for (final entry in parts) _yieldRow(entry),
         for (final entry in waste) _yieldRow(entry),
@@ -3206,7 +3206,7 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
           ),
           Text(
             entry.isOffcut ? 'offcut' : entry.label,
-            style: const TextStyle(
+            style: TextStyle(
               color: SoftErpTheme.textSecondary,
               fontSize: 13,
               fontWeight: FontWeight.w700,
@@ -3382,7 +3382,7 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
         : widget.onEdit == null
         ? 'Read only.'
         : '';
-    const decoration = BoxDecoration(
+    final decoration = BoxDecoration(
       color: SoftErpTheme.shellSurface,
       border: Border(top: BorderSide(color: SoftErpTheme.border)),
     );
@@ -3405,7 +3405,7 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
             if (widget.readOnly && note.isNotEmpty)
               Text(
                 note,
-                style: const TextStyle(
+                style: TextStyle(
                   color: SoftErpTheme.textSecondary,
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
@@ -3426,7 +3426,7 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
           Expanded(
             child: Text(
               note,
-              style: const TextStyle(
+              style: TextStyle(
                 color: SoftErpTheme.textSecondary,
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
@@ -3485,7 +3485,7 @@ class _DimensionField extends StatelessWidget {
             padding: const EdgeInsets.only(right: 10, left: 4),
             child: Text(
               unit,
-              style: const TextStyle(
+              style: TextStyle(
                 color: SoftErpTheme.textSecondary,
                 fontSize: 13.5,
                 fontWeight: FontWeight.w800,
@@ -3517,7 +3517,7 @@ class _DimensionField extends StatelessWidget {
               ),
             ],
             onChanged: (_) => onChanged(),
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 15.5,
               fontWeight: FontWeight.w700,
               color: SoftErpTheme.textPrimary,
@@ -3525,7 +3525,7 @@ class _DimensionField extends StatelessWidget {
             decoration: InputDecoration(
               isDense: true,
               hintText: hint,
-              hintStyle: const TextStyle(
+              hintStyle: TextStyle(
                 color: SoftErpTheme.textSecondary,
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
@@ -3540,15 +3540,15 @@ class _DimensionField extends StatelessWidget {
               fillColor: SoftErpTheme.cardSurface,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(SoftErpTheme.radiusControl),
-                borderSide: const BorderSide(color: SoftErpTheme.border),
+                borderSide: BorderSide(color: SoftErpTheme.border),
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(SoftErpTheme.radiusControl),
-                borderSide: const BorderSide(color: SoftErpTheme.border),
+                borderSide: BorderSide(color: SoftErpTheme.border),
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(SoftErpTheme.radiusControl),
-                borderSide: const BorderSide(color: SoftErpTheme.accent),
+                borderSide: BorderSide(color: SoftErpTheme.accent),
               ),
             ),
           ),
@@ -3557,7 +3557,7 @@ class _DimensionField extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             errorText!,
-            style: const TextStyle(
+            style: TextStyle(
               color: SoftErpTheme.warningText,
               fontSize: 13,
               fontWeight: FontWeight.w700,
@@ -3883,8 +3883,8 @@ class _BandHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const style = SheetStyle.label;
-    return const Row(
+    final style = SheetStyle.label;
+    return Row(
       children: [
         Expanded(flex: 4, child: Text('SIZE', style: style)),
         SizedBox(width: 26),
@@ -4002,7 +4002,7 @@ class _MaterialPickerField extends StatelessWidget {
                   const SizedBox(width: 6),
                   Text(
                     trailing,
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: SoftErpTheme.textSecondary,
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
@@ -4126,7 +4126,7 @@ class _MaterialMenuState extends State<_MaterialMenu> {
                           borderRadius: BorderRadius.circular(
                             SoftErpTheme.radiusSm,
                           ),
-                          borderSide: const BorderSide(
+                          borderSide: BorderSide(
                             color: SoftErpTheme.border,
                           ),
                         ),
@@ -4135,7 +4135,7 @@ class _MaterialMenuState extends State<_MaterialMenu> {
                   ),
                   Flexible(
                     child: matches.isEmpty
-                        ? const Padding(
+                        ? Padding(
                             padding: EdgeInsets.fromLTRB(12, 6, 12, 14),
                             child: Text(
                               'No material by that name.',
@@ -4176,7 +4176,7 @@ class _MaterialMenuState extends State<_MaterialMenu> {
       onTap: () => Navigator.of(context).pop(''),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-        child: const Text(
+        child: Text(
           'Not set',
           style: TextStyle(
             color: SoftErpTheme.textSecondary,
@@ -4413,7 +4413,7 @@ class _UnitMenuState extends State<_UnitMenu> {
                           borderRadius: BorderRadius.circular(
                             SoftErpTheme.radiusSm,
                           ),
-                          borderSide: const BorderSide(
+                          borderSide: BorderSide(
                             color: SoftErpTheme.border,
                           ),
                         ),
@@ -4422,7 +4422,7 @@ class _UnitMenuState extends State<_UnitMenu> {
                   ),
                   Flexible(
                     child: matches.isEmpty
-                        ? const Padding(
+                        ? Padding(
                             padding: EdgeInsets.fromLTRB(12, 6, 12, 14),
                             child: Text(
                               'No unit by that name.',
@@ -4476,7 +4476,7 @@ class _UnitMenuState extends State<_UnitMenu> {
             Expanded(
               child: Text(
                 unit.name,
-                style: const TextStyle(
+                style: TextStyle(
                   color: SoftErpTheme.textSecondary,
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
@@ -4486,7 +4486,7 @@ class _UnitMenuState extends State<_UnitMenu> {
             // Said out loud, because a gauge is a lookup and behaves unlike
             // every other unit in the list.
             if (unit.isGauge)
-              const Text(
+              Text(
                 'SWG',
                 style: TextStyle(
                   color: SoftErpTheme.textSecondary,
@@ -4537,7 +4537,7 @@ class _PlainNumberField extends StatelessWidget {
           ),
         ],
         onChanged: (_) => onChanged(),
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 14.5,
           fontWeight: FontWeight.w700,
           color: SoftErpTheme.textPrimary,
@@ -4545,7 +4545,7 @@ class _PlainNumberField extends StatelessWidget {
         decoration: InputDecoration(
           isDense: true,
           hintText: hint,
-          hintStyle: const TextStyle(
+          hintStyle: TextStyle(
             color: SoftErpTheme.textSecondary,
             fontSize: 13,
             fontWeight: FontWeight.w600,
@@ -4558,15 +4558,15 @@ class _PlainNumberField extends StatelessWidget {
           fillColor: SoftErpTheme.cardSurface,
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(SoftErpTheme.radiusControl),
-            borderSide: const BorderSide(color: SoftErpTheme.border),
+            borderSide: BorderSide(color: SoftErpTheme.border),
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(SoftErpTheme.radiusControl),
-            borderSide: const BorderSide(color: SoftErpTheme.border),
+            borderSide: BorderSide(color: SoftErpTheme.border),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(SoftErpTheme.radiusControl),
-            borderSide: const BorderSide(color: SoftErpTheme.accent),
+            borderSide: BorderSide(color: SoftErpTheme.accent),
           ),
         ),
       ),

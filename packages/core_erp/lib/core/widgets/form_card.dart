@@ -13,8 +13,8 @@ import '../theme/soft_erp_theme.dart';
 /// The badge is the app's own accent, not the machine dialog's yellow (owner,
 /// 2026-12-01: "don't add that yellow color for client or vendor").
 abstract final class FormCardColors {
-  static const Color ink = Color(0xFF1D1D1F);
-  static const Color quiet = Color(0xFF86868B);
+  static Color get ink => SoftErpTheme.adaptInk(const Color(0xFF1D1D1F));
+  static Color get quiet => SoftErpTheme.adapt(const Color(0xFF86868B));
 }
 
 /// One card: badge, title, a caption shown on hover, then [child].
@@ -61,7 +61,7 @@ class _FormCardState extends State<FormCard> {
         key: ValueKey<String>('${widget.keyPrefix}-$title'),
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: SoftErpTheme.cardSurface,
           borderRadius: BorderRadius.circular(18),
           boxShadow: const [
             BoxShadow(
@@ -91,13 +91,13 @@ class _FormCardState extends State<FormCard> {
                   child: Icon(
                     widget.icon,
                     size: 17,
-                    color: SoftErpTheme.accent,
+                    color: SoftErpTheme.accentInk,
                   ),
                 ),
                 const SizedBox(width: 10),
                 Text(
                   title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.w700,
                     letterSpacing: -0.3,
@@ -118,7 +118,7 @@ class _FormCardState extends State<FormCard> {
                         widget.caption,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w500,
                           letterSpacing: -0.1,
@@ -334,9 +334,9 @@ class FormPhotoTile extends StatelessWidget {
     final placeholder = Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Icon(placeholderIcon, size: 36, color: const Color(0xFFCBD5E1)),
+        Icon(placeholderIcon, size: 36, color: SoftErpTheme.adaptInk(const Color(0xFFCBD5E1))),
         const SizedBox(height: 6),
-        const Text(
+        Text(
           'Click to upload',
           style: TextStyle(fontSize: 13, color: FormCardColors.quiet),
         ),
@@ -350,7 +350,7 @@ class FormPhotoTile extends StatelessWidget {
             Expanded(
               child: Text(
                 label,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
                   color: FormCardColors.ink,
@@ -371,7 +371,7 @@ class FormPhotoTile extends StatelessWidget {
         const SizedBox(height: 6),
         Expanded(
           child: Material(
-            color: const Color(0xFFF5F5F7),
+            color: SoftErpTheme.adaptFill(const Color(0xFFF5F5F7)),
             borderRadius: BorderRadius.circular(14),
             clipBehavior: Clip.antiAlias,
             child: InkWell(

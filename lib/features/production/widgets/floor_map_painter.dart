@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../domain/models/floor_view_models.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 class FloorMapPainter extends CustomPainter {
   const FloorMapPainter({
@@ -211,8 +212,8 @@ class FloorMapPainter extends CustomPainter {
     return switch (zone.status) {
       ZoneStatus.normal => tokens.mapBlock,
       ZoneStatus.active => tokens.mapBlock,
-      ZoneStatus.constrained => const Color(0xFFFBF5EA),
-      ZoneStatus.blocked => const Color(0xFFF9ECEA),
+      ZoneStatus.constrained => SoftErpTheme.adapt(const Color(0xFFFBF5EA)),
+      ZoneStatus.blocked => SoftErpTheme.adapt(const Color(0xFFF9ECEA)),
     };
   }
 
@@ -317,8 +318,8 @@ class FloorMapPainter extends CustomPainter {
   Color _routePulseColor(PipelineStatus status) {
     return switch (status) {
       PipelineStatus.running => Colors.white,
-      PipelineStatus.waiting => const Color(0xFFFFF0C2),
-      PipelineStatus.blocked => const Color(0xFFFFD6D2),
+      PipelineStatus.waiting => SoftErpTheme.adapt(const Color(0xFFFFF0C2)),
+      PipelineStatus.blocked => SoftErpTheme.adapt(const Color(0xFFFFD6D2)),
       PipelineStatus.idle => Colors.white.withValues(alpha: 0.72),
     };
   }

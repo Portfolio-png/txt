@@ -13,6 +13,7 @@ import '../domain/rivet.dart';
 import '../domain/spring.dart';
 import 'rivet_form_dialog.dart';
 import 'spring_form_dialog.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 /// Which raw-material master the screen shows.
 enum RawMaterialKind { rivets, springs }
@@ -146,10 +147,10 @@ class _RawMaterialsScreenState extends State<RawMaterialsScreen> {
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: const Color(0xFFFDEDEE),
+              color: SoftErpTheme.dangerBg,
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Text(_error!, style: const TextStyle(fontSize: 14, color: Color(0xFFC62828))),
+            child: Text(_error!, style: TextStyle(fontSize: 14, color: SoftErpTheme.dangerText)),
           ),
       ],
       body: shown == null

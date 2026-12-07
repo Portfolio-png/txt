@@ -7,6 +7,7 @@ import '../../production_pipelines/domain/pipeline_template.dart';
 import '../providers/production_provider.dart';
 import '../providers/production_run_provider.dart';
 import 'pipeline_run_row.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 class MultiPipelineCanvas extends StatefulWidget {
   const MultiPipelineCanvas({super.key});
@@ -39,10 +40,10 @@ class _MultiPipelineCanvasState extends State<MultiPipelineCanvas> {
         }
 
         if (_runs.isEmpty) {
-          return const Center(
+          return Center(
             child: Text(
               'No pipelines active for this order.',
-              style: TextStyle(color: Color(0xFF64748B)),
+              style: TextStyle(color: SoftErpTheme.adaptInk(const Color(0xFF64748B))),
             ),
           );
         }

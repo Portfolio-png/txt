@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:core_erp/core/widgets/app_button.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 class PMHero extends StatelessWidget {
   const PMHero({super.key});
@@ -11,8 +12,8 @@ class PMHero extends StatelessWidget {
       padding: const EdgeInsets.all(28),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(24),
-        gradient: const LinearGradient(
-          colors: [Color(0xFF111827), Color(0xFF3B82F6)],
+        gradient: LinearGradient(
+          colors: [SoftErpTheme.adapt(const Color(0xFF111827)), SoftErpTheme.adapt(const Color(0xFF3B82F6))],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -73,7 +74,7 @@ class PMHero extends StatelessWidget {
                     Text(
                       'Use this space to collect the custom buttons, actions, and reusable UI patterns we want available across the app.',
                       style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                        color: const Color(0xFFE5E7EB),
+                        color: SoftErpTheme.adapt(const Color(0xFFE5E7EB)),
                         height: 1.5,
                       ),
                     ),

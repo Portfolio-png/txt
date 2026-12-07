@@ -5,6 +5,7 @@ import 'package:core_erp/core/widgets/app_button.dart';
 import 'package:core_erp/features/orders/domain/order_entry.dart';
 import '../../production_pipelines/data/repositories/pipeline_run_repository.dart';
 import '../../production_pipelines/domain/pipeline_template.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 Future<bool> showStartProductionDialog(BuildContext context, OrderGroup orderGroup, {OrderEntry? preselectedItem}) async {
   final repo = context.read<PipelineRunRepository>();
@@ -118,11 +119,11 @@ class _StartProductionDialogState extends State<_StartProductionDialog> {
   }
 
   Widget _buildAllAssignedContent() {
-    return const Column(
+    return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         SizedBox(height: 16),
-        Icon(Icons.check_circle, color: Colors.green, size: 48),
+        Icon(Icons.check_circle, color: SoftErpTheme.adaptInk(Colors.green), size: 48),
         SizedBox(height: 16),
         Text('All items from this order have been successfully assigned to production!'),
         SizedBox(height: 16),

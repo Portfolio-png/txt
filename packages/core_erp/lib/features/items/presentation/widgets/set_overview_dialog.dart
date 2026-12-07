@@ -353,7 +353,7 @@ class _SetAvatar extends StatelessWidget {
         border: Border.all(color: SoftErpTheme.border),
       ),
       child: photoUrl.isEmpty
-          ? const Icon(
+          ? Icon(
               Icons.widgets_outlined,
               size: 20,
               color: SoftErpTheme.accentDeeper,
@@ -361,7 +361,7 @@ class _SetAvatar extends StatelessWidget {
           : Image.network(
               photoUrl,
               fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => const Icon(
+              errorBuilder: (_, _, _) => Icon(
                 Icons.widgets_outlined,
                 size: 20,
                 color: SoftErpTheme.accentDeeper,
@@ -409,7 +409,7 @@ class _BoardColumn extends StatelessWidget {
                     const SizedBox(width: 8),
                     Text(
                       title,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w800,
                         color: SoftErpTheme.textPrimary,
@@ -422,13 +422,13 @@ class _BoardColumn extends StatelessWidget {
                         vertical: 2,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: SoftErpTheme.cardSurface,
                         borderRadius: BorderRadius.circular(999),
                         border: Border.all(color: SoftErpTheme.border),
                       ),
                       child: Text(
                         '$count',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w800,
                           color: SoftErpTheme.textPrimary,
@@ -442,7 +442,7 @@ class _BoardColumn extends StatelessWidget {
                   caption,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
                     color: SoftErpTheme.textSecondary,
                   ),
@@ -473,7 +473,7 @@ class _BoardArrow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Padding(
+    return Padding(
       padding: EdgeInsets.symmetric(horizontal: 6),
       child: Center(
         child: Icon(
@@ -497,7 +497,7 @@ class _ColumnHint extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
       child: Text(
         text,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 11.5,
           height: 1.35,
           fontStyle: FontStyle.italic,
@@ -519,7 +519,7 @@ class _ChipCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: SoftErpTheme.cardSurface,
         borderRadius: BorderRadius.circular(11),
         border: Border.all(color: SoftErpTheme.border),
       ),
@@ -531,7 +531,7 @@ class _ChipCard extends StatelessWidget {
             child: Text(
               label,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w600,
                 color: SoftErpTheme.textPrimary,
@@ -564,7 +564,7 @@ class _PipelineCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: selected ? SoftErpTheme.accentSoft : Colors.white,
+          color: selected ? SoftErpTheme.accentSoft : SoftErpTheme.cardSurface,
           borderRadius: BorderRadius.circular(11),
           border: Border.all(
             color: selected ? SoftErpTheme.accent : SoftErpTheme.border,
@@ -646,7 +646,7 @@ class _MemberCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 11, 8, 11),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: SoftErpTheme.cardSurface,
         borderRadius: BorderRadius.circular(11),
         border: Border.all(color: SoftErpTheme.border),
       ),
@@ -663,7 +663,7 @@ class _MemberCard extends StatelessWidget {
                 ),
                 child: Text(
                   '×${line.quantity}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w800,
                     color: SoftErpTheme.textPrimary,
@@ -699,14 +699,14 @@ class _MemberCard extends StatelessWidget {
               padding: const EdgeInsets.only(top: 2),
               child: Text(
                 variation,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 11,
                   color: SoftErpTheme.textSecondary,
                 ),
               ),
             ),
           if (missing)
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(top: 6),
               child: Text(
                 'This item is no longer in the master.',

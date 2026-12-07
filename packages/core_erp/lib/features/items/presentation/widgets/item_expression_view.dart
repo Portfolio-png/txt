@@ -14,11 +14,11 @@ class ItemExpressionView extends StatelessWidget {
   final ItemExpressionPlan plan;
   final bool dense;
 
-  static const Color _itemColor = Color(0xFF9A6B00);
-  static const Color _itemBg = Color(0xFFFFF6E0);
-  static const Color _propertyColor = Color(0xFFB3246B);
-  static const Color _propertyBg = Color(0xFFFDECF4);
-  static const Color _plusColor = Color(0xFF6D3BD1);
+  static Color get _itemColor => SoftErpTheme.adapt(const Color(0xFF9A6B00));
+  static Color get _itemBg => SoftErpTheme.adaptFill(const Color(0xFFFFF6E0));
+  static Color get _propertyColor => SoftErpTheme.adapt(const Color(0xFFB3246B));
+  static Color get _propertyBg => SoftErpTheme.adaptFill(const Color(0xFFFDECF4));
+  static Color get _plusColor => SoftErpTheme.adaptInk(const Color(0xFF6D3BD1));
 
   @override
   Widget build(BuildContext context) {
@@ -225,16 +225,16 @@ class _TypeMark extends StatelessWidget {
       height: size + 4,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: color.shade50,
+        color: SoftErpTheme.adaptFill(color.shade50),
         borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: color.shade200),
+        border: Border.all(color: SoftErpTheme.adapt(color.shade200)),
       ),
       child: Text(
         label,
         style: TextStyle(
           fontSize: size - 3,
           fontWeight: FontWeight.w800,
-          color: color.shade700,
+          color: SoftErpTheme.adaptInk(color.shade700),
         ),
       ),
     );

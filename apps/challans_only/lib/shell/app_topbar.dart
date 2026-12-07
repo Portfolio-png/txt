@@ -328,7 +328,7 @@ class _ShellTopStripSearchFieldState extends State<ShellTopStripSearchField> {
       },
       decoration: InputDecoration(
         hintText: 'Search inventory, materials... (Cmd+K)',
-        prefixIcon: const Icon(
+        prefixIcon: Icon(
           Icons.search_rounded,
           size: 18,
           color: SoftErpTheme.textSecondary,
@@ -341,15 +341,15 @@ class _ShellTopStripSearchFieldState extends State<ShellTopStripSearchField> {
         ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(999),
-          borderSide: const BorderSide(color: SoftErpTheme.border),
+          borderSide: BorderSide(color: SoftErpTheme.border),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(999),
-          borderSide: const BorderSide(color: SoftErpTheme.border),
+          borderSide: BorderSide(color: SoftErpTheme.border),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(999),
-          borderSide: const BorderSide(color: SoftErpTheme.accent),
+          borderSide: BorderSide(color: SoftErpTheme.accent),
         ),
       ),
     );
@@ -478,7 +478,7 @@ class TopStripProfileCard extends StatelessWidget {
                           name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: SoftErpTheme.textPrimary,
                             fontSize: 14,
                             fontWeight: FontWeight.w700,
@@ -488,7 +488,7 @@ class TopStripProfileCard extends StatelessWidget {
                           role,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: SoftErpTheme.textSecondary,
                             fontSize: 12,
                             fontWeight: FontWeight.w500,

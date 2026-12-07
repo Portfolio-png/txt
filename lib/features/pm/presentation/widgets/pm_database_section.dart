@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:core_erp/core/widgets/app_card.dart';
 import 'package:core_erp/core/widgets/app_section_title.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 class PMDatabaseIdeasSection extends StatelessWidget {
   const PMDatabaseIdeasSection({super.key});
@@ -81,9 +82,9 @@ class _PMDatabaseIdeaCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
+        color: SoftErpTheme.adaptFill(const Color(0xFFF8FAFC)),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE5E7EB)),
+        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE5E7EB))),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -95,10 +96,10 @@ class _PMDatabaseIdeaCard extends StatelessWidget {
             ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 12),
-          const Text(
+          Text(
             'Database proposal',
             style: TextStyle(
-              color: Color(0xFF4338CA),
+              color: SoftErpTheme.adaptInk(const Color(0xFF4338CA)),
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -107,13 +108,13 @@ class _PMDatabaseIdeaCard extends StatelessWidget {
             databaseIdea,
             style: Theme.of(
               context,
-            ).textTheme.bodyMedium?.copyWith(color: const Color(0xFF374151)),
+            ).textTheme.bodyMedium?.copyWith(color: SoftErpTheme.adapt(const Color(0xFF374151))),
           ),
           const SizedBox(height: 12),
-          const Text(
+          Text(
             'UX implication',
             style: TextStyle(
-              color: Color(0xFF0F766E),
+              color: SoftErpTheme.adaptInk(const Color(0xFF0F766E)),
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -122,7 +123,7 @@ class _PMDatabaseIdeaCard extends StatelessWidget {
             uxIdea,
             style: Theme.of(
               context,
-            ).textTheme.bodyMedium?.copyWith(color: const Color(0xFF374151)),
+            ).textTheme.bodyMedium?.copyWith(color: SoftErpTheme.adapt(const Color(0xFF374151))),
           ),
         ],
       ),

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 enum AppToastKind { info, success, warning, error }
 
@@ -185,25 +186,25 @@ class _AppToastState extends State<_AppToast>
     switch (widget.kind) {
       case AppToastKind.error:
         return (
-          bg: const Color(0xFFDC2626),
+          bg: SoftErpTheme.adaptFill(const Color(0xFFDC2626)),
           fg: Colors.white,
           icon: Icons.error_outline_rounded,
         );
       case AppToastKind.success:
         return (
-          bg: const Color(0xFF16A34A),
+          bg: SoftErpTheme.adaptFill(const Color(0xFF16A34A)),
           fg: Colors.white,
           icon: Icons.check_circle_outline_rounded,
         );
       case AppToastKind.info:
         return (
-          bg: const Color(0xFF2563EB),
+          bg: SoftErpTheme.adaptFill(const Color(0xFF2563EB)),
           fg: Colors.white,
           icon: Icons.info_outline_rounded,
         );
       case AppToastKind.warning:
         return (
-          bg: const Color(0xFFF59E0B),
+          bg: SoftErpTheme.adaptFill(const Color(0xFFF59E0B)),
           fg: Colors.white,
           icon: Icons.warning_amber_rounded,
         );

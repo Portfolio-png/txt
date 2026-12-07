@@ -180,7 +180,7 @@ class _ChallanTile extends StatelessWidget {
                     '${_typeLabel(challan.type)} · $party',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                         color: SoftErpTheme.textSecondary, fontSize: 12.5),
                   ),
                 ],
@@ -192,7 +192,7 @@ class _ChallanTile extends StatelessWidget {
               children: [
                 Text(
                   _fmtDate(challan.date),
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 12, color: SoftErpTheme.textSecondary),
                 ),
                 const SizedBox(height: 5),
@@ -309,7 +309,7 @@ Future<void> _showOutboxSheet(BuildContext context, DeliveryChallan challan) {
               challan.hasSyncConflict
                   ? (challan.outboxError ?? 'It was refused.')
                   : 'It will be sent, and given its number, as soon as the connection is back.',
-              style: const TextStyle(fontSize: 15, height: 1.4, color: SoftErpTheme.textSecondary),
+              style: TextStyle(fontSize: 15, height: 1.4, color: SoftErpTheme.textSecondary),
             ),
             const SizedBox(height: 16),
             if (challan.hasSyncConflict && engine != null && id != null)
@@ -428,7 +428,7 @@ class _CenteredMessage extends StatelessWidget {
             Text(
               message,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: SoftErpTheme.textSecondary),
+              style: TextStyle(color: SoftErpTheme.textSecondary),
             ),
             if (onRetry != null) ...[
               const SizedBox(height: 14),

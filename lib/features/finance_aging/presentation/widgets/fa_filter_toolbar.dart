@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:core_erp/core/widgets/searchable_select.dart';
+import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 class FAFilterToolbar extends StatelessWidget {
   const FAFilterToolbar({
@@ -113,11 +114,11 @@ class FAFilterToolbar extends StatelessWidget {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Heading',
             style: TextStyle(
               fontSize: 20,
-              color: Color(0xFF3C3C3C),
+              color: SoftErpTheme.adaptInk(const Color(0xFF3C3C3C)),
               fontWeight: FontWeight.w500,
             ),
           ),
@@ -145,11 +146,11 @@ class FAFilterToolbar extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  const Text(
+                  Text(
                     'Heading',
                     style: TextStyle(
                       fontSize: 20,
-                      color: Color(0xFF3C3C3C),
+                      color: SoftErpTheme.adaptInk(const Color(0xFF3C3C3C)),
                       fontWeight: FontWeight.w500,
                     ),
                   ),
@@ -169,11 +170,11 @@ class FAFilterToolbar extends StatelessWidget {
           children: [
             Row(
               children: [
-                const Text(
+                Text(
                   'Heading',
                   style: TextStyle(
                     fontSize: 20,
-                    color: Color(0xFF3C3C3C),
+                    color: SoftErpTheme.adaptInk(const Color(0xFF3C3C3C)),
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -216,18 +217,18 @@ class _ControlChip extends StatelessWidget {
         height: 34,
         padding: const EdgeInsets.symmetric(horizontal: 12),
         decoration: BoxDecoration(
-          color: const Color(0xFFEDEDED),
+          color: SoftErpTheme.adaptFill(const Color(0xFFEDEDED)),
           borderRadius: BorderRadius.circular(8),
         ),
         child: Row(
           children: [
-            Icon(icon, size: 16, color: const Color(0xFF4F4F4F)),
+            Icon(icon, size: 16, color: SoftErpTheme.adaptInk(const Color(0xFF4F4F4F))),
             const SizedBox(width: 7),
             Text(
               label,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
-                color: Color(0xFF4F4F4F),
+                color: SoftErpTheme.adaptInk(const Color(0xFF4F4F4F)),
                 fontWeight: FontWeight.w500,
               ),
             ),
@@ -258,7 +259,7 @@ class _SelectedAndControls extends StatelessWidget {
       children: [
         Text(
           '$selectedCount Selected',
-          style: const TextStyle(fontSize: 11, color: Color(0xFF5E5E5E)),
+          style: TextStyle(fontSize: 11, color: SoftErpTheme.adaptInk(const Color(0xFF5E5E5E))),
         ),
         const SizedBox(width: 10),
         Tooltip(
@@ -269,15 +270,15 @@ class _SelectedAndControls extends StatelessWidget {
             child: Container(
               width: 34,
               height: 34,
-              decoration: const BoxDecoration(
-                color: Color(0xFFEDEDED),
+              decoration: BoxDecoration(
+                color: SoftErpTheme.adaptFill(const Color(0xFFEDEDED)),
                 shape: BoxShape.circle,
               ),
               alignment: Alignment.center,
-              child: const Icon(
+              child: Icon(
                 Icons.close,
                 size: 19,
-                color: Color(0xFF444444),
+                color: SoftErpTheme.adaptInk(const Color(0xFF444444)),
               ),
             ),
           ),
@@ -305,8 +306,8 @@ class _JoinedFilterBar extends StatelessWidget {
     return Container(
       height: 32,
       decoration: BoxDecoration(
-        color: const Color(0xFFF8F8F8),
-        border: Border.all(color: const Color(0xFFCBCBCB)),
+        color: SoftErpTheme.adaptFill(const Color(0xFFF8F8F8)),
+        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFCBCBCB))),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
@@ -314,10 +315,10 @@ class _JoinedFilterBar extends StatelessWidget {
           for (var i = 0; i < items.length; i++) ...[
             Expanded(child: items[i]),
             if (i != items.length - 1)
-              const VerticalDivider(
+              VerticalDivider(
                 width: 1,
                 thickness: 1,
-                color: Color(0xFFCBCBCB),
+                color: SoftErpTheme.adapt(const Color(0xFFCBCBCB)),
               ),
           ],
         ],
@@ -411,10 +412,10 @@ class _JoinedSegmentSelectorState extends State<_JoinedSegmentSelector> {
           child: Row(
             children: [
               if (widget.showLeadingFilterIcon) ...[
-                const Icon(
+                Icon(
                   Icons.filter_alt_outlined,
                   size: 12,
-                  color: Color(0xFF2F3744),
+                  color: SoftErpTheme.adaptInk(const Color(0xFF2F3744)),
                 ),
                 const SizedBox(width: 6),
               ],
@@ -423,9 +424,9 @@ class _JoinedSegmentSelectorState extends State<_JoinedSegmentSelector> {
                   '${widget.label}: ${widget.value}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
-                    color: Color(0xFF2F3744),
+                    color: SoftErpTheme.adaptInk(const Color(0xFF2F3744)),
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -435,10 +436,10 @@ class _JoinedSegmentSelectorState extends State<_JoinedSegmentSelector> {
                 turns: _open ? 0.5 : 0,
                 duration: const Duration(milliseconds: 180),
                 curve: Curves.easeOut,
-                child: const Icon(
+                child: Icon(
                   Icons.keyboard_arrow_down,
                   size: 16,
-                  color: Color(0xFF5E5E5E),
+                  color: SoftErpTheme.adaptInk(const Color(0xFF5E5E5E)),
                 ),
               ),
             ],
@@ -469,8 +470,8 @@ class _ToolbarFilterDropdown extends StatelessWidget {
       height: 30,
       padding: const EdgeInsets.symmetric(horizontal: 8),
       decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border.all(color: const Color(0xFFE8E8E8)),
+        color: SoftErpTheme.cardSurface,
+        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE8E8E8))),
         borderRadius: BorderRadius.circular(8),
       ),
       child: DropdownButtonHideUnderline(
@@ -480,7 +481,7 @@ class _ToolbarFilterDropdown extends StatelessWidget {
           options: options,
           label: label,
           onChanged: onChanged,
-          textStyle: const TextStyle(fontSize: 11, color: Color(0xFF5E5E5E)),
+          textStyle: TextStyle(fontSize: 11, color: SoftErpTheme.adaptInk(const Color(0xFF5E5E5E))),
           compact: false,
         ),
       ),
@@ -567,7 +568,7 @@ class _AnimatedFilterSelectorState extends State<_AnimatedFilterSelector> {
                 child: Icon(
                   Icons.keyboard_arrow_down,
                   size: widget.compact ? 20 : 16,
-                  color: const Color(0xFF5E5E5E),
+                  color: SoftErpTheme.adaptInk(const Color(0xFF5E5E5E)),
                 ),
               ),
             ],
@@ -602,18 +603,18 @@ class _TextActionButton extends StatelessWidget {
       child: OutlinedButton(
         onPressed: onPressed,
         style: OutlinedButton.styleFrom(
-          backgroundColor: isPrimary ? const Color(0xFF6049E3) : Colors.white,
+          backgroundColor: isPrimary ? SoftErpTheme.adaptFill(const Color(0xFF6049E3)) : SoftErpTheme.cardSurface,
           foregroundColor: isPrimary
               ? Colors.white
               : isActiveTertiary
-                  ? const Color(0xFF6049E3)
-                  : const Color(0xFF5E5E5E),
+                  ? SoftErpTheme.adaptInk(const Color(0xFF6049E3))
+                  : SoftErpTheme.adaptInk(const Color(0xFF5E5E5E)),
           side: BorderSide(
             color: isPrimary
-                ? const Color(0xFF6049E3)
+                ? SoftErpTheme.adapt(const Color(0xFF6049E3))
                 : isActiveTertiary
-                    ? const Color(0xFF8E7EF5)
-                    : const Color(0xFFDCDCDC),
+                    ? SoftErpTheme.adapt(const Color(0xFF8E7EF5))
+                    : SoftErpTheme.adapt(const Color(0xFFDCDCDC)),
             width: isActiveTertiary ? 2 : 1,
           ),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),

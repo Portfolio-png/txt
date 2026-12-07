@@ -340,7 +340,7 @@ class _ClassicLens extends StatelessWidget {
             openOnMount: i == openStepAt,
             onOpened: onStepOpened,
           ),
-          const Icon(
+          Icon(
             Icons.chevron_right,
             size: 20,
             color: SoftErpTheme.textSecondary,
@@ -519,10 +519,10 @@ class _StepBoxState extends State<_StepBox> {
             ),
             child: Text(
               '${widget.index + 1}',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w800,
-                color: SoftErpTheme.accent,
+                color: SoftErpTheme.accentInk,
               ),
             ),
           ),
@@ -579,7 +579,7 @@ class _StepBoxState extends State<_StepBox> {
               child: Container(
                 height: 32,
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: SoftErpTheme.cardSurface,
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
                     color: _isFocused
@@ -601,7 +601,7 @@ class _StepBoxState extends State<_StepBox> {
                     controller: _controller,
                     focusNode: _focusNode,
                     enabled: widget.editable,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w500,
                       color: SoftErpTheme.textPrimary,
@@ -824,7 +824,7 @@ class _ListLens extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (steps.isEmpty)
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(vertical: 10),
             child: Text(
               'No steps yet — pick a stage below.',
@@ -854,7 +854,7 @@ class _ListLens extends StatelessWidget {
                   dense: true,
                   leading: Text(
                     '${i + 1}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
                       color: SoftErpTheme.textSecondary,
@@ -866,7 +866,7 @@ class _ListLens extends StatelessWidget {
                         steps[i].labelWith([
                           for (final stage in palette) stage,
                         ]),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
                           color: SoftErpTheme.textPrimary,
@@ -880,13 +880,13 @@ class _ListLens extends StatelessWidget {
                             vertical: 2,
                           ),
                           decoration: BoxDecoration(
-                            color: Colors.white,
+                            color: SoftErpTheme.cardSurface,
                             borderRadius: BorderRadius.circular(10),
                             border: Border.all(color: SoftErpTheme.border),
                           ),
                           child: Text(
                             steps[i].notes.trim(),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
                               color: SoftErpTheme.textPrimary,
@@ -956,7 +956,7 @@ class _LockedBar extends StatelessWidget {
       ),
       child: Row(
         children: [
-          const Icon(
+          Icon(
             Icons.lock_outline,
             size: 18,
             color: SoftErpTheme.textSecondary,
@@ -967,7 +967,7 @@ class _LockedBar extends StatelessWidget {
               version == null
                   ? 'This route is active. Changes need a new version, so jobs already run keep their history.'
                   : 'Version $version is active. Changes need a new version, so jobs already run keep their history.',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
                 color: SoftErpTheme.textSecondary,
               ),

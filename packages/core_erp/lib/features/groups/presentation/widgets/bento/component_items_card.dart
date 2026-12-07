@@ -131,15 +131,15 @@ class _ComponentItemsCardState extends State<ComponentItemsCard> {
             hintText: 'Search items, or type a new name',
             hintStyle: const TextStyle(fontSize: 12),
             filled: true,
-            fillColor: Colors.white,
+            fillColor: SoftErpTheme.cardSurface,
             contentPadding: const EdgeInsets.symmetric(vertical: 10),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
-              borderSide: const BorderSide(color: SoftErpTheme.border),
+              borderSide: BorderSide(color: SoftErpTheme.border),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
-              borderSide: const BorderSide(color: SoftErpTheme.border),
+              borderSide: BorderSide(color: SoftErpTheme.border),
             ),
           ),
         ),
@@ -157,7 +157,7 @@ class _ComponentItemsCardState extends State<ComponentItemsCard> {
                 padding: const EdgeInsets.symmetric(vertical: 4),
                 child: Row(
                   children: [
-                    const Icon(Icons.inventory_2_outlined, size: 16, color: SoftErpTheme.textSecondary),
+                    Icon(Icons.inventory_2_outlined, size: 16, color: SoftErpTheme.textSecondary),
                     const SizedBox(width: 8),
                     Text(item.displayName.trim().isEmpty ? item.name : item.displayName, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                   ],
@@ -172,9 +172,9 @@ class _ComponentItemsCardState extends State<ComponentItemsCard> {
                 padding: const EdgeInsets.symmetric(vertical: 4),
                 child: Row(
                   children: [
-                    const Icon(Icons.add_circle_outline, size: 16, color: SoftErpTheme.accent),
+                    Icon(Icons.add_circle_outline, size: 16, color: SoftErpTheme.accentInk),
                     const SizedBox(width: 8),
-                    Text('Create item "$query"', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: SoftErpTheme.accent)),
+                    Text('Create item "$query"', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: SoftErpTheme.accentInk)),
                   ],
                 ),
               ),
@@ -215,7 +215,7 @@ class _ItemSelectableCardState extends State<_ItemSelectableCard> {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: widget.selected ? SoftErpTheme.accentSoft : Colors.white,
+        color: widget.selected ? SoftErpTheme.accentSoft : SoftErpTheme.cardSurface,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
           color: widget.selected ? SoftErpTheme.accent : SoftErpTheme.border,
@@ -243,7 +243,7 @@ class _ItemSelectableCardState extends State<_ItemSelectableCard> {
                       widget.item.displayName.trim().isEmpty ? widget.item.name : widget.item.displayName,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
                         color: SoftErpTheme.textPrimary,
@@ -287,13 +287,13 @@ class _ItemSelectableCardState extends State<_ItemSelectableCard> {
           width: 70,
           child: Text(
             label,
-            style: const TextStyle(fontSize: 12, color: SoftErpTheme.textSecondary),
+            style: TextStyle(fontSize: 12, color: SoftErpTheme.textSecondary),
           ),
         ),
         Expanded(
           child: Text(
             value,
-            style: const TextStyle(fontSize: 12, color: SoftErpTheme.textPrimary, fontWeight: FontWeight.w500),
+            style: TextStyle(fontSize: 12, color: SoftErpTheme.textPrimary, fontWeight: FontWeight.w500),
           ),
         ),
       ],

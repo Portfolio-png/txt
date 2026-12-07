@@ -745,7 +745,7 @@ class _GroupItemRow extends StatelessWidget {
                 ),
               ],
               const SizedBox(width: 12),
-              const Text(
+              Text(
                 'Open in Items',
                 style: TextStyle(
                   color: SoftErpTheme.textSecondary,
@@ -886,7 +886,7 @@ class _GroupRow extends StatelessWidget {
                           ? ''
                           : 'Empty')
                     : (expanded ? 'Click to collapse' : 'Click to open'),
-                style: const TextStyle(
+                style: TextStyle(
                   color: SoftErpTheme.textSecondary,
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
@@ -901,17 +901,17 @@ class _GroupRow extends StatelessWidget {
           // Read from the group rather than hardcoded: this column said
           // "Active" for every row, archived ones included.
           child: group.isArchived
-              ? const SoftStatusPill(
+              ? SoftStatusPill(
                   label: 'Archived',
-                  background: Color(0xFFF1F5F9),
-                  textColor: Color(0xFF475569),
-                  borderColor: Color(0xFFCBD5E1),
+                  background: SoftErpTheme.adaptFill(const Color(0xFFF1F5F9)),
+                  textColor: SoftErpTheme.adaptInk(const Color(0xFF475569)),
+                  borderColor: SoftErpTheme.adapt(const Color(0xFFCBD5E1)),
                 )
-              : const SoftStatusPill(
+              : SoftStatusPill(
                   label: 'Active',
-                  background: Color(0xFFECFDF5),
-                  textColor: Color(0xFF0F766E),
-                  borderColor: Color(0xFFBFEAD8),
+                  background: SoftErpTheme.adaptFill(const Color(0xFFECFDF5)),
+                  textColor: SoftErpTheme.adaptInk(const Color(0xFF0F766E)),
+                  borderColor: SoftErpTheme.adapt(const Color(0xFFBFEAD8)),
                 ),
         ),
         Expanded(
@@ -1054,16 +1054,16 @@ class _GroupsMessageBanner extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: isError ? const Color(0xFFFEF2F2) : const Color(0xFFECFDF5),
+        color: isError ? SoftErpTheme.adaptFill(const Color(0xFFFEF2F2)) : SoftErpTheme.adapt(const Color(0xFFECFDF5)),
         borderRadius: BorderRadius.circular(8),
         border: Border.all(
-          color: isError ? const Color(0xFFFECACA) : const Color(0xFFA7F3D0),
+          color: isError ? SoftErpTheme.adapt(const Color(0xFFFECACA)) : SoftErpTheme.adapt(const Color(0xFFA7F3D0)),
         ),
       ),
       child: Text(
         message,
         style: TextStyle(
-          color: isError ? const Color(0xFFB91C1C) : const Color(0xFF065F46),
+          color: isError ? SoftErpTheme.adaptInk(const Color(0xFFB91C1C)) : SoftErpTheme.adaptInk(const Color(0xFF065F46)),
           fontWeight: FontWeight.w600,
         ),
       ),
