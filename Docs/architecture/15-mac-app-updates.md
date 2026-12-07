@@ -81,7 +81,10 @@ every update arrives by itself.
 
 1. Quit Paper (let it send anything waiting).
 2. Open the DMG `dist/paper-macos-<version>-<server>-arm64.dmg`, drag Paper to
-   Applications, replace.
+   Applications, replace, **eject the DMG**, and open Paper from
+   Applications. Opened from inside the DMG window it runs from a read-only
+   disk, and Sparkle never checks for updates at all (staging's first Mac,
+   2026-12-07: no feed request in the server log).
 3. First open: System Settings → Privacy & Security → **Open Anyway** (no
    Developer ID, so macOS asks once).
 4. The data folder is kept: the bundle id (`com.example.paper`) does not change.
@@ -153,7 +156,7 @@ so the real Paper and its data were never touched.
 - [x] `release-macos.sh` dry run (`--no-publish`): build, signature, entitlements, zip, sign_update, DMG — bug 4 found
 - [x] Backend deployed to staging (2026-12-07; SSH key + host secrets fixed, security group opened 18081)
 - [x] First staging publish: 1.26.12071243, feed → 302 → file checked from outside
-- [ ] Hand install on a staging Mac → second publish arrives by itself
+- [x] Hand install on a staging Mac (1.26.12071243) → second publish 1.26.12071443 (12 KB delta) arrived by itself, installed and reopened (owner, 2026-12-07)
 - [ ] Same on production, when the owner says
 - [ ] Both keys backed up off this Mac
 
