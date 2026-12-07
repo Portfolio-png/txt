@@ -32,7 +32,7 @@
 	     An update installs only if it was signed with the private key that
 	     matches this public key (kept off the repo, in ~/.paper/signing). -->
 	<key>SUPublicEDKey</key>
-	<string>nOZ9D4tei+Hvnnf/BIlPHU0SYg+OAgS0FYsM8QR5kFw=</string>
+	<string>xMR7PyC7c/r9wU7wHQsCH+btMdDWIejUcXh83SLZNXg=</string>
 	<!-- The app is sandboxed: Sparkle installs through its launcher service. -->
 	<key>SUEnableInstallerLauncherService</key>
 	<true/>

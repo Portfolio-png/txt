@@ -1,0 +1,202 @@
+name: Release Mac app
+
+# Publishes a new Mac build to a Paper server; its Macs then offer it by
+# themselves (Sparkle). Docs/architecture/15-mac-app-updates.md.
+#
+# A push to main that changes the app releases to STAGING. Production is a
+# deliberate act, like the backend: Run workflow → target: production.
+#
+# Secrets (Settings → Secrets and variables → Actions):
+#   MAC_SIGNING_P12_BASE64      base64 of ~/.paper/signing/paper-signing.p12
+#   MAC_SIGNING_P12_PASSWORD    contents of ~/.paper/signing/p12-password.txt
+#   SPARKLE_ED_PRIVATE_KEY      contents of ~/.paper/signing/sparkle-ed25519-private.key
+#   PAPER_RELEASE_EMAIL_STAGING / PAPER_RELEASE_PASSWORD_STAGING
+#   PAPER_RELEASE_EMAIL_PRODUCTION / PAPER_RELEASE_PASSWORD_PRODUCTION
+#       an admin of that Paper server (publishing is admin-only)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'lib/**'
+      - 'packages/**'
+      - 'macos/**'
+      - 'assets/**'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - 'scripts/release-macos.sh'
+      - 'scripts/app-release.js'
+      - '.github/workflows/release-macos.yml'
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'Which server its Macs update from'
+        required: true
+        default: staging
+        type: choice
+        options: [staging, production]
+      notes:
+        description: 'What changed (shown in the update window)'
+        required: false
+        type: string
+      critical:
+        description: 'Mark the update important'
+        required: false
+        default: false
+        type: boolean
+
+# One release per server at a time, in order: versions only go up, and the
+# server refuses one that is not newer than what it has.
+concurrency:
+  group: release-macos-${{ github.event.inputs.target || 'staging' }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      TARGET: ${{ github.event.inputs.target || 'staging' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check the secrets are set
+        env:
+          P12: ${{ secrets.MAC_SIGNING_P12_BASE64 }}
+          P12_PASSWORD: ${{ secrets.MAC_SIGNING_P12_PASSWORD }}
+          ED_KEY: ${{ secrets.SPARKLE_ED_PRIVATE_KEY }}
+          EMAIL_STAGING: ${{ secrets.PAPER_RELEASE_EMAIL_STAGING }}
+          PASSWORD_STAGING: ${{ secrets.PAPER_RELEASE_PASSWORD_STAGING }}
+          EMAIL_PRODUCTION: ${{ secrets.PAPER_RELEASE_EMAIL_PRODUCTION }}
+          PASSWORD_PRODUCTION: ${{ secrets.PAPER_RELEASE_PASSWORD_PRODUCTION }}
+        run: |
+          missing=()
+          [ -n "$P12" ] || missing+=(MAC_SIGNING_P12_BASE64)
+          [ -n "$P12_PASSWORD" ] || missing+=(MAC_SIGNING_P12_PASSWORD)
+          [ -n "$ED_KEY" ] || missing+=(SPARKLE_ED_PRIVATE_KEY)
+          if [ "$TARGET" = production ]; then
+            [ -n "$EMAIL_PRODUCTION" ] || missing+=(PAPER_RELEASE_EMAIL_PRODUCTION)
+            [ -n "$PASSWORD_PRODUCTION" ] || missing+=(PAPER_RELEASE_PASSWORD_PRODUCTION)
+          else
+            [ -n "$EMAIL_STAGING" ] || missing+=(PAPER_RELEASE_EMAIL_STAGING)
+            [ -n "$PASSWORD_STAGING" ] || missing+=(PAPER_RELEASE_PASSWORD_STAGING)
+          fi
+          if [ ${#missing[@]} -gt 0 ]; then
+            echo "::error::Missing secrets: ${missing[*]} (see the top of this workflow)"
+            exit 1
+          fi
+
+      # A keychain of its own for this run, holding only "Paper Signing";
+      # deleted at the end whatever happens.
+      - name: Signing keychain
+        env:
+          P12: ${{ secrets.MAC_SIGNING_P12_BASE64 }}
+          P12_PASSWORD: ${{ secrets.MAC_SIGNING_P12_PASSWORD }}
+          ED_KEY: ${{ secrets.SPARKLE_ED_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          KEYCHAIN="$RUNNER_TEMP/paper-signing.keychain-db"
+          KEYCHAIN_PASSWORD="$(uuidgen)"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 3600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          printf '%s' "$P12" | base64 --decode > "$RUNNER_TEMP/paper-signing.p12"
+          security import "$RUNNER_TEMP/paper-signing.p12" -k "$KEYCHAIN" -P "$P12_PASSWORD" -T /usr/bin/codesign
+          rm -f "$RUNNER_TEMP/paper-signing.p12"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" > /dev/null
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+          security find-identity -p codesigning "$KEYCHAIN" | grep -q '"Paper Signing"'
+          echo "KEYCHAIN=$KEYCHAIN" >> "$GITHUB_ENV"
+
+          printf '%s\n' \
+            'CODE_SIGN_IDENTITY[config=Release] = Paper Signing' \
+            'CODE_SIGN_STYLE[config=Release] = Manual' \
+            'DEVELOPMENT_TEAM[config=Release] =' \
+            > macos/Runner/Configs/Signing.local.xcconfig
+
+          umask 077
+          printf '%s' "$ED_KEY" > "$RUNNER_TEMP/sparkle-ed25519-private.key"
+          echo "SPARKLE_ED_KEY_FILE=$RUNNER_TEMP/sparkle-ed25519-private.key" >> "$GITHUB_ENV"
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.41.0'
+          cache: true
+
+      # auto_updater_macos and printing don't support Swift Package Manager.
+      - name: Flutter packages and pods
+        run: |
+          flutter config --no-enable-swift-package-manager
+          flutter pub get
+          (cd macos && pod install)
+          # The runner's CocoaPods may rewrite the lockfiles; the release script
+          # refuses a production build from a changed tree, so put them back
+          # (what was installed stays installed).
+          if ! git diff --quiet; then
+            git --no-pager diff --stat
+            git checkout -- .
+          fi
+
+      # Server first: when this push also changed the backend, the staging
+      # deploy runs alongside. Wait until staging answers with this commit, so
+      # the app is never offered before the server it needs. (The server also
+      # refuses a build whose API is newer than its own.)
+      - name: Wait for the staging server to run this commit
+        if: github.event_name == 'push'
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ -z "$BEFORE" ] || [ "$BEFORE" = 0000000000000000000000000000000000000000 ] \
+             || ! git diff --name-only "$BEFORE" "$GITHUB_SHA" | grep -qE '^(backend|deploy)/'; then
+            echo "No backend change in this push."
+            exit 0
+          fi
+          for i in $(seq 1 60); do
+            commit="$(curl -fsS --max-time 10 http://16.170.236.173:18081/health | sed -n 's/.*"commit":"\([0-9a-f]*\)".*/\1/p' || true)"
+            if [ "$commit" = "$GITHUB_SHA" ]; then echo "Staging runs $GITHUB_SHA."; exit 0; fi
+            echo "Staging runs ${commit:-nothing yet}; waiting for the deploy of ${GITHUB_SHA:0:8} …"
+            sleep 30
+          done
+          echo "::error::Staging did not get to ${GITHUB_SHA:0:8} in 30 minutes; not releasing the app ahead of it."
+          exit 1
+
+      - name: Build, sign and publish
+        env:
+          NOTES_INPUT: ${{ github.event.inputs.notes }}
+          CRITICAL_INPUT: ${{ github.event.inputs.critical }}
+          EMAIL_STAGING: ${{ secrets.PAPER_RELEASE_EMAIL_STAGING }}
+          PASSWORD_STAGING: ${{ secrets.PAPER_RELEASE_PASSWORD_STAGING }}
+          EMAIL_PRODUCTION: ${{ secrets.PAPER_RELEASE_EMAIL_PRODUCTION }}
+          PASSWORD_PRODUCTION: ${{ secrets.PAPER_RELEASE_PASSWORD_PRODUCTION }}
+        run: |
+          set -euo pipefail
+          if [ "$TARGET" = production ]; then
+            export PAPER_RELEASE_EMAIL="$EMAIL_PRODUCTION" PAPER_RELEASE_PASSWORD="$PASSWORD_PRODUCTION"
+          else
+            export PAPER_RELEASE_EMAIL="$EMAIL_STAGING" PAPER_RELEASE_PASSWORD="$PASSWORD_STAGING"
+          fi
+          NOTES="${NOTES_INPUT:-$(git log -1 --format=%s)}"
+          ARGS=(--target "$TARGET" --notes "$NOTES" --fetch-previous --yes)
+          if [ "$CRITICAL_INPUT" = true ]; then ARGS+=(--critical); fi
+          scripts/release-macos.sh "${ARGS[@]}"
+
+      # For a Mac that has no Paper yet: the first install is by hand (doc 15).
+      - name: Keep the DMG
+        uses: actions/upload-artifact@v4
+        with:
+          name: paper-macos-${{ env.TARGET }}
+          path: dist/paper-macos-*-${{ env.TARGET }}-arm64.dmg
+          if-no-files-found: warn
+
+      - name: Remove the signing material
+        if: always()
+        run: |
+          rm -f "${SPARKLE_ED_KEY_FILE:-/nonexistent}" macos/Runner/Configs/Signing.local.xcconfig
+          [ -n "${KEYCHAIN:-}" ] && security delete-keychain "$KEYCHAIN" || true
