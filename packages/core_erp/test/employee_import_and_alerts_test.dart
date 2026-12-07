@@ -72,6 +72,9 @@ void main() {
       find.byKey(const ValueKey<String>('import-employees-global')),
       findsOneWidget,
     );
+    // Let the screen's own load (a 400 ms mock answer) finish before the
+    // tree is torn down, or its timer is still pending.
+    await tester.pump(const Duration(seconds: 1));
   });
 
   testWidgets(
@@ -79,7 +82,10 @@ void main() {
     (tester) async {
       final deptRepo = DepartmentsRepository(useMockResponses: true);
       final deptProvider = DepartmentsProvider(repository: deptRepo);
-      await deptProvider.createEmployee(
+      // The mock repository answers after a 400 ms Future.delayed; awaited
+      // under the test's fake clock that never fires (the test hung for 10
+      // minutes on CI). Real time for the setup.
+      await tester.runAsync(() => deptProvider.createEmployee(
         null,
         'Dattaram Mordekar',
         '',
@@ -94,12 +100,12 @@ void main() {
         '',
         email: 'mordekardatta922@gmail.com',
         dateOfBirth: '1968-06-01',
-      );
+      ));
 
       final acProvider = ActionCenterProvider(
         repository: ActionCenterRepository(useMockResponses: true),
       );
-      final authProvider = AuthProvider(useMockResponses: true);
+      final authProvider = AuthProvider(baseUrl: '', demoMode: true);
 
       await tester.binding.setSurfaceSize(const Size(1400, 900));
       addTearDown(() => tester.binding.setSurfaceSize(null));

@@ -128,18 +128,40 @@ async function createThrottledLink({
     const toServer = new Flow({ line: up, rttMs, lossRate, random, opensAt });
     const toClient = new Flow({ line: down, rttMs, lossRate, random, opensAt });
 
+    // One queue per direction, delivered in order by one timer. A timer per
+    // chunk plus one for the end let the end overtake the last chunk when both
+    // were due the same millisecond (an origin that answers and closes at
+    // once): the client saw the close before the answer — "socket hang up",
+    // CI only, 2026-12-07.
     const relay = (from, to, flow, counter) => {
+      const queue = [];
+      let ended = false;
+      let timer = null;
+      const deliver = () => {
+        timer = null;
+        const now = Date.now();
+        while (queue.length && queue[0].at <= now) {
+          const { chunk } = queue.shift();
+          if (!to.destroyed) to.write(chunk);
+        }
+        if (queue.length) {
+          timer = setTimeout(deliver, queue[0].at - now);
+        } else if (ended && !to.destroyed) {
+          to.end();
+        }
+      };
+      const wake = (at) => {
+        if (!timer) timer = setTimeout(deliver, Math.max(0, at - Date.now()));
+      };
       from.on('data', (chunk) => {
         stats[counter] += chunk.length;
-        const arrival = flow.schedule(Date.now(), chunk.length);
-        const wait = Math.max(0, arrival - Date.now());
-        setTimeout(() => {
-          if (!to.destroyed) to.write(chunk);
-        }, wait);
+        const at = flow.schedule(Date.now(), chunk.length);
+        queue.push({ at, chunk });
+        wake(at);
       });
       from.on('end', () => {
-        const wait = Math.max(0, flow.lastArrival - Date.now());
-        setTimeout(() => to.end(), wait);
+        ended = true;
+        wake(flow.lastArrival);
       });
       from.on('error', () => to.destroy());
       from.on('close', () => sockets.delete(from));

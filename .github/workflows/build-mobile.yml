@@ -24,6 +24,12 @@ on:
   push:
     branches: [ "main" ]
 
+# A push publishes its build as a GitHub release (softprops/action-gh-release);
+# the default token is read-only, which refused it with 403 "Resource not
+# accessible by integration" on every push.
+permissions:
+  contents: write
+
 jobs:
   build:
     name: Build Android APK
