@@ -6,7 +6,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node --test ./test/*.test.js",
+    "test": "node --require ./test/helpers/close-idle-connections.js --test ./test/*.test.js",
     "seed:demo": "node ./scripts/reseed-demo-data.js",
     "smoke": "node ./scripts/smoke-check.js",
     "journey": "node ./journey/run.js",
