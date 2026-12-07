@@ -151,7 +151,9 @@ so the real Paper and its data were never touched.
 - [x] Launch check asked again until Sparkle answers (bug 2)
 - [x] Unsaved work + "Install and Relaunch": quit guard asks first (owner, 2026-12-07)
 - [x] `release-macos.sh` dry run (`--no-publish`): build, signature, entitlements, zip, sign_update, DMG — bug 4 found
-- [ ] Backend deployed to staging → first staging publish → hand install on a staging Mac → second publish arrives by itself
+- [x] Backend deployed to staging (2026-12-07; SSH key + host secrets fixed, security group opened 18081)
+- [x] First staging publish: 1.26.12071243, feed → 302 → file checked from outside
+- [ ] Hand install on a staging Mac → second publish arrives by itself
 - [ ] Same on production, when the owner says
 - [ ] Both keys backed up off this Mac
 
@@ -172,7 +174,11 @@ so the real Paper and its data were never touched.
    was.** `codesign … | grep -q` under `set -o pipefail`: grep stops at the
    first match, codesign gets SIGPIPE, the pipeline fails. Every check now
    reads the command's output into a variable first.
-5. **Non-ASCII in a header** threw in Node (`→` in `X-Paper-Api-Converted`,
+5. **Staging would have lost the published build on its next deploy.** No S3
+   bucket on staging, so uploads go to the local disk — inside the release
+   folder, which every deploy replaces. `deploy/release.sh` now links
+   `uploads/` to `shared/uploads` like `data/`.
+6. **Non-ASCII in a header** threw in Node (`→` in `X-Paper-Api-Converted`,
    doc 14) — headers stay ASCII.
 
 ## Known limits

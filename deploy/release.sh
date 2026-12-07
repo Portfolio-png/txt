@@ -63,6 +63,20 @@ ln -sfn "$SHARED/.env" "$TARGET/.env"
 rm -rf "$TARGET/data"
 ln -sfn "$SHARED/data" "$TARGET/data"
 
+# Uploaded files (photos, documents, Mac app builds when no S3 bucket is set)
+# live outside the release too: inside it, every deploy started with none
+# (found 2026-12-07, staging's first Mac build). The first release with this
+# carries over what the running one holds.
+if [ ! -d "$SHARED/uploads" ]; then
+  mkdir -p "$SHARED/uploads"
+  if [ -d "$CURRENT/uploads" ] && [ ! -L "$CURRENT/uploads" ]; then
+    log "moving uploads out of the release into shared/"
+    cp -R "$CURRENT/uploads"/. "$SHARED/uploads"/
+  fi
+fi
+rm -rf "$TARGET/uploads"
+ln -sfn "$SHARED/uploads" "$TARGET/uploads"
+
 # Stamp the release so /health can say which build is answering. Without this a
 # deploy cannot tell the copy it just shipped from the one it replaced.
 {
