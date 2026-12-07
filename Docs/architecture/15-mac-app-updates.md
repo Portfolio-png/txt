@@ -117,6 +117,14 @@ every update arrives by itself.
 **Never change the bundle id.** The sandbox data folder (replica, outbox) is
 keyed by it.
 
+**A client's Mac only ever gets a `-production-` DMG.** Staging and production
+builds are the same app (same bundle id), so a staging DMG replaces the
+production app and the client sees the empty staging server: "No machines
+found", signed in as a "Super Admin" that exists on both servers (bug 8). How to
+tell which one a Mac runs: production's sidebar reads the client's company name
+(Sarvadnya Udyog Private Limited); the version in Settings is 1.0.x (old
+production builds) or the DMG name it came from.
+
 ## Signing on a new computer
 
 Releases can only be made on a computer that has both keys. They live in
@@ -203,7 +211,8 @@ so the real Paper and its data were never touched.
 - [x] Backend deployed to staging (2026-12-07; SSH key + host secrets fixed, security group opened 18081)
 - [x] First staging publish: 1.26.12071243, feed → 302 → file checked from outside
 - [x] Hand install on a staging Mac (1.26.12071243) → second publish 1.26.12071443 (12 KB delta) arrived by itself, installed and reopened (owner, 2026-12-07)
-- [ ] Same on production, when the owner says
+- [x] First production build 1.26.12071543 (built `--no-publish`), installed by hand on the client's Mac (owner, 2026-12-07)
+- [ ] Publish 1.26.12071543 to production (owner types the production admin sign-in), then the next production build arrives by itself
 - [ ] Both keys backed up off this Mac
 
 ## Bugs log
@@ -233,6 +242,11 @@ so the real Paper and its data were never touched.
    derive the public half and compare it silently.
 7. **Non-ASCII in a header** threw in Node (`→` in `X-Paper-Api-Converted`,
    doc 14) — headers stay ASCII.
+8. **"Data loss" on the client's Mac (2026-12-07)** — it had the staging build
+   1.26.x installed, so it showed staging's empty database. Production was
+   untouched. Fixed by installing the first production build 1.26.12071543 by
+   hand; the data was back at once. Rule above: client Macs get `-production-`
+   DMGs only.
 
 ## Known limits
 
