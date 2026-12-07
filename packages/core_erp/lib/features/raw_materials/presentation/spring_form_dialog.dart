@@ -79,6 +79,7 @@ class _SpringFormDialogState extends State<SpringFormDialog> {
   final _type = TextEditingController();
   final _gauge = TextEditingController();
   final _grade = TextEditingController();
+  final _thickness = TextEditingController();
   final _code = TextEditingController();
 
   /// Every kind's sizes keep their text: switching kind and back loses nothing.
@@ -122,12 +123,56 @@ class _SpringFormDialogState extends State<SpringFormDialog> {
       _type,
       _gauge,
       _grade,
+      _thickness,
       _code,
       ..._sizes.values,
     ]) {
       c.addListener(() => setState(() {}));
     }
-    WidgetsBinding.instance.addPostFrameCallback((_) => _loadVendors());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadVendors();
+      _loadTypes();
+    });
+  }
+
+  /// The types the shop's springs have, offered as chips.
+  List<String> _savedTypes = const <String>[];
+
+  /// Types added with + in this form, not on a saved spring yet.
+  final List<String> _addedTypes = <String>[];
+
+  List<String> get _typeChoices {
+    final out = <String>[..._savedTypes];
+    for (final type in _addedTypes) {
+      if (!out.any((t) => t.toLowerCase() == type.toLowerCase())) out.add(type);
+    }
+    return out;
+  }
+
+  Future<void> _loadTypes() async {
+    try {
+      final springs = await context.read<SpringRepository>().list();
+      if (!mounted) return;
+      setState(() => _savedTypes = springTypesIn(springs));
+    } catch (_) {
+      // No list: the type is typed, or added with +.
+    }
+  }
+
+  /// The +: a new type, offered from now on and picked for this spring.
+  Future<void> _addType() async {
+    final added = await showDialog<String>(
+      context: context,
+      builder: (_) => const _AddSpringTypeDialog(),
+    );
+    final type = springTitleCase(added ?? '');
+    if (type.isEmpty || !mounted) return;
+    setState(() {
+      if (!_typeChoices.any((t) => t.toLowerCase() == type.toLowerCase())) {
+        _addedTypes.add(type);
+      }
+      _type.text = type;
+    });
   }
 
   void _fill(SpringDefinition? spring) {
@@ -138,6 +183,7 @@ class _SpringFormDialogState extends State<SpringFormDialog> {
     _type.text = spring.springType;
     _gauge.text = spring.wireGauge;
     _grade.text = spring.wireGrade;
+    _thickness.text = spring.wireThickness;
     _code.text = spring.code;
     for (final size in SpringSize.values) {
       _sizes[size]!.text = spring.sizes[size] ?? '';
@@ -173,6 +219,7 @@ class _SpringFormDialogState extends State<SpringFormDialog> {
       _type,
       _gauge,
       _grade,
+      _thickness,
       _code,
       ..._sizes.values,
     ]) {
@@ -201,6 +248,7 @@ class _SpringFormDialogState extends State<SpringFormDialog> {
     wireGrade: springHasWire(_kind) ? _grade.text : '',
     format: _format,
     code: _code.text,
+    wireThickness: springHasThickness(_kind) ? _thickness.text : '',
   );
 
   EntityPhotosProvider? get _photos {
@@ -311,6 +359,7 @@ class _SpringFormDialogState extends State<SpringFormDialog> {
       sizes: _sizeTexts,
       wireGauge: _gauge.text,
       wireGrade: _grade.text,
+      wireThickness: _thickness.text,
       code: _code.text,
       nameFormat: _format,
       vendors: _vendors
@@ -588,7 +637,7 @@ class _SpringFormDialogState extends State<SpringFormDialog> {
             spacing: 8,
             runSpacing: 8,
             children: <Widget>[
-              for (final type in springTypeChoices)
+              for (final type in _typeChoices)
                 ChoiceChip(
                   key: ValueKey<String>('spring-type-$type'),
                   label: Text(type, style: const TextStyle(fontSize: 14)),
@@ -596,6 +645,13 @@ class _SpringFormDialogState extends State<SpringFormDialog> {
                       _type.text.trim().toLowerCase() == type.toLowerCase(),
                   onSelected: (_) => setState(() => _type.text = type),
                 ),
+              ActionChip(
+                key: const ValueKey<String>('spring-type-add'),
+                avatar: const Icon(Icons.add_rounded, size: 18),
+                label: const Text('Add type', style: TextStyle(fontSize: 14)),
+                tooltip: 'Add a spring type',
+                onPressed: _addType,
+              ),
             ],
           ),
           if (!byPhoto) ...<Widget>[
@@ -625,9 +681,20 @@ class _SpringFormDialogState extends State<SpringFormDialog> {
               _text('wireGrade', _grade, 'Wire Grade', hint: 'e.g. SS 302'),
             ),
           ] else ...<Widget>[
+            const SizedBox(height: 22),
+            const _SectionTitle('Wire'),
+            pair(
+              _text(
+                'wireThickness',
+                _thickness,
+                'Wire Thickness',
+                hint: 'As the shop says it, e.g. 22 SWG or 0.8 mm',
+              ),
+              const SizedBox.shrink(),
+            ),
             const SizedBox(height: 14),
             const Text(
-              'Known by its photo: add it on the left. No sizes or wire.',
+              'Known by its photo: add it on the left. No sizes.',
               style: TextStyle(fontSize: 14, color: SoftErpTheme.textSecondary),
             ),
           ],
@@ -913,6 +980,58 @@ class _ErrorBanner extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+/// The + beside the type chips: one field, Add or Enter.
+class _AddSpringTypeDialog extends StatefulWidget {
+  const _AddSpringTypeDialog();
+
+  @override
+  State<_AddSpringTypeDialog> createState() => _AddSpringTypeDialogState();
+}
+
+class _AddSpringTypeDialogState extends State<_AddSpringTypeDialog> {
+  final _typed = TextEditingController();
+
+  @override
+  void dispose() {
+    _typed.dispose();
+    super.dispose();
+  }
+
+  void _done() => Navigator.of(context).pop(_typed.text);
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Add a spring type'),
+      content: SizedBox(
+        width: 360,
+        child: TextField(
+          key: const ValueKey<String>('spring-type-new'),
+          controller: _typed,
+          autofocus: true,
+          style: const TextStyle(fontSize: 16),
+          decoration: const InputDecoration(
+            labelText: 'Spring Type',
+            hintText: 'e.g. 5 A Steel',
+          ),
+          onSubmitted: (_) => _done(),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel', style: TextStyle(fontSize: 14)),
+        ),
+        FilledButton(
+          key: const ValueKey<String>('spring-type-new-add'),
+          onPressed: _done,
+          child: const Text('Add', style: TextStyle(fontSize: 14)),
+        ),
+      ],
     );
   }
 }

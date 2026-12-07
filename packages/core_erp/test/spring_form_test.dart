@@ -53,11 +53,11 @@ class _FakeVendorRepository implements VendorRepository {
   noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-SpringDefinition _saved(SpringInput input, int id) => SpringDefinition(
+SpringDefinition _saved(SpringInput input, int id, {String? type}) => SpringDefinition(
   itemId: id,
   name: springName(
     kind: input.kind,
-    springType: input.springType,
+    springType: type ?? input.springType,
     sizes: input.sizes,
     wireGauge: input.wireGauge,
     wireGrade: input.wireGrade,
@@ -66,7 +66,7 @@ SpringDefinition _saved(SpringInput input, int id) => SpringDefinition(
   ),
   code: input.code,
   kind: input.kind,
-  springType: input.springType,
+  springType: type ?? input.springType,
   sizes: Map.of(input.sizes),
   wireGauge: input.wireGauge,
   wireGrade: input.wireGrade,
@@ -255,13 +255,42 @@ void main() {
     expect(coilIdUnderOd('8.0', '9'), isFalse);
   });
 
+  testWidgets('the type chips are the types the springs already have', (tester) async {
+    final springs = _FakeSpringRepository()
+      ..springs = <SpringDefinition>[
+        _saved(_drawingInput(code: 'A1'), 81, type: '15 a steel'),
+        _saved(_drawingInput(code: 'A2'), 82, type: '1.5 Cell'),
+        _saved(_drawingInput(code: 'A3'), 83, type: '15 A Steel'),
+        _saved(_drawingInput(code: 'A4'), 84),
+      ];
+    await _openForm(tester, springs);
+    final chips = tester
+        .widgetList<ChoiceChip>(find.byType(ChoiceChip))
+        .map((c) => (c.key! as ValueKey<String>).value)
+        .where((k) => k.startsWith('spring-type-'))
+        .toList();
+    expect(chips, ['spring-type-1.5 Cell', 'spring-type-15 A Steel'],
+        reason: 'each once, A→Z; a spring with no type offers none');
+    expect(find.byKey(const ValueKey<String>('spring-type-add')), findsOneWidget);
+  });
+
   testWidgets('the form: kind, type, sizes, a name arranged with blocks', (tester) async {
     final springs = _FakeSpringRepository();
     await _openForm(tester, springs);
 
     expect(find.byType(SpringDrawing), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey<String>('spring-type-5 A Steel')));
-    await tester.pump();
+    // No fixed types: + adds one, which is picked and offered from then on.
+    expect(find.byKey(const ValueKey<String>('spring-type-5 A Steel')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey<String>('spring-type-add')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey<String>('spring-type-new')), '5 a steel');
+    await tester.tap(find.byKey(const ValueKey<String>('spring-type-new-add')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey<String>('spring-type-5 A Steel')), findsOneWidget);
+    expect(
+      tester.widget<TextFormField>(find.byKey(const ValueKey<String>('spring-type'))).controller!.text,
+      '5 A Steel',
+    );
     await _type(tester, 'spring-coilLength', '114');
     await _type(tester, 'spring-coilNumber', '6');
     await _type(tester, 'spring-wireGauge', '22 SWG');
@@ -439,7 +468,10 @@ void main() {
     expect(find.byType(SpringDrawing), findsNothing, reason: 'no drawing');
     expect(find.byKey(const ValueKey<String>('spring-photo-pick')), findsOneWidget);
     expect(find.byKey(const ValueKey<String>('spring-coilLength')), findsNothing, reason: 'no sizes');
-    expect(find.byKey(const ValueKey<String>('spring-wireGrade')), findsNothing, reason: 'no wire');
+    expect(find.byKey(const ValueKey<String>('spring-wireGrade')), findsNothing,
+        reason: 'no gauge or grade');
+    expect(find.byKey(const ValueKey<String>('spring-wireThickness')), findsOneWidget,
+        reason: 'its wire\'s thickness, typed (owner, 2026-12-07)');
 
     // Type and code are both needed.
     await tester.tap(find.byKey(const ValueKey<String>('spring-save')));
@@ -450,7 +482,9 @@ void main() {
 
     await _type(tester, 'spring-type', '5 A Steel');
     await _type(tester, 'spring-code', 'SP12');
-    expect(_preview(tester), '5 A Steel Spring - SP12');
+    await _type(tester, 'spring-wireThickness', '22 SWG');
+    expect(_preview(tester), '5 A Steel Spring - SP12',
+        reason: 'in the name only when the naming format puts it there');
 
     // The photo is held until the spring exists, then put on it.
     await tester.tap(find.byKey(const ValueKey<String>('spring-photo-pick')));
@@ -465,6 +499,7 @@ void main() {
     expect(sent['kind'], 'Other');
     expect(sent.containsKey('coilLength'), isFalse);
     expect(sent.containsKey('wireGrade'), isFalse);
+    expect(sent['wireThickness'], '22 SWG');
     expect(
       photoRepo.uploaded.map((u) => (u.$1, u.$2)),
       [('item', '71')],

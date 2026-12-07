@@ -2,9 +2,10 @@
 ///
 /// The owner, 2026-11-25: a spring is of a KIND — Double Hook (an extension
 /// spring, the first drawing), Conical (the second picture), Iron Connector —
-/// and of a TYPE (1.5 Cell, 5 A Steel, 15 A Steel, 16 A Iron Connector …).
-/// Any other spring is Other (2026-12-07): told by its photo, its type and its
-/// code, with no sizes and no wire.
+/// and of a TYPE ("5 A Steel" — typed, or picked from the types the springs
+/// already have; + adds one). Any other spring is Other (2026-12-07): told by
+/// its photo, its type and its code, with no sizes; of its wire only a typed
+/// Wire Thickness.
 /// Each kind has its own sizes. Everything measured tells two springs apart;
 /// the NAME is arranged by the user from blocks joined by a space, X, + or -:
 ///
@@ -39,13 +40,19 @@ enum SpringKind {
   }
 }
 
-/// Types offered as one tap; another can be typed.
-const List<String> springTypeChoices = <String>[
-  '1.5 Cell',
-  '5 A Steel',
-  '15 A Steel',
-  '16 A Iron Connector',
-];
+/// The types offered as one tap: the ones the shop's springs already have,
+/// each once (as the backend names them), A→Z. No fixed list — a new one is
+/// added with the form's + (owner, 2026-12-07).
+List<String> springTypesIn(Iterable<SpringDefinition> springs) {
+  final byKey = <String, String>{};
+  for (final spring in springs) {
+    if (spring.isArchived) continue;
+    final type = springTitleCase(spring.springType);
+    if (type.isNotEmpty) byKey.putIfAbsent(type.toLowerCase(), () => type);
+  }
+  return byKey.values.toList()
+    ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+}
 
 /// A spring's sizes. [count] ones are how many coils; the rest millimetres.
 enum SpringSize {
@@ -95,11 +102,16 @@ List<SpringSize> springSizesFor(SpringKind kind) => switch (kind) {
 bool springHasGauge(SpringKind kind) =>
     kind != SpringKind.conical && kind != SpringKind.other;
 
-/// Whether a kind has a wire at all: an Other spring is told by its photo.
+/// Whether a kind has a gauge and grade: an Other spring is told by its photo,
+/// and of its wire only its thickness is given ([springHasThickness]).
 bool springHasWire(SpringKind kind) => kind != SpringKind.other;
 
 /// An Other spring: drawn by its photo, named by its type and code.
 bool springByPhoto(SpringKind kind) => kind == SpringKind.other;
+
+/// Whether a kind's wire is given as a typed thickness ("22 SWG", "0.8 mm"):
+/// an Other spring's (owner, 2026-12-07).
+bool springHasThickness(SpringKind kind) => kind == SpringKind.other;
 
 /// How two blocks of a name are joined.
 enum NameSeparator {
@@ -155,7 +167,7 @@ class NameToken {
 
 /// The blocks a kind's name can be made of (the backend's blocksFor).
 List<String> springNameBlocks(SpringKind kind) => springByPhoto(kind)
-    ? const <String>['springType', 'spring', 'code']
+    ? const <String>['springType', 'spring', 'code', 'wireThickness']
     : <String>[
         'kind',
         'spring',
@@ -172,6 +184,7 @@ String springBlockLabel(String block) => switch (block) {
   'springType' => 'Type',
   'wireGauge' => 'Wire Gauge',
   'wireGrade' => 'Wire Grade',
+  'wireThickness' => 'Wire Thickness',
   'code' => 'Code',
   _ =>
     SpringSize.values.where((s) => s.key == block).firstOrNull?.label ?? block,
@@ -208,6 +221,7 @@ class SpringDefinition {
     required this.wireGrade,
     required this.nameFormat,
     required this.vendors,
+    this.wireThickness = '',
     this.isArchived = false,
   });
 
@@ -224,6 +238,9 @@ class SpringDefinition {
   /// As the vendor writes it ("22 SWG") — kept verbatim.
   final String wireGauge;
   final String wireGrade;
+
+  /// An Other spring's wire, as typed ("22 SWG", "0.8 mm").
+  final String wireThickness;
   final List<NameToken> nameFormat;
   final List<RivetVendorPrice> vendors;
   final bool isArchived;
@@ -255,6 +272,7 @@ class SpringDefinition {
       sizes: sizes,
       wireGauge: json['wireGauge'] as String? ?? '',
       wireGrade: json['wireGrade'] as String? ?? '',
+      wireThickness: json['wireThickness'] as String? ?? '',
       nameFormat: format.isEmpty ? defaultSpringNameFormat(kind) : format,
       vendors: (json['vendors'] as List<dynamic>? ?? const <dynamic>[])
           .whereType<Map>()
@@ -280,6 +298,7 @@ class SpringInput {
     required this.code,
     required this.nameFormat,
     required this.vendors,
+    this.wireThickness = '',
   });
 
   final SpringKind kind;
@@ -287,6 +306,7 @@ class SpringInput {
   final Map<SpringSize, String> sizes;
   final String wireGauge;
   final String wireGrade;
+  final String wireThickness;
   final String code;
   final List<NameToken> nameFormat;
   final List<RivetVendorPrice> vendors;
@@ -299,6 +319,7 @@ class SpringInput {
       size.key: (sizes[size] ?? '').trim(),
     if (springHasGauge(kind)) 'wireGauge': wireGauge.trim(),
     if (springHasWire(kind)) 'wireGrade': wireGrade.trim(),
+    if (springHasThickness(kind)) 'wireThickness': wireThickness.trim(),
     'code': code.trim(),
     'nameFormat': nameFormat.map((t) => t.toJson()).toList(growable: false),
     'vendors': vendors.map((v) => v.toJson()).toList(growable: false),
@@ -346,6 +367,7 @@ String springName({
   required String wireGrade,
   required List<NameToken> format,
   String code = '',
+  String wireThickness = '',
 }) {
   String text(String block) {
     switch (block) {
@@ -359,6 +381,8 @@ String springName({
         return wireGauge.trim();
       case 'wireGrade':
         return wireGrade.trim();
+      case 'wireThickness':
+        return wireThickness.trim().replaceAll(RegExp(r'\s+'), ' ');
       case 'code':
         return code.trim();
     }

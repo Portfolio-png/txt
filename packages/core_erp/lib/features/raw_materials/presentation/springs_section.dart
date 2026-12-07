@@ -119,6 +119,8 @@ class _SpringRow extends StatelessWidget {
                       if (spring.springType.isNotEmpty)
                         _Pill(spring.springType),
                       if (spring.wireGauge.isNotEmpty) _Pill(spring.wireGauge),
+                      if (spring.wireThickness.isNotEmpty)
+                        _Pill('Wire ${spring.wireThickness}'),
                       _Pill(
                         vendors == 0
                             ? 'No vendor'

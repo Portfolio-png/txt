@@ -24,11 +24,13 @@ const {
 //                       Large OD, Wire Diameter
 //          Iron Connector  the Double Hook's coil and sizes, no hooks
 //          Other        any other spring, told by its PHOTO (owner,
-//                       2026-12-07): no sizes and no wire — only its Spring
-//                       Type and Spring Code, both needed; the code is what
-//                       tells two of them apart, and is in the name
-//   Type   1.5 Cell, 5 A Steel, 15 A Steel, 16 A Iron Connector … (typed;
-//          these are offered)
+//                       2026-12-07): no sizes — its Spring Type and Spring
+//                       Code, both needed (the code is what tells two of them
+//                       apart, and is in the name), and its Wire Thickness,
+//                       optional, typed as the shop says it ("22 SWG",
+//                       "0.8 mm")
+//   Type   typed ("5 A Steel"), stored Title Case; the form offers the types
+//          the springs already have, and a + to add another (2026-12-07)
 //   Wire Grade on every kind but Other; the shop's Spring Code on all.
 //
 // What tells two springs apart is everything measured — "let [the wire
@@ -46,7 +48,7 @@ const MAX_TEXT = 40;
 
 const KINDS = ['Double Hook', 'Conical', 'Iron Connector', 'Other'];
 
-/// A spring known by its photo: no sizes, no wire.
+/// A spring known by its photo: no sizes; of its wire, only a thickness.
 const isOther = (kind) => kind === 'Other';
 
 /// The sizes of each kind: key → [label, 'mm' | 'count', required].
@@ -75,7 +77,7 @@ const TEXTS = {
 
 /// The blocks a name can be made of, for a kind.
 function blocksFor(kind) {
-  if (isOther(kind)) return ['springType', 'spring', 'code'];
+  if (isOther(kind)) return ['springType', 'spring', 'code', 'wireThickness'];
   return [
     'kind',
     'spring',
@@ -153,6 +155,7 @@ function cleanSpec(body) {
     if (!code) throw badRequest('Spring Code is needed: it tells this spring from others of its type.', 'missing_code');
     spec.springType = titleCase(springType);
     spec.code = code;
+    spec.wireThickness = cleanText(body.wireThickness, 'Wire Thickness');
     spec.nameFormat = cleanFormat(body.nameFormat, kind);
     return spec;
   }
@@ -199,8 +202,12 @@ function specKey(spec) {
     parts.push(value == null ? '' : typeof value === 'object' ? value.nm : value);
   }
   parts.push((spec.wireGauge || '').toLowerCase(), (spec.wireGrade || '').toLowerCase());
-  // A photo spring is told by its code.
-  if (isOther(spec.kind)) parts.push((spec.code || '').toLowerCase());
+  // A photo spring is told by its code — and by its wire's thickness, added
+  // only when given so a spring saved before it keeps its key.
+  if (isOther(spec.kind)) {
+    parts.push((spec.code || '').toLowerCase());
+    if (spec.wireThickness) parts.push(`wt${spec.wireThickness.toLowerCase()}`);
+  }
   return parts.join('|');
 }
 
@@ -236,6 +243,7 @@ const SPRING_FORM = {
       ),
       wireGauge: values.wireGauge || '',
       wireGrade: values.wireGrade || '',
+      wireThickness: values.wireThickness || '',
       nameFormat: values.nameFormat || defaultFormat(kind),
     };
   },

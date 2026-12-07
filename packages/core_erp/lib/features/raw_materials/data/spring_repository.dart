@@ -127,6 +127,7 @@ class ApiSpringRepository implements SpringRepository {
         wireGrade: input.wireGrade,
         format: input.nameFormat,
         code: input.code,
+        wireThickness: input.wireThickness,
       ),
       code: input.code.trim(),
       kind: input.kind,
@@ -134,6 +135,9 @@ class ApiSpringRepository implements SpringRepository {
       sizes: Map.of(input.sizes),
       wireGauge: input.wireGauge.trim(),
       wireGrade: input.wireGrade.trim(),
+      wireThickness: springHasThickness(input.kind)
+          ? input.wireThickness.trim()
+          : '',
       nameFormat: input.nameFormat,
       vendors: input.vendors,
     );

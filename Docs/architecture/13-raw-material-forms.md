@@ -11,6 +11,28 @@ subgroup its own entry form. Edited with every change.
 | Rivet form, fields and name | **Built** (2026-11-25): Add rivet on the Rivets group window opens the form with the drawing; name built live; F/R head; rivet code; vendor prices |
 | Spring form | **Built** (2026-11-25) from the owner's drawing: Wire Gauge, Wire Grade, Coil OD, Coil ID, Coil Length, Coil Number, Coil Hook; name `Double Hook Spring 114 X 6`; same engine as Rivets |
 | Third pass | **Built** (2026-12-07): Iron Connector drawn without legs; **Other** spring kind (photo, type, code); rivet heads renamed, **Head Length** on a flat head, rivet **naming format**; on both forms the naming format is a full-width row above the vendors — see "Third pass" below |
+| Fourth pass | **Built** (2026-12-07): **Wire Thickness** on an Other spring; Spring Type chips = the types the springs have + **Add type**, the four fixed ones gone — see "Fourth pass" below |
+
+## Fourth pass (2026-12-07)
+
+1. **Wire Thickness on Other** — "spring wire thickness in other, add field".
+   An Other spring gets a **Wire** section with one field, **Wire
+   Thickness**, optional, typed as the shop says it ("22 SWG", "0.8 mm"),
+   spaces collapsed, kept verbatim. It is a name block (`wireThickness`, not
+   in the default name) and part of the identity — appended to the spec key
+   only when given (`|wt<text>`), so Other springs saved before keep theirs.
+   Shown in the raw-materials list ("Wire thickness") and as a pill on the
+   Springs window.
+2. **Spring Type chips** — "give a + to add custom and remove these 4
+   buttons". The fixed chips (1.5 Cell, 5 A Steel, 15 A Steel, 16 A Iron
+   Connector) are gone. The chips are now the types the shop's springs
+   already have (`springTypesIn`: each once, Title Case, A→Z, archived ones
+   left out), then **+ Add type**, which asks for a type, picks it, and
+   offers it in the form until closed. No new table: a type joins the list
+   for good once a spring is saved with it.
+- Tests: backend `springs-api.test.js` (thickness kept, in the name when
+  arranged); app `spring_form_test.dart` (thickness field + sent; chips from
+  saved springs; + adds and picks).
 
 ## Third pass (2026-12-07)
 
@@ -229,7 +251,8 @@ with plain legs).
 - `nameFormat` = [{block, sep}] stored on each spring; blocks per kind
   (`blocksFor`), seps ' ' x + -. Default `{Kind} Spring {Length} X {Coils}`.
 - Spring Type typed, offered: 1.5 Cell (the name is a guess from voice), 5 A
-  Steel, 15 A Steel, 16 A Iron Connector; stored Title Case.
+  Steel, 15 A Steel, 16 A Iron Connector; stored Title Case. (Fourth pass:
+  the fixed four are gone — chips are the springs' own types + Add type.)
 - App: `naming_format_editor.dart` (blocks ← → ×, separator picker, + to add,
   Reset), SpringDrawing(kind:) with a conical painter.
 - Old springs stored `coilHook`: read as the kind.

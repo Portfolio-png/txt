@@ -218,4 +218,17 @@ test('an Other spring is told by its photo, type and code', async (t) => {
   });
   assert.equal(bad.status, 400);
   assert.equal(bad.body.code, 'bad_name_format');
+  // Its wire's thickness: optional, kept as typed, and a block its name can
+  // carry (owner, 2026-12-07).
+  assert.equal(made.body.spring.wireThickness, '');
+  const thick = await api(ctx, 'POST', '/api/raw-materials/springs', {
+    kind: 'Other', springType: '5 A Steel', code: 'SP15', wireThickness: ' 22  SWG ',
+    nameFormat: [
+      { block: 'springType', sep: ' ' }, { block: 'spring', sep: ' ' },
+      { block: 'code', sep: '-' }, { block: 'wireThickness', sep: '-' },
+    ],
+  });
+  assert.equal(thick.status, 201, JSON.stringify(thick.body));
+  assert.equal(thick.body.spring.wireThickness, '22 SWG');
+  assert.equal(thick.body.spring.name, '5 A Steel Spring - SP15 - 22 SWG');
 });

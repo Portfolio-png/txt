@@ -277,6 +277,8 @@ class _Row {
           (size.label, size.count ? s.sizes[size]!.trim() : '${s.sizes[size]!.trim()} mm'),
       if (springHasGauge(s.kind) && s.wireGauge.trim().isNotEmpty)
         ('Wire gauge', s.wireGauge.trim()),
+      if (springHasThickness(s.kind) && s.wireThickness.trim().isNotEmpty)
+        ('Wire thickness', s.wireThickness.trim()),
     ],
     vendorCount: s.vendors.length,
     spring: s,
