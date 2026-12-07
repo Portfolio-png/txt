@@ -34,6 +34,7 @@ import '../providers/sheet_properties_provider.dart';
 import '../../domain/developed_for.dart';
 import '../../domain/item_definition.dart';
 import '../../domain/part_name.dart';
+import '../../domain/part_versions.dart';
 import '../providers/items_provider.dart';
 import '../widgets/margin_health_badge.dart';
 import '../widgets/part_die_section.dart';
@@ -41,6 +42,8 @@ import '../widgets/part_machine_section.dart';
 import '../widgets/deal_people_form.dart';
 import '../widgets/item_report.dart';
 import '../widgets/part_rows_form.dart';
+import '../widgets/part_version_bar.dart';
+import 'items_screen.dart';
 import '../widgets/part_photo_gallery.dart';
 import '../widgets/existing_part_conflict_dialog.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
@@ -689,6 +692,12 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
 
   @override
   void dispose() {
+    _peekSheet?.dispose();
+    for (final sheet in _versionChanges.values) {
+      sheet
+        ..removeListener(_onVersionTyped)
+        ..dispose();
+    }
     _planRetry?.cancel();
     HardwareKeyboard.instance.removeHandler(_handleGlobalKey);
     _exitListener.dispose();
@@ -978,6 +987,7 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
       'dies or machines waiting for their part',
     if (_treeDirty && _livePart != null) 'the section layout',
     if ((_rawEditing && _rawDirty) || _rawDrafts.isNotEmpty) 'raw sheets',
+    if (_versionsUnsaved) 'changes to an earlier version of a part',
     if (_showRoutePanel && _routeDirty) 'the route',
     if (_dieTyping) 'a die being typed',
     if (_machineTyping) 'a machine being typed',
@@ -3295,7 +3305,8 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
     final error = _diePlansError;
     final retryIn = _diePlansRetryIn;
     final cached = _diePlansCached;
-    if (cached != null && _rawDieId != null &&
+    if (cached != null &&
+        _rawDieId != null &&
         cached.plans.containsKey(_rawDieId)) {
       // This computer's copy is on screen: a strip over its top says so and
       // that the server is being asked; the plan stays readable.
@@ -3326,7 +3337,11 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
               Expanded(
                 child: Text(
                   'Saved on this computer $when · '
-                  '${error == null ? 'checking the server…' : retryIn == null ? 'slow connection, trying again now' : 'slow connection, trying again in ${retryIn}s'}'
+                  '${error == null
+                      ? 'checking the server…'
+                      : retryIn == null
+                      ? 'slow connection, trying again now'
+                      : 'slow connection, trying again in ${retryIn}s'}'
                   ' — read only until it answers.',
                   key: const ValueKey<String>('raw_loading_cached'),
                   style: const TextStyle(
@@ -3570,7 +3585,6 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
     return 'This part has no die yet. Add one under Die Process Master and '
         'save it.';
   }
-
 
   /// A thickness typed in the raw material panel, into the part's Thickness
   /// cell: the gauge option itself when it is one ("23 Gauge"), else the
@@ -3839,8 +3853,437 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
   /// The parts, one line each, drawn like the people under a company: see
   /// [PartRowsForm]. It replaced a grid of titled tables whose Save sat in an
   /// "Action" table of its own, which wrapped off the part's line.
+  ///
+  /// Over the open line, its versions when it has any (Docs/architecture/
+  /// 16-part-versions.md). Flipping to an older one draws that one in the
+  /// line's place — read-only until its Edit; the line itself stays mounted
+  /// (Offstage), so what is typed in it and its place in the keyboard's order
+  /// are kept.
   Widget _groupItemSheet() {
     final sheet = _controller.groupItemController;
+    final form = _partRowsForm(sheet);
+    final items = _itemsProviderOrNull;
+    return ListenableBuilder(
+      listenable: Listenable.merge([sheet, ?items]),
+      builder: (context, _) {
+        final versions = _versionsOfOpenLine();
+        final peekId = versions == null ? null : _peekedIn(versions);
+        final peekSheet = peekId == null ? null : _peekSheetFor(peekId);
+        final peeking = peekSheet != null;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // One child per slot, always: the line below must not move in
+            // the tree when the bar comes and goes, or it loses its focus.
+            if (versions != null)
+              _versionBar(versions, peeking ? peekId : null)
+            else
+              const SizedBox.shrink(),
+            if (peeking)
+              ListenableBuilder(
+                listenable: peekSheet,
+                builder: (context, _) => PartLinePreview(
+                  key: ValueKey<String>('version_preview_$peekId'),
+                  sheet: peekSheet,
+                  changed: _differences(peekSheet.draftAt(0), sheet.draft),
+                  editable: _versionChanges.containsKey(peekId),
+                ),
+              )
+            else
+              const SizedBox.shrink(),
+            Offstage(offstage: peeking, child: form),
+          ],
+        );
+      },
+    );
+  }
+
+  ItemsProvider? get _itemsProviderOrNull {
+    try {
+      return context.read<ItemsProvider>();
+    } on ProviderNotFoundException {
+      return null;
+    }
+  }
+
+  // --- versions (Docs/architecture/16-part-versions.md) --------------------
+
+  /// The version the open line is flipped to: by row, so moving to another
+  /// part's tab shows that part again.
+  ({Object rowKey, int itemId})? _peek;
+
+  /// The flipped-to version as a one-row sheet, read-only.
+  SheetController? _peekSheet;
+  ({int itemId, SheetDef def, DateTime updatedAt})? _peekSheetOf;
+
+  /// Earlier versions opened for changes with their Edit, by part id: each a
+  /// one-row sheet of its own, kept until it is saved or discarded — flipping
+  /// away or to another part's tab does not lose what was typed.
+  final Map<int, SheetController> _versionChanges = {};
+
+  /// The version whose Save is running.
+  int? _savingVersion;
+
+  /// Whether a version holds changes not saved — for the leave guard, which
+  /// is drawn from the screen's state, so the screen is rebuilt when it flips.
+  bool get _versionsUnsaved =>
+      _versionChanges.values.any((sheet) => sheet.draftAt(0).isDirtySinceSave);
+  bool _versionsUnsavedSeen = false;
+
+  void _onVersionTyped() {
+    final now = _versionsUnsaved;
+    if (now == _versionsUnsavedSeen || !mounted) return;
+    setState(() => _versionsUnsavedSeen = now);
+  }
+
+  /// Writes an earlier version: the part as the sheet writes one, but with
+  /// none of the open part's deal — Developed For and the companies on screen
+  /// are the open part's, and the version keeps its own (null says nothing).
+  late final ItemSheetBinding _versionBinding = ItemSheetBinding(
+    items: context.read<ItemsProvider>(),
+    groups: context.read<GroupsProvider>(),
+    clients: _maybeRead<ClientsProvider>(),
+    materials: _maybeRead<MaterialsProvider>(),
+    itemSheet: SheetDef(
+      id: 1,
+      key: 'item',
+      title: 'Item Master',
+      columns: itemSheetColumns,
+    ),
+    liveItemSheet: () => _controller.groupItemController.sheetDef,
+    sheetProperties: () => _sheetProps?.properties ?? const [],
+  );
+
+  /// The group the open line files under — its Type, else its Group — when
+  /// it is one that exists.
+  int? _leafGroupIdOf(SheetDraft draft) {
+    final def = _controller.groupItemController.sheetDef;
+    int? idOf(String binds) {
+      final column = def.columnBoundTo(binds);
+      return column == null ? null : draft.get(column.id)?.optionId;
+    }
+
+    final type = def.columnBoundTo(SheetBindsTo.set);
+    final typeCell = type == null ? null : draft.get(type.id);
+    final typed = (typeCell?.optionLabel ?? typeCell?.textValue ?? '').trim();
+    // A Type named but not one that exists yet: no family to show.
+    if (typed.isNotEmpty) return typeCell?.optionId;
+    return idOf(SheetBindsTo.group);
+  }
+
+  String _nameOf(SheetDraft draft) {
+    final column = _controller.groupItemController.sheetDef.columnBoundTo(
+      SheetBindsTo.name,
+    );
+    final cell = column == null ? null : draft.get(column.id);
+    return (cell?.optionLabel ?? cell?.textValue ?? '').trim();
+  }
+
+  int? _partNoOf(SheetDraft draft) {
+    final column = _controller.groupItemController.sheetDef.columnBoundTo(
+      SheetBindsTo.partNo,
+    );
+    return column == null ? null : draft.get(column.id)?.intValue;
+  }
+
+  /// The open line's versions: the saved parts with its group and name, and
+  /// the line itself among them by its Part No. Null when there is nothing
+  /// to show — a new part with no earlier version.
+  ({String name, List<PartVersionEntry> entries, List<ItemDefinition> others})?
+  _versionsOfOpenLine() {
+    final items = _itemsProviderOrNull?.items;
+    if (items == null) return null;
+    final draft = _controller.groupItemController.draft;
+    final groupId = _leafGroupIdOf(draft);
+    final name = _nameOf(draft);
+    if (groupId == null || name.isEmpty) return null;
+    final thisId = draft.entityId;
+    final others = [
+      for (final part in partVersionsOf(items, groupId: groupId, name: name))
+        if (part.id != thisId) part,
+    ];
+    if (others.isEmpty && thisId == null) return null;
+    final thisNo = _partNoOf(draft);
+    final entries = <PartVersionEntry>[
+      for (final part in others)
+        PartVersionEntry(
+          itemId: part.id,
+          partNo: part.partNo,
+          isChanging: _versionChanges.containsKey(part.id),
+        ),
+    ];
+    // The line goes after every version numbered at or below it.
+    var at = entries.length;
+    if (thisNo != null) {
+      at = entries.indexWhere((e) => e.partNo == null || e.partNo! > thisNo);
+      if (at < 0) at = entries.length;
+    }
+    entries.insert(
+      at,
+      PartVersionEntry(
+        itemId: thisId,
+        partNo: thisNo,
+        isThisLine: true,
+        isSaved: thisId != null,
+      ),
+    );
+    return (name: name, entries: entries, others: others);
+  }
+
+  /// The saved version the open line is flipped to, if it is still one of
+  /// its versions.
+  int? _peekedIn(
+    ({String name, List<PartVersionEntry> entries, List<ItemDefinition> others})
+    versions,
+  ) {
+    final peek = _peek;
+    if (peek == null) return null;
+    if (peek.rowKey != _controller.groupItemController.draft.rowKey) {
+      return null;
+    }
+    return versions.others.any((p) => p.id == peek.itemId) ? peek.itemId : null;
+  }
+
+  /// [itemId] as the sheet would draw it, on a sheet of its own that nothing
+  /// can type into. Built again when the part or the sheet's columns change.
+  SheetController? _peekSheetFor(int itemId) {
+    final changing = _versionChanges[itemId];
+    if (changing != null) return changing;
+    final item = _itemsProviderOrNull?.items
+        .where((p) => p.id == itemId)
+        .firstOrNull;
+    if (item == null) return null;
+    final def = _controller.groupItemController.sheetDef;
+    final of = _peekSheetOf;
+    if (_peekSheet != null &&
+        of != null &&
+        of.itemId == itemId &&
+        identical(of.def, def) &&
+        of.updatedAt == item.updatedAt) {
+      return _peekSheet;
+    }
+    final draft = _binding.draftForId(itemId);
+    if (draft == null) return null;
+    _peekSheet?.dispose();
+    final peek = SheetController(sheetDef: def, initialDrafts: [draft])
+      ..setRowLocked(0, true);
+    _peekSheet = peek;
+    _peekSheetOf = (itemId: itemId, def: def, updatedAt: item.updatedAt);
+    return peek;
+  }
+
+  /// The line's fields where [version] reads otherwise than [open]: "1.20"
+  /// and "1.2" read alike, as identity reads them.
+  Set<int> _differences(SheetDraft version, SheetDraft open) {
+    String text(CellValue? v) => SheetEngine.identityValue(
+      v?.optionLabel ?? v?.textValue ?? v?.intValue?.toString(),
+    );
+    return {
+      for (final column in PartRowsForm.lineColumns(
+        _controller.groupItemController.sheetDef,
+      ))
+        if (text(version.get(column.id)) != text(open.get(column.id)))
+          column.id,
+    };
+  }
+
+  Widget _versionBar(
+    ({String name, List<PartVersionEntry> entries, List<ItemDefinition> others})
+    versions,
+    int? peekId,
+  ) {
+    final sheet = _controller.groupItemController;
+    final draft = sheet.draft;
+    final entries = versions.entries;
+    final thisIndex = entries.indexWhere((e) => e.isThisLine);
+    final shown = peekId == null
+        ? thisIndex
+        : entries.indexWhere((e) => e.itemId == peekId && !e.isThisLine);
+    final def = sheet.sheetDef;
+    final propertyColumns = [
+      for (final c in def.columns)
+        if (SheetBindsTo.isVariation(c.bindsTo)) c,
+    ];
+    bool blank(CellValue? v) =>
+        (v?.optionLabel ?? v?.textValue ?? '').trim().isEmpty;
+    final newest = versions.others.isEmpty ? null : versions.others.last;
+    final canTake =
+        draft.entityId == null &&
+        newest != null &&
+        propertyColumns.isNotEmpty &&
+        propertyColumns.every((c) => blank(draft.get(c.id)));
+    return PartVersionBar(
+      partName: versions.name,
+      entries: entries,
+      shown: shown < 0 ? thisIndex : shown,
+      onShow: (i) {
+        FocusManager.instance.primaryFocus?.unfocus();
+        final entry = entries[i];
+        setState(() {
+          _peek = entry.isThisLine || entry.itemId == null
+              ? null
+              : (rowKey: draft.rowKey, itemId: entry.itemId!);
+        });
+      },
+      onEditShown: peekId == null ? null : () => _editVersion(peekId),
+      onChangeShown: peekId == null ? null : () => _changeVersion(peekId),
+      changingShown: peekId != null && _versionChanges.containsKey(peekId),
+      savingShown: peekId != null && _savingVersion == peekId,
+      onSaveShown: peekId == null ? null : () => _saveVersion(peekId),
+      onDiscardShown: peekId == null ? null : () => _discardVersion(peekId),
+      onNewVersion: draft.entityId != null && !draft.isDirtySinceSave
+          ? _newVersion
+          : null,
+      takeFrom: canTake
+          ? PartVersionEntry(itemId: newest.id, partNo: newest.partNo)
+          : null,
+      onTakeProperties: canTake ? () => _takePropertiesFrom(newest.id) : null,
+    );
+  }
+
+  /// A new tab for the next version of the open part: its Group, Type, Part
+  /// Name and properties; everything else blank for the user to change (the
+  /// client, 2026-12-07). The Part No is left to the sheet, which previews
+  /// the family's next number; the server stamps it on save.
+  void _newVersion() {
+    final sheet = _controller.groupItemController;
+    final def = sheet.sheetDef;
+    final source = sheet.draft;
+    final copy = SheetDraft(sheetKey: def.key);
+    for (final column in def.columns) {
+      final binds = column.bindsTo;
+      final keep =
+          binds == SheetBindsTo.group ||
+          binds == SheetBindsTo.set ||
+          binds == SheetBindsTo.name ||
+          SheetBindsTo.isVariation(binds);
+      final value = source.get(column.id);
+      if (keep && value != null) copy.set(column.id, value);
+    }
+    copy.markDirty();
+    setState(() => _peek = null);
+    sheet.addRow(draft: copy);
+    final no = _partNoOf(sheet.draft);
+    _toast(
+      'New version of ${_nameOf(copy)}${no == null ? '' : ': No. $no'}. '
+      'Change what is different, then save.',
+    );
+  }
+
+  /// Fills the open line's properties from a saved version's.
+  void _takePropertiesFrom(int itemId) {
+    final from = _binding.draftForId(itemId);
+    if (from == null) return;
+    final sheet = _controller.groupItemController;
+    for (final column in sheet.sheetDef.columns) {
+      if (!SheetBindsTo.isVariation(column.bindsTo)) continue;
+      final value = from.get(column.id);
+      if ((value?.optionLabel ?? value?.textValue ?? '').trim().isEmpty) {
+        continue;
+      }
+      sheet.updateValue(column.id, value!);
+    }
+  }
+
+  /// Opens an earlier version's line for changes, right where it is shown:
+  /// when production or a client needs the old version otherwise, the old
+  /// version is what changes (the client, 2026-12-07). Its own sheet, so the
+  /// open part's line and deal are untouched.
+  void _changeVersion(int itemId) {
+    if (_versionChanges.containsKey(itemId)) return;
+    final draft = _binding.draftForId(itemId);
+    if (draft == null) return;
+    final main = _controller.groupItemController;
+    final sheet =
+        SheetController(
+            sheetDef: main.sheetDef,
+            initialDrafts: [draft],
+            options: main.options,
+          )
+          // A value typed in joins the property's list, as on the line.
+          ..onOptionAdded = _onOptionAdded
+          ..addListener(_onVersionTyped);
+    setState(() => _versionChanges[itemId] = sheet);
+  }
+
+  /// Saves an earlier version's changes and closes its line again.
+  Future<void> _saveVersion(int itemId) async {
+    final sheet = _versionChanges[itemId];
+    if (sheet == null || _savingVersion != null) return;
+    // A field being typed in writes as it goes; leaving it marks it touched.
+    FocusManager.instance.primaryFocus?.unfocus();
+    final draft = sheet.draftAt(0);
+    final label = _versionLabel(_partNoOf(draft));
+    if (!draft.isDirtySinceSave) {
+      _closeVersion(itemId);
+      _toast('Nothing changed in $label.');
+      return;
+    }
+    setState(() => _savingVersion = itemId);
+    final ItemDefinition? saved;
+    try {
+      saved = await _versionBinding.saveRow(draft);
+    } finally {
+      if (mounted) setState(() => _savingVersion = null);
+    }
+    if (!mounted) return;
+    if (saved == null) {
+      _toast(
+        _versionBinding.lastError ?? '$label was not saved.',
+        isError: true,
+      );
+      return;
+    }
+    _closeVersion(itemId);
+    _toast('Saved ${_versionLabel(saved.partNo)} of ${saved.name}.');
+  }
+
+  /// Puts an earlier version back as it is saved, asking first when
+  /// something was changed.
+  Future<void> _discardVersion(int itemId) async {
+    final sheet = _versionChanges[itemId];
+    if (sheet == null) return;
+    if (sheet.draftAt(0).isDirtySinceSave) {
+      final label = _versionLabel(_partNoOf(sheet.draftAt(0)));
+      final sure = await showConfirmDialog(
+        context,
+        title: 'Discard changes to $label?',
+        message: '$label stays as it was saved.',
+        confirmLabel: 'Discard',
+      );
+      if (!sure || !mounted) return;
+    }
+    _closeVersion(itemId);
+  }
+
+  void _closeVersion(int itemId) {
+    final sheet = _versionChanges[itemId];
+    if (sheet == null) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      _versionChanges.remove(itemId);
+      _versionsUnsavedSeen = _versionsUnsaved;
+    });
+    sheet.removeListener(_onVersionTyped);
+    // After the frame that stops drawing it: its fields still hold it.
+    WidgetsBinding.instance.addPostFrameCallback((_) => sheet.dispose());
+  }
+
+  static String _versionLabel(int? partNo) =>
+      partNo == null ? 'the version with no number' : 'No. $partNo';
+
+  /// The rest of an earlier version — photos, dies, machines, its deal — is
+  /// in Item Master (the sheet does not load saved parts as rows — owner,
+  /// 2026-12-04).
+  Future<void> _editVersion(int itemId) async {
+    final item = _itemsProviderOrNull?.items
+        .where((p) => p.id == itemId)
+        .firstOrNull;
+    if (item == null) return;
+    await ItemsScreen.openEditor(context, item: item);
+  }
+
+  Widget _partRowsForm(SheetController sheet) {
     return PartRowsForm(
       sheet: sheet,
       photoBuilder: _photosOn ? _rowPhoto : null,

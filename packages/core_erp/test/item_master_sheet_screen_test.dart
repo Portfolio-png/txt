@@ -6377,6 +6377,233 @@ void main() {
       },
     );
   });
+
+  group('versions: ‹ Part No › (Docs/architecture/16-part-versions.md)', () {
+    ItemVariationNodeDefinition alloy(int itemId, String value) =>
+        ItemVariationNodeDefinition(
+          id: itemId * 10,
+          itemId: itemId,
+          parentNodeId: null,
+          kind: ItemVariationNodeKind.property,
+          name: 'Alloy',
+          displayName: 'Alloy',
+          position: 0,
+          isArchived: false,
+          createdAt: DateTime(2026),
+          updatedAt: DateTime(2026),
+          inputType: 'Material',
+          children: [
+            ItemVariationNodeDefinition(
+              id: itemId * 10 + 1,
+              itemId: itemId,
+              parentNodeId: itemId * 10,
+              kind: ItemVariationNodeKind.value,
+              name: value,
+              displayName: value,
+              position: 0,
+              isArchived: false,
+              createdAt: DateTime(2026),
+              updatedAt: DateTime(2026),
+              inputType: 'Text',
+              children: const [],
+            ),
+          ],
+        );
+    ItemDefinition patti(int id, int partNo, String metal) => ItemDefinition(
+      id: id,
+      name: 'Patti',
+      alias: '',
+      displayName: 'Patti',
+      partNo: partNo,
+      partCode: 'SADP$partNo',
+      quantity: 0,
+      groupId: 11,
+      unitId: 7,
+      isArchived: false,
+      usageCount: 0,
+      createdAt: DateTime(2026, 5, partNo),
+      updatedAt: DateTime(2026, 5, partNo),
+      variationTree: [alloy(id, metal)],
+    );
+    SheetController sheetOf(WidgetTester tester) =>
+        tester.widget<PartRowsForm>(find.byType(PartRowsForm)).sheet;
+    String pill(WidgetTester tester, int i) {
+      final text = find.descendant(
+        of: find.byKey(ValueKey('version_pill_$i')),
+        matching: find.byType(Text),
+      );
+      return tester.widget<Text>(text).data!;
+    }
+
+    testWidgets('flip to an older version, see what differs, make the next', (
+      tester,
+    ) async {
+      final one = patti(601, 1, 'Brass');
+      final two = patti(602, 2, 'Copper');
+      final repo = _FakeItemRepository([one, two]);
+      await _pumpScreen(tester, initialItems: [two], repository: repo);
+
+      // The open part and its earlier version, by Part No.
+      expect(find.byKey(const ValueKey('part_version_bar')), findsOneWidget);
+      expect(pill(tester, 0), 'No. 1');
+      expect(pill(tester, 1), 'No. 2 · open');
+
+      // ‹ shows No. 1, read only, with the fields that differ marked.
+      await tester.tap(find.byKey(const ValueKey('version_prev')));
+      await tester.pump();
+      expect(find.byType(PartLinePreview), findsOneWidget);
+      expect(find.byKey(const ValueKey('version_changed_6')), findsOneWidget,
+          reason: 'Alloy: Brass on No. 1, Copper on No. 2');
+      expect(find.byKey(const ValueKey('version_changed_4')), findsOneWidget,
+          reason: 'the Part No');
+      expect(find.byKey(const ValueKey('version_changed_3')), findsNothing,
+          reason: 'the same name');
+      expect(find.byKey(const ValueKey('version_edit_shown')), findsOneWidget);
+
+      // Back: the line itself, as it was.
+      await tester.tap(find.byKey(const ValueKey('version_back')));
+      await tester.pump();
+      expect(find.byType(PartLinePreview), findsNothing);
+      expect(sheetOf(tester).draft.entityId, 602);
+
+      // New version: a new tab with the name and properties, the next number.
+      await tester.tap(find.byKey(const ValueKey('version_new')));
+      await tester.pump();
+      final sheet = sheetOf(tester);
+      expect(sheet.rowCount, 2);
+      expect(sheet.draft.entityId, isNull, reason: 'a new part');
+      expect(sheet.draft.get(3)?.textValue ?? sheet.draft.get(3)?.optionLabel, 'Patti');
+      expect(sheet.draft.get(6)?.optionLabel, 'Copper', reason: 'properties copied');
+      expect(sheet.draft.get(4)?.intValue, 3, reason: 'the next Part No');
+      expect(pill(tester, 2), 'No. 3 · adding');
+
+      // Flipping from the new one and back keeps what it holds.
+      await tester.tap(find.byKey(const ValueKey('version_pill_0')));
+      await tester.pump();
+      expect(find.byType(PartLinePreview), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('version_pill_2')));
+      await tester.pump();
+      expect(find.byType(PartLinePreview), findsNothing);
+      expect(sheetOf(tester).draft.get(6)?.optionLabel, 'Copper');
+    });
+
+    SheetController versionSheet(WidgetTester tester) =>
+        tester.widget<PartLinePreview>(find.byType(PartLinePreview)).sheet;
+    bool versionEditable(WidgetTester tester) =>
+        tester.widget<PartLinePreview>(find.byType(PartLinePreview)).editable;
+
+    testWidgets('an earlier version is changed on the sheet and saved', (
+      tester,
+    ) async {
+      final one = patti(621, 1, 'Brass');
+      final two = patti(622, 2, 'Copper');
+      final repo = _FakeItemRepository([one, two]);
+      await _pumpScreen(tester, initialItems: [two], repository: repo);
+
+      await tester.tap(find.byKey(const ValueKey('version_prev')));
+      await tester.pump();
+      expect(versionEditable(tester), isFalse, reason: 'read only at first');
+      expect(find.byKey(const ValueKey('version_save')), findsNothing);
+
+      // Edit No. 1: its line opens, the open part's line is untouched.
+      await tester.tap(find.byKey(const ValueKey('version_change')));
+      await tester.pump();
+      expect(versionEditable(tester), isTrue);
+      expect(versionSheet(tester).isRowLocked(0), isFalse);
+      expect(find.byKey(const ValueKey('version_edit_shown')), findsNothing,
+          reason: 'one editor of a part at a time');
+      versionSheet(tester).updateValue(
+        6,
+        const CellValue(columnId: 6, optionLabel: 'Steel'),
+      );
+      await tester.pump();
+      expect(pill(tester, 0), 'No. 1 · changing');
+
+      // Flipping away and back keeps the change.
+      await tester.tap(find.byKey(const ValueKey('version_back')));
+      await tester.pump();
+      expect(sheetOf(tester).draft.get(6)?.optionLabel, 'Copper');
+      await tester.tap(find.byKey(const ValueKey('version_pill_0')));
+      await tester.pump();
+      expect(versionSheet(tester).draftAt(0).get(6)?.optionLabel, 'Steel');
+
+      await tester.tap(find.byKey(const ValueKey('version_save')));
+      await tester.pumpAndSettle();
+      expect(repo.updated, hasLength(1));
+      final input = repo.updated.single;
+      expect(input.id, 621, reason: 'No. 1 is what changed');
+      final values = [
+        for (final node in input.variationTree)
+          for (final child in node.children) child.name,
+      ];
+      expect(values, contains('Steel'));
+      expect(input.deals, isNull,
+          reason: "the open part's companies are not written onto No. 1");
+      expect(find.byKey(const ValueKey('version_save')), findsNothing);
+      expect(pill(tester, 0), 'No. 1');
+      expect(versionEditable(tester), isFalse, reason: 'closed again');
+      await tester.tap(find.byKey(const ValueKey('version_back')));
+      await tester.pump();
+      expect(sheetOf(tester).draft.entityId, 622);
+      expect(sheetOf(tester).draft.get(6)?.optionLabel, 'Copper');
+    });
+
+    testWidgets('changes to an earlier version can be discarded', (
+      tester,
+    ) async {
+      final one = patti(631, 1, 'Brass');
+      final two = patti(632, 2, 'Copper');
+      final repo = _FakeItemRepository([one, two]);
+      await _pumpScreen(tester, initialItems: [two], repository: repo);
+
+      await tester.tap(find.byKey(const ValueKey('version_prev')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('version_change')));
+      await tester.pump();
+      versionSheet(tester).updateValue(
+        6,
+        const CellValue(columnId: 6, optionLabel: 'Steel'),
+      );
+      await tester.pump();
+
+      await tester.tap(find.byKey(const ValueKey('version_discard')));
+      await tester.pumpAndSettle();
+      expect(find.text('Discard changes to No. 1?'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Discard').last);
+      await tester.pumpAndSettle();
+
+      expect(repo.updated, isEmpty);
+      expect(versionEditable(tester), isFalse);
+      expect(versionSheet(tester).draftAt(0).get(6)?.optionLabel, 'Brass');
+    });
+
+    testWidgets('a new line naming a saved part offers its properties', (
+      tester,
+    ) async {
+      final one = patti(611, 1, 'Brass');
+      final repo = _FakeItemRepository([one]);
+      await _pumpScreen(tester, repository: repo);
+      final sheet = sheetOf(tester);
+      sheet.setOption(1, const ColumnOption(id: 10, columnId: 1, label: 'Switch Action'));
+      sheet.setOption(
+        2,
+        const ColumnOption(id: 11, columnId: 2, parentOptionId: 10, label: 'Dolly'),
+      );
+      sheet.setOption(
+        3,
+        const ColumnOption(id: 611, columnId: 3, parentOptionId: 11, label: 'Patti'),
+      );
+      await tester.pump();
+
+      expect(find.byKey(const ValueKey('part_version_bar')), findsOneWidget);
+      expect(find.byKey(const ValueKey('version_new')), findsNothing,
+          reason: 'it is the new one already');
+      await tester.tap(find.byKey(const ValueKey('version_take_properties')));
+      await tester.pump();
+      expect(sheet.draft.get(6)?.optionLabel, 'Brass');
+      expect(find.byKey(const ValueKey('version_take_properties')), findsNothing);
+    });
+  });
 }
 
 /// A part's gallery, as the server would answer it.

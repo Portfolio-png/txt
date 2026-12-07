@@ -300,7 +300,17 @@ class _PartLine extends StatelessWidget {
     this.showShortcuts = false,
     this.showcasePhoto,
     this.actionsInLine = true,
+    this.changed = const <int>{},
+    this.columnActions = true,
   });
+
+  /// Whether a property's field carries its column's edit and delete: not on
+  /// a version's line, whose sheet is a copy that only holds that version.
+  final bool columnActions;
+
+  /// Fields drawn marked as different (a version shown beside the part being
+  /// added: [PartLinePreview]).
+  final Set<int> changed;
 
   final Future<void> Function(int row)? onRemove;
 
@@ -415,19 +425,24 @@ class _PartLine extends StatelessWidget {
           children: [
             for (final column in grid[i])
               if (column != null)
-                _passedIf(
-                  // The Part Code is built from the fields before it: Enter
-                  // goes from the last property straight to Save (owner,
-                  // 2026-12-01). A click still edits it.
-                  column.bindsTo == SheetBindsTo.partCode,
-                  _PartField(
-                    key: ValueKey<String>(
-                      'cell_${sheet.sheetDef.key}_${row}_${column.id}',
+                _markedIf(
+                  changed.contains(column.id),
+                  column.id,
+                  _passedIf(
+                    // The Part Code is built from the fields before it: Enter
+                    // goes from the last property straight to Save (owner,
+                    // 2026-12-01). A click still edits it.
+                    column.bindsTo == SheetBindsTo.partCode,
+                    _PartField(
+                      key: ValueKey<String>(
+                        'cell_${sheet.sheetDef.key}_${row}_${column.id}',
+                      ),
+                      sheet: sheet,
+                      row: row,
+                      column: column,
+                      showShortcuts: showShortcuts,
+                      columnActions: columnActions,
                     ),
-                    sheet: sheet,
-                    row: row,
-                    column: column,
-                    showShortcuts: showShortcuts,
                   ),
                 ),
           ],
@@ -487,6 +502,73 @@ class _PartLine extends StatelessWidget {
 }
 
 /// A part line's fields, by the line's own identity (not its index).
+/// A field that differs from the part being added: ringed, with "Differs"
+/// over it.
+Widget _markedIf(bool marked, int columnId, Widget child) {
+  if (!marked) return child;
+  return Container(
+    key: ValueKey<String>('version_changed_$columnId'),
+    padding: const EdgeInsets.fromLTRB(6, 2, 6, 6),
+    decoration: BoxDecoration(
+      color: SoftErpTheme.warningBg,
+      borderRadius: BorderRadius.circular(10),
+      border: Border.all(color: SoftErpTheme.warningText, width: 1.5),
+    ),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Differs',
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w800,
+            color: SoftErpTheme.warningText,
+          ),
+        ),
+        child,
+      ],
+    ),
+  );
+}
+
+/// One saved version of a part, drawn as its line on the sheet: the version
+/// bar flips to it to compare with the open part
+/// (Docs/architecture/16-part-versions.md). [sheet] holds that version as its
+/// only row; [changed] marks the fields that differ.
+///
+/// Not to be typed in unless [editable] — the user chose to change that
+/// version (its Edit); its Save is the bar's.
+class PartLinePreview extends StatelessWidget {
+  const PartLinePreview({
+    super.key,
+    required this.sheet,
+    this.changed = const <int>{},
+    this.editable = false,
+  });
+
+  final SheetController sheet;
+  final Set<int> changed;
+  final bool editable;
+
+  @override
+  Widget build(BuildContext context) {
+    final line = _PartLine(
+      sheet: sheet,
+      row: 0,
+      grid: PartRowsForm.lineGrid(sheet.sheetDef),
+      photo: null,
+      status: null,
+      action: const SizedBox.shrink(),
+      actionsInLine: false,
+      changed: changed,
+      columnActions: false,
+    );
+    if (editable) return line;
+    return AbsorbPointer(child: ExcludeFocus(child: line));
+  }
+}
+
 Widget _passedIf(bool passed, Widget child) =>
     passed ? SheetStep.passedOnTab(child) : child;
 
@@ -508,12 +590,14 @@ class _PartField extends StatefulWidget {
     required this.row,
     required this.column,
     this.showShortcuts = false,
+    this.columnActions = true,
   });
 
   final SheetController sheet;
   final int row;
   final ColumnDef column;
   final bool showShortcuts;
+  final bool columnActions;
 
   @override
   State<_PartField> createState() => _PartFieldState();
@@ -855,9 +939,10 @@ class _PartFieldState extends State<_PartField> {
       shortcutKey: _shortcutKey,
       showShortcut: widget.showShortcuts,
       actions: [
-        SheetStep.noTab(
-          _PropertyActions(sheet: _sheet, column: _column, row: widget.row),
-        ),
+        if (widget.columnActions)
+          SheetStep.noTab(
+            _PropertyActions(sheet: _sheet, column: _column, row: widget.row),
+          ),
       ],
       child: Row(
         children: [
@@ -884,33 +969,35 @@ class _PartFieldState extends State<_PartField> {
           const SizedBox(width: 6),
           // The unit is picked once and kept: Enter goes from the number on
           // to Grade, not into the unit (owner, 2026-12-01).
-          SheetStep.passedOnTab(SizedBox(
-            width: 118,
-            child: SearchableSelectField<String>(
-              key: ValueKey<String>('thickness_unit_${widget.row}'),
-              value: unit,
-              fieldEnabled: !_locked,
-              dialogTitle: 'Thickness in',
-              searchHintText: 'Search units',
-              options: [
-                for (final option in _thicknessUnits)
-                  SearchableSelectOption<String>(
-                    value: option.symbol,
-                    label: option.isGauge ? 'Gauge' : option.symbol,
-                    subtitle: option.name,
-                    searchText: '${option.name} ${option.symbol}',
-                  ),
-              ],
-              decoration: SheetStyle.field(),
-              onChanged: (symbol) {
-                if (symbol == null) return;
-                setState(() => _pendingUnit = symbol);
-                // The number keeps what was typed; the unit says what it is.
-                if (_text.text.trim().isNotEmpty)
-                  _writeThickness(_text.text, symbol);
-              },
+          SheetStep.passedOnTab(
+            SizedBox(
+              width: 118,
+              child: SearchableSelectField<String>(
+                key: ValueKey<String>('thickness_unit_${widget.row}'),
+                value: unit,
+                fieldEnabled: !_locked,
+                dialogTitle: 'Thickness in',
+                searchHintText: 'Search units',
+                options: [
+                  for (final option in _thicknessUnits)
+                    SearchableSelectOption<String>(
+                      value: option.symbol,
+                      label: option.isGauge ? 'Gauge' : option.symbol,
+                      subtitle: option.name,
+                      searchText: '${option.name} ${option.symbol}',
+                    ),
+                ],
+                decoration: SheetStyle.field(),
+                onChanged: (symbol) {
+                  if (symbol == null) return;
+                  setState(() => _pendingUnit = symbol);
+                  // The number keeps what was typed; the unit says what it is.
+                  if (_text.text.trim().isNotEmpty)
+                    _writeThickness(_text.text, symbol);
+                },
+              ),
             ),
-          )),
+          ),
         ],
       ),
     );
@@ -920,7 +1007,7 @@ class _PartFieldState extends State<_PartField> {
     label: _column.label,
     shortcutKey: _shortcutKey,
     showShortcut: widget.showShortcuts,
-    actions: _isProperty
+    actions: _isProperty && widget.columnActions
         ? [
             SheetStep.noTab(
               _PropertyActions(sheet: _sheet, column: _column, row: widget.row),
