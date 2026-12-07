@@ -458,13 +458,15 @@ function registerAccountsRoutes(app, {
     }
   });
 
+  // Signed in is enough: the current password is not asked for (owner,
+  // 2026-12-07). People sign in with their PIN and do not remember a password
+  // they never type. A `currentPassword` older apps still send is ignored.
   app.patch('/api/me/password', async (req, res) => {
     try {
-      const currentPassword = String(req.body?.currentPassword || '');
       const nextPassword = String(req.body?.newPassword || '');
       const user = await get('SELECT * FROM users WHERE id = ?', [req.user.id]);
-      if (!user || !verifyPassword(currentPassword, user.password_hash)) {
-        res.status(401).json({ success: false, error: 'Current password is incorrect.' });
+      if (!user) {
+        res.status(404).json({ success: false, error: 'Account not found.' });
         return;
       }
       const passwordError = validatePasswordPolicy(nextPassword, { email: user.email, role: user.role });

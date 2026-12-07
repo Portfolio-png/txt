@@ -13,7 +13,7 @@ class _Me extends AuthProvider {
   _Me(this._user) : super(baseUrl: 'http://x');
 
   final AuthUser _user;
-  final List<(String, String)> passwordChanges = [];
+  final List<String> passwordChanges = [];
   final List<String> signedOut = [];
   bool refusePassword = false;
   List<AuthSession> sessions = [];
@@ -22,14 +22,14 @@ class _Me extends AuthProvider {
   AuthUser? get user => _user;
 
   @override
-  Future<bool> changeOwnPassword({required String currentPassword, required String newPassword}) async {
+  Future<bool> changeOwnPassword({required String newPassword}) async {
     if (refusePassword) return false;
-    passwordChanges.add((currentPassword, newPassword));
+    passwordChanges.add(newPassword);
     return true;
   }
 
   @override
-  String? get errorMessage => refusePassword ? 'Current password is incorrect.' : null;
+  String? get errorMessage => refusePassword ? 'Password is too weak.' : null;
 
   @override
   Future<({List<AuthSession> sessions, String? currentId})?> loadMySessions() async =>
@@ -120,12 +120,15 @@ void main() {
     }
   });
 
-  testWidgets('change password asks for the current one and checks the new twice', (tester) async {
+  testWidgets('change password: no current password (signed in is enough), the new one twice', (tester) async {
     final me = await open(tester, staff);
     await tester.tap(find.byKey(const ValueKey<String>('my-account-password')));
     await tester.pumpAndSettle();
 
-    await tester.enterText(find.byKey(const ValueKey<String>('my-password-current')), 'Old12345x');
+    // People sign in with their PIN and may never have known their password.
+    expect(find.byKey(const ValueKey<String>('my-password-current')), findsNothing);
+    expect(find.text('Current password'), findsNothing);
+
     await tester.enterText(find.byKey(const ValueKey<String>('my-password-new')), 'New12345x');
     await tester.enterText(find.byKey(const ValueKey<String>('my-password-again')), 'Different1');
     await tester.tap(find.byKey(const ValueKey<String>('my-password-save')));
@@ -138,13 +141,13 @@ void main() {
     await tester.enterText(find.byKey(const ValueKey<String>('my-password-again')), 'New12345x');
     await tester.tap(find.byKey(const ValueKey<String>('my-password-save')));
     await tester.pumpAndSettle();
-    expect(find.text('Current password is incorrect.'), findsOneWidget);
+    expect(find.text('Password is too weak.'), findsOneWidget);
 
     me.refusePassword = false;
     await tester.tap(find.byKey(const ValueKey<String>('my-password-save')));
     await tester.pumpAndSettle();
-    expect(me.passwordChanges, [('Old12345x', 'New12345x')]);
-    expect(find.byKey(const ValueKey<String>('my-password-current')), findsNothing);
+    expect(me.passwordChanges, ['New12345x']);
+    expect(find.byKey(const ValueKey<String>('my-password-new')), findsNothing, reason: 'the dialog closed');
   });
 
   testWidgets('sessions: which device, this one marked, others signed out', (tester) async {

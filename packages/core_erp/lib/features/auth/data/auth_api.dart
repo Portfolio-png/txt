@@ -274,17 +274,13 @@ class AuthApi {
     return payload['pin'] as String;
   }
 
-  Future<void> changeOwnPassword({
-    required String currentPassword,
-    required String newPassword,
-  }) async {
+  /// Signed in is enough: the current password is not asked for (people sign
+  /// in with their PIN and may never have known it).
+  Future<void> changeOwnPassword({required String newPassword}) async {
     final response = await _client.patch(
       Uri.parse('$baseUrl/api/me/password'),
       headers: _jsonHeaders,
-      body: jsonEncode({
-        'currentPassword': currentPassword,
-        'newPassword': newPassword,
-      }),
+      body: jsonEncode({'newPassword': newPassword}),
     );
     final payload = _decode(response.body);
     if (response.statusCode < 200 ||

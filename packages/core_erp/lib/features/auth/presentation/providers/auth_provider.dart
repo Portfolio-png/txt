@@ -519,17 +519,11 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  Future<bool> changeOwnPassword({
-    required String currentPassword,
-    required String newPassword,
-  }) async {
+  Future<bool> changeOwnPassword({required String newPassword}) async {
     _errorMessage = null;
     notifyListeners();
     try {
-      await _api.changeOwnPassword(
-        currentPassword: currentPassword,
-        newPassword: newPassword,
-      );
+      await _api.changeOwnPassword(newPassword: newPassword);
       return true;
     } catch (error) {
       _errorMessage = _friendly(error, fallback: 'Failed to change password.');

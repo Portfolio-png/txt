@@ -71,16 +71,25 @@ test('your own account: trail, sessions and password', async () => {
     assert.deepEqual(live.map((s) => s.clientPlatform).sort(), ['desktop', 'mobile', 'web']);
     assert.ok(live.some((s) => s.id === sessions.body.currentSessionId), 'this device is marked');
 
-    // Their own password: the current one is asked for.
-    const wrong = await call(floor.token, 'PATCH', '/api/me/password', {
-      currentPassword: 'NotMyPassword1', newPassword: 'NewWorker5678x',
+    // Their own password: signed in is enough — people sign in with their PIN
+    // and do not remember a password they never type. The rules still hold.
+    const weak = await call(floor.token, 'PATCH', '/api/me/password', { newPassword: 'short' });
+    assert.equal(weak.status, 400, 'the password rules still apply');
+    const changed = await call(floor.token, 'PATCH', '/api/me/password', { newPassword: 'NewWorker5678x' });
+    assert.equal(changed.status, 200, 'no current password asked for');
+    assert.equal((await call(floor.token, 'GET', '/api/auth/me')).status, 200, 'this device stays signed in');
+    // (A new desktop sign-in ends the earlier desktop session, so after it the
+    // new token is the one to use.)
+    const again = await login('floor@paper.local', 'NewWorker5678x');
+    assert.ok(again.token, 'the new password signs in');
+    // An older app still sends a current password; whatever it says is ignored.
+    const older = await call(again.token, 'PATCH', '/api/me/password', {
+      currentPassword: 'NotMyPassword1', newPassword: 'Newer5678xyz',
     });
-    assert.equal(wrong.status, 401);
-    const right = await call(floor.token, 'PATCH', '/api/me/password', {
-      currentPassword: 'WorkerPass1234', newPassword: 'NewWorker5678x',
-    });
-    assert.equal(right.status, 200);
-    assert.ok((await login('floor@paper.local', 'NewWorker5678x')).token, 'the new password signs in');
+    assert.equal(older.status, 200);
+    assert.ok((await login('floor@paper.local', 'Newer5678xyz')).token);
+    // Not signed in: no.
+    assert.equal((await call(null, 'PATCH', '/api/me/password', { newPassword: 'Another5678x' })).status, 401);
   } finally {
     server.closeAllConnections?.();
     await new Promise((resolve) => server.close(() => resolve()));

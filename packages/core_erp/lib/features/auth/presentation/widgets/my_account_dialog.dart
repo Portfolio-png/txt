@@ -247,7 +247,6 @@ class _ChangePasswordDialog extends StatefulWidget {
 }
 
 class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
-  final _current = TextEditingController();
   final _next = TextEditingController();
   final _again = TextEditingController();
   String? _problem;
@@ -255,15 +254,14 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
 
   @override
   void dispose() {
-    _current.dispose();
     _next.dispose();
     _again.dispose();
     super.dispose();
   }
 
   Future<void> _save() async {
-    if (_current.text.isEmpty || _next.text.isEmpty) {
-      setState(() => _problem = 'Fill in your current password and the new one.');
+    if (_next.text.isEmpty) {
+      setState(() => _problem = 'Type the new password.');
       return;
     }
     if (_next.text != _again.text) {
@@ -275,10 +273,7 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
       _problem = null;
     });
     final auth = context.read<AuthProvider>();
-    final ok = await auth.changeOwnPassword(
-      currentPassword: _current.text,
-      newPassword: _next.text,
-    );
+    final ok = await auth.changeOwnPassword(newPassword: _next.text);
     if (!mounted) return;
     if (!ok) {
       setState(() {
@@ -309,18 +304,13 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
               style: TextStyle(fontSize: 14, color: SoftErpTheme.textSecondary),
             ),
             const SizedBox(height: 14),
-            TextField(
-              key: const ValueKey<String>('my-password-current'),
-              controller: _current,
-              obscureText: true,
-              autofocus: true,
-              decoration: const InputDecoration(labelText: 'Current password'),
-            ),
-            const SizedBox(height: 10),
+            // No current password: signed in is enough (owner, 2026-12-07) —
+            // people sign in with their PIN and may never have known it.
             TextField(
               key: const ValueKey<String>('my-password-new'),
               controller: _next,
               obscureText: true,
+              autofocus: true,
               decoration: const InputDecoration(labelText: 'New password'),
             ),
             const SizedBox(height: 10),
