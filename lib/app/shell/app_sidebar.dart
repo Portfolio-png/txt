@@ -1278,17 +1278,11 @@ class _SettingsPreferencesDialogState
             icon: Icons.dataset_outlined,
             tint: SoftErpTheme.adaptFill(const Color(0xFF7C3AED)),
             keywords: <String>[
-              'demo',
-              'scenario',
-              'sample',
-              'seed',
-              'reseed',
               'reset',
               'clear',
               'wipe',
               'factory reset',
               'nuke',
-              'fulfilment',
             ],
           ),
         ],
@@ -1449,82 +1443,6 @@ class _SettingsPreferencesDialogState
     showAppSnack(
       const SnackBar(
         content: Text('Factory reset complete. Please log in again.'),
-      ),
-    );
-  }
-
-  Future<void> _handleResetAndReseed(String scenarioId) async {
-    const labels = <String, String>{
-      'default': 'Electrical',
-      'manufacturing': 'Manufacturing',
-      'mobiles': 'Mobiles',
-      'established': 'Established Business · One Year',
-      'scenario_a': 'Scenario A · Decoupled Stock',
-      'scenario_b': 'Scenario B · On-Demand Procurement',
-      'scenario_c': 'Scenario C · Order Fulfilment',
-    };
-    final label = labels[scenarioId] ?? scenarioId;
-    // Loading a scenario wipes all business data first — always confirm.
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Load demo scenario?'),
-        content: Text(
-          'This will WIPE all business data (orders, challans, inventory, '
-          'items, vendors) and load the "$label" demo. Users and permissions '
-          'are kept. This cannot be undone.',
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: SoftErpTheme.adaptFill(const Color(0xFFC0392B)),
-            ),
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Wipe & load'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) {
-      return;
-    }
-    setState(() {
-      _isResetting = true;
-    });
-    final auth = context.read<AuthProvider>();
-    final success = await auth.resetDemoData(scenarioId: scenarioId);
-    if (!mounted) {
-      return;
-    }
-    if (!success) {
-      setState(() {
-        _isResetting = false;
-      });
-      showAppSnack(
-        SnackBar(
-          content: Text(auth.errorMessage ?? 'Failed to reset demo data.'),
-        ),
-      );
-      return;
-    }
-
-    // The replica first (the wipe left a hole in the changelog, so this takes
-    // a fresh copy), then every provider the forms' dropdowns read.
-    await refreshWorkspace(context);
-
-    if (!mounted) {
-      return;
-    }
-    setState(() {
-      _isResetting = false;
-    });
-    showAppSnack(
-      const SnackBar(
-        content: Text('Demo data reset and reseeded successfully.'),
       ),
     );
   }
@@ -1719,8 +1637,8 @@ class _SettingsPreferencesDialogState
         return 'Turn workspace capabilities on or off to match how this '
             'factory actually runs.';
       case _SettingsPane.workspaceData:
-        return 'Rebuild a demo workspace or wipe operational data. Users, '
-            'sessions, permissions and audit data stay intact.';
+        return 'Wipe operational data. Users, sessions, permissions and '
+            'audit data stay intact.';
       case _SettingsPane.syncHealth:
         return 'Whether this computer reaches the server, how far behind its '
             'copy is, what it is still waiting to send, and whether the app '
@@ -1908,90 +1826,7 @@ class _SettingsPreferencesDialogState
     final isSuperAdmin =
         context.watch<AuthProvider>().user?.isSuperAdmin ?? false;
 
-    Widget seedButton(String scenarioId) {
-      return OutlinedButton(
-        onPressed: _isResetting
-            ? null
-            : () => _handleResetAndReseed(scenarioId),
-        style: OutlinedButton.styleFrom(
-          foregroundColor: SoftErpTheme.accentInk,
-          side: BorderSide(color: SoftErpTheme.accent),
-          minimumSize: const Size(88, 34),
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
-        ),
-        child: Text(_isResetting ? 'Working…' : 'Seed'),
-      );
-    }
-
     return <Widget>[
-      _SettingsGroup(
-        title: 'Demo Scenarios',
-        children: <Widget>[
-          _SettingsRow(
-            icon: Icons.bolt_outlined,
-            iconTint: SoftErpTheme.adaptInk(const Color(0xFFF59E0B)),
-            title: 'Electrical',
-            subtitle: 'Reset and reseed the default electrical workspace.',
-            trailing: seedButton('default'),
-          ),
-          _SettingsRow(
-            icon: Icons.factory_outlined,
-            iconTint: SoftErpTheme.adaptInk(const Color(0xFF6366F1)),
-            title: 'Manufacturing',
-            subtitle: 'Reset and reseed a manufacturing workspace.',
-            trailing: seedButton('manufacturing'),
-          ),
-          _SettingsRow(
-            icon: Icons.smartphone_outlined,
-            iconTint: SoftErpTheme.adaptInk(const Color(0xFF0EA5E9)),
-            title: 'Mobiles',
-            subtitle: 'Reset and reseed a mobiles trading workspace.',
-            trailing: seedButton('mobiles'),
-          ),
-          _SettingsRow(
-            icon: Icons.history_edu_outlined,
-            iconTint: SoftErpTheme.adaptInk(const Color(0xFF0F766E)),
-            title: 'Established Business · One Year',
-            subtitle:
-                'A factory eleven months in: 14 staff across 5 departments, 8 '
-                'machines and 6 dies on the floor, an order book that ramps '
-                'from 3 to 16 lines a month, plus the production runs, '
-                'challans, procurement and assembly jobs that trail behind it.',
-            trailing: seedButton('established'),
-          ),
-          _SettingsRow(
-            icon: Icons.inventory_2_outlined,
-            iconTint: SoftErpTheme.adaptInk(const Color(0xFF0D9488)),
-            title: 'Scenario A · Decoupled Stock',
-            subtitle:
-                'Bulk vendor stock-in, then two orders consume from the shared '
-                'pool (500 → 350). Demonstrates aggregate consumption.',
-            trailing: seedButton('scenario_a'),
-          ),
-          _SettingsRow(
-            icon: Icons.assignment_ind_outlined,
-            iconTint: SoftErpTheme.adaptInk(const Color(0xFFC2410C)),
-            title: 'Scenario B · On-Demand Procurement',
-            subtitle:
-                'A reception challan procured for a specific client order '
-                '(reception→order link). Demonstrates custom sourcing.',
-            trailing: seedButton('scenario_b'),
-          ),
-          _SettingsRow(
-            icon: Icons.insights_outlined,
-            iconTint: SoftErpTheme.adaptInk(const Color(0xFF7C3AED)),
-            title: 'Scenario C · Order Fulfilment',
-            subtitle:
-                'Seven order lines covering every state Order Insights can '
-                'show: no pipeline, not started, running, stalled, old and '
-                'fully delivered — with floor-reconciled output in both '
-                'matching and mismatched units.',
-            trailing: seedButton('scenario_c'),
-          ),
-        ],
-      ),
-      const SizedBox(height: 18),
       _SettingsGroup(
         title: 'Danger Zone',
         children: <Widget>[

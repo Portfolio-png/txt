@@ -69,78 +69,6 @@ class AppSettingsDialogState extends State<AppSettingsDialog> {
     );
   }
 
-  Future<void> _handleResetAndReseed(String scenarioId) async {
-    // Loading a scenario wipes all business data first — always confirm.
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Load demo scenario?'),
-        content: const Text(
-          'This wipes all business data (orders, challans, inventory, items, '
-          'vendors) and loads the selected demo. Users are kept. Cannot be undone.',
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: SoftErpTheme.adaptFill(const Color(0xFFC0392B)),
-            ),
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Wipe & load'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) {
-      return;
-    }
-    setState(() {
-      _isResetting = true;
-    });
-    final auth = context.read<AuthProvider>();
-    final success = await auth.resetDemoData(scenarioId: scenarioId);
-    if (!mounted) {
-      return;
-    }
-    if (!success) {
-      setState(() {
-        _isResetting = false;
-      });
-      showAppSnack(
-        SnackBar(
-          content: Text(auth.errorMessage ?? 'Failed to reset demo data.'),
-        ),
-      );
-      return;
-    }
-
-    await Future.wait<void>(<Future<void>>[
-      context.read<GroupsProvider>().refresh(),
-      context.read<UnitsProvider>().refresh(),
-      context.read<ClientsProvider>().refresh(),
-      context.read<VendorsProvider>().refresh(),
-      context.read<ItemsProvider>().refresh(),
-      context.read<OrdersProvider>().refresh(),
-      context.read<InventoryProvider>().refresh(),
-      context.read<DeliveryChallanProvider>().refresh(),
-    ]);
-
-    if (!mounted) {
-      return;
-    }
-    setState(() {
-      _isResetting = false;
-    });
-    showAppSnack(
-      const SnackBar(
-        content: Text('Demo data reset and reseeded successfully.'),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return Dialog(
@@ -164,7 +92,7 @@ class AppSettingsDialogState extends State<AppSettingsDialog> {
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  'Clear operational data or rebuild a fresh demo workspace. Users, sessions, permissions, and track data stay intact.',
+                  'Clear operational data. Users, sessions, permissions, and track data stay intact.',
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     color: SoftErpTheme.textSecondary,
                     height: 1.45,
@@ -264,118 +192,6 @@ class AppSettingsDialogState extends State<AppSettingsDialog> {
                       ),
                     );
                   },
-                ),
-                const SizedBox(height: 20),
-                Text(
-                  'Test Scenarios',
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    color: SoftErpTheme.textPrimary,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: SoftErpTheme.cardSurfaceAlt,
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: SoftErpTheme.border),
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: const Text(
-                          'Electrical Variations',
-                          style: TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                        subtitle: const Text(
-                          'Default 13 items with color & module variations.',
-                          style: TextStyle(fontSize: 12),
-                        ),
-                        trailing: ElevatedButton(
-                          onPressed: _isResetting
-                              ? null
-                              : () => _handleResetAndReseed('default'),
-                          child: const Text('Seed Scenario'),
-                        ),
-                      ),
-                      const Divider(height: 24),
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: const Text(
-                          'Manufacturing Processes',
-                          style: TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                        subtitle: const Text(
-                          'Intermediate items with processing stages (RAW-MLL-ANO).',
-                          style: TextStyle(fontSize: 12),
-                        ),
-                        trailing: ElevatedButton(
-                          onPressed: _isResetting
-                              ? null
-                              : () => _handleResetAndReseed('manufacturing'),
-                          child: const Text('Seed Scenario'),
-                        ),
-                      ),
-                      const Divider(height: 24),
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: const Text(
-                          'Mobiles',
-                          style: TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                        subtitle: const Text(
-                          'Smartphone item with 5 properties, 5 values each.',
-                          style: TextStyle(fontSize: 12),
-                        ),
-                        trailing: ElevatedButton(
-                          onPressed: _isResetting
-                              ? null
-                              : () => _handleResetAndReseed('mobiles'),
-                          child: const Text('Seed Scenario'),
-                        ),
-                      ),
-                      const Divider(height: 24),
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: const Text(
-                          'Scenario A · Decoupled Stock',
-                          style: TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                        subtitle: const Text(
-                          'Bulk vendor stock-in, two orders consume the shared pool (500 → 350).',
-                          style: TextStyle(fontSize: 12),
-                        ),
-                        trailing: ElevatedButton(
-                          onPressed: _isResetting
-                              ? null
-                              : () => _handleResetAndReseed('scenario_a'),
-                          child: const Text('Seed Scenario'),
-                        ),
-                      ),
-                      const Divider(height: 24),
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: const Text(
-                          'Scenario B · On-Demand Procurement',
-                          style: TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                        subtitle: const Text(
-                          'Reception challan procured for a specific client order (reception→order link).',
-                          style: TextStyle(fontSize: 12),
-                        ),
-                        trailing: ElevatedButton(
-                          onPressed: _isResetting
-                              ? null
-                              : () => _handleResetAndReseed('scenario_b'),
-                          child: const Text('Seed Scenario'),
-                        ),
-                      ),
-                    ],
-                  ),
                 ),
                 const SizedBox(height: 20),
                 Row(
