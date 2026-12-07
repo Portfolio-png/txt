@@ -80,11 +80,11 @@ void main() {
   testWidgets('Rivets: a row per rivet with its sizes; Add Rivet opens the rivet form', (tester) async {
     await _mount(tester, RawMaterialKind.rivets);
     expect(find.byKey(const ValueKey('rivet-row-5')), findsOneWidget);
-    expect(find.textContaining('Head OD 3 mm'), findsOneWidget);
+    expect(find.textContaining('Head Outer Diameter 3 mm'), findsOneWidget);
     expect(find.text('1 vendor'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('rivets-add')));
     await tester.pumpAndSettle();
-    expect(find.text('Head OD'), findsWidgets, reason: 'the rivet form is open');
+    expect(find.text('Head Outer Diameter'), findsWidgets, reason: 'the rivet form is open');
   });
 
   testWidgets('Springs: a row per spring; card view shows cards', (tester) async {

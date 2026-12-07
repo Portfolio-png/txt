@@ -126,6 +126,7 @@ class ApiSpringRepository implements SpringRepository {
         wireGauge: input.wireGauge,
         wireGrade: input.wireGrade,
         format: input.nameFormat,
+        code: input.code,
       ),
       code: input.code.trim(),
       kind: input.kind,

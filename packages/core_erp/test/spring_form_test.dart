@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+
+import 'package:core_erp/core/services/entity_photos.dart';
 import 'package:core_erp/features/groups/data/repositories/group_repository.dart';
 import 'package:core_erp/features/groups/domain/group_definition.dart';
 import 'package:core_erp/features/groups/domain/group_overview.dart';
@@ -13,6 +16,7 @@ import 'package:core_erp/features/raw_materials/presentation/spring_form_dialog.
 import 'package:core_erp/features/vendors/data/repositories/vendor_repository.dart';
 import 'package:core_erp/features/vendors/domain/vendor_definition.dart';
 import 'package:core_erp/features/vendors/presentation/providers/vendors_provider.dart';
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -58,6 +62,7 @@ SpringDefinition _saved(SpringInput input, int id) => SpringDefinition(
     wireGauge: input.wireGauge,
     wireGrade: input.wireGrade,
     format: input.nameFormat,
+    code: input.code,
   ),
   code: input.code,
   kind: input.kind,
@@ -142,11 +147,29 @@ GroupDefinition _group(String name, {String? systemKey}) => GroupDefinition(
   updatedAt: DateTime(2026),
 );
 
+/// Records each photo put on a record.
+class _PhotoRepo extends EntityPhotoRepository {
+  _PhotoRepo() : super(baseUrl: 'http://x');
+
+  final List<(String, String, String)> uploaded = [];
+
+  @override
+  Future<Map<String, EntityPhoto>> primaryPhotos(String owner, List<String> ids) async =>
+      const {};
+
+  @override
+  Future<EntityPhoto> upload(String owner, String id, XFile file, {bool isPrimary = true}) async {
+    uploaded.add((owner, id, file.name));
+    return EntityPhoto(assetId: 1, url: 'http://x/$id', fetchedAt: DateTime.now());
+  }
+}
+
 Future<void> _pump(
   WidgetTester tester,
   _FakeSpringRepository springs, {
   required Widget Function(BuildContext context) button,
   GroupOverview? overview,
+  EntityPhotosProvider? photos,
 }) async {
   tester.view.physicalSize = const Size(1600, 1200);
   tester.view.devicePixelRatio = 1;
@@ -159,6 +182,7 @@ Future<void> _pump(
         Provider<SpringRepository>.value(value: springs),
         Provider<RivetRepository>.value(value: _NoRivets()),
         ChangeNotifierProvider<VendorsProvider>.value(value: vendors),
+        if (photos != null) ChangeNotifierProvider<EntityPhotosProvider>.value(value: photos),
         if (overview != null)
           ChangeNotifierProvider<GroupsProvider>(
             create: (_) => GroupsProvider(repository: _FakeGroupRepository(overview)),
@@ -383,4 +407,78 @@ void main() {
     expect(entry(ItemKind.rivet).onTap, isNull, reason: 'a spring is not a rivet');
     expect(entry(ItemKind.item).onTap, isNotNull);
   });
+
+  testWidgets('an Other spring: its photo in the drawing\'s place, type and code', (
+    tester,
+  ) async {
+    final springs = _FakeSpringRepository();
+    final photoRepo = _PhotoRepo();
+    final photos = EntityPhotosProvider(repository: photoRepo, listen: false);
+    addTearDown(photos.dispose);
+    SpringFormDialog.debugPickPhoto = () async => XFile.fromData(
+      Uint8List.fromList(_png),
+      name: 'spring.png',
+      mimeType: 'image/png',
+    );
+    addTearDown(() => SpringFormDialog.debugPickPhoto = null);
+    await _pump(
+      tester,
+      springs,
+      photos: photos,
+      button: (context) => ElevatedButton(
+        onPressed: () => SpringFormDialog.open(context),
+        child: const Text('open'),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    // Beside Iron Connector.
+    await tester.tap(find.byKey(const ValueKey<String>('spring-kind-other')));
+    await tester.pumpAndSettle();
+    expect(find.byType(SpringDrawing), findsNothing, reason: 'no drawing');
+    expect(find.byKey(const ValueKey<String>('spring-photo-pick')), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('spring-coilLength')), findsNothing, reason: 'no sizes');
+    expect(find.byKey(const ValueKey<String>('spring-wireGrade')), findsNothing, reason: 'no wire');
+
+    // Type and code are both needed.
+    await tester.tap(find.byKey(const ValueKey<String>('spring-save')));
+    await tester.pumpAndSettle();
+    expect(find.text('Spring Type is needed'), findsOneWidget);
+    expect(find.text('Spring Code is needed: it tells this spring apart'), findsOneWidget);
+    expect(springs.created, isEmpty);
+
+    await _type(tester, 'spring-type', '5 A Steel');
+    await _type(tester, 'spring-code', 'SP12');
+    expect(_preview(tester), '5 A Steel Spring - SP12');
+
+    // The photo is held until the spring exists, then put on it.
+    await tester.tap(find.byKey(const ValueKey<String>('spring-photo-pick')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey<String>('spring-photo-drop')), findsOneWidget);
+    expect(photoRepo.uploaded, isEmpty, reason: 'nothing to put it on yet');
+    await tester.tap(find.byKey(const ValueKey<String>('spring-save')));
+    await tester.pumpAndSettle();
+
+    expect(springs.created, hasLength(1));
+    final sent = springs.created.single.toJson();
+    expect(sent['kind'], 'Other');
+    expect(sent.containsKey('coilLength'), isFalse);
+    expect(sent.containsKey('wireGrade'), isFalse);
+    expect(
+      photoRepo.uploaded.map((u) => (u.$1, u.$2)),
+      [('item', '71')],
+      reason: 'the photo picked is now the new spring\'s',
+    );
+  });
 }
+
+/// A 1×1 PNG.
+const List<int> _png = <int>[
+  0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D,
+  0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+  0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4, 0x89, 0x00, 0x00, 0x00,
+  0x0D, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00,
+  0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00, 0x00, 0x00, 0x00, 0x49,
+  0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+];

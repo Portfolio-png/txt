@@ -5,6 +5,7 @@ import 'package:core_erp/features/groups/presentation/providers/groups_provider.
 import 'package:core_erp/features/groups/presentation/widgets/group_view_dialog.dart';
 import 'package:core_erp/features/raw_materials/data/rivet_repository.dart';
 import 'package:core_erp/features/raw_materials/domain/rivet.dart';
+import 'package:core_erp/features/raw_materials/domain/spring.dart' show NameSeparator, NameToken;
 import 'package:core_erp/features/raw_materials/presentation/item_kind_switcher.dart';
 import 'package:core_erp/features/raw_materials/presentation/rivet_drawing.dart';
 import 'package:core_erp/features/raw_materials/presentation/rivet_form_dialog.dart';
@@ -16,7 +17,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
 /// Raw Materials › Rivets: the Add rivet button, and the form built on the
-/// owner's drawing — Bimetal, Head OD 3.5, Head Diameter 1.3, Shank Diameter
+/// owner's drawing — Bimetal, Head Outer Diameter 3.5, Head Inner Diameter 1.3, Shank Diameter
 /// 2.0, Shank Length 2.0, Silver Layer 0.25, Flat →
 ///   Bimetal Rivet 3.5 X 1.3 / 2.0 X 2.0 Flat (0.25)
 
@@ -88,6 +89,7 @@ RivetDefinition _saved(RivetInput input, int id) => RivetDefinition(
     rivetType: input.rivetType,
     headType: input.headType,
     dimensions: input.dimensions,
+    format: input.nameFormat,
   ),
   code: input.code,
   rivetType: input.rivetType,
@@ -99,6 +101,7 @@ RivetDefinition _saved(RivetInput input, int id) => RivetDefinition(
           : RivetLength(mm: input.dimensions[dim]!, nm: 0),
   },
   vendors: input.vendors,
+  nameFormat: input.nameFormat,
 );
 
 class _FakeGroupRepository implements GroupRepository {
@@ -229,9 +232,11 @@ void main() {
     await tester.tap(find.text('F — Flat'));
     await tester.pump();
 
-    // A vendor, with the price they quote per 1000.
+    // A vendor, with the price they quote per 1000 — under the naming format.
+    await tester.ensureVisible(find.byKey(const ValueKey<String>('rivet-add-vendor')));
     await tester.tap(find.byKey(const ValueKey<String>('rivet-add-vendor')));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey<String>('rivet-vendor-0')));
     await tester.tap(find.byKey(const ValueKey<String>('rivet-vendor-0')));
     await tester.pumpAndSettle();
     expect(find.text('Raw material supplier'), findsOneWidget, reason: 'suppliers are marked');
@@ -277,7 +282,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey<String>('rivet-save')));
     await tester.pumpAndSettle();
-    expect(find.text('Head OD is needed'), findsOneWidget);
+    expect(find.text('Head Outer Diameter is needed'), findsOneWidget);
     expect(
       find.text('Silver Layer is needed'),
       findsOneWidget,
@@ -556,5 +561,98 @@ void main() {
         reason: 'keyed on the system key, not on a name that says rivet',
       );
     });
+  });
+
+  testWidgets('a flat head has a Head Length; the name is arranged under the drawing', (
+    tester,
+  ) async {
+    final rivets = _FakeRivetRepository();
+    await _pump(
+      tester,
+      rivets,
+      button: (context) => ElevatedButton(
+        onPressed: () => RivetFormDialog.open(context),
+        child: const Text('open'),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    // The head's sizes say what they are.
+    expect(find.text('Head Outer Diameter'), findsWidgets);
+    expect(find.text('Head Inner Diameter'), findsWidgets);
+
+    await tester.tap(find.byKey(const ValueKey<String>('rivet-type-Copper')));
+    await tester.pump();
+    await _type(tester, 'rivet-headOd', '4.0');
+    await _type(tester, 'rivet-headDia', '2.0');
+    await _type(tester, 'rivet-shankDia', '2.0');
+    await _type(tester, 'rivet-shankLength', '3.0');
+    await _type(tester, 'rivet-headLength', '0.8');
+    expect(
+      _preview(tester),
+      'Copper Rivet 4.0 X 2.0 / 2.0 X 3.0 Flat',
+      reason: 'Head Length is not in the name until it is put there',
+    );
+
+    // The naming format sits under the drawing; Head Length goes in after the
+    // head's diameters, joined by X.
+    expect(find.byKey(const ValueKey<String>('rivet-naming-format')), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey<String>('name-add-headLength')));
+    await tester.tap(find.byKey(const ValueKey<String>('name-add-headLength')));
+    await tester.pump();
+    for (var i = 0; i < 4; i++) {
+      await tester.ensureVisible(find.byKey(const ValueKey<String>('name-left-headLength')));
+      await tester.tap(find.byKey(const ValueKey<String>('name-left-headLength')));
+      await tester.pump();
+    }
+    expect(_preview(tester), 'Copper Rivet 4.0 X 2.0 0.8 / 2.0 X 3.0 Flat');
+
+    // A round head has none: the field is drawn disabled and its value left out.
+    await tester.ensureVisible(find.text('R — Round'));
+    await tester.tap(find.text('R — Round'));
+    await tester.pump();
+    final field = tester.widget<TextField>(
+      find.descendant(
+        of: find.byKey(const ValueKey<String>('rivet-headLength')),
+        matching: find.byType(TextField),
+      ),
+    );
+    expect(field.enabled, isFalse);
+    expect(_preview(tester), 'Copper Rivet 4.0 X 2.0 / 2.0 X 3.0 Round');
+    await tester.ensureVisible(find.text('F — Flat'));
+    await tester.tap(find.text('F — Flat'));
+    await tester.pump();
+
+    await tester.ensureVisible(find.byKey(const ValueKey<String>('rivet-save')));
+    await tester.tap(find.byKey(const ValueKey<String>('rivet-save')));
+    await tester.pumpAndSettle();
+    final sent = rivets.created.single.toJson();
+    expect(sent['headLength'], '0.8');
+    final blocks = (sent['nameFormat'] as List).map((t) => (t as Map)['block']).toList();
+    expect(blocks.indexOf('headLength'), blocks.indexOf('headDia') + 1);
+  });
+
+  test('the default format is the name every rivet already has', () {
+    expect(defaultRivetNameFormat.map((t) => t.block), rivetNameBlocks.where((b) => b != 'headLength'));
+    expect(
+      rivetName(
+        rivetType: 'Copper',
+        headType: RivetHeadType.flat,
+        dimensions: const {
+          RivetDimension.headOd: '4',
+          RivetDimension.headDia: '2',
+          RivetDimension.shankDia: '2',
+          RivetDimension.shankLength: '3',
+          RivetDimension.headLength: '0.8',
+        },
+        format: const <NameToken>[
+          NameToken('rivetType'),
+          NameToken('rivet'),
+          NameToken('headLength', NameSeparator.minus),
+        ],
+      ),
+      'Copper Rivet - 0.8',
+    );
   });
 }

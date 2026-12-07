@@ -1,11 +1,15 @@
 /// A rivet — the first raw-material form (Docs/architecture/13-raw-material-forms.md).
 ///
 /// A rivet is an ordinary item in the default Rivets group; what makes it a
-/// rivet is its spec. Its name is built from the spec — the backend builds the
-/// stored one, [rivetName] builds the same thing for the live preview:
+/// rivet is its spec. Its name is built from the spec and a naming format the
+/// user arranges (owner, 2026-12-07, "like we have in springs") — the backend
+/// builds the stored one, [rivetName] the same thing for the live preview.
+/// Until it is arranged, the name every rivet always had:
 ///
 ///   Bimetal Rivet 3.5 X 1.3 / 2.0 X 2.0 Flat (0.25)
 library;
+
+import 'spring.dart' show NameSeparator, NameToken;
 
 /// The system key of the default Rivets group (backend system-groups.js).
 const String rivetsGroupSystemKey = 'raw_materials.rivets';
@@ -37,10 +41,13 @@ enum RivetHeadType {
   }
 }
 
-/// The five dimensions, in the order the name prints them.
+/// The dimensions, in the order the form asks for them. Head Length — how
+/// tall the head is — is a flat head's only, and may be blank (rivets saved
+/// before it have none).
 enum RivetDimension {
-  headOd('headOd', 'Head OD', required: true),
-  headDia('headDia', 'Head Diameter', required: true),
+  headOd('headOd', 'Head Outer Diameter', required: true),
+  headDia('headDia', 'Head Inner Diameter', required: true),
+  headLength('headLength', 'Head Length', required: false),
   shankDia('shankDia', 'Shank Diameter', required: true),
   shankLength('shankLength', 'Shank Length', required: true),
   silverLayer('silverLayer', 'Silver Layer', required: false);
@@ -50,9 +57,49 @@ enum RivetDimension {
   final String key;
   final String label;
 
-  /// Silver Layer may be blank (a plain copper rivet has none).
+  /// Silver Layer and Head Length may be blank.
   final bool required;
 }
+
+/// Only a flat head has a Head Length.
+bool rivetHasHeadLength(RivetHeadType? headType) =>
+    headType == RivetHeadType.flat;
+
+/// The blocks a rivet's name can be made of (the backend's NAME_BLOCKS).
+const List<String> rivetNameBlocks = <String>[
+  'rivetType',
+  'rivet',
+  'headOd',
+  'headDia',
+  'headLength',
+  'shankDia',
+  'shankLength',
+  'headType',
+  'silverLayer',
+];
+
+/// What a block is called in the naming-format editor.
+String rivetBlockLabel(String block) => switch (block) {
+  'rivetType' => 'Rivet Type',
+  'rivet' => '"Rivet"',
+  'headType' => 'Head Type',
+  _ =>
+    RivetDimension.values.where((d) => d.key == block).firstOrNull?.label ??
+        block,
+};
+
+/// The name every rivet had before names could be arranged:
+/// "Bimetal Rivet 3.5 X 1.3 / 2.0 X 2.0 Flat (0.25)".
+const List<NameToken> defaultRivetNameFormat = <NameToken>[
+  NameToken('rivetType'),
+  NameToken('rivet'),
+  NameToken('headOd'),
+  NameToken('headDia', NameSeparator.times),
+  NameToken('shankDia', NameSeparator.slash),
+  NameToken('shankLength', NameSeparator.times),
+  NameToken('headType'),
+  NameToken('silverLayer'),
+];
 
 /// How a vendor's price is quoted.
 enum RivetPriceBasis {
@@ -130,6 +177,7 @@ class RivetDefinition {
     required this.headType,
     required this.dimensions,
     required this.vendors,
+    this.nameFormat = defaultRivetNameFormat,
     this.isArchived = false,
   });
 
@@ -141,9 +189,14 @@ class RivetDefinition {
   final RivetHeadType headType;
   final Map<RivetDimension, RivetLength?> dimensions;
   final List<RivetVendorPrice> vendors;
+  final List<NameToken> nameFormat;
   final bool isArchived;
 
   factory RivetDefinition.fromJson(Map<String, dynamic> json) {
+    final format = (json['nameFormat'] as List<dynamic>? ?? const <dynamic>[])
+        .whereType<Map>()
+        .map((t) => NameToken.fromJson(t.cast<String, dynamic>()))
+        .toList(growable: false);
     return RivetDefinition(
       itemId: (json['itemId'] as num).toInt(),
       name: json['name'] as String? ?? '',
@@ -160,6 +213,7 @@ class RivetDefinition {
           .whereType<Map>()
           .map((row) => RivetVendorPrice.fromJson(row.cast<String, dynamic>()))
           .toList(growable: false),
+      nameFormat: format.isEmpty ? defaultRivetNameFormat : format,
       isArchived: json['isArchived'] as bool? ?? false,
     );
   }
@@ -173,6 +227,7 @@ class RivetInput {
     required this.dimensions,
     required this.code,
     required this.vendors,
+    this.nameFormat = defaultRivetNameFormat,
   });
 
   final String rivetType;
@@ -182,13 +237,18 @@ class RivetInput {
   final Map<RivetDimension, String> dimensions;
   final String code;
   final List<RivetVendorPrice> vendors;
+  final List<NameToken> nameFormat;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
     'rivetType': rivetType.trim(),
     'headType': headType.code,
     for (final dim in RivetDimension.values)
-      dim.key: (dimensions[dim] ?? '').trim(),
+      // A round head has no Head Length: a left-over is not sent.
+      dim.key: dim == RivetDimension.headLength && !rivetHasHeadLength(headType)
+          ? ''
+          : (dimensions[dim] ?? '').trim(),
     'code': code.trim(),
+    'nameFormat': nameFormat.map((t) => t.toJson()).toList(growable: false),
     'vendors': vendors.map((v) => v.toJson()).toList(growable: false),
   };
 }
@@ -214,23 +274,44 @@ String _normalizeMm(String text) {
   return '$whole${match.group(2) ?? ''}';
 }
 
-/// The rivet's name, the same rule as the backend's rivetName. Blank values
-/// show as … so the preview reads while it is being filled.
+/// The rivet's name from its blocks and format — the backend's rivetName.
+/// A block with nothing in it is left out with its separator. With
+/// [placeholders], a required value not typed yet shows as … so the preview
+/// reads while it is filled.
 String rivetName({
   required String rivetType,
   required RivetHeadType? headType,
   required Map<RivetDimension, String> dimensions,
+  List<NameToken> format = defaultRivetNameFormat,
+  bool placeholders = true,
 }) {
-  String d(RivetDimension dim) {
-    final text = (dimensions[dim] ?? '').trim();
-    return text.isEmpty ? '…' : _normalizeMm(text);
+  final missing = placeholders ? '…' : '';
+  String text(String block) {
+    switch (block) {
+      case 'rivetType':
+        return rivetType.trim().isEmpty ? missing : rivetType.trim();
+      case 'rivet':
+        return 'Rivet';
+      case 'headType':
+        return headType?.label ?? missing;
+    }
+    final dim = RivetDimension.values.where((d) => d.key == block).firstOrNull;
+    if (dim == null) return '';
+    if (dim == RivetDimension.headLength && !rivetHasHeadLength(headType)) {
+      return '';
+    }
+    final typed = (dimensions[dim] ?? '').trim();
+    if (typed.isEmpty) return dim.required ? missing : '';
+    final mm = _normalizeMm(typed);
+    // The silver layer reads in brackets: "Flat (0.25)".
+    return dim == RivetDimension.silverLayer ? '($mm)' : mm;
   }
 
-  final type = rivetType.trim().isEmpty ? '…' : rivetType.trim();
-  final head = headType?.label ?? '…';
-  final base =
-      '$type Rivet ${d(RivetDimension.headOd)} X ${d(RivetDimension.headDia)}'
-      ' / ${d(RivetDimension.shankDia)} X ${d(RivetDimension.shankLength)} $head';
-  final silver = (dimensions[RivetDimension.silverLayer] ?? '').trim();
-  return silver.isEmpty ? base : '$base (${_normalizeMm(silver)})';
+  var name = '';
+  for (final token in format) {
+    final words = text(token.block);
+    if (words.isEmpty) continue;
+    name = name.isEmpty ? words : '$name${token.sep.text}$words';
+  }
+  return name.isEmpty ? '${rivetType.trim()} Rivet'.trim() : name;
 }

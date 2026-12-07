@@ -184,3 +184,38 @@ test('a spring: made from its spec, named from it, priced by vendors', async (t)
   assert.equal((await api(ctx, 'GET', '/api/raw-materials/rivets')).body.rivets.length, 0);
   assert.equal((await api(ctx, 'GET', '/api/raw-materials/springs', undefined, {})).status, 401);
 });
+
+test('an Other spring is told by its photo, type and code', async (t) => {
+  const ctx = await boot();
+  t.after(() => new Promise((resolve) => ctx.server.close(resolve)));
+
+  const made = await api(ctx, 'POST', '/api/raw-materials/springs', {
+    kind: 'other', springType: '5 a steel', code: 'SP12',
+    // Sizes and wire of another kind are not part of it.
+    coilLength: '114', wireGrade: 'SS 302',
+  });
+  assert.equal(made.status, 201, JSON.stringify(made.body));
+  assert.equal(made.body.spring.kind, 'Other');
+  assert.equal(made.body.spring.name, '5 A Steel Spring - SP12');
+  assert.equal(made.body.spring.wireGrade, '');
+  assert.equal(made.body.spring.coilLength, undefined);
+
+  // Both its type and its code are needed.
+  const noCode = await api(ctx, 'POST', '/api/raw-materials/springs', { kind: 'Other', springType: '5 A Steel' });
+  assert.equal(noCode.status, 400);
+  assert.equal(noCode.body.code, 'missing_code');
+  const noType = await api(ctx, 'POST', '/api/raw-materials/springs', { kind: 'Other', code: 'SP13' });
+  assert.equal(noType.status, 400);
+
+  // Another code of the same type is another spring.
+  const second = await api(ctx, 'POST', '/api/raw-materials/springs', { kind: 'Other', springType: '5 A Steel', code: 'SP13' });
+  assert.equal(second.status, 201, JSON.stringify(second.body));
+  assert.equal(second.body.spring.name, '5 A Steel Spring - SP13');
+
+  // Its name blocks are its own.
+  const bad = await api(ctx, 'POST', '/api/raw-materials/springs', {
+    kind: 'Other', springType: '5 A Steel', code: 'SP14', nameFormat: [{ block: 'coilLength', sep: ' ' }],
+  });
+  assert.equal(bad.status, 400);
+  assert.equal(bad.body.code, 'bad_name_format');
+});

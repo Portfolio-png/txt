@@ -4,7 +4,7 @@ import '../../../core/theme/soft_erp_theme.dart';
 import '../domain/spring.dart';
 
 /// How a raw material's name is put together: its blocks in order, each
-/// joined to the one before by a space, X, + or -, and the blocks not in the
+/// joined to the one before by a space, X, +, - or /, and the blocks not in the
 /// name offered to add (owner, 2026-11-25: "give naming format to rearrange
 /// name with 'x' '+' '-' symbols").
 ///
@@ -110,7 +110,7 @@ class NamingFormatEditor extends StatelessWidget {
           const SizedBox(height: 4),
           const Text(
             'The name’s blocks in order. Move them with ← →, pick what joins two '
-            'blocks (space, X, + or -), × takes one out.',
+            'blocks (space, X, +, - or /), × takes one out.',
             style: TextStyle(fontSize: 14, color: SoftErpTheme.textSecondary),
           ),
           const SizedBox(height: 10),
@@ -207,12 +207,16 @@ class _BlockChip extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           icon('left', Icons.chevron_left_rounded, 'Move earlier', onLeft),
-          Text(
-            label,
-            style: const TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-              color: SoftErpTheme.textPrimary,
+          // A long block name ("Head Outer Diameter") wraps in a narrow pane
+          // rather than running out of it.
+          Flexible(
+            child: Text(
+              label,
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: SoftErpTheme.textPrimary,
+              ),
             ),
           ),
           icon('right', Icons.chevron_right_rounded, 'Move later', onRight),

@@ -128,6 +128,8 @@ class ApiRivetRepository implements RivetRepository {
         rivetType: input.rivetType,
         headType: input.headType,
         dimensions: input.dimensions,
+        format: input.nameFormat,
+        placeholders: false,
       ),
       code: input.code.trim(),
       rivetType: input.rivetType.trim(),
@@ -138,6 +140,7 @@ class ApiRivetRepository implements RivetRepository {
               ? null
               : RivetLength(mm: input.dimensions[dim]!.trim(), nm: 0),
       },
+      nameFormat: input.nameFormat,
       vendors: input.vendors,
     );
     _mock.removeWhere((r) => r.itemId == saved.itemId);

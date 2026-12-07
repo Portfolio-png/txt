@@ -8,11 +8,15 @@ import '../../../core/widgets/erp_form_dialog.dart';
 import '../../vendors/presentation/providers/vendors_provider.dart';
 import '../data/rivet_repository.dart';
 import '../domain/rivet.dart';
+import '../domain/spring.dart' show NameToken;
+import 'naming_format_editor.dart';
 import 'rivet_drawing.dart';
 import 'vendor_prices_editor.dart';
 
 /// Add or change a rivet: the drawing on the left with each dimension
 /// labelled, the fields on the right, and the name built from them as you type.
+/// The name's blocks to rearrange, as a spring's, run the full width above
+/// the vendors (owner, 2026-12-07).
 ///
 /// Opened from Raw Materials › Rivets. Answers the saved rivet, or null.
 class RivetFormDialog extends StatefulWidget {
@@ -67,6 +71,7 @@ class _RivetFormDialogState extends State<RivetFormDialog> {
 
   RivetDefinition? _editing;
   RivetHeadType _headType = RivetHeadType.flat;
+  List<NameToken> _format = defaultRivetNameFormat;
   RivetDimension? _focused;
   bool _saving = false;
   String? _error;
@@ -100,6 +105,7 @@ class _RivetFormDialogState extends State<RivetFormDialog> {
     _type.text = rivet.rivetType;
     _code.text = rivet.code;
     _headType = rivet.headType;
+    _format = List.of(rivet.nameFormat);
     for (final dim in RivetDimension.values) {
       _dims[dim]!.text = rivet.dimensions[dim]?.mm ?? '';
     }
@@ -158,7 +164,16 @@ class _RivetFormDialogState extends State<RivetFormDialog> {
     rivetType: _type.text,
     headType: _headType,
     dimensions: _values,
+    format: _format,
   );
+
+  bool get _formatIsDefault {
+    if (_format.length != defaultRivetNameFormat.length) return false;
+    for (var i = 0; i < _format.length; i++) {
+      if (_format[i] != defaultRivetNameFormat[i]) return false;
+    }
+    return true;
+  }
 
   bool get _hasSilver => rivetHasSilverLayer(_type.text);
 
@@ -185,6 +200,7 @@ class _RivetFormDialogState extends State<RivetFormDialog> {
       headType: _headType,
       dimensions: _values,
       code: _code.text,
+      nameFormat: _format,
       vendors: _vendors
           .map((line) => line.toPrice())
           .whereType<RivetVendorPrice>()
@@ -265,6 +281,22 @@ class _RivetFormDialogState extends State<RivetFormDialog> {
       code: _code.text,
     );
     final fieldsPane = _fields(context);
+    final naming = NamingFormatEditor(
+      key: const ValueKey<String>('rivet-naming-format'),
+      tokens: _format,
+      blocks: rivetNameBlocks,
+      labelOf: rivetBlockLabel,
+      onChanged: (next) => setState(() => _format = next),
+      onReset: _formatIsDefault
+          ? null
+          : () => setState(() => _format = defaultRivetNameFormat),
+    );
+    final vendors = VendorPricesEditor(
+      lines: _vendors,
+      onChanged: () => setState(() {}),
+      keyPrefix: 'rivet',
+      noun: 'rivet',
+    );
     return Form(
       key: _formKey,
       child: ErpFormScaffold(
@@ -277,8 +309,13 @@ class _RivetFormDialogState extends State<RivetFormDialog> {
                 message: _error!,
                 onOpenExisting: _existing == null ? null : _openExisting,
               ),
-        body: isWide
-            ? Row(
+        // The naming format runs the full width, from under the drawing to
+        // above the vendors, where it is easy to see (owner, 2026-12-07).
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            if (isWide)
+              Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   SizedBox(width: 440, child: drawingPane),
@@ -286,14 +323,17 @@ class _RivetFormDialogState extends State<RivetFormDialog> {
                   Expanded(child: fieldsPane),
                 ],
               )
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  drawingPane,
-                  const SizedBox(height: 20),
-                  fieldsPane,
-                ],
-              ),
+            else ...<Widget>[
+              drawingPane,
+              const SizedBox(height: 20),
+              fieldsPane,
+            ],
+            const SizedBox(height: 24),
+            naming,
+            const SizedBox(height: 24),
+            vendors,
+          ],
+        ),
         footer: Row(
           children: <Widget>[
             const Spacer(),
@@ -419,13 +459,6 @@ class _RivetFormDialogState extends State<RivetFormDialog> {
               );
             },
           ),
-          const SizedBox(height: 24),
-          VendorPricesEditor(
-            lines: _vendors,
-            onChanged: () => setState(() {}),
-            keyPrefix: 'rivet',
-            noun: 'rivet',
-          ),
         ],
       ),
     );
@@ -433,7 +466,13 @@ class _RivetFormDialogState extends State<RivetFormDialog> {
 
   Widget _dimensionField(RivetDimension dim) {
     final isSilver = dim == RivetDimension.silverLayer;
-    final enabled = !isSilver || _hasSilver;
+    final isHeadLength = dim == RivetDimension.headLength;
+    final enabled =
+        (!isSilver || _hasSilver) &&
+        (!isHeadLength || rivetHasHeadLength(_headType));
+    final why = isSilver
+        ? 'Only a bimetal rivet has a silver layer.'
+        : 'Only a flat head has a Head Length.';
     final field = TextFormField(
       key: ValueKey<String>('rivet-${dim.key}'),
       controller: _dims[dim],
@@ -445,23 +484,23 @@ class _RivetFormDialogState extends State<RivetFormDialog> {
       decoration: InputDecoration(
         labelText: dim.label,
         suffixText: 'mm',
-        helperText: enabled ? null : 'Only a bimetal rivet has one',
+        helperText: enabled
+            ? (isHeadLength ? 'How tall the head is' : null)
+            : (isSilver ? 'Only a bimetal rivet has one' : 'Flat head only'),
       ),
       validator: (value) {
         if (!enabled) return null;
         final text = (value ?? '').trim();
-        if (text.isEmpty) return '${dim.label} is needed';
+        if (text.isEmpty) {
+          // A bimetal rivet's silver layer is needed; Head Length may wait.
+          return dim.required || isSilver ? '${dim.label} is needed' : null;
+        }
         if (!isValidMillimetres(text)) return 'A number of mm, like 2.0';
         return null;
       },
     );
     // Drawn disabled with the reason, never hidden.
-    return enabled
-        ? field
-        : Tooltip(
-            message: 'Only a bimetal rivet has a silver layer.',
-            child: field,
-          );
+    return enabled ? field : Tooltip(message: why, child: field);
   }
 }
 
@@ -548,7 +587,7 @@ class _DrawingPane extends StatelessWidget {
           ],
           const SizedBox(height: 8),
           const Text(
-            'Built from the fields. It changes as you type.',
+            'Built from the blocks in Naming Format. It changes as you type.',
             style: TextStyle(fontSize: 14, color: SoftErpTheme.textSecondary),
           ),
         ],

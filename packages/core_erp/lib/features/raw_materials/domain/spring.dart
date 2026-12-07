@@ -3,6 +3,8 @@
 /// The owner, 2026-11-25: a spring is of a KIND — Double Hook (an extension
 /// spring, the first drawing), Conical (the second picture), Iron Connector —
 /// and of a TYPE (1.5 Cell, 5 A Steel, 15 A Steel, 16 A Iron Connector …).
+/// Any other spring is Other (2026-12-07): told by its photo, its type and its
+/// code, with no sizes and no wire.
 /// Each kind has its own sizes. Everything measured tells two springs apart;
 /// the NAME is arranged by the user from blocks joined by a space, X, + or -:
 ///
@@ -20,7 +22,8 @@ const String springsGroupSystemKey = 'raw_materials.springs';
 enum SpringKind {
   doubleHook('Double Hook'),
   conical('Conical'),
-  ironConnector('Iron Connector');
+  ironConnector('Iron Connector'),
+  other('Other');
 
   const SpringKind(this.label);
 
@@ -70,31 +73,41 @@ enum SpringSize {
 }
 
 /// The sizes a kind has, in the order the form asks for them.
-List<SpringSize> springSizesFor(SpringKind kind) => kind == SpringKind.conical
-    ? const <SpringSize>[
-        SpringSize.freeLength,
-        SpringSize.totalCoils,
-        SpringSize.smallOd,
-        SpringSize.largeOd,
-        SpringSize.wireDiameter,
-      ]
-    : const <SpringSize>[
-        SpringSize.coilLength,
-        SpringSize.coilNumber,
-        SpringSize.coilOd,
-        SpringSize.coilId,
-      ];
+List<SpringSize> springSizesFor(SpringKind kind) => switch (kind) {
+  SpringKind.other => const <SpringSize>[],
+  SpringKind.conical => const <SpringSize>[
+    SpringSize.freeLength,
+    SpringSize.totalCoils,
+    SpringSize.smallOd,
+    SpringSize.largeOd,
+    SpringSize.wireDiameter,
+  ],
+  _ => const <SpringSize>[
+    SpringSize.coilLength,
+    SpringSize.coilNumber,
+    SpringSize.coilOd,
+    SpringSize.coilId,
+  ],
+};
 
 /// Whether a kind's wire is given as a gauge (the extension kinds) — a
 /// conical spring's is its Wire Diameter.
-bool springHasGauge(SpringKind kind) => kind != SpringKind.conical;
+bool springHasGauge(SpringKind kind) =>
+    kind != SpringKind.conical && kind != SpringKind.other;
+
+/// Whether a kind has a wire at all: an Other spring is told by its photo.
+bool springHasWire(SpringKind kind) => kind != SpringKind.other;
+
+/// An Other spring: drawn by its photo, named by its type and code.
+bool springByPhoto(SpringKind kind) => kind == SpringKind.other;
 
 /// How two blocks of a name are joined.
 enum NameSeparator {
   space(' ', ' ', 'Space'),
   times('x', ' X ', 'X'),
   plus('+', ' + ', '+'),
-  minus('-', ' - ', '-');
+  minus('-', ' - ', '-'),
+  slash('/', ' / ', '/');
 
   const NameSeparator(this.wire, this.text, this.label);
 
@@ -141,14 +154,16 @@ class NameToken {
 }
 
 /// The blocks a kind's name can be made of (the backend's blocksFor).
-List<String> springNameBlocks(SpringKind kind) => <String>[
-  'kind',
-  'spring',
-  'springType',
-  for (final size in springSizesFor(kind)) size.key,
-  if (springHasGauge(kind)) 'wireGauge',
-  'wireGrade',
-];
+List<String> springNameBlocks(SpringKind kind) => springByPhoto(kind)
+    ? const <String>['springType', 'spring', 'code']
+    : <String>[
+        'kind',
+        'spring',
+        'springType',
+        for (final size in springSizesFor(kind)) size.key,
+        if (springHasGauge(kind)) 'wireGauge',
+        'wireGrade',
+      ];
 
 /// What a block is called in the naming-format editor.
 String springBlockLabel(String block) => switch (block) {
@@ -157,12 +172,21 @@ String springBlockLabel(String block) => switch (block) {
   'springType' => 'Type',
   'wireGauge' => 'Wire Gauge',
   'wireGrade' => 'Wire Grade',
+  'code' => 'Code',
   _ =>
     SpringSize.values.where((s) => s.key == block).firstOrNull?.label ?? block,
 };
 
 /// "Double Hook Spring 114 X 6", "Conical Spring 20 X 5".
 List<NameToken> defaultSpringNameFormat(SpringKind kind) {
+  if (springByPhoto(kind)) {
+    // "5 A Steel Spring - SP12"
+    return const <NameToken>[
+      NameToken('springType'),
+      NameToken('spring'),
+      NameToken('code', NameSeparator.minus),
+    ];
+  }
   final conical = kind == SpringKind.conical;
   return <NameToken>[
     const NameToken('kind'),
@@ -274,7 +298,7 @@ class SpringInput {
     for (final size in springSizesFor(kind))
       size.key: (sizes[size] ?? '').trim(),
     if (springHasGauge(kind)) 'wireGauge': wireGauge.trim(),
-    'wireGrade': wireGrade.trim(),
+    if (springHasWire(kind)) 'wireGrade': wireGrade.trim(),
     'code': code.trim(),
     'nameFormat': nameFormat.map((t) => t.toJson()).toList(growable: false),
     'vendors': vendors.map((v) => v.toJson()).toList(growable: false),
@@ -321,6 +345,7 @@ String springName({
   required String wireGauge,
   required String wireGrade,
   required List<NameToken> format,
+  String code = '',
 }) {
   String text(String block) {
     switch (block) {
@@ -334,6 +359,8 @@ String springName({
         return wireGauge.trim();
       case 'wireGrade':
         return wireGrade.trim();
+      case 'code':
+        return code.trim();
     }
     final size = SpringSize.values.where((s) => s.key == block).firstOrNull;
     if (size == null) return '';

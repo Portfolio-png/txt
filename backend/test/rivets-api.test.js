@@ -153,7 +153,7 @@ test('a rivet: made from its spec, named from it, priced by vendors', async (t) 
   // Bad input names the field.
   const bad = await api(ctx, 'POST', '/api/raw-materials/rivets', { ...drawing, headOd: '' });
   assert.equal(bad.status, 400);
-  assert.match(bad.body.error, /Head OD/);
+  assert.match(bad.body.error, /Head Outer Diameter/);
   const badHead = await api(ctx, 'POST', '/api/raw-materials/rivets', { ...drawing, headType: 'X' });
   assert.equal(badHead.status, 400);
   const ghostVendor = await api(ctx, 'POST', '/api/raw-materials/rivets', {
@@ -229,4 +229,58 @@ test('the name rule, on its own', () => {
     shankLength: { text: '2.0' }, silverLayer: { text: '0.25' },
   };
   assert.equal(rivetName(spec), 'Bimetal Rivet 3.5 X 1.3 / 2.0 X 2.0 Flat (0.25)');
+});
+
+test('a flat head has a Head Length; the name follows a naming format', async (t) => {
+  const ctx = await boot();
+  t.after(() => new Promise((resolve) => ctx.server.close(resolve)));
+  const flat = {
+    rivetType: 'Copper', headType: 'F', headOd: '4.0', headDia: '2.0', shankDia: '2.0', shankLength: '3.0',
+  };
+
+  // Head Length is optional, and does not change the name until it is put there.
+  const plain = await api(ctx, 'POST', '/api/raw-materials/rivets', flat);
+  assert.equal(plain.status, 201, JSON.stringify(plain.body));
+  assert.equal(plain.body.rivet.headLength, null);
+  assert.equal(plain.body.rivet.name, 'Copper Rivet 4.0 X 2.0 / 2.0 X 3.0 Flat');
+  assert.equal(plain.body.rivet.nameFormat.length, 8, 'the default format is answered');
+
+  // Another head length is another rivet — but it reads the same until the
+  // head length is in its name.
+  const taller = { ...flat, headLength: '0.8' };
+  const sameName = await api(ctx, 'POST', '/api/raw-materials/rivets', taller);
+  assert.equal(sameName.status, 409);
+  assert.equal(sameName.body.code, 'name_taken');
+  assert.match(sameName.body.error, /Head Length/);
+  const named = await api(ctx, 'POST', '/api/raw-materials/rivets', {
+    ...taller,
+    nameFormat: [
+      { block: 'rivetType', sep: ' ' },
+      { block: 'rivet', sep: ' ' },
+      { block: 'headOd', sep: ' ' },
+      { block: 'headDia', sep: 'x' },
+      { block: 'headLength', sep: 'x' },
+      { block: 'shankDia', sep: '/' },
+      { block: 'shankLength', sep: 'x' },
+      { block: 'headType', sep: ' ' },
+    ],
+  });
+  assert.equal(named.status, 201, JSON.stringify(named.body));
+  assert.equal(named.body.rivet.name, 'Copper Rivet 4.0 X 2.0 X 0.8 / 2.0 X 3.0 Flat');
+  assert.deepEqual(named.body.rivet.headLength, { mm: '0.8', nm: 800000 });
+
+  // The same spec again, whatever its name, is the same rivet.
+  const twin = await api(ctx, 'POST', '/api/raw-materials/rivets', { ...taller, headLength: '0.80' });
+  assert.equal(twin.status, 409);
+  assert.equal(twin.body.code, 'rivet_exists');
+
+  // A round head has no Head Length; a block it cannot name is refused.
+  const round = await api(ctx, 'POST', '/api/raw-materials/rivets', { ...flat, headType: 'R', headLength: '1' });
+  assert.equal(round.status, 400);
+  assert.equal(round.body.code, 'no_head_length');
+  const badBlock = await api(ctx, 'POST', '/api/raw-materials/rivets', {
+    ...flat, shankLength: '9.0', nameFormat: [{ block: 'wireGauge', sep: ' ' }],
+  });
+  assert.equal(badBlock.status, 400);
+  assert.equal(badBlock.body.code, 'bad_name_format');
 });

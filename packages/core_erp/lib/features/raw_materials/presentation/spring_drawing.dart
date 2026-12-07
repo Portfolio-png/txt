@@ -41,8 +41,9 @@ class SpringDrawing extends StatelessWidget {
   });
 
   /// Double Hook: the coil with a hook at each end. Iron Connector: the same
-  /// coil, plain legs (no drawing of one yet). Conical: wound down from a
-  /// large end to a small one, as the owner's picture.
+  /// coil and nothing past its rings (owner, 2026-12-07: no lines outside the
+  /// coil length). Conical: wound down from a large end to a small one, as
+  /// the owner's picture. Other has no drawing: the form shows its photo.
   final SpringKind kind;
 
   /// What is typed for each mark; blank shows as —.
@@ -107,22 +108,10 @@ class _SpringPainter extends CustomPainter {
       ..strokeWidth = math.max(2.4, half * 0.22)
       ..strokeCap = StrokeCap.round;
 
-    // Hooks: an open loop at each end — or, on an iron connector, a short
-    // straight leg.
+    // Hooks: an open loop at each end. An iron connector has none: the coil
+    // ends at its last ring.
     final hookPaint = Paint.from(wire)
       ..color = _lit(SpringMark.coilHook) ? SoftErpTheme.accent : _steelDark;
-    if (!hooks) {
-      canvas.drawLine(
-        Offset(left - hookR * 1.4, cy),
-        Offset(left, cy),
-        hookPaint,
-      );
-      canvas.drawLine(
-        Offset(right, cy),
-        Offset(right + hookR * 1.4, cy),
-        hookPaint,
-      );
-    }
     if (hooks) {
       canvas.drawArc(
         Rect.fromCircle(center: Offset(left - hookR * 0.9, cy), radius: hookR),

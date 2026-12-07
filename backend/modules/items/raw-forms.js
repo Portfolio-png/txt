@@ -112,6 +112,42 @@ function lengthDto(value) {
   return value ? { mm: value.text, nm: Number(value.nm) } : null;
 }
 
+/// What joins two blocks of a built name (springs, rivets). "/" is the
+/// rivet's head / shank split ("3.5 X 1.3 / 2.0 X 2.0").
+const NAME_SEPARATORS = { ' ': ' ', x: ' X ', '+': ' + ', '-': ' - ', '/': ' / ' };
+
+/// A naming format as sent — [{ block, sep }] — checked against the blocks
+/// the item may name by. Absent: [fallback].
+function cleanNameFormat(raw, allowed, fallback, what) {
+  if (raw === undefined || raw === null) return fallback;
+  if (!Array.isArray(raw) || raw.length === 0) {
+    throw badRequest('The name needs at least one block.', 'bad_name_format');
+  }
+  const blocks = new Set(allowed);
+  const seen = new Set();
+  return raw.map((entry, i) => {
+    const block = String(entry?.block ?? '');
+    if (!blocks.has(block)) throw badRequest(`"${block}" cannot be part of ${what}'s name.`, 'bad_name_format');
+    if (seen.has(block)) throw badRequest(`"${block}" is in the name twice.`, 'bad_name_format');
+    seen.add(block);
+    const sep = i === 0 ? ' ' : String(entry?.sep ?? ' ').toLowerCase();
+    if (!(sep in NAME_SEPARATORS)) throw badRequest('Blocks are joined by a space, X, +, - or /.', 'bad_name_format');
+    return { block, sep };
+  });
+}
+
+/// The name from a format: each block's words, joined by its separator. A
+/// block with nothing in it is left out with its separator.
+function buildName(format, textOf) {
+  let name = '';
+  for (const { block, sep } of format) {
+    const text = String(textOf(block) ?? '').trim();
+    if (!text) continue;
+    name = name ? `${name}${NAME_SEPARATORS[sep] || ' '}${text}` : text;
+  }
+  return name;
+}
+
 function parseValues(json) {
   try {
     const parsed = JSON.parse(json || '{}');
@@ -417,6 +453,9 @@ module.exports = {
   parsePrice,
   formatPrice,
   lengthDto,
+  NAME_SEPARATORS,
+  cleanNameFormat,
+  buildName,
   createRawFormWork,
   registerRawFormRoutes,
 };

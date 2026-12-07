@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/soft_erp_theme.dart';
@@ -5,7 +7,8 @@ import '../domain/rivet.dart';
 
 /// The rivet, drawn the way the owner drew it: the head on top (a flat,
 /// tapered head or a round dome), its silver layer, the shank below, and each
-/// dimension labelled with the value typed for it.
+/// dimension labelled with the value typed for it. A flat head's Head Length —
+/// how tall it is — runs down its left side.
 ///
 /// Schematic, not to scale — like the owner's sketch. A drawing scaled to the
 /// numbers would turn into a sliver for a long thin rivet and hide the very
@@ -188,12 +191,33 @@ class _RivetPainter extends CustomPainter {
       head,
       outline
         ..color =
-            _isLit(RivetDimension.headOd) || _isLit(RivetDimension.headDia)
+            _isLit(RivetDimension.headOd) ||
+                _isLit(RivetDimension.headDia) ||
+                _isLit(RivetDimension.headLength)
             ? SoftErpTheme.accent
             : _line,
     );
 
-    // Head Diameter — across the top face, called out from above.
+    // Head Length — a flat head's height, down its left side.
+    if (rivetHasHeadLength(headType)) {
+      final hlX = cx - headOdHalf - 14;
+      _span(
+        canvas,
+        RivetDimension.headLength,
+        Offset(hlX, headTop),
+        Offset(hlX, headBottom),
+        vertical: true,
+      );
+      _label(
+        canvas,
+        RivetDimension.headLength,
+        Offset(4, (headTop + headBottom) / 2 + 4),
+        _Anchor.centerLeft,
+        maxWidth: hlX - 14,
+      );
+    }
+
+    // Head Inner Diameter — across the top face, called out from above.
     final topY = headType == RivetHeadType.flat
         ? headTop
         : headTop - (headBottom - headTop) * 0.35;
@@ -210,7 +234,8 @@ class _RivetPainter extends CustomPainter {
       _Anchor.bottomCenter,
     );
 
-    // Head OD — across the widest part of the head, called out at the right.
+    // Head Outer Diameter — across the widest part of the head, called out at
+    // the right.
     _span(
       canvas,
       RivetDimension.headOd,
@@ -323,33 +348,52 @@ class _RivetPainter extends CustomPainter {
     canvas.drawPath(head, Paint()..color = _ink(dim));
   }
 
-  void _label(Canvas canvas, RivetDimension dim, Offset at, _Anchor anchor) {
+  /// A dimension's name over its value. Long names wrap to [maxWidth] — by
+  /// default what is left of the canvas past a left-anchored label.
+  void _label(
+    Canvas canvas,
+    RivetDimension dim,
+    Offset at,
+    _Anchor anchor, {
+    double? maxWidth,
+  }) {
     final lit = _isLit(dim);
     final value = (values[dim] ?? '').trim();
-    final painter = TextPainter(
-      textDirection: TextDirection.ltr,
-      textAlign: TextAlign.center,
-      text: TextSpan(
-        children: <InlineSpan>[
-          TextSpan(
-            text: '${dim.label}\n',
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: lit ? FontWeight.w800 : FontWeight.w600,
-              color: lit ? SoftErpTheme.accent : SoftErpTheme.textSecondary,
-            ),
+    final painter =
+        TextPainter(
+          textDirection: TextDirection.ltr,
+          textAlign: TextAlign.center,
+          text: TextSpan(
+            children: <InlineSpan>[
+              TextSpan(
+                text: '${dim.label}\n',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: lit ? FontWeight.w800 : FontWeight.w600,
+                  color: lit ? SoftErpTheme.accent : SoftErpTheme.textSecondary,
+                ),
+              ),
+              TextSpan(
+                text: value.isEmpty ? '—' : '$value mm',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: lit
+                      ? SoftErpTheme.accentDark
+                      : SoftErpTheme.textPrimary,
+                ),
+              ),
+            ],
           ),
-          TextSpan(
-            text: value.isEmpty ? '—' : '$value mm',
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
-              color: lit ? SoftErpTheme.accentDark : SoftErpTheme.textPrimary,
-            ),
+        )..layout(
+          maxWidth: math.max(
+            48,
+            maxWidth ??
+                (anchor == _Anchor.centerLeft
+                    ? _canvas.width - at.dx - 4
+                    : _canvas.width * 0.5),
           ),
-        ],
-      ),
-    )..layout();
+        );
     final size = painter.size;
     final raw = switch (anchor) {
       _Anchor.bottomCenter => at.translate(-size.width / 2, -size.height),

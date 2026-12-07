@@ -10,6 +10,48 @@ subgroup its own entry form. Edited with every change.
 | Default groups Raw Materials › Rivets, Springs | **Done** (2026-11-25): `groups.system_key`, seeded on boot, Clear Data and Factory Reset; delete, archive, rename and move refused (409); greyed out in the app with the reason |
 | Rivet form, fields and name | **Built** (2026-11-25): Add rivet on the Rivets group window opens the form with the drawing; name built live; F/R head; rivet code; vendor prices |
 | Spring form | **Built** (2026-11-25) from the owner's drawing: Wire Gauge, Wire Grade, Coil OD, Coil ID, Coil Length, Coil Number, Coil Hook; name `Double Hook Spring 114 X 6`; same engine as Rivets |
+| Third pass | **Built** (2026-12-07): Iron Connector drawn without legs; **Other** spring kind (photo, type, code); rivet heads renamed, **Head Length** on a flat head, rivet **naming format**; on both forms the naming format is a full-width row above the vendors — see "Third pass" below |
+
+## Third pass (2026-12-07)
+
+The owner, on the forms:
+
+1. **Iron Connector** — "remove the horizontal lines after the circular rings,
+   outside coil length". The drawing's straight legs are gone: the coil ends
+   at its last ring.
+2. **Other springs** — "add spring beside iron connector, which will ask for
+   photo in the diagram column and spring type and spring code". A fourth
+   kind, **Other**, beside Iron Connector:
+   - the drawing column shows the spring's **photo** instead (a saved spring:
+     its item photo slot — add, replace, take on the phone; a new one: the
+     picked photo is held and uploaded onto the item once it is saved; an
+     upload that fails says so, the spring stays saved);
+   - only **Spring Type** and **Spring Code**, both required; no sizes, no
+     wire (the backend drops another kind's left-overs);
+   - identity = kind + type + **code** (two of one type are told apart by
+     code); name blocks `springType`, `spring`, `code`, default
+     `5 A Steel Spring - SP12`.
+3. **Rivets** — "Head OD" reads **Head Outer Diameter**, "Head Diameter"
+   reads **Head Inner Diameter** (open question 1 below, answered); a
+   **Head Length** — the head's height — on a **Flat** head only (drawn down
+   the head's left side; optional, so rivets saved before it still save; a
+   round head refuses one, 400 `no_head_length`); and the name is **arranged
+   like a spring's**. The naming-format editor runs the **full width of the
+   form, from under the drawing to just above the vendors** ("elongate it …
+   so it's easy to see") — on the spring form too.
+   - Blocks: Rivet Type, "Rivet", Head Outer/Inner Diameter, Head Length,
+     Shank Diameter, Shank Length, Head Type, Silver Layer (printed in
+     brackets). Separators now space, X, +, - and **/** (shared with springs:
+     `NAME_SEPARATORS`, `cleanNameFormat`, `buildName` in `raw-forms.js`).
+   - The default format is the old fixed name, so **every existing rivet keeps
+     its name**: `Bimetal Rivet 3.5 X 1.3 / 2.0 X 2.0 Flat (0.25)`.
+   - The spec key keeps its old shape; a Head Length is appended only when
+     given (`|hl<nm>`), so a rivet saved before still matches its twin.
+   - Rivets now refuse two with one name (`uniqueNames`, hint "add Head
+     Length, say") — two flat rivets that differ only by head length read the
+     same until the user puts Head Length in the name.
+- Tests: backend `rivets-api.test.js` (+1), `springs-api.test.js` (+1); app
+  `rivet_form_test.dart` (+2), `spring_form_test.dart` (+1).
 
 ## As built (2026-11-25)
 
@@ -156,10 +198,10 @@ flowchart LR
 
 ## Open questions for the owner
 
-1. **"Head Diameter" = 1.3, but the shank is 2.0.** On the drawing the top
-   face of the head is wider than the shank, yet 1.3 is smaller than 2.0.
-   Is 1.3 really the head's **height (thickness)**? If so, we label it
-   *Head Height*. The name format stays the same.
+1. ~~**"Head Diameter" = 1.3, but the shank is 2.0.**~~ Answered 2026-12-07:
+   it is the head's **inner** diameter (Head OD = Head Outer Diameter), and
+   the head's height is a separate **Head Length**, flat heads only (Third
+   pass above).
 2. ~~The lists.~~ Answered: Head Type is F (Flat) or R (Round); Rivet Type is
    **Bimetal, Copper or Aluminium** and nothing else (a three-way choice in the
    form, enforced by the backend; "Aluminum" is taken as Aluminium).
@@ -246,4 +288,5 @@ Double hook are open. A drawing like the rivet one would settle the fields.
 | R1 | Seed made "Raw Materials"; the guards checked "Raw material", so nothing recognised it, and any edit of Raw Materials filed it under Primary Group | Fixed with `system_key` (2026-11-25) |
 | R2 | `isPrimaryGroupNameForType` in `server.js` is defined and never called, so the default groups had no delete protection | Superseded by the `system_key` guards. The dead function remains |
 | R4 | The item form can still rename a rivet; the next rivet save rebuilds the name from the spec | Open, low |
+| R5 | Naming-format block chips ran out of a narrow pane with a long block name ("Head Outer Diameter" overflowed by 51 px) | Fixed 2026-12-07: the chip's label wraps |
 | R3 | `saveGroup` throws "unitId is required" without a status code, so it answers 500, not 400 | Open, not touched |

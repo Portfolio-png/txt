@@ -1700,13 +1700,13 @@
   "error": "Document not found."
  },
  "owner PATCH /api/me/password": {
-  "status": 401,
+  "status": 400,
   "type": "application/json",
   "shape": {
    "error": "string",
    "success": "boolean"
   },
-  "error": "Current password is incorrect."
+  "error": "Password is too weak."
  },
  "owner PATCH /api/permission-templates/:id": {
   "status": 404,

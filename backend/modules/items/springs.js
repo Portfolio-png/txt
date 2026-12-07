@@ -4,6 +4,8 @@ const {
   badRequest,
   parseMillimetres,
   lengthDto,
+  cleanNameFormat,
+  buildName,
   createRawFormWork,
   registerRawFormRoutes,
 } = require('./raw-forms');
@@ -20,10 +22,14 @@ const {
 //          Conical      wound down from a large end to a small one (the
 //                       second picture): Free Length, Total Coils, Small OD,
 //                       Large OD, Wire Diameter
-//          Iron Connector  no drawing yet — the Double Hook's sizes
+//          Iron Connector  the Double Hook's coil and sizes, no hooks
+//          Other        any other spring, told by its PHOTO (owner,
+//                       2026-12-07): no sizes and no wire — only its Spring
+//                       Type and Spring Code, both needed; the code is what
+//                       tells two of them apart, and is in the name
 //   Type   1.5 Cell, 5 A Steel, 15 A Steel, 16 A Iron Connector … (typed;
 //          these are offered)
-//   Wire Grade, and the shop's Spring Code, on every kind.
+//   Wire Grade on every kind but Other; the shop's Spring Code on all.
 //
 // What tells two springs apart is everything measured — "let [the wire
 // gauge] be the differentiator". What the NAME says is the user's choice:
@@ -38,7 +44,10 @@ const FORM_KEY = 'raw_materials.springs';
 
 const MAX_TEXT = 40;
 
-const KINDS = ['Double Hook', 'Conical', 'Iron Connector'];
+const KINDS = ['Double Hook', 'Conical', 'Iron Connector', 'Other'];
+
+/// A spring known by its photo: no sizes, no wire.
+const isOther = (kind) => kind === 'Other';
 
 /// The sizes of each kind: key → [label, 'mm' | 'count', required].
 const EXTENSION = {
@@ -54,7 +63,7 @@ const CONICAL = {
   largeOd: ['Large OD', 'mm', false],
   wireDiameter: ['Wire Diameter', 'mm', false],
 };
-const SIZES = { 'Double Hook': EXTENSION, Conical: CONICAL, 'Iron Connector': EXTENSION };
+const SIZES = { 'Double Hook': EXTENSION, Conical: CONICAL, 'Iron Connector': EXTENSION, Other: {} };
 
 /// Text fields any kind may carry (Wire Gauge where the wire is gauged, not
 /// measured: the extension kinds).
@@ -64,11 +73,9 @@ const TEXTS = {
   wireGrade: 'Wire Grade',
 };
 
-/// Separators a naming format joins blocks with.
-const SEPARATORS = { ' ': ' ', x: ' X ', '+': ' + ', '-': ' - ' };
-
 /// The blocks a name can be made of, for a kind.
 function blocksFor(kind) {
+  if (isOther(kind)) return ['springType', 'spring', 'code'];
   return [
     'kind',
     'spring',
@@ -82,6 +89,14 @@ function blocksFor(kind) {
 /// The name a spring gets until somebody arranges it otherwise:
 /// "Double Hook Spring 114 X 6", "Conical Spring 20 X 5".
 function defaultFormat(kind) {
+  if (isOther(kind)) {
+    // "5 A Steel Spring - SP12"
+    return [
+      { block: 'springType', sep: ' ' },
+      { block: 'spring', sep: ' ' },
+      { block: 'code', sep: '-' },
+    ];
+  }
   const [length, count] = kind === 'Conical' ? ['freeLength', 'totalCoils'] : ['coilLength', 'coilNumber'];
   return [
     { block: 'kind', sep: ' ' },
@@ -119,21 +134,7 @@ function cleanCount(raw, label, required) {
 }
 
 function cleanFormat(raw, kind) {
-  if (raw === undefined || raw === null) return defaultFormat(kind);
-  if (!Array.isArray(raw) || raw.length === 0) {
-    throw badRequest('The name needs at least one block.', 'bad_name_format');
-  }
-  const allowed = new Set(blocksFor(kind));
-  const seen = new Set();
-  return raw.map((entry, i) => {
-    const block = String(entry?.block ?? '');
-    if (!allowed.has(block)) throw badRequest(`"${block}" cannot be part of a ${kind} spring's name.`, 'bad_name_format');
-    if (seen.has(block)) throw badRequest(`"${block}" is in the name twice.`, 'bad_name_format');
-    seen.add(block);
-    const sep = i === 0 ? ' ' : String(entry?.sep ?? ' ').toLowerCase();
-    if (!(sep in SEPARATORS)) throw badRequest('Blocks are joined by a space, X, + or -.', 'bad_name_format');
-    return { block, sep };
-  });
+  return cleanNameFormat(raw, blocksFor(kind), defaultFormat(kind), `a ${kind} spring`);
 }
 
 function cleanSpec(body) {
@@ -144,6 +145,17 @@ function cleanSpec(body) {
   if (!kind) throw badRequest(`Spring Kind is ${KINDS.join(', ')}.`, 'bad_kind');
 
   const spec = { kind };
+  if (isOther(kind)) {
+    // Known by its photo: its type and code are all there is to tell it by.
+    const springType = cleanText(body.springType, 'Spring Type');
+    if (!springType) throw badRequest('Spring Type is needed.', 'missing_field');
+    const code = cleanText(body.code, 'Spring Code');
+    if (!code) throw badRequest('Spring Code is needed: it tells this spring from others of its type.', 'missing_code');
+    spec.springType = titleCase(springType);
+    spec.code = code;
+    spec.nameFormat = cleanFormat(body.nameFormat, kind);
+    return spec;
+  }
   for (const [key, [label, unit, required]] of Object.entries(SIZES[kind])) {
     spec[key] = unit === 'count' ? cleanCount(body[key], label, required) : parseMillimetres(body[key], label, required);
   }
@@ -175,13 +187,7 @@ function blockText(spec, block) {
 /// is built. A block with nothing in it is left out with its separator.
 function springName(spec) {
   const format = spec.nameFormat || defaultFormat(spec.kind || 'Double Hook');
-  let name = '';
-  for (const { block, sep } of format) {
-    const text = blockText(spec, block).trim();
-    if (!text) continue;
-    name = name ? `${name}${SEPARATORS[sep] || ' '}${text}` : text;
-  }
-  return name || `${spec.kind} Spring`;
+  return buildName(format, (block) => blockText(spec, block)) || `${spec.kind} Spring`;
 }
 
 /// Two springs with this key are the same spring: everything measured, the
@@ -193,6 +199,8 @@ function specKey(spec) {
     parts.push(value == null ? '' : typeof value === 'object' ? value.nm : value);
   }
   parts.push((spec.wireGauge || '').toLowerCase(), (spec.wireGrade || '').toLowerCase());
+  // A photo spring is told by its code.
+  if (isOther(spec.kind)) parts.push((spec.code || '').toLowerCase());
   return parts.join('|');
 }
 
