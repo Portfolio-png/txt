@@ -1,8 +1,8 @@
 'use strict';
 
-const { readAddressParts, addressPartsOf, ensureAddressColumns, writeAddressParts } = require('../../kernel/address-parts');
+const { readAddressParts, addressPartsOf, ensureAddressColumns, writeAddressParts, addressLine } = require('../../kernel/address-parts');
 
-const { normalizePartyValue, normalizeGstNumber } = require('../parties/party-kit');
+const { normalizePartyValue, normalizeGstNumber, normalizeAddressForMatch } = require('../parties/party-kit');
 
 // ---------------------------------------------------------------------------
 // The vendor master: reading it, shaping it for the wire, and the one save.
@@ -57,19 +57,25 @@ function createVendorService({ get, all, run, logChange, challans }) {
     return rows.map((row) => ({ ...row, usage_count: usage.get(row.id) || 0 }));
   }
 
-  async function findVendorDuplicate({ name, gstNumber = '', excludeId = null }) {
-    const rows = await all('SELECT id, name, gst_number FROM vendors');
+  /// A vendor already on file with this name, or with this GST number AT
+  /// THIS ADDRESS: one GSTIN covers every works of a firm in the state, so
+  /// the same GST elsewhere is another place of the same supplier (owner,
+  /// 2026-12-08), not a repeat.
+  async function findVendorDuplicate({ name, gstNumber = '', address = '', excludeId = null }) {
+    const rows = await all('SELECT id, name, gst_number, address FROM vendors');
     const normalizedName = normalizePartyValue(name);
     const normalizedGst = normalizeGstNumber(gstNumber);
+    const normalizedAddress = normalizeAddressForMatch(address);
     return rows.find((row) => {
       if (excludeId != null && row.id === excludeId) {
         return false;
       }
       const sameName = normalizePartyValue(row.name) === normalizedName;
-      const sameGst =
-        normalizedGst &&
-        normalizeGstNumber(row.gst_number || '') === normalizedGst;
-      return sameName || Boolean(sameGst);
+      const sameGstHere =
+        Boolean(normalizedGst) &&
+        normalizeGstNumber(row.gst_number || '') === normalizedGst &&
+        normalizeAddressForMatch(row.address) === normalizedAddress;
+      return sameName || sameGstHere;
     }) || null;
   }
 
@@ -132,10 +138,14 @@ function createVendorService({ get, all, run, logChange, challans }) {
     const duplicate = await findVendorDuplicate({
       name: trimmedName,
       gstNumber: trimmedGstNumber,
+      address: readParts.parts ? addressLine(readParts.parts) : trimmedAddress,
       excludeId: id,
     });
     if (duplicate) {
-      const error = new Error('A vendor with the same name or GST number already exists.');
+      const sameName = normalizePartyValue(duplicate.name) === normalizePartyValue(trimmedName);
+      const error = new Error(sameName
+        ? 'A vendor with the same name already exists.'
+        : 'A vendor with the same GST number at the same address already exists.');
       error.statusCode = 409;
       throw error;
     }

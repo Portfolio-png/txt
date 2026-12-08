@@ -9,6 +9,7 @@ const F = require('../../kernel/fields');
 //     action_center.trash.list · .trash.restore
 //     action_center.deleteRequests.list · .create · .approve · .reject · .export
 //     action_center.issues
+//     action_center.importProblems.record · .list · .dismiss · .dismissAll
 //
 // WHO MAY ASK is what stood in front of each route. The trash and the issue
 // scan are gated as the action centre. Delete requests are not: their paths
@@ -29,7 +30,24 @@ const OLD_WRITE_GATE = {
   anyPermission: ['config.write', 'inventory.update'],
 };
 
-module.exports = function actionCenterOperations({ work, run }) {
+// Import problems: who may file them is whoever may import (create) clients or
+// vendors; the route in front says which.
+const IMPORT_KINDS = new Set(['clients', 'vendors']);
+const MAX_PROBLEMS_PER_FILE = 5000;
+
+function problemRow(row) {
+  return {
+    id: row.id,
+    kind: row.kind,
+    fileName: row.file_name || '',
+    rowNumber: row.row_number,
+    partyName: row.party_name || '',
+    error: row.error || '',
+    createdAt: row.created_at,
+  };
+}
+
+module.exports = function actionCenterOperations({ work, run, all = null }) {
   return {
     'action_center.users.forget': {
       internal: true,
@@ -99,6 +117,74 @@ module.exports = function actionCenterOperations({ work, run }) {
       summary: 'References to records that are gone: an order naming a deleted client, an item in a deleted group.',
       input: { fields: { query: F.none, data: F.none } },
       run: (input, ctx) => runMoved(work.integrityIssues, ctx, { query: input.query || {}, body: input.data }),
+    },
+    'action_center.importProblems.record': {
+      access: { anyRole: ['super_admin', 'admin'], anyPermission: ['clients.create', 'vendors.create'] },
+      summary: 'Rows of an imported client or vendor file that could not be saved, for the Action Center.',
+      input: {
+        fields: {
+          kind: F.key,
+          fileName: F.text,
+          problems: F.list(F.obj({ rowNumber: F.int, partyName: F.text, error: F.text })),
+        },
+      },
+      run: async (input, ctx) => {
+        if (!IMPORT_KINDS.has(input.kind)) {
+          return { ok: false, status: 400, code: 'kind_unknown', error: 'Import problems are kept for clients and vendors.' };
+        }
+        const problems = (input.problems || []).slice(0, MAX_PROBLEMS_PER_FILE);
+        const userId = ctx && ctx.actor && ctx.actor.kind === 'user' ? (ctx.actor.user && ctx.actor.user.id) || null : null;
+        const now = new Date().toISOString();
+        const fileName = String(input.fileName || '').slice(0, 300);
+        for (const problem of problems) {
+          await run(
+            `INSERT INTO import_problems (kind, file_name, row_number, party_name, error, created_by_user_id, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?)`,
+            [
+              input.kind,
+              fileName,
+              Number.isInteger(problem.rowNumber) ? problem.rowNumber : null,
+              String(problem.partyName || '').slice(0, 300),
+              String(problem.error || '').slice(0, 1000) || 'Could not be saved.',
+              userId,
+              now,
+            ],
+          );
+        }
+        return { ok: true, recorded: problems.length };
+      },
+    },
+
+    'action_center.importProblems.list': {
+      permission: 'action_center.read',
+      summary: 'Rows of imported files that could not be saved, newest first.',
+      input: { fields: { query: F.none, data: F.none } },
+      run: async () => {
+        const rows = await all(
+          'SELECT * FROM import_problems ORDER BY created_at DESC, id ASC LIMIT 5000',
+        );
+        return { ok: true, problems: rows.map(problemRow) };
+      },
+    },
+
+    'action_center.importProblems.dismiss': {
+      permission: 'action_center.delete',
+      summary: 'Put away one import problem once it has been dealt with.',
+      input: { fields: { id: F.id } },
+      run: async (input) => {
+        await run('DELETE FROM import_problems WHERE id = ?', [input.id]);
+        return { ok: true };
+      },
+    },
+
+    'action_center.importProblems.dismissAll': {
+      permission: 'action_center.delete',
+      summary: 'Put away every import problem.',
+      input: { fields: { query: F.none, data: F.none } },
+      run: async () => {
+        await run('DELETE FROM import_problems');
+        return { ok: true };
+      },
     },
   };
 };

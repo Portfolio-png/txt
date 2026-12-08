@@ -1,4 +1,5 @@
 import '../../../../core/domain/delete_all.dart';
+import '../../../../core/domain/address_parts.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:flutter/material.dart';
@@ -209,10 +210,12 @@ class ClientsProvider extends ChangeNotifier {
   ClientDuplicateCheck checkDuplicate({
     required String name,
     required String gstNumber,
+    String address = '',
     int? excludeId,
   }) {
     final normalizedName = _normalize(name);
     final normalizedGst = _normalizeGstNumber(gstNumber);
+    final normalizedAddress = normalizeAddressForMatch(address);
     var nameMatch = false;
     var gstMatch = false;
 
@@ -223,8 +226,11 @@ class ClientsProvider extends ChangeNotifier {
       if (_normalize(client.name) == normalizedName) {
         nameMatch = true;
       }
+      // One GST, many addresses: a company's branches share its GST number.
+      // Only the same GST at the same address is the same party.
       if (normalizedGst.isNotEmpty &&
-          _normalizeGstNumber(client.gstNumber) == normalizedGst) {
+          _normalizeGstNumber(client.gstNumber) == normalizedGst &&
+          normalizeAddressForMatch(client.address) == normalizedAddress) {
         gstMatch = true;
       }
     }

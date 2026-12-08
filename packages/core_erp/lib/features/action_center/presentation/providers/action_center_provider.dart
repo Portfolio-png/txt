@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../../../../core/services/party_import_service.dart';
 import '../../data/action_center_repository.dart';
 import '../../domain/action_center_models.dart';
 
@@ -11,6 +12,7 @@ class ActionCenterProvider extends ChangeNotifier {
 
   List<ActionCenterIssue> _issues = const <ActionCenterIssue>[];
   List<TrashedRecord> _trash = const <TrashedRecord>[];
+  List<ImportProblem> _importProblems = const <ImportProblem>[];
   bool _isLoading = false;
   bool _hasLoaded = false;
   String? _errorMessage;
@@ -18,6 +20,9 @@ class ActionCenterProvider extends ChangeNotifier {
 
   List<ActionCenterIssue> get issues => _issues;
   List<TrashedRecord> get trash => _trash;
+
+  /// Rows of imported client/vendor files that did not become records.
+  List<ImportProblem> get importProblems => _importProblems;
   bool get isLoading => _isLoading;
 
   /// True once the first load has completed (success or failure). Used to show
@@ -46,6 +51,7 @@ class ActionCenterProvider extends ChangeNotifier {
     // each still fails on its own.
     final issuesFuture = _repository.getIssues();
     final trashFuture = _repository.listTrash();
+    final problemsFuture = _repository.listImportProblems();
     try {
       _issues = await issuesFuture;
     } catch (error) {
@@ -53,6 +59,11 @@ class ActionCenterProvider extends ChangeNotifier {
     }
     try {
       _trash = await trashFuture;
+    } catch (error) {
+      errors.add(error.toString());
+    }
+    try {
+      _importProblems = await problemsFuture;
     } catch (error) {
       errors.add(error.toString());
     }
@@ -79,6 +90,53 @@ class ActionCenterProvider extends ChangeNotifier {
     } catch (error) {
       _errorMessage = error.toString();
       _restoring.remove(key);
+      notifyListeners();
+      return false;
+    }
+  }
+
+  /// Files what an import could not save (see PartyImportDialog). True once
+  /// they are kept; the list here follows.
+  Future<bool> recordImportProblems({
+    required String kind,
+    required String fileName,
+    required List<PartyImportProblem> problems,
+  }) async {
+    try {
+      await _repository.recordImportProblems(
+        kind: kind,
+        fileName: fileName,
+        problems: problems,
+      );
+    } catch (_) {
+      return false;
+    }
+    try {
+      _importProblems = await _repository.listImportProblems();
+      notifyListeners();
+    } catch (_) {
+      // Kept on the server; the list catches up on the next refresh.
+    }
+    return true;
+  }
+
+  /// Puts one import problem away; with no [id], all of them.
+  Future<bool> dismissImportProblems({int? id}) async {
+    final before = _importProblems;
+    _importProblems = id == null
+        ? const <ImportProblem>[]
+        : [
+            for (final p in before)
+              if (p.id != id) p,
+          ];
+    _errorMessage = null;
+    notifyListeners();
+    try {
+      await _repository.dismissImportProblems(id: id);
+      return true;
+    } catch (error) {
+      _importProblems = before;
+      _errorMessage = error.toString();
       notifyListeners();
       return false;
     }

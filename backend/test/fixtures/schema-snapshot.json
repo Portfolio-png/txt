@@ -1064,6 +1064,12 @@
     },
     {
       "type": "table",
+      "name": "import_problems",
+      "table": "import_problems",
+      "sql": "CREATE TABLE import_problems ( id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, file_name TEXT DEFAULT '', row_number INTEGER, party_name TEXT DEFAULT '', error TEXT NOT NULL DEFAULT '', created_by_user_id INTEGER, created_at TEXT NOT NULL )"
+    },
+    {
+      "type": "table",
       "name": "inventory_alerts",
       "table": "inventory_alerts",
       "sql": "CREATE TABLE inventory_alerts ( id INTEGER PRIMARY KEY AUTOINCREMENT, material_barcode TEXT NOT NULL, alert_type TEXT NOT NULL, severity TEXT NOT NULL DEFAULT 'warning', message TEXT NOT NULL DEFAULT '', is_open INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL, updated_at TEXT NOT NULL )"
@@ -3199,6 +3205,12 @@
       "name": "idempotency_log",
       "table": "idempotency_log",
       "sql": "CREATE TABLE idempotency_log ( user_id INTEGER NOT NULL, idempotency_key TEXT NOT NULL, request_hash TEXT NOT NULL, method TEXT NOT NULL, path TEXT NOT NULL, state TEXT NOT NULL CHECK (state IN ('in_flight', 'committed', 'done', 'unknown')), response_status INTEGER, response_type TEXT, response_body TEXT, created_at TEXT NOT NULL, completed_at TEXT, PRIMARY KEY (user_id, idempotency_key) )"
+    },
+    {
+      "type": "table",
+      "name": "import_problems",
+      "table": "import_problems",
+      "sql": "CREATE TABLE import_problems ( id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, file_name TEXT DEFAULT '', row_number INTEGER, party_name TEXT DEFAULT '', error TEXT NOT NULL DEFAULT '', created_by_user_id INTEGER, created_at TEXT NOT NULL )"
     },
     {
       "type": "table",

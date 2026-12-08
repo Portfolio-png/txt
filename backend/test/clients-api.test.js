@@ -124,9 +124,13 @@ test('clients: create, read, list, update, and what a save refuses', async (t) =
   const sameName = await api(ctx, 'POST', '/api/clients', { name: 'kappa   works' });
   assert.equal(sameName.status, 409);
   assert.match(sameName.body.error, /same name/);
-  const sameGst = await api(ctx, 'POST', '/api/clients', { name: 'Mu', gstNumber: '27AAAAA0000A1Z5' });
+  // One GST, another address: a branch of the same company, allowed
+  // (owner, 2026-12-08). The same GST at the same address is refused.
+  const branch = await api(ctx, 'POST', '/api/clients', { name: 'Mu', gstNumber: '27AAAAA0000A1Z5' });
+  assert.equal(branch.status, 201);
+  const sameGst = await api(ctx, 'POST', '/api/clients', { name: 'Nu', gstNumber: '27AAAAA0000A1Z5', address: 'mumbai' });
   assert.equal(sameGst.status, 409);
-  assert.match(sameGst.body.error, /GST number/);
+  assert.match(sameGst.body.error, /same GST number at the same address/);
 
   assert.equal((await api(ctx, 'PATCH', '/api/clients/999999', { name: 'Nobody' })).status, 404);
 });

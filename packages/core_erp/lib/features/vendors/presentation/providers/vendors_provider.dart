@@ -1,4 +1,5 @@
 import '../../../../core/domain/delete_all.dart';
+import '../../../../core/domain/address_parts.dart';
 import 'package:flutter/material.dart';
 
 import '../../data/repositories/vendor_repository.dart';
@@ -266,10 +267,12 @@ class VendorsProvider extends ChangeNotifier {
   VendorDuplicateCheck checkDuplicate({
     required String name,
     required String gstNumber,
+    String address = '',
     int? excludeId,
   }) {
     final normalizedName = _normalize(name);
     final normalizedGst = _normalizeGstNumber(gstNumber);
+    final normalizedAddress = normalizeAddressForMatch(address);
     var nameMatch = false;
     var gstMatch = false;
     for (final vendor in _vendors) {
@@ -279,8 +282,10 @@ class VendorsProvider extends ChangeNotifier {
       if (_normalize(vendor.name) == normalizedName) {
         nameMatch = true;
       }
+      // Same GST at a different address is another branch, not a duplicate.
       if (normalizedGst.isNotEmpty &&
-          _normalizeGstNumber(vendor.gstNumber) == normalizedGst) {
+          _normalizeGstNumber(vendor.gstNumber) == normalizedGst &&
+          normalizeAddressForMatch(vendor.address) == normalizedAddress) {
         gstMatch = true;
       }
     }

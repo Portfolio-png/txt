@@ -11285,6 +11285,7 @@ const deleteRequestService = createDeleteRequestService({
 desk.register('action_center', {
   operations: require('./modules/action_center/operations')({
     run,
+    all,
     work: require('./modules/action_center/work').createActionCenterWork({
       trash: trashService,
       deleteRequests: deleteRequestService,

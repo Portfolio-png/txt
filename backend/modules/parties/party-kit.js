@@ -14,6 +14,12 @@ function normalizePartyValue(value = '') {
   return String(value).trim().replace(/\s+/g, ' ').toLowerCase();
 }
 
+/// Two addresses are the same place when they read the same once case,
+/// spaces and punctuation are set aside ("Gala No.5, MIDC" = "gala no 5 midc").
+function normalizeAddressForMatch(value = '') {
+  return String(value).toLowerCase().replace(/[^a-z0-9]+/g, '');
+}
+
 /// GST numbers compare with no spaces at all, upper-cased.
 function normalizeGstNumber(value = '') {
   return String(value).trim().replace(/\s+/g, '').toUpperCase();
@@ -50,6 +56,7 @@ function createPartyDeleteBlockers({ get, challans, desk, items }) {
 }
 
 module.exports = {
+  normalizeAddressForMatch,
   normalizePartyValue,
   normalizeGstNumber,
   createPartyDeleteBlockers,

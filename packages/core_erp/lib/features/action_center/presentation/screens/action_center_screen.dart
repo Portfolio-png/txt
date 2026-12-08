@@ -14,7 +14,7 @@ import '../../../departments/presentation/screens/employee_editor_dialog.dart';
 import '../../domain/action_center_models.dart';
 import '../providers/action_center_provider.dart';
 
-enum _AcView { alerts, requests, issues, trash }
+enum _AcView { alerts, requests, issues, imports, trash }
 
 /// Maps the table that owns a broken reference to the sidebar nav key of the
 /// screen where the user can fix it (the "Resolve" action). Tables with no
@@ -63,7 +63,7 @@ class _ActionCenterScreenState extends State<ActionCenterScreen> {
         return SoftMasterDataPage(
           title: 'Action Center',
           subtitle:
-              'Complete missing employee master details, review pending delete requests, recover deleted records, and resolve broken references.',
+              'Complete missing employee master details, review pending delete requests, see rows an import could not save, recover deleted records, and resolve broken references.',
           action: AppButton(
             label: 'Refresh',
             icon: Icons.refresh,
@@ -97,6 +97,11 @@ class _ActionCenterScreenState extends State<ActionCenterScreen> {
                     count: provider.issues.length,
                   ),
                   SoftSegmentOption(
+                    value: _AcView.imports,
+                    label: 'Import Problems',
+                    count: provider.importProblems.length,
+                  ),
+                  SoftSegmentOption(
                     value: _AcView.trash,
                     label: 'Trash Bin',
                     count: provider.trash.length,
@@ -107,6 +112,20 @@ class _ActionCenterScreenState extends State<ActionCenterScreen> {
                 _CountPill(
                   errors: provider.errorCount,
                   warnings: provider.warningCount,
+                ),
+              if (_view == _AcView.imports)
+                AppButton(
+                  key: const ValueKey<String>('import-problems-dismiss-all'),
+                  label: 'Dismiss all',
+                  icon: Icons.done_all_rounded,
+                  variant: AppButtonVariant.secondary,
+                  // Drawn, not hidden: disabled while there is nothing to
+                  // dismiss or the user may not delete here.
+                  onPressed:
+                      provider.importProblems.isEmpty ||
+                          !auth.can('action_center.delete')
+                      ? null
+                      : () => provider.dismissImportProblems(),
                 ),
             ],
           ),
@@ -139,6 +158,11 @@ class _ActionCenterScreenState extends State<ActionCenterScreen> {
         return _buildRequests(context, auth);
       case _AcView.issues:
         return _buildIssues(context, provider);
+      case _AcView.imports:
+        return _buildImportProblems(
+          provider,
+          canDismiss: auth.can('action_center.delete'),
+        );
       case _AcView.trash:
         return _buildTrash(context, provider);
     }
@@ -171,7 +195,8 @@ class _ActionCenterScreenState extends State<ActionCenterScreen> {
         final emp = alert.employee;
         final deptName = emp.departmentId == null
             ? 'Unassigned'
-            : (deptNames[emp.departmentId] ?? 'Department #${emp.departmentId}');
+            : (deptNames[emp.departmentId] ??
+                  'Department #${emp.departmentId}');
         return _EmployeeAlertCard(
           alert: alert,
           departmentLabel: deptName,
@@ -290,6 +315,35 @@ class _ActionCenterScreenState extends State<ActionCenterScreen> {
           onRevert: () => _revert(context, provider, issue),
           onResolve: _ownerNavKeys.containsKey(issue.ownerTable)
               ? () => _resolve(context, issue)
+              : null,
+        );
+      },
+    );
+  }
+
+  Widget _buildImportProblems(
+    ActionCenterProvider provider, {
+    required bool canDismiss,
+  }) {
+    final problems = provider.importProblems;
+    if (problems.isEmpty) {
+      return const AppEmptyState(
+        icon: Icons.upload_file_outlined,
+        title: 'No import problems',
+        message:
+            'When a client or vendor import cannot save a row, the rest still '
+            'go in and that row shows up here with the reason.',
+      );
+    }
+    return ListView.separated(
+      itemCount: problems.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 10),
+      itemBuilder: (context, index) {
+        final problem = problems[index];
+        return _ImportProblemCard(
+          problem: problem,
+          onDismiss: canDismiss
+              ? () => provider.dismissImportProblems(id: problem.id)
               : null,
         );
       },
@@ -427,6 +481,78 @@ class _IssueCard extends StatelessWidget {
                   child: CircularProgressIndicator(strokeWidth: 2.2),
                 )
               : SoftActionLink(label: 'Revert', onTap: onRevert),
+        ],
+      ),
+    );
+  }
+}
+
+class _ImportProblemCard extends StatelessWidget {
+  const _ImportProblemCard({required this.problem, this.onDismiss});
+
+  final ImportProblem problem;
+  final VoidCallback? onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    final when = problem.createdAt;
+    final whenText = when == null
+        ? ''
+        : ' · ${when.day}/${when.month}/${when.year} '
+              '${when.hour.toString().padLeft(2, '0')}:'
+              '${when.minute.toString().padLeft(2, '0')}';
+    final title = problem.partyName.isEmpty
+        ? 'Row ${problem.rowNumber ?? '?'}'
+        : problem.partyName;
+    return Container(
+      key: ValueKey<String>('import-problem-${problem.id}'),
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+      decoration: BoxDecoration(
+        color: SoftErpTheme.cardSurface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: SoftErpTheme.border),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            Icons.upload_file_outlined,
+            color: SoftErpTheme.adapt(const Color(0xFFB8860B)),
+            size: 22,
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SoftInlineText(title, weight: FontWeight.w700),
+                const SizedBox(height: 3),
+                Text(
+                  problem.error,
+                  style: TextStyle(
+                    color: SoftErpTheme.textPrimary,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  '${problem.kindLabel} import'
+                  '${problem.fileName.isEmpty ? '' : ' · ${problem.fileName}'}'
+                  '${problem.rowNumber == null ? '' : ' · row ${problem.rowNumber}'}'
+                  '$whenText',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: SoftErpTheme.textSecondary,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          SoftActionLink(label: 'Dismiss', onTap: onDismiss),
         ],
       ),
     );
@@ -595,7 +721,11 @@ class _Banner extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Icon(Icons.error_outline, color: SoftErpTheme.adaptInk(const Color(0xFFD64545)), size: 18),
+          Icon(
+            Icons.error_outline,
+            color: SoftErpTheme.adaptInk(const Color(0xFFD64545)),
+            size: 18,
+          ),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
@@ -716,7 +846,9 @@ class _EmployeeAlertCard extends StatelessWidget {
                               borderRadius: BorderRadius.circular(999),
                               border: Border.all(
                                 color: field == 'Login'
-                                    ? SoftErpTheme.adapt(const Color(0xFFF59E0B))
+                                    ? SoftErpTheme.adapt(
+                                        const Color(0xFFF59E0B),
+                                      )
                                     : SoftErpTheme.border,
                               ),
                             ),
@@ -726,7 +858,9 @@ class _EmployeeAlertCard extends StatelessWidget {
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w700,
                                 color: field == 'Login'
-                                    ? SoftErpTheme.adaptInk(const Color(0xFF92400E))
+                                    ? SoftErpTheme.adaptInk(
+                                        const Color(0xFF92400E),
+                                      )
                                     : SoftErpTheme.textSecondary,
                               ),
                             ),

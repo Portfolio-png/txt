@@ -70,6 +70,32 @@ class PartyImportRow {
   bool get isValid => errors.isEmpty && !isDuplicate;
 }
 
+/// A row of an imported file that did not become a record: left out by the
+/// file check, or refused by the server. These go to the Action Center
+/// (owner, 2026-12-08: "just show the error in action center. don't haul the
+/// import for those rows").
+class PartyImportProblem {
+  const PartyImportProblem({
+    required this.rowNumber,
+    required this.partyName,
+    required this.error,
+  });
+
+  final int rowNumber;
+  final String partyName;
+  final String error;
+
+  Map<String, dynamic> toJson() => {
+    'rowNumber': rowNumber,
+    'partyName': partyName,
+    'error': error,
+  };
+
+  /// "Row 4 (Acme): A client with the same name already exists."
+  String get line =>
+      'Row $rowNumber${partyName.isEmpty ? '' : ' ($partyName)'}: $error';
+}
+
 class PartyImportResult {
   const PartyImportResult({
     required this.rows,

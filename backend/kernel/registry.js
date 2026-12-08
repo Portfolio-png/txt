@@ -133,7 +133,7 @@ const MODULES = {
     // delete_requests.review and the write gate), and server.js's inline copy of
     // the gate maps does not change.
     pathSegments: ['action-center', 'trash', 'delete-requests'],
-    tables: ['delete_requests', 'deleted_records'],
+    tables: ['delete_requests', 'deleted_records', 'import_problems'],
     // Declared reads: see the note on production's. The integrity scan is the
     // one place whose job is to look across modules; each of these is a
     // LEFT JOIN that finds a reference to a record that is gone.

@@ -1,9 +1,9 @@
 'use strict';
 
-const { readAddressParts, addressPartsOf, ensureAddressColumns, writeAddressParts } = require('../../kernel/address-parts');
+const { readAddressParts, addressPartsOf, ensureAddressColumns, writeAddressParts, addressLine } = require('../../kernel/address-parts');
 
 const partyContacts = require('../parties/contacts');
-const { normalizePartyValue, normalizeGstNumber } = require('../parties/party-kit');
+const { normalizePartyValue, normalizeGstNumber, normalizeAddressForMatch } = require('../parties/party-kit');
 
 // ---------------------------------------------------------------------------
 // The client master: reading it, shaping it for the wire, the one save, archive
@@ -73,10 +73,16 @@ function createClientService({ get, all, run, logChange, desk }) {
     return rows.map((row) => ({ ...row, usage_count: counts[row.id] || 0 }));
   }
 
-  async function findClientDuplicate({ name, gstNumber = '', excludeId = null }) {
-    const rows = await all('SELECT id, name, gst_number FROM clients');
+  /// A client already on file with this name, or with this GST number AT
+  /// THIS ADDRESS. One GSTIN covers a firm's every factory and godown in the
+  /// state (owner, 2026-12-08: "gst number can turn out same if address are
+  /// different. we are a manufacturing inventory software"), so the same GST
+  /// at another address is another place of the same firm, not a repeat.
+  async function findClientDuplicate({ name, gstNumber = '', address = '', excludeId = null }) {
+    const rows = await all('SELECT id, name, gst_number, address FROM clients');
     const normalizedName = normalizePartyValue(name);
     const normalizedGst = normalizeGstNumber(gstNumber);
+    const normalizedAddress = normalizeAddressForMatch(address);
     return rows.find((row) => {
       if (excludeId != null && row.id === excludeId) {
         return false;
@@ -84,7 +90,9 @@ function createClientService({ get, all, run, logChange, desk }) {
       if (normalizePartyValue(row.name) === normalizedName) {
         return true;
       }
-      return normalizedGst && normalizeGstNumber(row.gst_number) === normalizedGst;
+      return Boolean(normalizedGst)
+        && normalizeGstNumber(row.gst_number) === normalizedGst
+        && normalizeAddressForMatch(row.address) === normalizedAddress;
     }) || null;
   }
 
@@ -166,6 +174,9 @@ function createClientService({ get, all, run, logChange, desk }) {
     const duplicate = await findClientDuplicate({
       name: trimmedName,
       gstNumber: trimmedGstNumber,
+      // The address this save leaves on the record: written from the parts
+      // when they come.
+      address: readParts.parts ? addressLine(readParts.parts) : trimmedAddress,
       excludeId: id,
     });
     if (duplicate) {
@@ -174,7 +185,7 @@ function createClientService({ get, all, run, logChange, desk }) {
       const error = new Error(
         duplicateByName
           ? 'A client with the same name already exists.'
-          : 'A client with the same GST number already exists.',
+          : 'A client with the same GST number at the same address already exists.',
       );
       error.statusCode = 409;
       throw error;

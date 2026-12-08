@@ -8,6 +8,7 @@
 //
 //   delete_requests
 //   deleted_records
+//   import_problems   rows a client/vendor import could not save (2026-12-08)
 // ---------------------------------------------------------------------------
 
 const { ensureColumnExists: ensureColumn } = require('../../kernel/schema-kit');
@@ -41,6 +42,22 @@ async function createSchema({ run, all }) {
   `);
 
   await ensureColumnExists('delete_requests', 'reviewed_note', "TEXT DEFAULT ''");
+
+  // A row of an imported file that could not be saved (owner, 2026-12-08:
+  // "just show the error in action center. don't haul the import for those
+  // rows"). The import goes on; the row waits here until someone dismisses it.
+  await run(`
+    CREATE TABLE IF NOT EXISTS import_problems (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      kind TEXT NOT NULL,
+      file_name TEXT DEFAULT '',
+      row_number INTEGER,
+      party_name TEXT DEFAULT '',
+      error TEXT NOT NULL DEFAULT '',
+      created_by_user_id INTEGER,
+      created_at TEXT NOT NULL
+    )
+  `);
 }
 
 module.exports = { createSchema };

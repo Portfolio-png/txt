@@ -1,4 +1,13 @@
 {
+ "anonymous GET /api/action-center/import-problems": {
+  "status": 401,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Authentication required."
+ },
  "anonymous GET /api/action-center/issues": {
   "status": 401,
   "type": "application/json",
@@ -913,6 +922,24 @@
   },
   "error": "Authentication required."
  },
+ "anonymous DELETE /api/action-center/import-problems": {
+  "status": 401,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Authentication required."
+ },
+ "anonymous DELETE /api/action-center/import-problems/:id": {
+  "status": 401,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Authentication required."
+ },
  "anonymous DELETE /api/assets/:id": {
   "status": 401,
   "type": "application/json",
@@ -993,6 +1020,14 @@
    "success": "boolean"
   },
   "error": "Authentication required."
+ },
+ "owner GET /api/action-center/import-problems": {
+  "status": 200,
+  "type": "application/json",
+  "shape": {
+   "problems": [],
+   "success": "boolean"
+  }
  },
  "owner GET /api/action-center/issues": {
   "status": 200,
@@ -2095,6 +2130,20 @@
    "success": "boolean"
   },
   "error": "User not found."
+ },
+ "owner DELETE /api/action-center/import-problems": {
+  "status": 200,
+  "type": "application/json",
+  "shape": {
+   "success": "boolean"
+  }
+ },
+ "owner DELETE /api/action-center/import-problems/:id": {
+  "status": 200,
+  "type": "application/json",
+  "shape": {
+   "success": "boolean"
+  }
  },
  "owner DELETE /api/assets/:id": {
   "status": 404,

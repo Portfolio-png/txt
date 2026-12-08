@@ -131,3 +131,39 @@ List<EmployeeMasterAlert> employeeMasterAlerts(
   });
   return alerts;
 }
+
+/// A row of an imported client or vendor file that did not become a record
+/// (owner, 2026-12-08: "just show the error in action center").
+class ImportProblem {
+  const ImportProblem({
+    required this.id,
+    required this.kind,
+    required this.fileName,
+    required this.rowNumber,
+    required this.partyName,
+    required this.error,
+    required this.createdAt,
+  });
+
+  final int id;
+
+  /// `clients` or `vendors`.
+  final String kind;
+  final String fileName;
+  final int? rowNumber;
+  final String partyName;
+  final String error;
+  final DateTime? createdAt;
+
+  String get kindLabel => kind == 'vendors' ? 'Vendor' : 'Client';
+
+  factory ImportProblem.fromJson(Map<String, dynamic> json) => ImportProblem(
+    id: (json['id'] as num?)?.toInt() ?? 0,
+    kind: json['kind'] as String? ?? 'clients',
+    fileName: json['fileName'] as String? ?? '',
+    rowNumber: (json['rowNumber'] as num?)?.toInt(),
+    partyName: json['partyName'] as String? ?? '',
+    error: json['error'] as String? ?? '',
+    createdAt: DateTime.tryParse(json['createdAt'] as String? ?? '')?.toLocal(),
+  );
+}

@@ -238,6 +238,110 @@
       "usedBy": []
     },
     {
+      "name": "action_center.importProblems.dismiss",
+      "module": "action_center",
+      "permission": "action_center.delete",
+      "internal": false,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "Put away one import problem once it has been dealt with.",
+      "input": {
+        "id": {
+          "type": "integer",
+          "required": true,
+          "gt": 0
+        }
+      },
+      "output": null,
+      "usedBy": []
+    },
+    {
+      "name": "action_center.importProblems.dismissAll",
+      "module": "action_center",
+      "permission": "action_center.delete",
+      "internal": false,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "Put away every import problem.",
+      "input": {
+        "query": {
+          "type": "object"
+        },
+        "data": {
+          "type": "object"
+        }
+      },
+      "output": null,
+      "usedBy": []
+    },
+    {
+      "name": "action_center.importProblems.list",
+      "module": "action_center",
+      "permission": "action_center.read",
+      "internal": false,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "Rows of imported files that could not be saved, newest first.",
+      "input": {
+        "query": {
+          "type": "object"
+        },
+        "data": {
+          "type": "object"
+        }
+      },
+      "output": null,
+      "usedBy": []
+    },
+    {
+      "name": "action_center.importProblems.record",
+      "module": "action_center",
+      "permission": null,
+      "access": {
+        "anyRole": [
+          "super_admin",
+          "admin"
+        ],
+        "anyPermission": [
+          "clients.create",
+          "vendors.create"
+        ]
+      },
+      "internal": false,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "Rows of an imported client or vendor file that could not be saved, for the Action Center.",
+      "input": {
+        "kind": {
+          "type": "string",
+          "required": true,
+          "nonEmpty": true
+        },
+        "fileName": {
+          "type": "string"
+        },
+        "problems": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "fields": {
+              "rowNumber": {
+                "type": "integer"
+              },
+              "partyName": {
+                "type": "string"
+              },
+              "error": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "output": null,
+      "usedBy": []
+    },
+    {
       "name": "action_center.issues",
       "module": "action_center",
       "permission": "action_center.read",

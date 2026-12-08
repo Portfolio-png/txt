@@ -69,13 +69,24 @@ void main() {
       name: 'Acme Packaging Pvt. Ltd.',
       gstNumber: '',
     );
+    final holder = provider.clients.firstWhere(
+      (client) => client.gstNumber == '27ABCDE1234F1Z5',
+    );
     final duplicateGst = provider.checkDuplicate(
       name: 'Fresh Client',
       gstNumber: '27ABCDE1234F1Z5',
+      address: holder.address,
+    );
+    // One GST at another address is a branch (owner, 2026-12-08).
+    final branch = provider.checkDuplicate(
+      name: 'Fresh Client',
+      gstNumber: '27ABCDE1234F1Z5',
+      address: '${holder.address} Unit 2',
     );
 
     expect(duplicateName.blockingDuplicate, isTrue);
     expect(duplicateGst.blockingDuplicate, isTrue);
+    expect(branch.blockingDuplicate, isFalse);
   });
 
   group('archiving through the provider', () {

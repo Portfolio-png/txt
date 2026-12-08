@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../../../../core/domain/address_parts.dart';
 import '../../../../core/domain/delete_all.dart';
 import '../../domain/client_definition.dart';
 import '../../domain/party_contact.dart';
@@ -94,7 +95,11 @@ class ApiClientRepository implements ClientRepository, DeletesAll {
   Future<ClientDefinition> createClient(CreateClientInput input) async {
     if (useMockResponses) {
       _seedMockStoreIfNeeded();
-      _assertNoDuplicate(name: input.name, gstNumber: input.gstNumber);
+      _assertNoDuplicate(
+        name: input.name,
+        gstNumber: input.gstNumber,
+        address: input.addressParts?.oneLine ?? input.address,
+      );
       final now = DateTime.now();
       final created = ClientDefinition(
         id: _mockNextId++,
@@ -146,6 +151,7 @@ class ApiClientRepository implements ClientRepository, DeletesAll {
       _assertNoDuplicate(
         name: input.name,
         gstNumber: input.gstNumber,
+        address: input.addressParts?.oneLine ?? input.address,
         excludeId: input.id,
       );
       final current = _mockClients[index];
@@ -419,10 +425,12 @@ class ApiClientRepository implements ClientRepository, DeletesAll {
   void _assertNoDuplicate({
     required String name,
     required String gstNumber,
+    String address = '',
     int? excludeId,
   }) {
     final normalizedName = _normalize(name);
     final normalizedGstNumber = _normalizeGstNumber(gstNumber);
+    final normalizedAddress = normalizeAddressForMatch(address);
 
     for (final client in _mockClients) {
       if (excludeId != null && client.id == excludeId) {
@@ -434,9 +442,10 @@ class ApiClientRepository implements ClientRepository, DeletesAll {
         );
       }
       if (normalizedGstNumber.isNotEmpty &&
-          _normalizeGstNumber(client.gstNumber) == normalizedGstNumber) {
+          _normalizeGstNumber(client.gstNumber) == normalizedGstNumber &&
+          normalizeAddressForMatch(client.address) == normalizedAddress) {
         throw const ClientApiException(
-          'A client with the same GST number already exists.',
+          'A client with the same GST number at the same address already exists.',
         );
       }
     }

@@ -1,4 +1,5 @@
 import 'package:core_erp/core/widgets/form_card.dart';
+import '../../../action_center/presentation/providers/import_problems_reporter.dart';
 import 'package:core_erp/core/widgets/address_parts_fields.dart';
 import 'package:core_erp/core/domain/address_parts.dart';
 import 'package:core_erp/core/widgets/enter_chain_scope.dart';
@@ -243,6 +244,7 @@ class _ClientsScreenState extends State<ClientsScreen> {
     await PartyImportDialog.open(
       context,
       kind: PartyKind.client,
+      onProblems: importProblemsReporter(context, kind: 'clients'),
       existingNames: provider.clients
           .map((client) => client.name)
           .toList(growable: false),
@@ -789,6 +791,7 @@ class _ClientEditorSheetState extends State<_ClientEditorSheet> {
                 .checkDuplicate(
                   name: _nameController.text,
                   gstNumber: _gstController.text,
+                  address: _addressParts.value.oneLine,
                   excludeId: widget.client?.id,
                 )
                 .warning,
@@ -972,6 +975,7 @@ class _ClientEditorSheetState extends State<_ClientEditorSheet> {
     final duplicate = provider.checkDuplicate(
       name: _nameController.text,
       gstNumber: _gstController.text,
+      address: _addressParts.value.oneLine,
       excludeId: widget.client?.id,
     );
     if (duplicate.blockingDuplicate) {
@@ -980,7 +984,7 @@ class _ClientEditorSheetState extends State<_ClientEditorSheet> {
           ClientDuplicateWarning.nameOnly =>
             'A client with the same name already exists.',
           ClientDuplicateWarning.gstOnly =>
-            'A client with the same GST number already exists.',
+            'A client with the same GST number at the same address already exists.',
           ClientDuplicateWarning.nameAndGst =>
             'A client with the same name and GST number already exists.',
           ClientDuplicateWarning.none => null,
@@ -1593,7 +1597,7 @@ class _ClientWarningText extends StatelessWidget {
       ClientDuplicateWarning.nameOnly =>
         'A client with this name already exists.',
       ClientDuplicateWarning.gstOnly =>
-        'A client with this GST number already exists.',
+        'A client with this GST number at this address already exists.',
       ClientDuplicateWarning.nameAndGst =>
         'A client with this exact identity already exists.',
     };

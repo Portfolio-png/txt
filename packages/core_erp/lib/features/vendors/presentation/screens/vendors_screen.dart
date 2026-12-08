@@ -1,4 +1,5 @@
 import 'package:core_erp/core/widgets/form_card.dart';
+import '../../../action_center/presentation/providers/import_problems_reporter.dart';
 import 'package:core_erp/core/widgets/address_parts_fields.dart';
 import 'package:core_erp/core/domain/address_parts.dart';
 import 'package:core_erp/core/widgets/enter_chain_scope.dart';
@@ -246,6 +247,7 @@ class _VendorsScreenState extends State<VendorsScreen> {
     await PartyImportDialog.open(
       context,
       kind: PartyKind.vendor,
+      onProblems: importProblemsReporter(context, kind: 'vendors'),
       existingNames: provider.vendors
           .map((vendor) => vendor.name)
           .toList(growable: false),
@@ -964,6 +966,7 @@ class _VendorEditorSheetState extends State<_VendorEditorSheet> {
     final duplicate = provider.checkDuplicate(
       name: _nameController.text,
       gstNumber: _gstController.text,
+      address: _addressParts.value.oneLine,
       excludeId: widget.vendor?.id,
     );
     final banner =
@@ -1284,12 +1287,13 @@ class _VendorEditorSheetState extends State<_VendorEditorSheet> {
     final duplicate = provider.checkDuplicate(
       name: _nameController.text,
       gstNumber: _gstController.text,
+      address: _addressParts.value.oneLine,
       excludeId: widget.vendor?.id,
     );
     if (duplicate.blockingDuplicate) {
       setState(() {
         _localError =
-            'A vendor with the same name or GST number already exists.';
+            'A vendor with the same name, or the same GST number at the same address, already exists.';
       });
       return;
     }
@@ -1369,7 +1373,7 @@ class _VendorWarningText extends StatelessWidget {
       VendorDuplicateWarning.nameOnly =>
         'A vendor with this name already exists.',
       VendorDuplicateWarning.gstOnly =>
-        'A vendor with this GST number already exists.',
+        'A vendor with this GST number at this address already exists.',
       VendorDuplicateWarning.nameAndGst =>
         'A vendor with this exact identity already exists.',
     };

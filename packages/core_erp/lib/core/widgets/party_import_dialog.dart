@@ -14,6 +14,11 @@ import 'app_toast.dart';
 /// success — the dialog stays agnostic about clients vs vendors.
 typedef PartyRowImporter = Future<String?> Function(Map<String, String> values);
 
+/// Files the rows that did not become records with the Action Center. Returns
+/// true once they are kept there.
+typedef PartyImportProblemsReporter =
+    Future<bool> Function(String fileName, List<PartyImportProblem> problems);
+
 /// Download-a-template / fill-in / import-back flow for the client and vendor
 /// masters, for users who keep this data in Excel already.
 class PartyImportDialog extends StatefulWidget {
@@ -22,24 +27,35 @@ class PartyImportDialog extends StatefulWidget {
     required this.kind,
     required this.existingNames,
     required this.onImportRow,
+    this.onProblems,
+    @visibleForTesting this.pickFileForTest,
   });
 
   final PartyKind kind;
   final List<String> existingNames;
   final PartyRowImporter onImportRow;
 
+  /// Null where there is no Action Center: the problems stay in the dialog.
+  final PartyImportProblemsReporter? onProblems;
+
+  /// Stands in for the file panel in widget tests.
+  final Future<XFile?> Function()? pickFileForTest;
+
   static Future<bool> open(
     BuildContext context, {
     required PartyKind kind,
     required List<String> existingNames,
     required PartyRowImporter onImportRow,
+    PartyImportProblemsReporter? onProblems,
   }) async {
     final imported = await showDialog<bool>(
       context: context,
+      barrierDismissible: false,
       builder: (_) => PartyImportDialog(
         kind: kind,
         existingNames: existingNames,
         onImportRow: onImportRow,
+        onProblems: onProblems,
       ),
     );
     return imported ?? false;
@@ -54,8 +70,15 @@ class _PartyImportDialogState extends State<PartyImportDialog> {
   String? _fileName;
   bool _isWorking = false;
   int _importedCount = 0;
-  final List<String> _failures = <String>[];
+
+  /// Rows tried so far, saved or not: what the progress bar counts.
+  int _processedCount = 0;
+  final List<PartyImportProblem> _failures = <PartyImportProblem>[];
   bool _finished = false;
+
+  /// Null until the import ends; then whether the problems reached the Action
+  /// Center.
+  bool? _problemsFiled;
 
   /// Saves the template straight to Downloads rather than through a Save panel.
   ///
@@ -104,14 +127,17 @@ class _PartyImportDialogState extends State<PartyImportDialog> {
   }
 
   Future<void> _pickFile() async {
-    final file = await openFile(
-      acceptedTypeGroups: const [
-        XTypeGroup(
-          label: 'Spreadsheets',
-          extensions: PartyImportService.acceptedExtensions,
-        ),
-      ],
-    );
+    final pick = widget.pickFileForTest;
+    final file = pick != null
+        ? await pick()
+        : await openFile(
+            acceptedTypeGroups: const [
+              XTypeGroup(
+                label: 'Spreadsheets',
+                extensions: PartyImportService.acceptedExtensions,
+              ),
+            ],
+          );
     if (file == null || !mounted) return;
 
     setState(() => _isWorking = true);
@@ -128,8 +154,10 @@ class _PartyImportDialogState extends State<PartyImportDialog> {
         _parsed = parsed;
         _fileName = file.name;
         _importedCount = 0;
+        _processedCount = 0;
         _failures.clear();
         _finished = false;
+        _problemsFiled = null;
       });
     } catch (error) {
       showAppSnack(SnackBar(content: Text('Could not read the file: $error')));
@@ -144,23 +172,59 @@ class _PartyImportDialogState extends State<PartyImportDialog> {
     setState(() {
       _isWorking = true;
       _importedCount = 0;
+      _processedCount = 0;
       _failures.clear();
+      _problemsFiled = null;
     });
+    // A row that fails is noted and passed over: the rest still go in.
     for (final row in rows) {
-      final error = await widget.onImportRow(row.values);
+      String? error;
+      try {
+        error = await widget.onImportRow(row.values);
+      } catch (e) {
+        error = e.toString();
+      }
       if (!mounted) return;
       setState(() {
+        _processedCount++;
         if (error == null) {
           _importedCount++;
         } else {
-          _failures.add('Row ${row.rowNumber} (${row.name}): $error');
+          _failures.add(
+            PartyImportProblem(
+              rowNumber: row.rowNumber,
+              partyName: row.name,
+              error: error,
+            ),
+          );
         }
       });
+    }
+    final problems = <PartyImportProblem>[
+      for (final row in _parsed?.rejected ?? const <PartyImportRow>[])
+        PartyImportProblem(
+          rowNumber: row.rowNumber,
+          partyName: row.name,
+          error: row.isDuplicate
+              ? 'Already exists: not imported.'
+              : row.errors.join(' '),
+        ),
+      ..._failures,
+    ]..sort((a, b) => a.rowNumber.compareTo(b.rowNumber));
+    bool? filed;
+    final report = widget.onProblems;
+    if (problems.isNotEmpty && report != null) {
+      try {
+        filed = await report(_fileName ?? '', problems);
+      } catch (_) {
+        filed = false;
+      }
     }
     if (!mounted) return;
     setState(() {
       _isWorking = false;
       _finished = true;
+      _problemsFiled = filed;
     });
   }
 
@@ -214,7 +278,7 @@ class _PartyImportDialogState extends State<PartyImportDialog> {
                 'Download the template, fill one ${widget.kind.label.toLowerCase()} '
                 'per row, then bring it back here. Excel (.xlsx) or CSV.',
                 style: TextStyle(
-                  fontSize: 12.5,
+                  fontSize: 14,
                   height: 1.45,
                   color: SoftErpTheme.textSecondary,
                 ),
@@ -313,6 +377,10 @@ class _PartyImportDialogState extends State<PartyImportDialog> {
                     : '${parsed.importable.length} ready to import.',
                 bold: true,
               ),
+              if (_isWorking || _finished) ...[
+                const SizedBox(height: 6),
+                _progress(parsed.importable.length),
+              ],
               if (parsed.extraAddressRowsSkipped > 0)
                 _line(
                   '${parsed.extraAddressRowsSkipped} extra address row(s) '
@@ -349,6 +417,8 @@ class _PartyImportDialogState extends State<PartyImportDialog> {
                   ),
                 if (rejected.length > 12)
                   _line('• …and ${rejected.length - 12} more'),
+                if (widget.onProblems != null && !_finished)
+                  _line('These go to the Action Center when the import ends.'),
               ],
             ),
           ],
@@ -358,13 +428,62 @@ class _PartyImportDialogState extends State<PartyImportDialog> {
               tone: SoftErpTheme.dangerBg,
               border: SoftErpTheme.adapt(const Color(0xFFF4D4CB)),
               children: [
-                _line('${_failures.length} row(s) failed to save:', bold: true),
-                for (final failure in _failures.take(12)) _line('• $failure'),
+                _line(
+                  '${_failures.length} row(s) could not be saved — the rest '
+                  'went in:',
+                  bold: true,
+                ),
+                for (final failure in _failures.take(12))
+                  _line('• ${failure.line}'),
+                if (_failures.length > 12)
+                  _line('• …and ${_failures.length - 12} more'),
               ],
+            ),
+          ],
+          if (_problemsFiled != null) ...[
+            const SizedBox(height: 10),
+            _line(
+              _problemsFiled!
+                  ? 'Rows not imported are listed in the Action Center, '
+                        'with the reason for each.'
+                  : 'Could not send the rows not imported to the Action '
+                        'Center. They are listed above.',
+              bold: true,
             ),
           ],
         ],
       ),
+    );
+  }
+
+  /// "x / y imported" and a bar that moves with every row tried.
+  Widget _progress(int total) {
+    final fraction = total == 0 ? 0.0 : _processedCount / total;
+    return Column(
+      key: const ValueKey<String>('party-import-progress'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(6),
+          child: LinearProgressIndicator(
+            value: fraction.clamp(0.0, 1.0),
+            minHeight: 8,
+            backgroundColor: SoftErpTheme.cardSurfaceAlt,
+            color: SoftErpTheme.accent,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          '$_importedCount / $total imported'
+          '${_failures.isEmpty ? '' : ' · ${_failures.length} not saved'}',
+          key: const ValueKey<String>('party-import-progress-text'),
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+            color: SoftErpTheme.textPrimary,
+          ),
+        ),
+      ],
     );
   }
 

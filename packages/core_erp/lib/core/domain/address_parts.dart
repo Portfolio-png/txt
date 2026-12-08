@@ -108,3 +108,9 @@ const List<String> kIndianStates = [
   'Dadra and Nagar Haveli and Daman and Diu', 'Delhi', 'Jammu and Kashmir',
   'Ladakh', 'Lakshadweep', 'Puducherry',
 ];
+
+/// An address reduced for comparing two parties: lower case, letters and
+/// digits only, so "Plot 4, MIDC" and "plot 4 midc" match. The server's
+/// party-kit normalizeAddressForMatch does the same; keep them in step.
+String normalizeAddressForMatch(String value) =>
+    value.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '');
