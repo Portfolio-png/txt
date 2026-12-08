@@ -10,6 +10,8 @@ import '../../../../core/widgets/app_empty_state.dart';
 import '../../../../core/widgets/confirm_dialog.dart';
 import '../../../../core/widgets/soft_master_data.dart';
 import '../../../../core/widgets/soft_primitives.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../domain/department_definition.dart';
 import '../../domain/employee_definition.dart';
 import '../providers/departments_provider.dart';
 import 'department_editor_dialog.dart';
@@ -37,7 +39,7 @@ class _DepartmentsScreenState extends State<DepartmentsScreen> {
     return Consumer<DepartmentsProvider>(
       builder: (context, provider, _) {
         return SoftMasterDataPage(
-          title: 'Employees Master',
+          title: 'WorkForce',
           subtitle:
               'Manage departments, in-house staff, and freelancer barcode identities for outsourced work.',
           // Employees can be added or imported regardless of department, or
@@ -320,12 +322,125 @@ class _Toolbar extends StatelessWidget {
   }
 }
 
-class _DepartmentList extends StatelessWidget {
+class _DepartmentList extends StatefulWidget {
   const _DepartmentList();
+
+  @override
+  State<_DepartmentList> createState() => _DepartmentListState();
+}
+
+class _DepartmentListState extends State<_DepartmentList> {
+  /// Drag handles are showing: departments can be dropped onto each other.
+  bool _arranging = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Each person keeps their own order, as with the sidebar's Rearrange.
+    var who = 'anyone';
+    try {
+      final id = context.read<AuthProvider>().user?.id;
+      if (id != null) who = 'u$id';
+    } catch (_) {
+      // Nobody signed in here (a test): one order for the computer.
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        context.read<DepartmentsProvider>().loadDepartmentOrder(who);
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<DepartmentsProvider>();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (provider.departments.length > 1)
+          _ArrangeDepartmentsBar(
+            arranging: _arranging,
+            customised: provider.hasCustomDepartmentOrder,
+            onToggle: () => setState(() => _arranging = !_arranging),
+            onReset: provider.resetDepartmentOrder,
+          ),
+        Expanded(child: _buildList(context, provider)),
+      ],
+    );
+  }
+
+  /// [card] with a drag handle at its left while arranging: dropped onto
+  /// another department, it takes that place.
+  Widget _arrangeable(
+    DepartmentsProvider provider,
+    DepartmentDefinition dept,
+    Widget card,
+  ) {
+    if (!_arranging) return card;
+    return DragTarget<int>(
+      key: ValueKey<String>('department-arrange-${dept.id}'),
+      onWillAcceptWithDetails: (d) => d.data != dept.id,
+      onAcceptWithDetails: (d) => provider.moveDepartment(d.data, dept.id),
+      builder: (context, candidates, _) => Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: candidates.isEmpty
+                ? Colors.transparent
+                : SoftErpTheme.accent,
+            width: 2,
+          ),
+        ),
+        child: Row(
+          children: [
+            Draggable<int>(
+              data: dept.id,
+              axis: Axis.vertical,
+              feedback: Material(
+                elevation: 6,
+                borderRadius: BorderRadius.circular(14),
+                color: SoftErpTheme.cardSurface,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                  child: Text(
+                    dept.name,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: SoftErpTheme.textPrimary,
+                    ),
+                  ),
+                ),
+              ),
+              childWhenDragging: const SizedBox(width: 30),
+              child: Tooltip(
+                message:
+                    'Drag onto another department to move ${dept.name} there',
+                child: MouseRegion(
+                  cursor: SystemMouseCursors.grab,
+                  child: SizedBox(
+                    width: 30,
+                    child: Icon(
+                      Icons.drag_indicator_rounded,
+                      key: ValueKey<String>('department-handle-${dept.id}'),
+                      size: 22,
+                      color: SoftErpTheme.textSecondary,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Expanded(child: card),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildList(BuildContext context, DepartmentsProvider provider) {
     final depts = provider.filteredDepartments;
     final unassignedAll = provider.employees
         .where((e) => e.departmentId == null)
@@ -414,7 +529,7 @@ class _DepartmentList extends StatelessWidget {
             .where((employee) => employee.employmentType == 'freelancer')
             .length;
         final inHouseCount = allEmployees.length - freelancerCount;
-        return SoftRowCard(
+        return _arrangeable(provider, dept, SoftRowCard(
           isSelected: isSelected,
           onTap: () => provider.selectDepartment(isSelected ? null : dept),
           child: Padding(
@@ -456,8 +571,66 @@ class _DepartmentList extends StatelessWidget {
               ],
             ),
           ),
-        );
+        ));
       },
+    );
+  }
+}
+
+/// "Rearrange" above the departments column, and "Reset order" once someone
+/// has: the same controls as the sidebar's.
+class _ArrangeDepartmentsBar extends StatelessWidget {
+  const _ArrangeDepartmentsBar({
+    required this.arranging,
+    required this.customised,
+    required this.onToggle,
+    required this.onReset,
+  });
+
+  final bool arranging;
+  final bool customised;
+  final VoidCallback onToggle;
+  final VoidCallback onReset;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = TextButton.styleFrom(
+      foregroundColor: arranging
+          ? SoftErpTheme.accentInk
+          : SoftErpTheme.textSecondary,
+      textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Wrap(
+        alignment: WrapAlignment.end,
+        spacing: 4,
+        children: [
+          if (arranging && customised)
+            TextButton.icon(
+              key: const ValueKey<String>('departments-arrange-reset'),
+              style: style,
+              onPressed: onReset,
+              icon: const Icon(Icons.restart_alt_rounded, size: 18),
+              label: const Text('Reset order'),
+            ),
+          Tooltip(
+            message: arranging
+                ? 'Done moving departments'
+                : 'Move the departments into your own order',
+            child: TextButton.icon(
+              key: const ValueKey<String>('departments-arrange-toggle'),
+              style: style,
+              onPressed: onToggle,
+              icon: Icon(
+                arranging ? Icons.check_rounded : Icons.drag_indicator_rounded,
+                size: 18,
+              ),
+              label: Text(arranging ? 'Done' : 'Rearrange'),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

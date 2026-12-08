@@ -157,7 +157,7 @@ class _ActionCenterScreenState extends State<ActionCenterScreen> {
         icon: Icons.verified_user_outlined,
         title: 'All employee records are complete',
         message:
-            'Every employee in Employees Master has their login and required details filled in.',
+            'Every employee in WorkForce has their login and required details filled in.',
       );
     }
     final deptNames = <int, String>{

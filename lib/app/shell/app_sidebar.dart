@@ -208,8 +208,9 @@ class _AppSidebarState extends State<AppSidebar> {
   ];
 
   static const List<_SidebarItemData> _configuratorItems = <_SidebarItemData>[
-    // "Employees", as the screen it opens is titled (user, 2026-11-24).
-    _SidebarItemData('configurator_employees', 'Employees', Icons.badge_outlined),
+    // "WorkForce", as the screen it opens is titled (owner, 2026-12-08;
+    // was "Employees").
+    _SidebarItemData('configurator_employees', 'WorkForce', Icons.badge_outlined),
     _SidebarItemData('configurator_clients', 'Clients', Icons.groups_outlined),
     _SidebarItemData(
       'configurator_vendors',

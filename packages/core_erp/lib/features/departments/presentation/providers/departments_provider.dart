@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../domain/department_definition.dart';
 import '../../domain/employee_definition.dart';
@@ -95,10 +96,95 @@ class DepartmentsProvider extends ChangeNotifier {
   }
 
   List<DepartmentDefinition> get filteredDepartments {
-    if (_searchQuery.isEmpty) return _departments;
-    return _departments
+    final ordered = orderedDepartments;
+    if (_searchQuery.isEmpty) return ordered;
+    return ordered
         .where((d) => d.name.toLowerCase().contains(_searchQuery))
         .toList();
+  }
+
+  // --- Your order for the departments column ---------------------------------
+  // A view, not data: kept per user on this computer, as the sidebar's
+  // Rearrange keeps its buttons. The server's list (by name) is untouched.
+
+  /// Department ids in the order someone dragged them into; null = by name.
+  List<int>? _departmentOrder;
+  String? _departmentOrderKey;
+
+  bool get hasCustomDepartmentOrder => _departmentOrder != null;
+
+  /// Every department in the kept order. One the order does not name (made
+  /// since) goes at the bottom, by name.
+  List<DepartmentDefinition> get orderedDepartments {
+    final order = _departmentOrder;
+    if (order == null) return _departments;
+    final byId = {for (final d in _departments) d.id: d};
+    return [
+      for (final id in order)
+        if (byId[id] case final d?) d,
+      for (final d in _departments)
+        if (!order.contains(d.id)) d,
+    ];
+  }
+
+  /// Reads [who]'s kept order (e.g. `u12`). Call once the screen knows who
+  /// is signed in.
+  Future<void> loadDepartmentOrder(String who) async {
+    final key = 'departments_order.$who';
+    if (key == _departmentOrderKey) return;
+    _departmentOrderKey = key;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final kept = prefs.getStringList(key);
+      _departmentOrder = kept == null
+          ? null
+          : [
+              for (final raw in kept)
+                if (int.tryParse(raw) case final id?) id,
+            ];
+      notifyListeners();
+    } catch (_) {
+      // Nothing kept: by name.
+    }
+  }
+
+  /// [movedId] dropped on [ontoId]: it takes that place. Moving down lands
+  /// after the one dropped on; up, before it (as the sidebar does).
+  void moveDepartment(int movedId, int ontoId) {
+    if (movedId == ontoId) return;
+    final ids = [for (final d in orderedDepartments) d.id];
+    final from = ids.indexOf(movedId);
+    final to = ids.indexOf(ontoId);
+    if (from < 0 || to < 0) return;
+    ids.remove(movedId);
+    final at = ids.indexOf(ontoId);
+    ids.insert(from < to ? at + 1 : at, movedId);
+    _departmentOrder = ids;
+    notifyListeners();
+    _saveDepartmentOrder();
+  }
+
+  /// Back to by name.
+  void resetDepartmentOrder() {
+    _departmentOrder = null;
+    notifyListeners();
+    _saveDepartmentOrder();
+  }
+
+  Future<void> _saveDepartmentOrder() async {
+    final key = _departmentOrderKey;
+    if (key == null) return; // Nobody known: kept for this session only.
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final order = _departmentOrder;
+      if (order == null) {
+        await prefs.remove(key);
+      } else {
+        await prefs.setStringList(key, [for (final id in order) '$id']);
+      }
+    } catch (_) {
+      // Kept for this session only.
+    }
   }
 
   List<EmployeeDefinition> get unassignedEmployees =>

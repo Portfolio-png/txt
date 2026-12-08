@@ -76,7 +76,7 @@ class TrashedRecord {
   }
 }
 
-/// Missing-data alert for a record in the Employees Master.
+/// Missing-data alert for a record in WorkForce (the employees screen).
 class EmployeeMasterAlert {
   const EmployeeMasterAlert({
     required this.employee,
