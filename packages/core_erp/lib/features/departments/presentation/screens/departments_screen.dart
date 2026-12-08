@@ -120,7 +120,8 @@ class _RosterOverview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<DepartmentsProvider>();
-    final employees = provider.employees;
+    // People who have left are under Separated, not counted here.
+    final employees = provider.activeEmployees;
     final freelancers = employees
         .where((employee) => employee.employmentType == 'freelancer')
         .toList(growable: false);
@@ -299,19 +300,19 @@ class _Toolbar extends StatelessWidget {
             SoftSegmentOption(
               value: 'all',
               label: 'All people',
-              count: provider.employees.length,
+              count: provider.activeEmployees.length,
             ),
             SoftSegmentOption(
               value: 'in-house',
               label: 'In-house',
-              count: provider.employees
+              count: provider.activeEmployees
                   .where((employee) => employee.employmentType == 'in-house')
                   .length,
             ),
             SoftSegmentOption(
               value: 'freelancer',
               label: 'Freelancers',
-              count: provider.employees
+              count: provider.activeEmployees
                   .where((employee) => employee.employmentType == 'freelancer')
                   .length,
             ),
@@ -442,13 +443,18 @@ class _DepartmentListState extends State<_DepartmentList> {
 
   Widget _buildList(BuildContext context, DepartmentsProvider provider) {
     final depts = provider.filteredDepartments;
-    final unassignedAll = provider.employees
+    final unassignedAll = provider.activeEmployees
         .where((e) => e.departmentId == null)
         .toList(growable: false);
     final showUnassigned =
         unassignedAll.isNotEmpty || provider.unassignedSelected;
+    // Separated sits at the bottom, below the departments, once anyone has a
+    // leaving date. It never takes part in Rearrange.
+    final showSeparated =
+        provider.employees.any(DepartmentsProvider.isSeparated) ||
+        provider.separatedSelected;
 
-    if (depts.isEmpty && !showUnassigned) {
+    if (depts.isEmpty && !showUnassigned && !showSeparated) {
       return AppEmptyState(
         title: 'No departments',
         message: 'Create a department or add an employee to get started.',
@@ -462,11 +468,15 @@ class _DepartmentListState extends State<_DepartmentList> {
       );
     }
 
-    final totalRows = (showUnassigned ? 1 : 0) + depts.length;
+    final totalRows =
+        (showUnassigned ? 1 : 0) + depts.length + (showSeparated ? 1 : 0);
     return ListView.separated(
       itemCount: totalRows,
       separatorBuilder: (_, _) => const SizedBox(height: 10),
       itemBuilder: (context, index) {
+        if (showSeparated && index == totalRows - 1) {
+          return const _SeparatedCard();
+        }
         if (showUnassigned && index == 0) {
           final visibleUnassigned = provider.unassignedEmployees.length;
           return SoftRowCard(
@@ -521,7 +531,7 @@ class _DepartmentListState extends State<_DepartmentList> {
         }
         final dept = depts[showUnassigned ? index - 1 : index];
         final isSelected = provider.selectedDepartment?.id == dept.id;
-        final allEmployees = provider.employees
+        final allEmployees = provider.activeEmployees
             .where((employee) => employee.departmentId == dept.id)
             .toList(growable: false);
         final visibleCount = provider.employeesForDepartment(dept.id).length;
@@ -529,49 +539,53 @@ class _DepartmentListState extends State<_DepartmentList> {
             .where((employee) => employee.employmentType == 'freelancer')
             .length;
         final inHouseCount = allEmployees.length - freelancerCount;
-        return _arrangeable(provider, dept, SoftRowCard(
-          isSelected: isSelected,
-          onTap: () => provider.selectDepartment(isSelected ? null : dept),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            child: Row(
-              children: [
-                _DeptAvatar(url: dept.photoUrl, size: 42),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SoftInlineText(dept.name, weight: FontWeight.w700),
-                      const SizedBox(height: 4),
-                      SoftInlineText(
-                        dept.description.isNotEmpty
-                            ? dept.description
-                            : '$inHouseCount in-house • $freelancerCount freelancers',
-                        color: SoftErpTheme.textSecondary,
-                        weight: FontWeight.w500,
-                      ),
-                    ],
+        return _arrangeable(
+          provider,
+          dept,
+          SoftRowCard(
+            isSelected: isSelected,
+            onTap: () => provider.selectDepartment(isSelected ? null : dept),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              child: Row(
+                children: [
+                  _DeptAvatar(url: dept.photoUrl, size: 42),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SoftInlineText(dept.name, weight: FontWeight.w700),
+                        const SizedBox(height: 4),
+                        SoftInlineText(
+                          dept.description.isNotEmpty
+                              ? dept.description
+                              : '$inHouseCount in-house • $freelancerCount freelancers',
+                          color: SoftErpTheme.textSecondary,
+                          weight: FontWeight.w500,
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(width: 10),
-                SoftStatusPill(
-                  label: '$visibleCount',
-                  background: SoftErpTheme.accentSoft,
-                  textColor: SoftErpTheme.accentDarkInk,
-                  borderColor: SoftErpTheme.accentSoft,
-                ),
-                const SizedBox(width: 6),
-                SoftIconButton(
-                  icon: Icons.edit_outlined,
-                  tooltip: 'Edit department',
-                  onTap: () =>
-                      DepartmentEditorDialog.open(context, department: dept),
-                ),
-              ],
+                  const SizedBox(width: 10),
+                  SoftStatusPill(
+                    label: '$visibleCount',
+                    background: SoftErpTheme.accentSoft,
+                    textColor: SoftErpTheme.accentDarkInk,
+                    borderColor: SoftErpTheme.accentSoft,
+                  ),
+                  const SizedBox(width: 6),
+                  SoftIconButton(
+                    icon: Icons.edit_outlined,
+                    tooltip: 'Edit department',
+                    onTap: () =>
+                        DepartmentEditorDialog.open(context, department: dept),
+                  ),
+                ],
+              ),
             ),
           ),
-        ));
+        );
       },
     );
   }
@@ -697,6 +711,9 @@ class _EmployeePanel extends StatelessWidget {
     final provider = context.watch<DepartmentsProvider>();
     final selectedDept = provider.selectedDepartment;
     final isUnassigned = provider.unassignedSelected;
+    if (provider.separatedSelected) {
+      return _SeparatedPanel(employees: provider.separatedEmployees);
+    }
 
     if (selectedDept == null && !isUnassigned) {
       final rosterMatches = _filteredRoster(provider);
@@ -859,6 +876,170 @@ class _EmployeePanel extends StatelessWidget {
                 itemBuilder: (context, index) => _EmployeeRow(
                   emp: emps[index],
                   departmentId: isUnassigned ? null : selectedDept!.id,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// `2026-12-08` → `8 Dec 2026`; anything else is shown as typed.
+String _dayMonthYear(String iso) {
+  final d = DateTime.tryParse(iso.trim());
+  if (d == null) return iso;
+  const months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+  return '${d.day} ${months[d.month - 1]} ${d.year}';
+}
+
+/// The Separated card at the bottom of the departments column: everyone with
+/// a leaving date, whichever department they were in.
+class _SeparatedCard extends StatelessWidget {
+  const _SeparatedCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = context.watch<DepartmentsProvider>();
+    final selected = provider.separatedSelected;
+    return SoftRowCard(
+      key: const ValueKey<String>('separated-department-card'),
+      isSelected: selected,
+      onTap: () => selected
+          ? provider.selectDepartment(null)
+          : provider.selectSeparated(),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        child: Row(
+          children: [
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: SoftErpTheme.cardSurfaceAlt,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: SoftErpTheme.border),
+              ),
+              child: Icon(
+                Icons.logout_rounded,
+                color: SoftErpTheme.textSecondary,
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SoftInlineText('Separated', weight: FontWeight.w700),
+                  const SizedBox(height: 4),
+                  SoftInlineText(
+                    'Employees with a leaving date',
+                    color: SoftErpTheme.textSecondary,
+                    weight: FontWeight.w500,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 10),
+            SoftStatusPill(
+              label: '${provider.separatedEmployees.length}',
+              background: SoftErpTheme.dangerBg,
+              textColor: SoftErpTheme.dangerText,
+              borderColor: SoftErpTheme.dangerBg,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SeparatedPanel extends StatelessWidget {
+  const _SeparatedPanel({required this.employees});
+
+  final List<EmployeeDefinition> employees;
+
+  @override
+  Widget build(BuildContext context) {
+    return SoftSurface(
+      key: const ValueKey<String>('separated-panel'),
+      padding: const EdgeInsets.all(18),
+      radius: SoftErpTheme.radiusLg,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: SoftErpTheme.cardSurfaceAlt,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: SoftErpTheme.border),
+                ),
+                child: Icon(
+                  Icons.logout_rounded,
+                  color: SoftErpTheme.textSecondary,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Separated',
+                      style: TextStyle(
+                        color: SoftErpTheme.textPrimary,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      'Employees with a leaving date. Clear the date in Edit '
+                      'to bring someone back to their department.',
+                      style: TextStyle(
+                        color: SoftErpTheme.textSecondary,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          if (employees.isEmpty)
+            const Expanded(
+              child: AppEmptyState(
+                title: 'No one has left',
+                message: 'Give an employee a leaving date and they move here.',
+                icon: Icons.logout_rounded,
+              ),
+            )
+          else
+            Expanded(
+              child: ListView.separated(
+                itemCount: employees.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 10),
+                itemBuilder: (context, index) => _EmployeeRow(
+                  emp: employees[index],
+                  departmentId: employees[index].departmentId,
                 ),
               ),
             ),
@@ -1076,6 +1257,16 @@ class _EmployeeRow extends StatelessWidget {
             const SizedBox(width: 10),
             if (isFreelancer) ...[
               _BarcodeChip(employee: emp, compact: true),
+              const SizedBox(width: 6),
+            ],
+            if (DepartmentsProvider.isSeparated(emp)) ...[
+              SoftStatusPill(
+                key: ValueKey<String>('employee-left-${emp.id}'),
+                label: 'Left ${_dayMonthYear(emp.extras.leavingDate)}',
+                background: SoftErpTheme.dangerBg,
+                textColor: SoftErpTheme.dangerText,
+                borderColor: SoftErpTheme.dangerBg,
+              ),
               const SizedBox(width: 6),
             ],
             SoftStatusPill(

@@ -108,8 +108,9 @@ async function createSchema({ run, all }) {
   // Owner, 2026-12-02: bank account for transfers, PF (UAN) and ESIC
   // numbers, the joining date, and for a freelancer a temporary address
   // beside the permanent one (`address` is the permanent one).
+  // The leaving date sits beside the joining date (owner, 2026-12-07).
   for (const column of [
-    'joining_date', 'uan_number', 'esic_number',
+    'joining_date', 'leaving_date', 'uan_number', 'esic_number',
     'bank_account_holder', 'bank_name', 'bank_account_number', 'bank_ifsc', 'bank_branch',
     'temp_address',
   ]) {

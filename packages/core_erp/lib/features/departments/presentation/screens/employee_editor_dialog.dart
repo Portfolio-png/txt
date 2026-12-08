@@ -204,6 +204,9 @@ class _EmployeeEditorSheetState extends State<_EmployeeEditorSheet> {
   // account for transfers, and a freelancer's temporary address (the one
   // above is the permanent one).
   String _joiningDate = '';
+
+  /// Beside the joining date (owner, 2026-12-07).
+  String _leavingDate = '';
   final _uanController = TextEditingController();
   final _esicController = TextEditingController();
   final _bankHolderController = TextEditingController();
@@ -223,6 +226,7 @@ class _EmployeeEditorSheetState extends State<_EmployeeEditorSheet> {
 
   EmployeeExtras get _extras => EmployeeExtras(
     joiningDate: _joiningDate,
+    leavingDate: _leavingDate,
     uanNumber: _uanController.text.trim(),
     esicNumber: _esicController.text.trim(),
     bankAccountHolder: _bankHolderController.text.trim(),
@@ -297,6 +301,7 @@ class _EmployeeEditorSheetState extends State<_EmployeeEditorSheet> {
       _addressController.text = emp.address;
       _address.load(emp.addressParts, legacy: emp.address);
       _joiningDate = emp.extras.joiningDate;
+      _leavingDate = emp.extras.leavingDate;
       _uanController.text = emp.extras.uanNumber;
       _esicController.text = emp.extras.esicNumber;
       _bankHolderController.text = emp.extras.bankAccountHolder;
@@ -371,6 +376,33 @@ class _EmployeeEditorSheetState extends State<_EmployeeEditorSheet> {
     if (picked != null) {
       setState(() {
         _joiningDate =
+            '${picked.year.toString().padLeft(4, '0')}-'
+            '${picked.month.toString().padLeft(2, '0')}-'
+            '${picked.day.toString().padLeft(2, '0')}';
+      });
+    }
+  }
+
+  /// The leaving date: never before the joining date, so the picker starts
+  /// there.
+  Future<void> _pickLeavingDate() async {
+    final now = DateTime.now();
+    final joined = DateTime.tryParse(_joiningDate);
+    final first = joined ?? DateTime(1980);
+    final last = DateTime(now.year + 1, 12, 31);
+    var initial = DateTime.tryParse(_leavingDate) ?? now;
+    if (initial.isBefore(first)) initial = first;
+    if (initial.isAfter(last)) initial = last;
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: first,
+      lastDate: last,
+      helpText: 'Select leaving date',
+    );
+    if (picked != null) {
+      setState(() {
+        _leavingDate =
             '${picked.year.toString().padLeft(4, '0')}-'
             '${picked.month.toString().padLeft(2, '0')}-'
             '${picked.day.toString().padLeft(2, '0')}';
@@ -1076,13 +1108,56 @@ class _EmployeeEditorSheetState extends State<_EmployeeEditorSheet> {
                             title: 'Engagement',
                             child: Column(
                               children: [
-                                _dateBox(
-                                  key: const ValueKey<String>(
-                                    'employee-joining-date',
-                                  ),
-                                  label: 'Joining Date',
-                                  value: _joiningDate,
-                                  onTap: _pickJoiningDate,
+                                // Joining and leaving on one row (owner,
+                                // 2026-12-07).
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: _dateBox(
+                                        key: const ValueKey<String>(
+                                          'employee-joining-date',
+                                        ),
+                                        label: 'Joining Date',
+                                        value: _joiningDate,
+                                        onTap: _pickJoiningDate,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 14),
+                                    Expanded(
+                                      child: _dateBox(
+                                        key: const ValueKey<String>(
+                                          'employee-leaving-date',
+                                        ),
+                                        label: 'Leaving Date',
+                                        value: _leavingDate,
+                                        onTap: _pickLeavingDate,
+                                        trailing: _leavingDate.isEmpty
+                                            ? null
+                                            // Small, so the box stays as tall
+                                            // as Joining Date's.
+                                            : Tooltip(
+                                                message: 'Clear leaving date',
+                                                child: InkWell(
+                                                  key: const ValueKey<String>(
+                                                    'employee-leaving-date-clear',
+                                                  ),
+                                                  borderRadius:
+                                                      BorderRadius.circular(12),
+                                                  onTap: () => setState(
+                                                    () => _leavingDate = '',
+                                                  ),
+                                                  child: const Padding(
+                                                    padding: EdgeInsets.symmetric(horizontal: 2),
+                                                    child: Icon(
+                                                      Icons.close_rounded,
+                                                      size: 18,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                                 const SizedBox(height: 14),
                                 DropdownButtonFormField<String>(

@@ -109,4 +109,41 @@ void main() {
     expect(saved.extras.temporaryAddressParts.city, 'Nashik');
     expect(saved.extras.temporaryAddress, 'Room 4, Site Hostel, Nashik');
   });
+
+  testWidgets('the leaving date sits beside the joining date, and can be cleared', (tester) async {
+    // Owner, 2026-12-07: "add leaving date as well in the same row as
+    // joining date".
+    final departments = await _open(tester, seed: (p) async {
+      await p.createEmployee(
+        1, 'Mohan', '', '', '', '', '', '', '', '', 'in-house', '',
+        extras: const EmployeeExtras(joiningDate: '2025-01-10', leavingDate: '2026-11-30'),
+      );
+      return p.lastUpsertedEmployee;
+    });
+    await _scrollTo(tester, _key('employee-leaving-date'));
+    final joining = tester.getRect(_key('employee-joining-date'));
+    final leaving = tester.getRect(_key('employee-leaving-date'));
+    expect(leaving.top, joining.top, reason: 'one row');
+    expect(leaving.left, greaterThan(joining.right));
+    expect(find.text('2026-11-30'), findsOneWidget);
+
+    await tester.tap(_key('employee-leaving-date-clear'));
+    await _settle(tester);
+    expect(find.text('2026-11-30'), findsNothing);
+    expect(_key('employee-leaving-date-clear'), findsNothing);
+
+    await _scrollTo(tester, find.text('Save'));
+    await tester.tap(find.text('Save'));
+    await _settle(tester);
+    final saved = departments.lastUpsertedEmployee!;
+    expect(saved.extras.joiningDate, '2025-01-10');
+    expect(saved.extras.leavingDate, '');
+  });
+
+  test('the leaving date goes to and comes from the server', () {
+    const extras = EmployeeExtras(joiningDate: '2025-01-10', leavingDate: '2026-11-30');
+    expect(extras.toJson()['leavingDate'], '2026-11-30');
+    expect(EmployeeExtras.fromJson(extras.toJson()).leavingDate, '2026-11-30');
+    expect(extras.withTemporaryLine().leavingDate, '2026-11-30');
+  });
 }

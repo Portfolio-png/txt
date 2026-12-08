@@ -322,6 +322,23 @@ test('people: bank, UAN, ESIC and joining date are kept; a freelancer has a temp
   const bad = await api(ctx, 'PATCH', `/api/employees/${e.id}`, { joiningDate: '15/11/2026' });
   assert.equal(bad.status, 400);
   assert.match(bad.body.error, /joining date/);
+
+  // The leaving date, beside the joining date (owner, 2026-12-07): kept,
+  // cleared, never before the joining date.
+  assert.equal(e.leavingDate, '', 'none until given');
+  const joined = await api(ctx, 'PATCH', `/api/employees/${e.id}`, { joiningDate: '2026-11-15', leavingDate: '2026-12-31' });
+  assert.equal(joined.status, 200, JSON.stringify(joined.body));
+  assert.equal(joined.body.employee.leavingDate, '2026-12-31');
+  const early = await api(ctx, 'PATCH', `/api/employees/${e.id}`, { leavingDate: '2026-11-01' });
+  assert.equal(early.status, 400);
+  assert.match(early.body.error, /before the joining date/);
+  const badLeave = await api(ctx, 'PATCH', `/api/employees/${e.id}`, { leavingDate: '31/12/2026' });
+  assert.equal(badLeave.status, 400);
+  assert.match(badLeave.body.error, /leaving date/);
+  const stays = await api(ctx, 'PATCH', `/api/employees/${e.id}`, { role: 'Fitter' });
+  assert.equal(stays.body.employee.leavingDate, '2026-12-31', 'absent keeps');
+  const unset = await api(ctx, 'PATCH', `/api/employees/${e.id}`, { leavingDate: '' });
+  assert.equal(unset.body.employee.leavingDate, '');
   const badTemp = await api(ctx, 'PATCH', `/api/employees/${e.id}`, { temporaryAddressParts: { ...temporary, pincode: '42' } });
   assert.equal(badTemp.status, 400);
 

@@ -38,6 +38,16 @@ class DepartmentsProvider extends ChangeNotifier {
   bool _unassignedSelected = false;
   bool get unassignedSelected => _unassignedSelected;
 
+  bool _separatedSelected = false;
+
+  /// The Separated card is selected: people who have a leaving date.
+  bool get separatedSelected => _separatedSelected;
+
+  /// Someone with a leaving date has left (or is leaving): they move out of
+  /// their department and into Separated. A view of the date, nothing stored.
+  static bool isSeparated(EmployeeDefinition e) =>
+      e.extras.leavingDate.trim().isNotEmpty;
+
   /// The employee produced by the most recent create/update. Lets the editor's
   /// avatar → account flow grab the freshly-saved record (and its new id)
   /// without re-querying after a create.
@@ -76,12 +86,21 @@ class DepartmentsProvider extends ChangeNotifier {
   void selectDepartment(DepartmentDefinition? dept) {
     _selectedDepartment = dept;
     _unassignedSelected = false;
+    _separatedSelected = false;
     notifyListeners();
   }
 
   void selectUnassigned() {
     _selectedDepartment = null;
     _unassignedSelected = true;
+    _separatedSelected = false;
+    notifyListeners();
+  }
+
+  void selectSeparated() {
+    _selectedDepartment = null;
+    _unassignedSelected = false;
+    _separatedSelected = true;
     notifyListeners();
   }
 
@@ -190,8 +209,27 @@ class DepartmentsProvider extends ChangeNotifier {
   List<EmployeeDefinition> get unassignedEmployees =>
       employeesForDepartment(null);
 
-  List<EmployeeDefinition> employeesForDepartment(int? departmentId) {
-    var emps = _employees.where((e) => e.departmentId == departmentId).toList();
+  /// People still working here: everyone without a leaving date.
+  List<EmployeeDefinition> get activeEmployees => [
+    for (final e in _employees)
+      if (!isSeparated(e)) e,
+  ];
+
+  /// People with a leaving date, whatever department they were in,
+  /// through the same type and search filters as a department.
+  List<EmployeeDefinition> get separatedEmployees =>
+      _filtered(_employees.where(isSeparated).toList());
+
+  /// The people working in [departmentId] (null = no department). Anyone with
+  /// a leaving date is under Separated instead.
+  List<EmployeeDefinition> employeesForDepartment(int? departmentId) =>
+      _filtered(
+        _employees
+            .where((e) => e.departmentId == departmentId && !isSeparated(e))
+            .toList(),
+      );
+
+  List<EmployeeDefinition> _filtered(List<EmployeeDefinition> emps) {
     if (_employmentFilter != 'all') {
       emps = emps.where((e) => e.employmentType == _employmentFilter).toList();
     }

@@ -4,9 +4,10 @@ const { readAddressParts, addressPartsOf, writeAddressParts: writeParts } = requ
 const { TEMP_ADDRESS } = require('./schema');
 
 // Owner, 2026-12-02: bank account for transfers, PF (UAN) and ESIC numbers,
-// the joining date. [wire, column].
+// the joining date; 2026-12-07: the leaving date beside it. [wire, column].
 const EXTRA_TEXT_FIELDS = [
   ['joiningDate', 'joining_date'],
+  ['leavingDate', 'leaving_date'],
   ['uanNumber', 'uan_number'],
   ['esicNumber', 'esic_number'],
   ['bankAccountHolder', 'bank_account_holder'],
@@ -179,12 +180,18 @@ function createPeopleService({ get, all, run, auth, desk }) {
   /// The extra text fields a body carries, or a refusal. `existing` null on a
   /// create: then an absent field is ''.
   function readExtras(body, existing) {
-    const joining = readDate(body.joiningDate, 'The joining date');
-    if (joining.refusal) return { refusal: joining.refusal };
+    const dates = {
+      joiningDate: readDate(body.joiningDate, 'The joining date'),
+      leavingDate: readDate(body.leavingDate, 'The leaving date'),
+    };
+    for (const date of Object.values(dates)) {
+      if (date.refusal) return { refusal: date.refusal };
+    }
     const values = {};
     for (const [wire, column] of EXTRA_TEXT_FIELDS) {
-      if (wire === 'joiningDate') {
-        values[column] = joining.value === undefined ? (existing ? existing[column] || '' : '') : joining.value;
+      if (dates[wire]) {
+        const { value } = dates[wire];
+        values[column] = value === undefined ? (existing ? existing[column] || '' : '') : value;
       } else if (body[wire] !== undefined) {
         values[column] = String(body[wire] || '').trim();
       } else {
@@ -192,6 +199,10 @@ function createPeopleService({ get, all, run, auth, desk }) {
       }
     }
     if (values.bank_ifsc) values.bank_ifsc = values.bank_ifsc.toUpperCase();
+    // Dates are YYYY-MM-DD, so they compare as text.
+    if (values.joining_date && values.leaving_date && values.leaving_date < values.joining_date) {
+      return { refusal: 'The leaving date is before the joining date.' };
+    }
     const temp = readAddressParts(body.temporaryAddressParts);
     if (temp.refusal) return { refusal: temp.refusal };
     return { values, tempParts: temp.parts };

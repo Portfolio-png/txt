@@ -249,6 +249,12 @@ class EmployeeViewDialog extends StatelessWidget {
           'Joining Date',
           employee.extras.joiningDate.isEmpty ? '—' : employee.extras.joiningDate,
         ),
+        const SizedBox(height: 12),
+        _buildInfoRow(
+          Icons.event_busy_outlined,
+          'Leaving Date',
+          employee.extras.leavingDate.isEmpty ? '—' : employee.extras.leavingDate,
+        ),
         if (employee.employmentType == 'freelancer' &&
             employee.barcodeId.isNotEmpty) ...[
           const SizedBox(height: 16),

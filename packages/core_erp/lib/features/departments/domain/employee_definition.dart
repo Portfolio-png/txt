@@ -47,6 +47,7 @@ typedef EmployeeAddress = AddressParts;
 class EmployeeExtras {
   const EmployeeExtras({
     this.joiningDate = '',
+    this.leavingDate = '',
     this.uanNumber = '',
     this.esicNumber = '',
     this.bankAccountHolder = '',
@@ -62,6 +63,10 @@ class EmployeeExtras {
 
   /// YYYY-MM-DD, or empty.
   final String joiningDate;
+
+  /// When they left, YYYY-MM-DD, or empty (owner, 2026-12-07). Never before
+  /// [joiningDate] — the server refuses it.
+  final String leavingDate;
   final String uanNumber;
   final String esicNumber;
   final String bankAccountHolder;
@@ -83,6 +88,7 @@ class EmployeeExtras {
 
   factory EmployeeExtras.fromJson(Map<String, dynamic> json) => EmployeeExtras(
     joiningDate: json['joiningDate'] as String? ?? '',
+    leavingDate: json['leavingDate'] as String? ?? '',
     uanNumber: json['uanNumber'] as String? ?? '',
     esicNumber: json['esicNumber'] as String? ?? '',
     bankAccountHolder: json['bankAccountHolder'] as String? ?? '',
@@ -99,6 +105,7 @@ class EmployeeExtras {
   /// What a save sends. The temporary address goes as its parts.
   Map<String, dynamic> toJson() => {
     'joiningDate': joiningDate,
+    'leavingDate': leavingDate,
     'uanNumber': uanNumber,
     'esicNumber': esicNumber,
     'bankAccountHolder': bankAccountHolder,
@@ -111,6 +118,7 @@ class EmployeeExtras {
 
   EmployeeExtras withTemporaryLine() => EmployeeExtras(
     joiningDate: joiningDate,
+    leavingDate: leavingDate,
     uanNumber: uanNumber,
     esicNumber: esicNumber,
     bankAccountHolder: bankAccountHolder,
