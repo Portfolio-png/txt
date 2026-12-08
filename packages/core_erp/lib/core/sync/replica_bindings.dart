@@ -144,6 +144,13 @@ const Map<String, ReplicaBinding> kReplicaBindings = <String, ReplicaBinding>{
     strategy: DeltaStrategy.refetchList,
     why: 'No by-id endpoint; the list is ~1 KB.',
   ),
+  'item_sheet_properties': ReplicaBinding(
+    serverTable: 'item_sheet_properties',
+    localTable: 'local_item_sheet_properties',
+    strategy: DeltaStrategy.refetchList,
+    why: 'No by-id endpoint; a handful of columns. The item sheet opens '
+        'with them from the copy (doc 18).',
+  ),
   'clients': ReplicaBinding(
     serverTable: 'clients',
     localTable: 'local_clients',

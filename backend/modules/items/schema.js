@@ -150,7 +150,8 @@ async function createSchema({ run, all, get }) {
 
   // A raw plan per (part, die): each die a part is made on has its own raw
   // material data (modules/items/die-raw-plans.js). The part's own plan stays
-  // in items.pen_paper_baseline.
+  // in items.pen_paper_baseline. Also made by migrations/064 (its triggers
+  // need it before initDb runs): keep the two statements the same.
   await run(`
     CREATE TABLE IF NOT EXISTS item_die_raw_plans (
       item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,

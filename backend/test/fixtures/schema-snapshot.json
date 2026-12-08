@@ -2306,6 +2306,24 @@
     },
     {
       "type": "trigger",
+      "name": "trg_derived_item_die_raw_plans_items_ad",
+      "table": "item_die_raw_plans",
+      "sql": "CREATE TRIGGER trg_derived_item_die_raw_plans_items_ad AFTER DELETE ON item_die_raw_plans BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) SELECT 'items', OLD.item_id, 'UPDATE', datetime('now') WHERE EXISTS (SELECT 1 FROM items WHERE id = OLD.item_id); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_derived_item_die_raw_plans_items_ai",
+      "table": "item_die_raw_plans",
+      "sql": "CREATE TRIGGER trg_derived_item_die_raw_plans_items_ai AFTER INSERT ON item_die_raw_plans BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('items', NEW.item_id, 'UPDATE', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_derived_item_die_raw_plans_items_au",
+      "table": "item_die_raw_plans",
+      "sql": "CREATE TRIGGER trg_derived_item_die_raw_plans_items_au AFTER UPDATE ON item_die_raw_plans BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('items', NEW.item_id, 'UPDATE', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
       "name": "trg_derived_item_dies_items_ad",
       "table": "item_dies",
       "sql": "CREATE TRIGGER trg_derived_item_dies_items_ad AFTER DELETE ON item_dies BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('items', OLD.item_id, 'UPDATE', datetime('now')); END"
@@ -2441,6 +2459,42 @@
       "name": "trg_derived_pipeline_runs_order_items_au",
       "table": "pipeline_runs",
       "sql": "CREATE TRIGGER trg_derived_pipeline_runs_order_items_au AFTER UPDATE ON pipeline_runs BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) SELECT 'order_items', opa.order_item_id, 'UPDATE', datetime('now') FROM order_pipeline_assignments opa WHERE opa.pipeline_run_id = NEW.id; END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_derived_process_route_steps_items_ad",
+      "table": "process_route_steps",
+      "sql": "CREATE TRIGGER trg_derived_process_route_steps_items_ad AFTER DELETE ON process_route_steps BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) SELECT 'items', part_id, 'UPDATE', datetime('now') FROM process_routes WHERE id = OLD.route_id; END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_derived_process_route_steps_items_ai",
+      "table": "process_route_steps",
+      "sql": "CREATE TRIGGER trg_derived_process_route_steps_items_ai AFTER INSERT ON process_route_steps BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) SELECT 'items', part_id, 'UPDATE', datetime('now') FROM process_routes WHERE id = NEW.route_id; END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_derived_process_route_steps_items_au",
+      "table": "process_route_steps",
+      "sql": "CREATE TRIGGER trg_derived_process_route_steps_items_au AFTER UPDATE ON process_route_steps BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) SELECT 'items', part_id, 'UPDATE', datetime('now') FROM process_routes WHERE id = NEW.route_id; END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_derived_process_routes_items_ad",
+      "table": "process_routes",
+      "sql": "CREATE TRIGGER trg_derived_process_routes_items_ad AFTER DELETE ON process_routes BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) SELECT 'items', OLD.part_id, 'UPDATE', datetime('now') WHERE EXISTS (SELECT 1 FROM items WHERE id = OLD.part_id); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_derived_process_routes_items_ai",
+      "table": "process_routes",
+      "sql": "CREATE TRIGGER trg_derived_process_routes_items_ai AFTER INSERT ON process_routes BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('items', NEW.part_id, 'UPDATE', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_derived_process_routes_items_au",
+      "table": "process_routes",
+      "sql": "CREATE TRIGGER trg_derived_process_routes_items_au AFTER UPDATE ON process_routes BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('items', NEW.part_id, 'UPDATE', datetime('now')); END"
     },
     {
       "type": "trigger",
@@ -4159,6 +4213,24 @@
       "name": "trg_derived_item_attachments_items_au",
       "table": "item_attachments",
       "sql": "CREATE TRIGGER trg_derived_item_attachments_items_au AFTER UPDATE ON item_attachments BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('items', NEW.item_id, 'UPDATE', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_derived_item_die_raw_plans_items_ad",
+      "table": "item_die_raw_plans",
+      "sql": "CREATE TRIGGER trg_derived_item_die_raw_plans_items_ad AFTER DELETE ON item_die_raw_plans BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) SELECT 'items', OLD.item_id, 'UPDATE', datetime('now') WHERE EXISTS (SELECT 1 FROM items WHERE id = OLD.item_id); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_derived_item_die_raw_plans_items_ai",
+      "table": "item_die_raw_plans",
+      "sql": "CREATE TRIGGER trg_derived_item_die_raw_plans_items_ai AFTER INSERT ON item_die_raw_plans BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('items', NEW.item_id, 'UPDATE', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_derived_item_die_raw_plans_items_au",
+      "table": "item_die_raw_plans",
+      "sql": "CREATE TRIGGER trg_derived_item_die_raw_plans_items_au AFTER UPDATE ON item_die_raw_plans BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('items', NEW.item_id, 'UPDATE', datetime('now')); END"
     },
     {
       "type": "trigger",

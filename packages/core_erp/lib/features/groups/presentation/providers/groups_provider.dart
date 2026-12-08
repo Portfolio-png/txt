@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import '../../../../core/sync/pending_overlay.dart';
 
 import '../../../../core/services/socket_service.dart';
 import '../../data/repositories/group_repository.dart';
@@ -46,7 +49,15 @@ class GroupDuplicateCheck {
 
 class GroupsProvider extends ChangeNotifier {
   GroupsProvider({required GroupRepository repository})
-    : _repository = repository;
+    : _repository = repository {
+    // A group made on this computer is shown under a temporary id until the
+    // server numbers it (doc 18); then the list re-reads to show its own.
+    _renumbered = PendingOverlay.instance.renumbered.listen((ids) {
+      if (_groups.any((group) => group.id == ids.$1)) unawaited(refresh());
+    });
+  }
+
+  StreamSubscription<(int, int)>? _renumbered;
 
   final GroupRepository _repository;
 
@@ -177,6 +188,7 @@ class GroupsProvider extends ChangeNotifier {
   /// notifier. Found by the first integration test that ran the real app.
   @override
   void dispose() {
+    _renumbered?.cancel();
     SocketService.instance.off('groups_changed', _handleGroupsChanged);
     SocketService.instance.off('realtime:reconnected', _handleReconnect);
     _disposed = true;

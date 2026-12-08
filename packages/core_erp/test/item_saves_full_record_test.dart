@@ -108,7 +108,8 @@ void main() {
 
     expect(result, isNull);
     expect(server.saved, isNull, reason: 'a save from the list copy could erase what it lacks');
-    expect(provider.errorMessage, contains('could not be read from the server'));
+    expect(provider.errorMessage, contains('could not be read'));
+    expect(provider.errorMessage, contains('server could not be reached'));
   });
 
   test('a part deleted on the server is reported as not found', () async {

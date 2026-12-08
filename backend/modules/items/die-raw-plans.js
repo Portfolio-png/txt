@@ -29,6 +29,24 @@ function failWith(status, message, code) {
   return error;
 }
 
+/// One die's raw plan as the API gives it. Also part of a part's full record
+/// (items/work.js), so a computer's copy holds the plans with the part.
+function dieRawPlanDto(row) {
+  let baseline = null;
+  try {
+    baseline = JSON.parse(row.baseline_json);
+  } catch (_) {
+    baseline = null;
+  }
+  return {
+    itemId: Number(row.item_id),
+    dieId: Number(row.die_id),
+    baseline,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
 function createDieRawPlanWork({ get, all, run, desk }) {
   const fail = (error) =>
     answer(error.statusCode || 500, {
@@ -37,21 +55,7 @@ function createDieRawPlanWork({ get, all, run, desk }) {
       error: error.message,
     });
 
-  const toDto = (row) => {
-    let baseline = null;
-    try {
-      baseline = JSON.parse(row.baseline_json);
-    } catch (_) {
-      baseline = null;
-    }
-    return {
-      itemId: Number(row.item_id),
-      dieId: Number(row.die_id),
-      baseline,
-      createdAt: row.created_at,
-      updatedAt: row.updated_at,
-    };
-  };
+  const toDto = dieRawPlanDto;
 
   async function itemOrFail(id) {
     const item = await get('SELECT id FROM items WHERE id = ?', [id]);
@@ -135,4 +139,4 @@ function registerDieRawPlanRoutes(ctx) {
     })));
 }
 
-module.exports = { createDieRawPlanWork, registerDieRawPlanRoutes };
+module.exports = { createDieRawPlanWork, registerDieRawPlanRoutes, dieRawPlanDto };

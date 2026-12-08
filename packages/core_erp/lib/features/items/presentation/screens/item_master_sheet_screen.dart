@@ -12,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../core/network/sitting_scope.dart';
 import '../../../../core/theme/soft_erp_theme.dart';
 import '../../../../core/sync/die_raw_plan_local_store.dart';
+import '../../../../core/sync/pending_overlay.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/confirm_dialog.dart';
 import '../../../../core/services/entity_photos.dart';
@@ -422,6 +423,10 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
   @override
   void initState() {
     super.initState();
+    _diePlansChecked = context.read<ItemsProvider>().diePlansChanged.listen(
+      _onDiePlansChecked,
+    );
+    _renumbered = PendingOverlay.instance.renumbered.listen(_onRenumbered);
     HardwareKeyboard.instance.addHandler(_handleGlobalKey);
     _sittingId = SittingScope.begin();
 
@@ -692,6 +697,8 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
   @override
   void dispose() {
     _planRetry?.cancel();
+    _diePlansChecked?.cancel();
+    _renumbered?.cancel();
     HardwareKeyboard.instance.removeHandler(_handleGlobalKey);
     _exitListener.dispose();
     _rawFocusNode.dispose();
@@ -1814,18 +1821,55 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
   /// Reads [partId]'s route — the active one, else the newest draft, which is
   /// the order the service answers in. A build with no route service, or a
   /// read that fails, leaves the part unrouted rather than throwing.
+  ///
+  /// From this computer's copy first, so the route shows the moment the part
+  /// opens (Docs/architecture/18-local-first-writes.md); then one quiet read
+  /// of the server, which changes the route shown only if the server's is a
+  /// different one (another version, status or steps).
   Future<void> _loadRoute(int partId) async {
+    // Read inside a guard, as before: a screen with no route service (a
+    // test, a build without routes) shows the part as unrouted.
+    final ProcessRouteService service;
+    final List<PartRoute>? local;
+    try {
+      service = context.read<ProcessRouteService>();
+      local = await service.localRoutesFor(partId);
+    } catch (_) {
+      if (mounted && _livePart?.id == partId) setState(() => _route = null);
+      return;
+    }
+    if (local != null) {
+      if (!mounted || _livePart?.id != partId) return;
+      setState(() => _route = local!.firstOrNull);
+    }
     PartRoute? route;
     try {
-      final routes = await context.read<ProcessRouteService>().routesFor(
-        partId,
-      );
+      final routes = await service
+          .routesFor(partId)
+          .timeout(const Duration(seconds: 10));
       route = routes.firstOrNull;
     } catch (_) {
+      // Offline or slow: what the copy showed stands. With no copy, the part
+      // shows as unrouted, as before.
+      if (local != null) return;
       route = null;
     }
     if (!mounted || _livePart?.id != partId) return;
+    if (local != null && _sameRoute(_route, route)) return;
     setState(() => _route = route);
+  }
+
+  static bool _sameRoute(PartRoute? a, PartRoute? b) {
+    if (a == null || b == null) return a == b;
+    String steps(PartRoute r) => [
+      for (final s in r.steps)
+        '${s.seq}:${s.stageId}:${s.machineId}:${s.dieId}:${s.notes}',
+    ].join('|');
+    return a.id == b.id &&
+        a.version == b.version &&
+        a.status == b.status &&
+        a.note == b.note &&
+        steps(a) == steps(b);
   }
 
   /// Writes a raw sheet left unsaved on [partId] when the cursor moved off
@@ -3222,6 +3266,48 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
   /// waiting to retry, stops when it sees a newer one started.
   int _planReadGeneration = 0;
 
+  /// The quiet server check after the plans were shown from this computer's
+  /// copy (Docs/architecture/18-local-first-writes.md).
+  StreamSubscription<(int, Map<int, PenPaperBaseline>)>? _diePlansChecked;
+
+  /// The server had newer plans for the open part: shown in place, with no
+  /// spinner — unless the panel is being edited, when what is typed stands
+  /// and the newer plan arrives with the replica.
+  void _onDiePlansChecked((int, Map<int, PenPaperBaseline>) update) {
+    final (partId, plans) = update;
+    if (!mounted || partId != _rawPartId || _rawEditing) return;
+    setState(() {
+      _diePlans = plans;
+      _diePlansCached = null;
+      _rawEpoch++;
+    });
+  }
+
+  StreamSubscription<(int, int)>? _renumbered;
+
+  /// A part saved here before the server had it has been numbered by the
+  /// server (doc 18): the sheet and the sections below it keep the part under
+  /// its new id, with whatever is being typed left as it is.
+  void _onRenumbered((int, int) ids) {
+    final (from, to) = ids;
+    if (!mounted) return;
+    _controller.renumber(from, to);
+    setState(() {
+      if (_rawPartId == from) _rawPartId = to;
+      // A die made in the same Save, numbered: its tab and plan follow it.
+      if (_rawDieId == from) _rawDieId = to;
+      final plans = _diePlans;
+      if (plans != null && plans.containsKey(from)) {
+        _diePlans = {
+          for (final e in plans.entries) (e.key == from ? to : e.key): e.value,
+        };
+      }
+      if (_routeForPartId == from) _routeForPartId = to;
+      if (_treeLoadedFor == from) _treeLoadedFor = to;
+      if (_plannableFor == from) _plannableFor = to;
+    });
+  }
+
   /// Seconds until the next try, while a read that failed waits.
   int? _diePlansRetryIn;
 
@@ -4424,7 +4510,7 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
       what: 'part photo',
       fallbackUrl: part?.photoUrl,
       disabledReason: 'Save the part to add its photos',
-      onOpen: id == null
+      onOpen: id == null || id < 0
           ? null
           : () => showPartPhotoGallery(context, itemId: '$id', partName: name),
     );
@@ -6084,7 +6170,7 @@ class _PartPhotosSectionState extends State<_PartPhotosSection> {
   void _reload() {
     final id = widget.partId;
     final store = _store;
-    if (id == null || store == null) return;
+    if (id == null || id < 0 || store == null) return;
     final revision = store.revisionOf(PhotoOwner.item, '$id');
     if (revision == _revision) return;
     _revision = revision;
@@ -6114,7 +6200,7 @@ class _PartPhotosSectionState extends State<_PartPhotosSection> {
 
   Future<void> _openGallery() async {
     final id = widget.partId;
-    if (id == null) return;
+    if (id == null || id < 0) return;
     await showPartPhotoGallery(
       context,
       itemId: '$id',
@@ -6130,6 +6216,12 @@ class _PartPhotosSectionState extends State<_PartPhotosSection> {
       return _note(
         Icons.add_a_photo_outlined,
         'Save the part to add its photos',
+      );
+    }
+    if (id < 0) {
+      return _note(
+        Icons.cloud_upload_outlined,
+        'Saved on this computer — add its photos once it reaches the server',
       );
     }
     if (_loading) {

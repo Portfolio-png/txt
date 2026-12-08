@@ -508,6 +508,16 @@ class SheetController extends ChangeNotifier {
   /// — the save took a second or two and the user kept going — it takes the id
   /// but stays dirty and open, so the edit is written next rather than shown
   /// as saved when it never was.
+  /// A record saved from this sheet as [from] on this computer has been
+  /// numbered [to] by the server: rows holding it take the new id.
+  void renumber(int from, int to) {
+    var changed = false;
+    for (final draft in _drafts) {
+      if (draft.renumber(from, to)) changed = true;
+    }
+    if (changed) notifyListeners();
+  }
+
   void markRowSaved(
     int row,
     int entityId, {

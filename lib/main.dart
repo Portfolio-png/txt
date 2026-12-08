@@ -17,6 +17,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:core_erp/core/database/local_database_helper.dart';
+import 'package:core_erp/core/sync/replica_reader.dart';
 import 'package:core_erp/core/sync/replica_sync_service.dart';
 import 'package:core_erp/core/sync/outbox_session.dart';
 import 'package:core_erp/core/sync/sync_health.dart';
@@ -808,6 +809,19 @@ class MyApp extends StatelessWidget {
             client: _authClient(context.read<AuthProvider>()),
             baseUrl: _apiBaseUrl,
             useMockResponses: _effectiveDemoMode,
+            // A part's route opens from this computer's copy (doc 18).
+            localRoutes: (partId) async {
+              final items = context.read<ItemRepository>();
+              return items is LocalFirstItemRepository
+                  ? items.localRoutes(partId)
+                  : null;
+            },
+            // ...and is saved there, sent by the queue.
+            recordRoutes: (partId, path, body, routes) async {
+              final items = context.read<ItemRepository>();
+              return items is LocalFirstItemRepository &&
+                  await items.recordRoutes(partId, path, body, routes);
+            },
           ),
         ),
         // The units master read as FAMILIES with integer ladders
@@ -917,11 +931,22 @@ class MyApp extends StatelessWidget {
         // The item sheet's own property columns (061), shared by every
         // window; above the Navigator so the pushed sheet can read them.
         Provider<SheetPropertyRepository>(
-          create: (context) => ApiSheetPropertyRepository(
-            client: _authClient(context.read<AuthProvider>()),
-            baseUrl: _apiBaseUrl,
-            useMockResponses: _effectiveDemoMode,
-          ),
+          create: (context) {
+            final remote = ApiSheetPropertyRepository(
+              client: _authClient(context.read<AuthProvider>()),
+              baseUrl: _apiBaseUrl,
+              useMockResponses: _effectiveDemoMode,
+            );
+            if (_effectiveDemoMode) return remote;
+            // From this computer's copy, saved here and queued (doc 18).
+            return LocalFirstSheetPropertyRepository(
+              remote: remote,
+              reader: ReplicaReader(
+                replica: () async => LocalDatabaseHelper.instance.database,
+                isHydrated: () => _replicaSync?.isHydrated ?? false,
+              ),
+            );
+          },
         ),
         // Raw Materials › Rivets: the rivet form's server calls.
         Provider<RivetRepository>(
@@ -1268,6 +1293,7 @@ class MyApp extends StatelessWidget {
       replica: () async => LocalDatabaseHelper.instance.database,
       isHydrated: () => _replicaSync?.isHydrated ?? false,
       fromJson: remote.machineFromJson,
+      toJson: remote.machineToJson,
     );
   }
 
@@ -1284,6 +1310,7 @@ class MyApp extends StatelessWidget {
       replica: () async => LocalDatabaseHelper.instance.database,
       isHydrated: () => _replicaSync?.isHydrated ?? false,
       fromJson: remote.dieFromJson,
+      toJson: remote.dieToJson,
     );
   }
 

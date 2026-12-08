@@ -145,6 +145,29 @@ class ItemMasterController extends ChangeNotifier {
   /// for the whole screen, set by the last save, so the sections stayed on
   /// whichever part was saved last while the cursor sat on another.
   int? get savedItemId => groupItemController.draft.entityId ?? _savedItemId;
+
+  /// A part saved from this sheet as [from] while the save waited in this
+  /// computer's queue has been numbered [to] by the server
+  /// (Docs/architecture/18-local-first-writes.md): the sheet keeps the part,
+  /// its row and everything that follows the row, under the new id.
+  void renumber(int from, int to) {
+    groupItemController.renumber(from, to);
+    // A person or company added from this sheet, numbered the same way.
+    peopleController.renumber(from, to);
+    clientVendorController.renumber(from, to);
+    Set<int> swap(Set<int> ids) =>
+        ids.contains(from) ? {...ids.where((id) => id != from), to} : ids;
+    _loadedTicks = swap(_loadedTicks);
+    for (final key in _ticksByDeal.keys.toList()) {
+      _ticksByDeal[key] = swap(_ticksByDeal[key]!);
+    }
+    if (_peopleFor == from) _peopleFor = to;
+    if (_peopleRequestedFor == from) _peopleRequestedFor = to;
+    if (_savedItemId == from) _savedItemId = to;
+    if (_dealPartId == from) _dealPartId = to;
+    if (_loadedTicksFor == from) _loadedTicksFor = to;
+    notifyListeners();
+  }
   String? get savedCreatedAt => _savedCreatedAt;
   String get statusBarMessage => _statusBarMessage;
 
@@ -1679,7 +1702,15 @@ class ItemMasterController extends ChangeNotifier {
     _syncDealToCursor();
     final code = _codeOf(result);
     final label = at >= 0 ? 'row ${at + 1}' : 'a removed row';
-    _statusBarMessage = code == null
+    // A negative id: saved on this computer, the queue sending it (doc 18);
+    // the server numbers the part, and its code if none was typed.
+    _statusBarMessage = (id ?? 0) < 0
+        ? (code == null
+              ? 'Saved $label on this computer. Part code: Pending, until the '
+                    'server has it.'
+              : 'Saved $label as $code on this computer. Sending to the '
+                    'server in the background.')
+        : code == null
         ? 'Saved $label as item #$id.'
         : 'Saved $label as $code (item #$id).';
     if (duplicateNote != null) {
@@ -1878,6 +1909,9 @@ class ItemMasterController extends ChangeNotifier {
         _codeOf(record) ?? groupItemController.draft.get(5)?.textValue ?? '';
     _statusBarMessage = _savedItemId == null
         ? 'Saved $code.'
+        : _savedItemId! < 0
+        ? 'Saved $code on this computer on ${stamps.date} at ${stamps.time}. '
+              'Sending to the server in the background.'
         : 'Saved item #$_savedItemId as $code on ${stamps.date} at ${stamps.time}.';
   }
 

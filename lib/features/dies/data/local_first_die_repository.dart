@@ -1,3 +1,6 @@
+import 'package:core_erp/core/sync/outbox.dart';
+import 'package:core_erp/core/sync/outbox_session.dart';
+import 'package:core_erp/core/sync/queued_save.dart';
 import 'package:core_erp/core/sync/replica_reader.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -18,13 +21,26 @@ class LocalFirstDieRepository implements DieRepository {
     required Future<Database?> Function() replica,
     required bool Function() isHydrated,
     required Die Function(Map<String, dynamic>) fromJson,
+    Map<String, dynamic> Function(Die)? toJson,
+    OutboxSyncEngine? Function()? outbox,
+    ReplicaReader? reader,
+    DateTime Function()? clock,
   }) : _remote = remote,
-       _reader = ReplicaReader(replica: replica, isHydrated: isHydrated),
-       _fromJson = fromJson;
+       _reader =
+           reader ?? ReplicaReader(replica: replica, isHydrated: isHydrated),
+       _fromJson = fromJson,
+       _toJson = toJson,
+       _outbox = outbox ?? (() => OutboxSession.instance.engine),
+       _clock = clock ?? DateTime.now;
 
   final DieRepository _remote;
   final ReplicaReader _reader;
   final Die Function(Map<String, dynamic>) _fromJson;
+
+  /// What a save sends; without it saves go to the server and wait.
+  final Map<String, dynamic> Function(Die)? _toJson;
+  final OutboxSyncEngine? Function() _outbox;
+  final DateTime Function() _clock;
 
   @override
   Future<void> init() => _remote.init();
@@ -50,8 +66,73 @@ class LocalFirstDieRepository implements DieRepository {
   }
 
   // A die's sheet is shown on every part it makes, so a part's row changes too.
+  /// Saved on this computer, sent by the queue (Docs/architecture/18-local-
+  /// first-writes.md): a die made beside its part on the item sheet is
+  /// there at once and is linked to the part in the same Save, line up or
+  /// down. A die code already used is refused here and now, from the copy;
+  /// the server still checks everything when the save arrives.
   @override
-  Future<Die> saveDie(Die die) => _wrote(_remote.saveDie(die));
+  Future<Die> saveDie(Die die) async {
+    final engine = _outbox();
+    final toJson = _toJson;
+    if (engine == null || toJson == null) {
+      return _wrote(_remote.saveDie(die));
+    }
+    final q = QueuedSave(engine);
+    final id = die.id.trim();
+    final key = id.isEmpty ? null : int.tryParse(id);
+    final all = await _reader.readAll<Die>(
+      'local_dies',
+      orderBy: 'id',
+      fromJson: _fromJson,
+    );
+    final wanted = die.toolCode.trim().toUpperCase();
+    final clash = wanted.isEmpty || all == null
+        ? null
+        : all
+              .where(
+                (other) =>
+                    other.id != die.id &&
+                    other.toolCode.trim().toUpperCase() == wanted,
+              )
+              .firstOrNull;
+    if (clash != null) {
+      throw DieSaveException(
+        'Die "${die.toolCode.trim()}" is already used by die #${clash.id}.',
+        code: 'die_tool_code_duplicate',
+      );
+    }
+    final stored = key == null
+        ? null
+        : await _reader.readOne<Map<String, dynamic>>(
+            'local_dies',
+            keyColumn: 'id',
+            key: key,
+            fromJson: (json) => json,
+          );
+    final body = toJson(die);
+    body['id'] = await q.ref(key);
+    body['clientId'] = await q.ref(body['clientId']);
+    final stamp = _clock().toUtc().toIso8601String();
+    final saved = await q.save(
+      table: 'local_dies',
+      operationType: 'dies.save',
+      method: 'POST',
+      endpoint: '/api/dies',
+      body: body,
+      id: key,
+      idAsText: true,
+      row: (_) => <String, dynamic>{
+        ...?stored,
+        for (final e in toJson(die).entries)
+          if (e.value != null || stored == null) e.key: e.value,
+        'createdAt': stored?['createdAt'] ?? stamp,
+        'updatedAt': stamp,
+      },
+      label: 'Die ${die.toolCode.trim()}',
+    );
+    return _fromJson(saved.row);
+  }
 
   @override
   Future<void> deleteDie(String id) => _wrote(_remote.deleteDie(id));

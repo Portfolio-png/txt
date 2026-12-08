@@ -646,7 +646,12 @@ test('an item in the list is the item in full, less what only the detail reads',
   };
   // Since B42 saves and the editor read the detail, so the list also drops the
   // attachments, and the CAD fields of a part with no CAD file.
-  const { attachments, cadFileKey, cadFileName, ...fullRest } = full;
+  // Since doc 18 the detail is the part's FULL record — its raw plans per
+  // die and its routes too, which the replica keeps (`?full=1`); the plain
+  // list does not.
+  const { attachments, cadFileKey, cadFileName, dieRawPlans, routes, ...fullRest } = full;
+  assert.ok(Array.isArray(dieRawPlans) && Array.isArray(routes), 'the detail carries raw plans and routes');
+  assert.ok(!('dieRawPlans' in row) && !('routes' in row), 'the plain list does not');
   assert.ok(!('attachments' in row), 'the list carries no attachments');
   assert.ok(!('cadFileKey' in row) && !('cadFileName' in row), 'nor empty CAD fields');
   assert.equal(cadFileKey, '', 'this part has no CAD file');
@@ -672,7 +677,7 @@ test('an item in the list is the item in full, less what only the detail reads',
   for (const listed of list.items) {
     const one = await (await fetch(`${ctx.baseUrl}/api/items/${listed.id}`, { headers: ctx.headers })).json();
     const each = one.item || one.data;
-    const { attachments: _a, cadFileKey: k, cadFileName: n, ...eachRest } = each;
+    const { attachments: _a, cadFileKey: k, cadFileName: n, dieRawPlans: _p, routes: _r, ...eachRest } = each;
     const expected = { ...eachRest, ...(k ? { cadFileKey: k, cadFileName: n } : {}), variationTree: each.variationTree.map(withoutDropped) };
     assert.deepEqual(listed, expected, `part ${listed.id} in the list is its detail row`);
   }

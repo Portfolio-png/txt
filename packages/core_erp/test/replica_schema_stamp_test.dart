@@ -55,13 +55,17 @@ void main() {
     await db.close();
   });
 
-  test('a replica from before stamps, with the tables this build still has, is kept — no re-download on update', () async {
+  // Version 1 replicas with this build's tables used to be kept. Version 2
+  // (doc 18) stores each part's FULL record, which a version-1 replica never
+  // held — so it is taken again, once, rather than serving short rows that a
+  // save would then start from.
+  test('a replica from before stamps is taken again for version 2 — its parts were the short form', () async {
     await (await _legacyReplica(path)).close();
     final db = await LocalDatabaseHelper.openAt(path, factory: databaseFactoryFfi);
-    expect(await _items(db), 1);
-    expect(await SyncMetadataStore(db).lastChangelogId(), 420, reason: 'the catch-up replays from here');
+    expect(LocalDatabaseHelper.lastRebuildReason, isNotNull);
+    expect(await _items(db), 0);
+    expect(await SyncMetadataStore(db).lastChangelogId(), 0, reason: 'a fresh copy is taken');
     expect(await SyncMetadataStore(db).read(SyncMetadataStore.schemaVersionKey), LocalDatabaseHelper.schemaStamp);
-    expect(LocalDatabaseHelper.lastRebuildReason, isNull);
     await db.close();
   });
 

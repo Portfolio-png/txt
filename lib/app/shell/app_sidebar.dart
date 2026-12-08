@@ -4,6 +4,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:core_erp/core/services/config_service.dart';
 import 'package:core_erp/core/widgets/app_toast.dart';
+import 'package:core_erp/core/widgets/sync_status_pill.dart';
+import 'package:core_erp/features/action_center/presentation/screens/action_center_screen.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -575,6 +577,34 @@ class _AppSidebarState extends State<AppSidebar> {
                               setState(() => _arranging = !_arranging),
                           onReset: _resetOrder,
                         ),
+                      // How this computer's saves stand with the server:
+                      // every Save finishes here and the queue sends it
+                      // (Docs/architecture/18-local-first-writes.md).
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: SyncStatusPill(
+                          compact: widget.compact,
+                          onOpenRefused: () {
+                            ActionCenterScreen.openTab.value = 'not_saved';
+                            _selectKey('action_center');
+                          },
+                          onOpenDetails: () => showDialog<void>(
+                            context: context,
+                            builder: (dialogContext) => Dialog(
+                              child: SizedBox(
+                                width: 640,
+                                height: 720,
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(28),
+                                  child: SyncHealthScreen(
+                                    probe: context.read<SyncHealthProbe>(),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                       // A new build from this server is ready (Sparkle,
                       // MacUpdates). For whoever is at the computer, not only
                       // admins: the button opens Sparkle's own window, whose

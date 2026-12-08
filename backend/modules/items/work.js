@@ -18,6 +18,7 @@
 // ---------------------------------------------------------------------------
 
 const { answer } = require('../../kernel/desk-kit');
+const { dieRawPlanDto } = require('./die-raw-plans');
 const {
   buildVariantPartCode,
   propertyCodeFor,
@@ -359,9 +360,58 @@ function createItemsWork({
     return out;
   }
 
+  // A part's whole record, for a computer's local copy
+  // (Docs/architecture/18-local-first-writes.md): what GET /api/items/:id
+  // gives, plus its raw plan per die and its routes, so opening a part and
+  // preparing its save need no server. Keyed by part id.
+  async function fullRecordExtras(itemIds) {
+    const extras = new Map(itemIds.map((id) => [Number(id), { dieRawPlans: [], routes: [] }]));
+    if (!itemIds.length) return extras;
+    const plans = itemIds.length === 1
+      ? await all('SELECT * FROM item_die_raw_plans WHERE item_id = ? ORDER BY die_id', [itemIds[0]])
+      : await all('SELECT * FROM item_die_raw_plans ORDER BY item_id, die_id');
+    for (const row of plans) {
+      const slot = extras.get(Number(row.item_id));
+      if (slot) slot.dieRawPlans.push(dieRawPlanDto(row));
+    }
+    // Routes are process_routes' own, asked at the kernel desk — and only for
+    // parts that have one: its network names every part with a standing route
+    // (a part's routes are never all retired; a new version retires the old).
+    let routed = itemIds;
+    if (itemIds.length > 1) {
+      try {
+        const network = await desk.ask('process_routes.network', {});
+        routed = [...new Set(((network && network.routes) || [])
+          .map((r) => Number(r.part_id ?? r.partId)))];
+      } catch (_) {
+        routed = [];
+      }
+    }
+    for (const partId of routed) {
+      const slot = extras.get(Number(partId));
+      if (!slot) continue;
+      try {
+        const result = await desk.ask('process_routes.routes.list', { partId });
+        if (result && result.ok) slot.routes = result.routes || [];
+      } catch (_) {
+        // A part without readable routes still opens; its route panel reads
+        // the server when it can.
+      }
+    }
+    return extras;
+  }
+
   async function listItems(req) {
     try {
       const rows = await getItemsWithUsage();
+      if (req.query && (req.query.full === '1' || req.query.full === 'true')) {
+        // The local copy's first load: every part as GET /api/items/:id gives
+        // it, with its raw plans and routes. Screens keep the short list.
+        const full = await rowsToItemDtos(rows);
+        const extras = await fullRecordExtras(full.map((item) => item.id));
+        const items = full.map((item) => ({ ...item, ...extras.get(Number(item.id)) }));
+        return answer(200, { success: true, items, error: null });
+      }
       const items = (await rowsToItemDtos(rows)).map((item) => {
         const { attachments, cadFileKey, cadFileName, ...rest } = item;
         return {
@@ -451,7 +501,9 @@ function createItemsWork({
       if (!row) {
         return answer(404, { success: false, item: null, error: 'Not found' });
       }
-      return answer(200, { success: true, item: await rowToItemDto(row), error: null });
+      const item = await rowToItemDto(row);
+      const extras = (await fullRecordExtras([Number(item.id)])).get(Number(item.id));
+      return answer(200, { success: true, item: { ...item, ...extras }, error: null });
     } catch (error) {
       return answer(500, { success: false, item: null, error: error.message });
     }

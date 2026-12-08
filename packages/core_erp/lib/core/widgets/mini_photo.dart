@@ -74,6 +74,11 @@ class MiniPhoto extends StatelessWidget {
   /// of the one-photo dialog — the same whether it has a photo or not.
   final VoidCallback? onOpen;
 
+  /// Whether [id] is a record saved on this computer that the server has
+  /// not numbered yet — no photo can be stored under it.
+  static bool isWaiting(String? id) =>
+      (int.tryParse(id?.trim() ?? '') ?? 0) < 0;
+
   /// Overrides the file picker, for tests.
   @visibleForTesting
   static Future<XFile?> Function()? debugPickFile;
@@ -132,9 +137,15 @@ class MiniPhoto extends StatelessWidget {
     if (photos == null) return const SizedBox.shrink();
     final id = this.id;
     final keyId = id ?? 'none';
-    if (id == null) {
+    // Saved on this computer but not numbered by the server yet (a negative
+    // id, Docs/architecture/18-local-first-writes.md): a photo is stored
+    // under the server's number, so it waits for that.
+    final waiting = isWaiting(id);
+    if (id == null || waiting) {
       return Tooltip(
-        message: disabledReason ?? 'Save it first to add a $what',
+        message: waiting
+            ? 'Saved on this computer — add its ${what}s once it reaches the server'
+            : disabledReason ?? 'Save it first to add a $what',
         child: _frame(
           key: ValueKey<String>('photo-$owner-$keyId'),
           // Muted, not border-faint: a slot that is not usable yet still has

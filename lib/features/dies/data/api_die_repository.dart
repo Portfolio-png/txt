@@ -385,6 +385,10 @@ class ApiDieRepository implements DieRepository {
   /// so the local-first decorator parses a replica row exactly as this does.
   Die dieFromJson(Map<String, dynamic> json) => _dieFromJson(json);
 
+  /// What a save sends — and, laid over the stored row, what a save queued
+  /// on this computer shows until the server has it (doc 18).
+  Map<String, dynamic> dieToJson(Die die) => _dieToJson(die);
+
   Die _dieFromJson(Map<String, dynamic> json) {
     return Die(
       id: json['id'] as String? ?? '',

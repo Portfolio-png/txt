@@ -257,6 +257,8 @@ desk.register('items', {
     'pipelines.templates.row',
     // Master Data reads the plan of the die the part's active route names.
     'process_routes.routes.list',
+    // The full record's bulk load: which parts have routes (doc 18).
+    'process_routes.network',
     'units.rows.get',
     // A rivet's vendor prices name the vendor, and a price for a vendor
     // that does not exist is refused (modules/items/rivets.js).
@@ -2010,6 +2012,21 @@ function sittingIdOf(req) {
   return trimmed.length > 0 && trimmed.length <= 64 ? trimmed : null;
 }
 
+/// When a write was made, as the client says: a save queued on a Mac while the
+/// connection was down arrives later than it happened (Docs/architecture/
+/// 18-local-first-writes.md). `X-Paper-Occurred-At` is the moment of Save;
+/// accepted when it parses and is no more than 5 minutes ahead of this clock
+/// nor more than 60 days behind it, else now.
+function occurredAtOf(req) {
+  const raw = req && req.headers ? req.headers['x-paper-occurred-at'] : null;
+  if (!raw) return null;
+  const when = Date.parse(String(raw));
+  if (!Number.isFinite(when)) return null;
+  const now = Date.now();
+  if (when > now + 5 * 60 * 1000 || when < now - 60 * 24 * 60 * 60 * 1000) return null;
+  return new Date(when).toISOString();
+}
+
 async function logEntityActivity({
   entityType,
   entityId,
@@ -2031,8 +2048,10 @@ async function logEntityActivity({
         req && req.user ? req.user.name : '',
         req && req.user ? req.user.role : '',
         changes ? JSON.stringify(changes) : null,
-        JSON.stringify(details || {}),
-        nowIso(),
+        // A write that waited in a client's queue keeps when it happened in
+        // created_at; when it reached the server rides along in the details.
+        JSON.stringify(occurredAtOf(req) ? { ...(details || {}), receivedAt: nowIso() } : (details || {})),
+        occurredAtOf(req) || nowIso(),
         // The whole sitting feature hangs off this one line. Every
         // trackCreate/trackUpdate/trackDelete call site already hands us `req`
         // for the actor, so reading the header here gives all of them sittings
@@ -8994,6 +9013,25 @@ app.use('/api', requireApiWritePermission);
 // server). BEFORE idempotency, which keeps every refusal for its key: kept
 // there, the refusal would be replayed after the server was updated.
 app.use('/api', apiVersions.gate);
+// Every write's answer says how far the changelog had got once it was applied
+// (`X-Paper-Change-Id`). A client that queued the write keeps showing it from
+// its queue until its replica has caught up to that id, then lets the replica
+// answer (Docs/architecture/18-local-first-writes.md). Before idempotency, so a
+// replayed answer carries one too.
+app.use('/api', (req, res, next) => {
+  if (!['POST', 'PUT', 'DELETE', 'PATCH'].includes(req.method)) return next();
+  const original = res.json.bind(res);
+  res.json = (body) => {
+    get('SELECT MAX(id) AS id FROM changelog')
+      .then((row) => {
+        if (!res.headersSent && row && row.id != null) res.setHeader('X-Paper-Change-Id', String(row.id));
+      })
+      .catch(() => {})
+      .finally(() => original(body));
+    return res;
+  };
+  next();
+});
 // After the permission checks: a write refused for permission is not an
 // operation, and must not take its idempotency key.
 app.use('/api', idempotency.middleware);

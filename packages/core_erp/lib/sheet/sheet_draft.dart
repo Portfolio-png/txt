@@ -70,11 +70,12 @@ class CellValue {
 class SheetDraft {
   SheetDraft({
     required this.sheetKey,
-    this.entityId,
+    int? entityId,
     Map<int, CellValue>? values,
     List<ColumnOption>? newOptions,
     Object? rowKey,
-  })  : rowKey = rowKey ?? Object(),
+  })  : _entityId = entityId,
+        rowKey = rowKey ?? Object(),
         _values = Map<int, CellValue>.from(values ?? {}),
         _newOptions = List<ColumnOption>.from(newOptions ?? []);
 
@@ -86,7 +87,19 @@ class SheetDraft {
   /// sheet that was opened for editing would file a second part with the same
   /// name and code — and the code is unique, so the server would refuse the
   /// save rather than obviously duplicating. A row knows what it is.
-  final int? entityId;
+  int? get entityId => _entityId;
+  int? _entityId;
+
+  /// The record this row saved was numbered [from] on this computer while its
+  /// save waited in the queue, and the server has numbered it [to]
+  /// (Docs/architecture/18-local-first-writes.md). The row stays the same row
+  /// — its edits, its dirtiness and everything keyed by it — only the id
+  /// changes.
+  bool renumber(int from, int to) {
+    if (_entityId != from) return false;
+    _entityId = to;
+    return true;
+  }
 
   /// Which row of the sheet this is, kept when the row's draft is replaced —
   /// by its save (which hands it an id) or by a part loaded into it. Things

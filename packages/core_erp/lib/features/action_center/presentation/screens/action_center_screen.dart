@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/navigation/app_navigation.dart';
+import '../../../../core/sync/outbox.dart';
+import '../../../../core/sync/outbox_session.dart';
 import '../../../../core/theme/soft_erp_theme.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_empty_state.dart';
@@ -14,7 +18,7 @@ import '../../../departments/presentation/screens/employee_editor_dialog.dart';
 import '../../domain/action_center_models.dart';
 import '../providers/action_center_provider.dart';
 
-enum _AcView { alerts, requests, issues, imports, trash }
+enum _AcView { notSaved, alerts, requests, issues, imports, trash }
 
 /// Maps the table that owns a broken reference to the sidebar nav key of the
 /// screen where the user can fix it (the "Resolve" action). Tables with no
@@ -28,7 +32,13 @@ const Map<String, String> _ownerNavKeys = {
 };
 
 class ActionCenterScreen extends StatefulWidget {
-  const ActionCenterScreen({super.key});
+  const ActionCenterScreen({super.key, this.notSaved});
+
+  /// For tests: the refused saves, instead of the signed-in user's outbox.
+  final NotSavedSource? notSaved;
+
+  /// Which tab to open on next: `not_saved` from the sidebar's sync pill.
+  static final ValueNotifier<String?> openTab = ValueNotifier<String?>(null);
 
   @override
   State<ActionCenterScreen> createState() => _ActionCenterScreenState();
@@ -36,10 +46,45 @@ class ActionCenterScreen extends StatefulWidget {
 
 class _ActionCenterScreenState extends State<ActionCenterScreen> {
   _AcView _view = _AcView.alerts;
+  List<OutboxEntry> _notSaved = const <OutboxEntry>[];
+  StreamSubscription<void>? _outboxChanges;
+
+  NotSavedSource get _source => widget.notSaved ?? NotSavedSource.outbox;
+
+  Future<void> _loadNotSaved() async {
+    final entries = await _source.refused();
+    if (!mounted) return;
+    setState(() {
+      _notSaved = entries;
+      // Nothing refused any more: leave the empty tab for the usual one.
+      if (entries.isEmpty && _view == _AcView.notSaved) _view = _AcView.alerts;
+    });
+  }
+
+  void _onOpenTab() {
+    if (ActionCenterScreen.openTab.value == 'not_saved') {
+      ActionCenterScreen.openTab.value = null;
+      setState(() => _view = _AcView.notSaved);
+    }
+  }
+
+  @override
+  void dispose() {
+    _outboxChanges?.cancel();
+    ActionCenterScreen.openTab.removeListener(_onOpenTab);
+    super.dispose();
+  }
 
   @override
   void initState() {
     super.initState();
+    if (ActionCenterScreen.openTab.value == 'not_saved') {
+      ActionCenterScreen.openTab.value = null;
+      _view = _AcView.notSaved;
+    }
+    ActionCenterScreen.openTab.addListener(_onOpenTab);
+    _outboxChanges = _source.changes.listen((_) => _loadNotSaved());
+    _loadNotSaved();
     // Refresh every time the screen opens so data is never stale across sessions.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -80,6 +125,14 @@ class _ActionCenterScreenState extends State<ActionCenterScreen> {
                 selected: _view,
                 onChanged: (value) => setState(() => _view = value),
                 options: [
+                  // Only while something was refused: the one list a person
+                  // must act on.
+                  if (_notSaved.isNotEmpty || _view == _AcView.notSaved)
+                    SoftSegmentOption(
+                      value: _AcView.notSaved,
+                      label: 'Not saved',
+                      count: _notSaved.length,
+                    ),
                   SoftSegmentOption(
                     value: _AcView.alerts,
                     label: 'Alerts',
@@ -152,6 +205,8 @@ class _ActionCenterScreenState extends State<ActionCenterScreen> {
       return const Center(child: CircularProgressIndicator());
     }
     switch (_view) {
+      case _AcView.notSaved:
+        return _buildNotSaved();
       case _AcView.alerts:
         return _buildAlerts(context, departments, alerts);
       case _AcView.requests:
@@ -321,6 +376,57 @@ class _ActionCenterScreenState extends State<ActionCenterScreen> {
     );
   }
 
+  Widget _buildNotSaved() {
+    if (_notSaved.isEmpty) {
+      return const AppEmptyState(
+        icon: Icons.cloud_done_outlined,
+        title: 'Every save reached the server',
+        message:
+            'When the server refuses something saved on this computer, it '
+            'shows here with the reason, to send again or discard.',
+      );
+    }
+    return ListView.separated(
+      itemCount: _notSaved.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 10),
+      itemBuilder: (context, index) {
+        final entry = _notSaved[index];
+        return _NotSavedCard(
+          entry: entry,
+          onSendAgain: () => _source.sendAgain(entry.id),
+          onDiscard: () => _discard(context, entry),
+        );
+      },
+    );
+  }
+
+  Future<void> _discard(BuildContext context, OutboxEntry entry) async {
+    final label = _NotSavedCard.labelOf(entry);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Discard this save?'),
+        content: Text(
+          '$label was saved on this computer but the server refused it. '
+          'Discarding throws away what was typed; it cannot be brought back.',
+          style: const TextStyle(fontSize: 14),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Keep'),
+          ),
+          TextButton(
+            key: const ValueKey<String>('not-saved-discard-confirm'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Discard'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) await _source.discard(entry.id);
+  }
+
   Widget _buildImportProblems(
     ActionCenterProvider provider, {
     required bool canDismiss,
@@ -481,6 +587,115 @@ class _IssueCard extends StatelessWidget {
                   child: CircularProgressIndicator(strokeWidth: 2.2),
                 )
               : SoftActionLink(label: 'Revert', onTap: onRevert),
+        ],
+      ),
+    );
+  }
+}
+
+/// Where the Not saved tab reads refused saves and acts on them: the
+/// signed-in user's outbox, or a stand-in in tests.
+class NotSavedSource {
+  const NotSavedSource({
+    required this.refused,
+    required this.sendAgain,
+    required this.discard,
+    required this.changes,
+  });
+
+  final Future<List<OutboxEntry>> Function() refused;
+  final Future<void> Function(String id) sendAgain;
+  final Future<void> Function(String id) discard;
+  final Stream<void> changes;
+
+  static final NotSavedSource outbox = NotSavedSource(
+    refused: () async {
+      final store = OutboxSession.instance.engine?.store;
+      if (store == null) return const <OutboxEntry>[];
+      return [
+        for (final e in await store.unsettled())
+          if (e.status == OutboxStatus.conflict) e,
+      ];
+    },
+    sendAgain: (id) async => OutboxSession.instance.engine?.retry(id),
+    discard: (id) async => OutboxSession.instance.engine?.discard(id),
+    changes: OutboxSession.instance.changes,
+  );
+}
+
+class _NotSavedCard extends StatelessWidget {
+  const _NotSavedCard({
+    required this.entry,
+    required this.onSendAgain,
+    required this.onDiscard,
+  });
+
+  final OutboxEntry entry;
+  final VoidCallback onSendAgain;
+  final VoidCallback onDiscard;
+
+  /// What the save was, in words: its preview's label, else its kind.
+  static String labelOf(OutboxEntry entry) {
+    final label = entry.preview?['label'];
+    if (label is String && label.trim().isNotEmpty) return label.trim();
+    return entry.operationType.replaceAll(RegExp(r'[._]'), ' ');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final at = entry.createdAt.toLocal();
+    final when =
+        '${at.day}/${at.month}/${at.year} '
+        '${at.hour.toString().padLeft(2, '0')}:'
+        '${at.minute.toString().padLeft(2, '0')}';
+    return Container(
+      key: ValueKey<String>('not-saved-${entry.id}'),
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+      decoration: BoxDecoration(
+        color: SoftErpTheme.cardSurface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: SoftErpTheme.dangerText.withValues(alpha: 0.5),
+        ),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            Icons.error_outline_rounded,
+            color: SoftErpTheme.dangerText,
+            size: 22,
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SoftInlineText(labelOf(entry), weight: FontWeight.w700),
+                const SizedBox(height: 3),
+                Text(
+                  entry.lastError ?? 'The server refused this.',
+                  style: TextStyle(
+                    color: SoftErpTheme.dangerText,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  'Saved on this computer $when',
+                  style: TextStyle(
+                    color: SoftErpTheme.textSecondary,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          SoftActionLink(label: 'Send again', onTap: onSendAgain),
+          const SizedBox(width: 8),
+          SoftActionLink(label: 'Discard', onTap: onDiscard),
         ],
       ),
     );

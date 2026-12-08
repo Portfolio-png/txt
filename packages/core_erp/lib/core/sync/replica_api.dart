@@ -24,7 +24,10 @@ class ReplicaApi {
   /// `/api/orders`, `delivery_challans` by `/api/challans`, and pipeline routes
   /// have no `/api` prefix at all. Writing it out is the only honest option.
   static const Map<String, String> listPaths = <String, String>{
-    'items': '/api/items',
+    // The full record (raw plans and routes included): a part opens, and its
+    // save is prepared, from the copy alone (doc 18). The screens' own list
+    // stays the short one.
+    'items': '/api/items?full=1',
     'delivery_challans': '/api/challans',
     'order_items': '/api/orders',
     'materials': '/api/materials',
@@ -35,6 +38,7 @@ class ReplicaApi {
     'units': '/api/units',
     'groups': '/api/groups',
     'departments': '/api/departments',
+    'item_sheet_properties': '/api/item-sheet-properties',
     'pipeline_templates': '/api/production/pipeline-templates',
     'pipeline_runs': '/runs',
   };

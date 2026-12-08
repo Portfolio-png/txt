@@ -142,14 +142,21 @@ test('an item read is the same answer the one joined statement gave', async (t) 
   const expected = plain(await backend.rowToItemDto(oldRow));
   const viaHttp = await api('GET', `/api/items/${item.id}`);
   assert.equal(viaHttp.status, 200);
-  assert.deepEqual(viaHttp.body.item, expected);
+  // Over HTTP the read is the part's full record (doc 18): the joined row,
+  // plus its raw plans per die and its routes.
+  const { dieRawPlans, routes, ...joined } = viaHttp.body.item;
+  assert.deepEqual(dieRawPlans, []);
+  assert.deepEqual(routes, []);
+  assert.deepEqual(joined, expected);
   const viaDesk = await ctx.desk.call('items.get', { id: item.id }, system);
-  assert.deepEqual(plain(viaDesk.item), expected);
+  const { dieRawPlans: _dp, routes: _dr, ...deskJoined } = plain(viaDesk.item);
+  assert.deepEqual(deskJoined, expected);
 
   // And a bare item, where every join found nothing.
   const bare = await backend.saveItem(part(ctx, 'Bare part'));
   const bareOld = plain(await backend.rowToItemDto(await backend.get(OLD_ITEM_SQL, [bare.id])));
-  assert.deepEqual((await api('GET', `/api/items/${bare.id}`)).body.item, bareOld);
+  const { dieRawPlans: _p, routes: _r, ...bareJoined } = (await api('GET', `/api/items/${bare.id}`)).body.item;
+  assert.deepEqual(bareJoined, bareOld);
 
   // An item in use cannot be archived, as before.
   const blocked = await api('PATCH', `/api/items/${item.id}/archive`, { archived: true });

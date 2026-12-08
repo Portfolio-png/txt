@@ -1,5 +1,8 @@
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import '../../../../core/sync/outbox.dart';
+import '../../../../core/sync/outbox_session.dart';
+import '../../../../core/sync/queued_save.dart';
 import '../../../../core/sync/replica_reader.dart';
 import '../../domain/group_definition.dart';
 import '../../domain/group_inputs.dart';
@@ -20,11 +23,19 @@ class LocalFirstGroupRepository implements GroupRepository {
     required GroupRepository remote,
     required Future<Database?> Function() replica,
     required bool Function() isHydrated,
+    OutboxSyncEngine? Function()? outbox,
+    ReplicaReader? reader,
+    DateTime Function()? clock,
   }) : _remote = remote,
-       _reader = ReplicaReader(replica: replica, isHydrated: isHydrated);
+       _reader =
+           reader ?? ReplicaReader(replica: replica, isHydrated: isHydrated),
+       _outbox = outbox ?? (() => OutboxSession.instance.engine),
+       _clock = clock ?? DateTime.now;
 
   final GroupRepository _remote;
   final ReplicaReader _reader;
+  final OutboxSyncEngine? Function() _outbox;
+  final DateTime Function() _clock;
 
   @override
   Future<void> init() => _remote.init();
@@ -33,20 +44,84 @@ class LocalFirstGroupRepository implements GroupRepository {
   // The server's order: `is_archived ASC, LOWER(name) ASC`.
   @override
   Future<List<GroupDefinition>> getGroups({bool withCovers = false}) async {
-    if (withCovers) return _remote.getGroups(withCovers: true);
     final local = await _reader.readAll<GroupDefinition>(
       'local_groups',
       orderBy: 'is_archived ASC, LOWER(name) ASC',
       fromJson: (json) => GroupDto.fromJson(json).toDomain(),
     );
-    return local ?? _remote.getGroups();
+    if (!withCovers) return local ?? _remote.getGroups();
+    // Covers come from the server only. A group saved here and not sent yet
+    // joins its list; with the line down the copy answers, without covers,
+    // rather than an error over a group just made (doc 18).
+    try {
+      final remote = await _remote.getGroups(withCovers: true);
+      final known = {for (final g in remote) g.id};
+      return [
+        ...remote,
+        for (final g in local ?? const <GroupDefinition>[])
+          if (g.id < 0 && !known.contains(g.id)) g,
+      ];
+    } catch (_) {
+      if (local != null) return local;
+      rethrow;
+    }
   }
 
   @override
   Future<GroupOverview> getGroupOverview(int groupId) => _remote.getGroupOverview(groupId);
 
   @override
-  Future<GroupDefinition> createGroup(CreateGroupInput input) => _wrote(_remote.createGroup(input));
+  Future<GroupDefinition> createGroup(CreateGroupInput input) async {
+    // Saved on this computer, sent by the queue (doc 18): a Group and a Type
+    // typed on the item sheet, and the part filed under them, all go in one
+    // Save with the line down.
+    final engine = _outbox();
+    if (engine == null) return _wrote(_remote.createGroup(input));
+    final q = QueuedSave(engine);
+    final body = CreateGroupRequest.fromInput(input).toJson();
+    body['parentGroupId'] = await q.ref(body['parentGroupId']);
+    final parent = input.parentGroupId ?? await _primaryFor(input);
+    final stamp = _clock().toUtc().toIso8601String();
+    final saved = await q.save(
+      table: 'local_groups',
+      operationType: 'groups.create',
+      method: 'POST',
+      endpoint: '/api/groups',
+      body: body,
+      row: (_) => <String, dynamic>{
+        ...body,
+        'name': input.name.trim(),
+        'parentGroupId': parent,
+        'isArchived': false,
+        'usageCount': 0,
+        'itemCount': 0,
+        'machineCount': 0,
+        'createdAt': stamp,
+        'updatedAt': stamp,
+      },
+      label: 'Group ${input.name.trim()}',
+    );
+    return GroupDto.fromJson(saved.row).toDomain();
+  }
+
+  /// Where the server files a new top-level group (modules/items/save.js):
+  /// under "Primary Group" of its kind — except a combination, or a group
+  /// that is itself one of the defaults.
+  Future<int?> _primaryFor(CreateGroupInput input) async {
+    const own = {'Primary Group', 'Raw material', 'Raw Materials', 'Scrap'};
+    if (input.groupStructure == 'combination' || own.contains(input.name.trim())) {
+      return null;
+    }
+    final all = await getGroups();
+    for (final group in all) {
+      if (group.parentGroupId == null &&
+          group.name == 'Primary Group' &&
+          group.groupType == input.groupType) {
+        return group.id;
+      }
+    }
+    return null;
+  }
 
   @override
   Future<GroupDefinition> updateGroup(UpdateGroupInput input) => _wrote(_remote.updateGroup(input));

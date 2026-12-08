@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
+
 import 'package:http/http.dart' as http;
 
 import '../domain/part_route.dart';
@@ -45,11 +47,31 @@ class ProcessRouteService {
     http.Client? client,
     required this.baseUrl,
     this.useMockResponses = false,
+    this.localRoutes,
+    this.recordRoutes,
   }) : _client = client ?? http.Client();
 
   final http.Client _client;
   final String baseUrl;
   final bool useMockResponses;
+
+  /// A part's routes from this computer's copy (its full record in the
+  /// replica, Docs/architecture/18-local-first-writes.md); null when the copy
+  /// does not hold the part whole. Absent: every read goes to the server.
+  final Future<List<Map<String, dynamic>>?> Function(int partId)? localRoutes;
+
+  /// Queues a route write for [partId] on this computer — `POST
+  /// /api/items/:id/<path>` with [body] — and shows [routes] (the part's
+  /// routes as they will be) until the server has it. False when it cannot
+  /// (no queue, or the copy does not hold the part whole): the save then goes
+  /// to the server and waits, as before. Doc 18.
+  final Future<bool> Function(
+    int partId,
+    String path,
+    Map<String, dynamic> body,
+    List<Map<String, dynamic>> routes,
+  )?
+  recordRoutes;
 
   /// Demo builds keep routes in memory, so the ribbon works with no backend.
   final Map<int, List<PartRoute>> _mock = {};
@@ -137,6 +159,15 @@ class ProcessRouteService {
   }
 
   /// Every version of a part's route, active first then newest.
+  /// [routesFor] from this computer's copy, no server asked; null when the
+  /// copy cannot say (then ask [routesFor]).
+  Future<List<PartRoute>?> localRoutesFor(int partId) async {
+    if (useMockResponses) return _mock[partId] ?? const [];
+    final rows = await localRoutes?.call(partId);
+    if (rows == null) return null;
+    return _readRoutes(<String, dynamic>{'routes': rows});
+  }
+
   Future<List<PartRoute>> routesFor(int partId) async {
     if (useMockResponses) return _mock[partId] ?? const [];
     final payload = await _get('/api/items/$partId/routes');
@@ -179,11 +210,19 @@ class ProcessRouteService {
   }) async {
     if (useMockResponses)
       return _mockSave(partId, steps, status: status, note: note);
-    final payload = await _post('/api/items/$partId/routes', {
+    final body = <String, dynamic>{
       'steps': [for (final step in steps) step.toJson()],
       'status': status,
       if (note.trim().isNotEmpty) 'note': note.trim(),
-    });
+    };
+    final queued = await _queued(
+      partId,
+      'routes',
+      body,
+      (current) => savedOver(current, partId, steps, status: status, note: note),
+    );
+    if (queued != null) return queued;
+    final payload = await _post('/api/items/$partId/routes', body);
     return _readRoutes(payload);
   }
 
@@ -212,11 +251,181 @@ class ProcessRouteService {
       ];
       return _mockSave(partId, steps, status: 'active', note: note);
     }
-    final payload = await _post('/api/items/$partId/routes/versions', {
+    final body = <String, dynamic>{
       'steps': [for (final step in steps) step.toJson()],
       if (note.trim().isNotEmpty) 'note': note.trim(),
-    });
+    };
+    final queued = await _queued(
+      partId,
+      'routes/versions',
+      body,
+      (current) => versionedOver(current, partId, steps, note: note),
+    );
+    if (queued != null) return queued;
+    final payload = await _post('/api/items/$partId/routes/versions', body);
     return _readRoutes(payload);
+  }
+
+  /// The write queued on this computer and the routes it leaves, or null to
+  /// ask the server. [apply] throws [RouteActiveException] as the server
+  /// would, so the person decides about the version here and now.
+  Future<List<PartRoute>?> _queued(
+    int partId,
+    String path,
+    Map<String, dynamic> body,
+    List<PartRoute> Function(List<PartRoute> current) apply,
+  ) async {
+    final record = recordRoutes;
+    if (record == null) return null;
+    final current = await localRoutesFor(partId);
+    if (current == null) return null;
+    final next = apply(current);
+    final queued = await record(partId, path, body, [
+      for (final route in next) routeRow(route),
+    ]);
+    return queued ? next : null;
+  }
+
+  /// What a save leaves, by the server's rule (process_routes/service.js
+  /// saveRoute): refused while a route is active and this one would be too;
+  /// the newest draft takes the steps when there is one; else a new version.
+  @visibleForTesting
+  static List<PartRoute> savedOver(
+    List<PartRoute> current,
+    int partId,
+    List<RouteStep> steps, {
+    required String status,
+    required String note,
+  }) {
+    final live = current.where((r) => r.isActive).firstOrNull;
+    if (live != null && status == 'active') {
+      throw RouteActiveException(
+        'This part already has an active route. Declare a new version to change it.',
+        routeId: live.id,
+        version: live.version,
+      );
+    }
+    final drafts = current.where((r) => r.status == RouteStatus.draft).toList()
+      ..sort((a, b) => b.version.compareTo(a.version));
+    final draft = drafts.firstOrNull;
+    final saved = PartRoute(
+      id: draft?.id ?? _newRouteId(current),
+      partId: partId,
+      version: draft?.version ?? _nextVersion(current),
+      status: RouteStatus.parse(status),
+      name: draft?.name ?? '',
+      note: note.trim(),
+      steps: _numbered(steps, current),
+    );
+    return _ordered([
+      for (final route in current)
+        if (route.id != draft?.id) route,
+      saved,
+    ]);
+  }
+
+  /// What declaring a version leaves (service.js declareVersion): the active
+  /// route retired, never edited, and the new one active.
+  @visibleForTesting
+  static List<PartRoute> versionedOver(
+    List<PartRoute> current,
+    int partId,
+    List<RouteStep> steps, {
+    required String note,
+  }) => _ordered([
+    for (final route in current)
+      route.isActive
+          ? PartRoute(
+              id: route.id,
+              partId: route.partId,
+              version: route.version,
+              status: RouteStatus.retired,
+              name: route.name,
+              note: route.note,
+              steps: route.steps,
+            )
+          : route,
+    PartRoute(
+      id: _newRouteId(current),
+      partId: partId,
+      version: _nextVersion(current),
+      status: RouteStatus.active,
+      name: current.where((r) => r.isActive).firstOrNull?.name ?? '',
+      note: note.trim(),
+      steps: _numbered(steps, current),
+    ),
+  ]);
+
+  /// A route as the part's full record carries it.
+  @visibleForTesting
+  static Map<String, dynamic> routeRow(PartRoute route) => <String, dynamic>{
+    'id': route.id,
+    'partId': route.partId,
+    'version': route.version,
+    'status': route.status.wire,
+    'name': route.name,
+    'note': route.note,
+    'steps': [
+      for (final step in route.steps)
+        <String, dynamic>{
+          'seq': step.seq,
+          'stageId': step.stageId,
+          'stageCode': step.stageCode,
+          'stageName': step.stageName,
+          'notes': step.notes,
+          'machineId': step.machineId,
+          'dieId': step.dieId,
+        },
+    ],
+  };
+
+  static int _nextVersion(List<PartRoute> current) =>
+      current.fold<int>(0, (max, r) => r.version > max ? r.version : max) + 1;
+
+  /// Below every id here: a route numbered on this computer until the
+  /// server's answer reaches the replica.
+  static int _newRouteId(List<PartRoute> current) =>
+      current.fold<int>(0, (min, r) => r.id < min ? r.id : min) - 1;
+
+  /// Numbered from list order, as the server numbers them, with the stage's
+  /// name from any route that already uses it.
+  static List<RouteStep> _numbered(
+    List<RouteStep> steps,
+    List<PartRoute> current,
+  ) {
+    final known = <int, RouteStep>{
+      for (final route in current)
+        for (final step in route.steps) step.stageId: step,
+    };
+    return [
+      for (var i = 0; i < steps.length; i += 1)
+        RouteStep(
+          stageId: steps[i].stageId,
+          seq: i + 1,
+          stageCode: steps[i].stageCode.isNotEmpty
+              ? steps[i].stageCode
+              : known[steps[i].stageId]?.stageCode ?? '',
+          stageName: steps[i].stageName.isNotEmpty
+              ? steps[i].stageName
+              : known[steps[i].stageId]?.stageName ?? '',
+          notes: steps[i].notes,
+          machineId: steps[i].machineId,
+          dieId: steps[i].dieId,
+        ),
+    ];
+  }
+
+  /// Active first, then newest — the order the server lists them in.
+  static List<PartRoute> _ordered(List<PartRoute> routes) {
+    int rank(PartRoute r) => switch (r.status) {
+      RouteStatus.active => 0,
+      RouteStatus.draft => 1,
+      RouteStatus.retired => 2,
+    };
+    return routes..sort((a, b) {
+      final byStatus = rank(a).compareTo(rank(b));
+      return byStatus != 0 ? byStatus : b.version.compareTo(a.version);
+    });
   }
 
   List<PartRoute> _readRoutes(Map<String, dynamic> payload) => [

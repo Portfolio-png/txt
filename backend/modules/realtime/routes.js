@@ -19,7 +19,8 @@
 // (packages/core_erp/lib/core/sync/replica_api.dart). A table added there
 // belongs here too, or a cold replica comes up without it.
 const REPLICA_LISTS = Object.freeze({
-  items: '/api/items',
+  // The full record (with raw plans and routes): a part opens from the copy.
+  items: '/api/items?full=1',
   delivery_challans: '/api/challans',
   order_items: '/api/orders',
   materials: '/api/materials',
@@ -30,6 +31,8 @@ const REPLICA_LISTS = Object.freeze({
   units: '/api/units',
   groups: '/api/groups',
   departments: '/api/departments',
+  // The item sheet's "+" columns: the sheet opens with them from the copy.
+  item_sheet_properties: '/api/item-sheet-properties',
   pipeline_templates: '/api/production/pipeline-templates',
   pipeline_runs: '/runs',
 });

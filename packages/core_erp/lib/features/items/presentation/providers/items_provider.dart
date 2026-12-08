@@ -4,7 +4,10 @@ import 'package:flutter/material.dart';
 
 import '../../data/repositories/api_item_repository.dart' show ItemApiException;
 import '../../data/models/item_api_models.dart';
+import 'dart:convert';
+
 import '../../data/repositories/item_repository.dart';
+import '../../data/repositories/local_first_item_repository.dart';
 import '../../domain/item_asset.dart';
 import '../../domain/developed_for.dart';
 import '../../domain/item_definition.dart';
@@ -15,6 +18,8 @@ import '../../../production_pipelines/domain/pipeline_stage_node.dart';
 import '../../domain/item_usage_record.dart';
 import '../../../../core/services/socket_service.dart';
 import '../../../../core/sync/die_raw_plan_local_store.dart';
+import '../../../../core/sync/outbox_session.dart';
+import '../../../../core/sync/pending_overlay.dart';
 
 enum ItemDuplicateWarning {
   none,
@@ -75,7 +80,24 @@ class ItemsProvider extends ChangeNotifier {
     _replicaSub = replicaChanges?.listen((tables) {
       if (tables.contains(kItemsReplicaTable)) _refreshForReplica();
     });
+    if (repository is LocalFirstItemRepository) {
+      // Saves finish on this computer and the queue sends them
+      // (Docs/architecture/18-local-first-writes.md): the list follows the
+      // queue — a part refused, or numbered by the server, or answered with
+      // its code — with a local re-read, no network.
+      _queueSub = OutboxSession.instance.changes.listen(
+        (_) => _refreshForReplica(),
+      );
+      _renumberSub = PendingOverlay.instance.renumbered.listen((ids) {
+        // The row now comes under the server's id; the one written under
+        // the temporary id would otherwise stay beside it.
+        if (_writtenHere.remove(ids.$1) != null) _refreshForReplica();
+      });
+    }
   }
+
+  StreamSubscription<void>? _queueSub;
+  StreamSubscription<(int, int)>? _renumberSub;
 
   static const String kItemsReplicaTable = 'local_items';
 
@@ -90,7 +112,7 @@ class ItemsProvider extends ChangeNotifier {
       _replicaDirty = true;
       return;
     }
-    _replicaRefresh = refresh().whenComplete(() {
+    _replicaRefresh = _reread().whenComplete(() {
       _replicaRefresh = null;
       if (_replicaDirty) {
         _replicaDirty = false;
@@ -376,8 +398,12 @@ class ItemsProvider extends ChangeNotifier {
       try {
         // From the server, not the replica: the replica applies this same
         // event on its own, later, and reading it now answers with the state
-        // before the change.
-        fresh = await _repository.getItemFresh(id);
+        // before the change. (A save of it still queued here is newer than
+        // the server's, and is kept.)
+        final repository = _repository;
+        fresh = repository is LocalFirstItemRepository
+            ? await repository.announcedItem(id)
+            : await _repository.getItemFresh(id);
       } catch (_) {
         continue; // Unreachable for now; the next event or refresh catches up.
       }
@@ -390,11 +416,22 @@ class ItemsProvider extends ChangeNotifier {
     }
   }
 
+  /// A part whose raw plans the server had newer than this computer's copy,
+  /// found by the quiet check after the copy was shown (doc 18). The sheet
+  /// takes the new plans when nobody is typing in them.
+  Stream<(int, Map<int, PenPaperBaseline>)> get diePlansChanged =>
+      _diePlansChanged.stream;
+  final StreamController<(int, Map<int, PenPaperBaseline>)> _diePlansChanged =
+      StreamController<(int, Map<int, PenPaperBaseline>)>.broadcast();
+
   @override
   void dispose() {
     _disposed = true;
+    _diePlansChanged.close();
     _fetchTimer?.cancel();
     _replicaSub?.cancel();
+    _queueSub?.cancel();
+    _renumberSub?.cancel();
     SocketService.instance.off('item_added', _onItemAnnounced);
     SocketService.instance.off('item_updated', _onItemAnnounced);
     SocketService.instance.off('item_deleted', _onItemDeleted);
@@ -407,6 +444,31 @@ class ItemsProvider extends ChangeNotifier {
     _errorMessage = null;
     notifyListeners();
     try {
+      _items = await _readSorted();
+    } catch (error) {
+      _errorMessage = error.toString();
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  /// A re-read for a change that is already on screen — the replica caught
+  /// up, the queue moved — with no loading state: nothing for a person to
+  /// wait for, so nothing should flicker.
+  Future<void> _reread() async {
+    try {
+      final items = await _readSorted();
+      if (_disposed) return;
+      _items = items;
+      notifyListeners();
+    } catch (_) {
+      // The list on screen stands; the next change or refresh catches up.
+    }
+  }
+
+  Future<List<ItemDefinition>> _readSorted() async {
+    {
       await _repository.init();
       final items = _withLocalWrites(await _repository.getItems());
       items.sort((a, b) {
@@ -427,12 +489,7 @@ class ItemsProvider extends ChangeNotifier {
           b.displayName.toLowerCase(),
         );
       });
-      _items = items;
-    } catch (error) {
-      _errorMessage = error.toString();
-    } finally {
-      _isLoading = false;
-      notifyListeners();
+      return items;
     }
   }
 
@@ -1197,9 +1254,9 @@ class ItemsProvider extends ChangeNotifier {
 
   /// Replaces the machines and/or dies an item is linked to. Attaching one here
   /// is what assigns it to that item's work.
-  /// One part, read from the server rather than the local copy — which can
-  /// lag a save made a moment ago. Null when it is gone. Keeps the list in
-  /// step with what came back.
+  /// One part whole — this computer's full record of it, saves still in the
+  /// queue included (doc 18); the server only when the copy does not hold it
+  /// whole. Null when it is gone. Keeps the list in step with what came back.
   Future<ItemDefinition?> fetchFresh(int id) async {
     final fresh = await _repository.getItemFresh(id);
     if (fresh != null) {
@@ -1255,6 +1312,18 @@ class ItemsProvider extends ChangeNotifier {
   /// an empty map then: an empty plan on screen, saved, would overwrite the
   /// one on file.
   Future<Map<int, PenPaperBaseline>?> dieRawPlansFor(int itemId) async {
+    // From this computer's copy at once — no server between opening a part
+    // and seeing its plans (Docs/architecture/18-local-first-writes.md) —
+    // then one quiet look at the server, which only says something if it has
+    // newer plans.
+    final repository = _repository;
+    if (repository is LocalFirstItemRepository) {
+      final local = await repository.localDieRawPlans(itemId);
+      if (local != null) {
+        unawaited(_checkDieRawPlans(repository, itemId, local));
+        return local;
+      }
+    }
     try {
       final plans = await _repository.getDieRawPlans(itemId);
       // Kept on this computer for a month, for the next slow open.
@@ -1264,6 +1333,35 @@ class ItemsProvider extends ChangeNotifier {
       _errorMessage = error.toString();
       return null;
     }
+  }
+
+  /// One request, no retrying: the copy is on screen already, and the
+  /// changelog brings any later change anyway.
+  Future<void> _checkDieRawPlans(
+    LocalFirstItemRepository repository,
+    int itemId,
+    Map<int, PenPaperBaseline> shown,
+  ) async {
+    try {
+      final server = await repository
+          .serverDieRawPlans(itemId)
+          .timeout(const Duration(seconds: 10));
+      if (_disposed || _samePlans(server, shown)) return;
+      unawaited(DieRawPlanLocalStore.instance.putAll(itemId, server));
+      _diePlansChanged.add((itemId, server));
+    } catch (_) {
+      // Offline or slow: the copy stands.
+    }
+  }
+
+  static bool _samePlans(
+    Map<int, PenPaperBaseline> a,
+    Map<int, PenPaperBaseline> b,
+  ) {
+    String key(Map<int, PenPaperBaseline> plans) => jsonEncode({
+      for (final id in (plans.keys.toList()..sort())) '$id': plans[id]!.toJson(),
+    });
+    return key(a) == key(b);
   }
 
   /// The part's die plans as this computer last read or saved them (within
@@ -1304,7 +1402,9 @@ class ItemsProvider extends ChangeNotifier {
   /// part that no longer exists.
   String? _saveReadFailure;
 
-  /// The part as the server holds it, to build a whole-item save from.
+  /// The part whole, to build a whole-item save from: this computer's full
+  /// record, with any save still queued (doc 18) — no server between a click
+  /// and its save. The server only when the copy does not hold it whole.
   ///
   /// Never the copy in [_items]. A save here is a full replace —
   /// `UpdateItemRequest` sends attachments, unit conversions, die and machine
@@ -1319,7 +1419,8 @@ class ItemsProvider extends ChangeNotifier {
       return await fetchFresh(itemId);
     } catch (error) {
       _saveReadFailure =
-          'The part could not be read from the server, so nothing was saved: '
+          'The part could not be read (this computer does not hold it whole '
+          'yet, and the server could not be reached), so nothing was saved: '
           'saving from the copy on this screen could undo changes made '
           'elsewhere. Try again when the connection is back.';
       return null;

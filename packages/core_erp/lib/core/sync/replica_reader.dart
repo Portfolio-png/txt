@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'pending_overlay.dart';
 import 'replica_freshness.dart';
 
 /// Reads domain objects out of the replica.
@@ -27,13 +28,19 @@ class ReplicaReader {
     required Future<Database?> Function() replica,
     required bool Function() isHydrated,
     ReplicaFreshness? freshness,
+    PendingOverlay? overlay,
   }) : _replica = replica,
        _isHydrated = isHydrated,
-       _freshness = freshness ?? ReplicaFreshness.instance;
+       _freshness = freshness ?? ReplicaFreshness.instance,
+       _overlay = overlay ?? PendingOverlay.instance;
 
   final Future<Database?> Function() _replica;
   final bool Function() _isHydrated;
   final ReplicaFreshness _freshness;
+
+  /// Writes saved on this computer and not in the replica yet, laid over it
+  /// (Docs/architecture/18-local-first-writes.md).
+  final PendingOverlay _overlay;
 
   /// The replica, or null when it should not be trusted yet.
   Future<Database?> available() async {
@@ -46,7 +53,14 @@ class ReplicaReader {
   /// would otherwise show the row as it was before.
   void wrote(String table) => _freshness.markBehind(table);
 
-  /// Every row of [table], in [orderBy], rehydrated by [fromJson].
+  /// Every row of [table], in [orderBy], rehydrated by [fromJson], with the
+  /// writes still in this computer's queue laid over them: a record saved
+  /// here shows at once, changed or removed as it was saved. A record new
+  /// here is appended, or placed by [overlaySort] when given. [keyColumn] is
+  /// the replica column the queue keys records by.
+  ///
+  /// [where] applies to the replica only: a caller filtering a list keeps
+  /// the queue's own rows out with [includeNew] false.
   ///
   /// Returns null — not an empty list — when the replica cannot answer, so a
   /// caller can tell "nothing here" from "ask the network".
@@ -56,24 +70,61 @@ class ReplicaReader {
     required T? Function(Map<String, dynamic>) fromJson,
     String? where,
     List<Object?>? whereArgs,
+    String keyColumn = 'id',
+    bool includeNew = true,
+    int Function(T a, T b)? overlaySort,
   }) async {
     if (_freshness.isBehind(table)) return null;
     final db = await available();
     if (db == null) return null;
     final rows = await db.query(
       table,
-      columns: const <String>['raw_payload_json'],
+      columns: <String>[keyColumn, 'raw_payload_json'],
       orderBy: orderBy,
       where: where,
       whereArgs: whereArgs,
     );
-    if (rows.isEmpty) return null;
+    final pending = await _overlay.rowsFor(table);
+    if (rows.isEmpty && pending.isEmpty) return null;
     // Growable: providers keep this list and add a record they just created
     // to it. A fixed-length one threw "Cannot add to a fixed-length list"
     // after the server had saved (a new department showed an error, then
     // appeared on the next visit).
-    return rows.map((row) => _decode(row, fromJson)).whereType<T>().toList();
+    final out = <T>[];
+    final seen = <String>{};
+    for (final row in rows) {
+      final key = '${row[keyColumn]}';
+      seen.add(key);
+      final mine = pending[key];
+      if (mine == null) {
+        final value = _decode(row, fromJson);
+        if (value != null) out.add(value);
+      } else if (!mine.deleted) {
+        final value = _fromRow(mine.row, fromJson) ?? _decode(row, fromJson);
+        if (value != null) out.add(value);
+      }
+    }
+    if (includeNew) {
+      final added = <T>[
+        for (final mine in pending.values)
+          if (!seen.contains(mine.key) && !mine.deleted)
+            ?_fromRow(mine.row, fromJson),
+      ];
+      if (overlaySort != null && added.isNotEmpty) {
+        out
+          ..addAll(added)
+          ..sort(overlaySort);
+      } else {
+        out.addAll(added);
+      }
+    }
+    return out;
   }
+
+  /// How the queue stands on [key] of [table]; null when the replica alone
+  /// speaks for it.
+  Future<PendingRow?> pending(String table, Object key) async =>
+      (await _overlay.rowsFor(table))['$key'];
 
   /// One row by its key, or null to ask the network.
   ///
@@ -85,6 +136,14 @@ class ReplicaReader {
     required Object key,
     required T? Function(Map<String, dynamic>) fromJson,
   }) async {
+    // A record created here, asked for by its temporary id after the server
+    // numbered it: the queue and the replica both know it by the server's.
+    if (key is int && key < 0) key = await _overlay.serverIdOf(key) ?? key;
+    final mine = (await _overlay.rowsFor(table))['$key'];
+    if (mine != null) {
+      // Saved here: the queue's copy is the truth for now, even offline.
+      return mine.deleted ? null : _fromRow(mine.row, fromJson);
+    }
     if (_freshness.isBehind(table)) return null;
     final db = await available();
     if (db == null) return null;
@@ -97,6 +156,18 @@ class ReplicaReader {
     );
     if (rows.isEmpty) return null;
     return _decode(rows.first, fromJson);
+  }
+
+  T? _fromRow<T>(
+    Map<String, dynamic>? row,
+    T? Function(Map<String, dynamic>) fromJson,
+  ) {
+    if (row == null) return null;
+    try {
+      return fromJson(row);
+    } catch (_) {
+      return null;
+    }
   }
 
   T? _decode<T>(

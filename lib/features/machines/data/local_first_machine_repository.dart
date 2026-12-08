@@ -1,3 +1,6 @@
+import 'package:core_erp/core/sync/outbox.dart';
+import 'package:core_erp/core/sync/outbox_session.dart';
+import 'package:core_erp/core/sync/queued_save.dart';
 import 'package:core_erp/core/sync/replica_reader.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -18,13 +21,26 @@ class LocalFirstMachineRepository implements MachineRepository {
     required Future<Database?> Function() replica,
     required bool Function() isHydrated,
     required Machine Function(Map<String, dynamic>) fromJson,
+    Map<String, dynamic> Function(Machine)? toJson,
+    OutboxSyncEngine? Function()? outbox,
+    ReplicaReader? reader,
+    DateTime Function()? clock,
   }) : _remote = remote,
-       _reader = ReplicaReader(replica: replica, isHydrated: isHydrated),
-       _fromJson = fromJson;
+       _reader =
+           reader ?? ReplicaReader(replica: replica, isHydrated: isHydrated),
+       _fromJson = fromJson,
+       _toJson = toJson,
+       _outbox = outbox ?? (() => OutboxSession.instance.engine),
+       _clock = clock ?? DateTime.now;
 
   final MachineRepository _remote;
   final ReplicaReader _reader;
   final Machine Function(Map<String, dynamic>) _fromJson;
+
+  /// What a save sends; without it saves go to the server and wait.
+  final Map<String, dynamic> Function(Machine)? _toJson;
+  final OutboxSyncEngine? Function() _outbox;
+  final DateTime Function() _clock;
 
   @override
   Future<void> init() => _remote.init();
@@ -52,8 +68,73 @@ class LocalFirstMachineRepository implements MachineRepository {
   }
 
   // A machine's sheet is shown on every part it runs, so a part's row changes too.
+  /// Saved on this computer, sent by the queue (Docs/architecture/18-local-
+  /// first-writes.md): a machine made beside its part on the item sheet is
+  /// there at once and is linked to the part in the same Save, line up or
+  /// down. A machine number already used is refused here and now, from the copy;
+  /// the server still checks everything when the save arrives.
   @override
-  Future<Machine> saveMachine(Machine machine) => _wrote(_remote.saveMachine(machine));
+  Future<Machine> saveMachine(Machine machine) async {
+    final engine = _outbox();
+    final toJson = _toJson;
+    if (engine == null || toJson == null) {
+      return _wrote(_remote.saveMachine(machine));
+    }
+    final q = QueuedSave(engine);
+    final id = machine.id.trim();
+    final key = id.isEmpty ? null : int.tryParse(id);
+    final all = await _reader.readAll<Machine>(
+      'local_machines',
+      orderBy: 'id',
+      fromJson: _fromJson,
+    );
+    final wanted = machine.assetId.trim().toUpperCase();
+    final clash = wanted.isEmpty || all == null
+        ? null
+        : all
+              .where(
+                (other) =>
+                    other.id != machine.id &&
+                    other.assetId.trim().toUpperCase() == wanted,
+              )
+              .firstOrNull;
+    if (clash != null) {
+      throw MachineSaveException(
+        'Machine "${machine.assetId.trim()}" is already used by machine #${clash.id}.',
+        code: 'machine_asset_id_duplicate',
+      );
+    }
+    final stored = key == null
+        ? null
+        : await _reader.readOne<Map<String, dynamic>>(
+            'local_machines',
+            keyColumn: 'id',
+            key: key,
+            fromJson: (json) => json,
+          );
+    final body = toJson(machine);
+    body['id'] = await q.ref(key);
+    body['groupId'] = await q.ref(body['groupId']);
+    final stamp = _clock().toUtc().toIso8601String();
+    final saved = await q.save(
+      table: 'local_machines',
+      operationType: 'machines.save',
+      method: 'POST',
+      endpoint: '/api/machines',
+      body: body,
+      id: key,
+      idAsText: true,
+      row: (_) => <String, dynamic>{
+        ...?stored,
+        for (final e in toJson(machine).entries)
+          if (e.value != null || stored == null) e.key: e.value,
+        'createdAt': stored?['createdAt'] ?? stamp,
+        'updatedAt': stamp,
+      },
+      label: 'Machine ${machine.assetId.trim()}',
+    );
+    return _fromJson(saved.row);
+  }
 
   @override
   Future<void> deleteMachine(String id) => _wrote(_remote.deleteMachine(id));

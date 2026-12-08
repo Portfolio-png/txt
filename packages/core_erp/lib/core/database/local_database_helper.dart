@@ -35,7 +35,12 @@ class LocalDatabaseHelper {
   /// tables do not show — say, a screen starts reading a field from
   /// `raw_payload_json` that rows stored by older builds do not carry. A change
   /// to the tables themselves needs no bump: [schemaStamp] fingerprints them.
-  static const int schemaVersion = 1;
+  ///
+  /// 2 (2026-12-08): `local_items` now holds each part's FULL record — the
+  /// one a save starts from, with its raw plans per die and its routes
+  /// (Docs/architecture/18-local-first-writes.md). Rows stored before were
+  /// the short list form.
+  static const int schemaVersion = 2;
 
   /// What this build's replica is: [schemaVersion] plus a fingerprint of
   /// [schemaStatements]. Kept in `sync_metadata`; a replica whose stamp is
@@ -411,6 +416,15 @@ class LocalDatabaseHelper {
     ''',
     '''
     CREATE TABLE IF NOT EXISTS local_departments (
+      id INTEGER PRIMARY KEY,
+      name TEXT NOT NULL DEFAULT '',
+      raw_payload_json TEXT NOT NULL
+    )
+    ''',
+    // The item sheet's "+" columns (061): the sheet opens with them from
+    // here, and adds to them here (doc 18).
+    '''
+    CREATE TABLE IF NOT EXISTS local_item_sheet_properties (
       id INTEGER PRIMARY KEY,
       name TEXT NOT NULL DEFAULT '',
       raw_payload_json TEXT NOT NULL

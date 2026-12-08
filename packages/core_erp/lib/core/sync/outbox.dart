@@ -53,6 +53,9 @@ class OutboxEntry {
     this.serverResponseJson,
     this.serverId,
     this.apiVersion = kApiVersionBeforeTagging,
+    this.previewTable,
+    this.previewKey,
+    this.changeId,
   });
 
   final String id;
@@ -83,6 +86,21 @@ class OutboxEntry {
   /// the sending build's: the payload is in the recording build's shape.
   final int apiVersion;
 
+  /// The replica table and record key this write shows on until the replica
+  /// holds it (Docs/architecture/18-local-first-writes.md); null for a write
+  /// with nothing to show.
+  final String? previewTable;
+  final String? previewKey;
+
+  /// How far the server's changelog had got once it applied this write
+  /// (`X-Paper-Change-Id`). The replica holds the write once its cursor is
+  /// here.
+  final int? changeId;
+
+  /// The id a record this write creates goes by until the server has
+  /// numbered it: negative, so it can never be a server id.
+  int get tempId => -seq;
+
   Map<String, dynamic>? get preview =>
       previewJson == null ? null : (jsonDecode(previewJson!) as Map).cast<String, dynamic>();
 
@@ -102,6 +120,9 @@ class OutboxEntry {
         serverResponseJson: row['server_response_json'] as String?,
         serverId: row['server_id'] as int?,
         apiVersion: (row['api_version'] as int?) ?? kApiVersionBeforeTagging,
+        previewTable: row['preview_table'] as String?,
+        previewKey: row['preview_key'] as String?,
+        changeId: row['change_id'] as int?,
       );
 }
 
@@ -127,15 +148,19 @@ class OutboxStore {
       last_error TEXT,
       server_response_json TEXT,
       server_id INTEGER,
-      api_version INTEGER
+      api_version INTEGER,
+      preview_table TEXT,
+      preview_key TEXT,
+      change_id INTEGER
     )
     ''',
     'CREATE INDEX IF NOT EXISTS idx_outbox_status ON client_outbox(status, seq)',
+    'CREATE INDEX IF NOT EXISTS idx_outbox_preview ON client_outbox(preview_table, seq)',
   ];
 
   /// The outbox file's format. A new install gets [schemaStatements] as they
   /// stand; an older file is brought up by [upgrades], step by step.
-  static const int schemaVersion = 2;
+  static const int schemaVersion = 3;
 
   /// What turns a file at version N-1 into version N.
   ///
@@ -147,6 +172,14 @@ class OutboxStore {
   /// Every new column also goes into [schemaStatements] for new installs.
   static const Map<int, List<String>> upgrades = <int, List<String>>{
     2: <String>['ALTER TABLE client_outbox ADD COLUMN api_version INTEGER'],
+    // Local-first writes (doc 18): what each write shows on, and when the
+    // replica holds it.
+    3: <String>[
+      'ALTER TABLE client_outbox ADD COLUMN preview_table TEXT',
+      'ALTER TABLE client_outbox ADD COLUMN preview_key TEXT',
+      'ALTER TABLE client_outbox ADD COLUMN change_id INTEGER',
+      'CREATE INDEX IF NOT EXISTS idx_outbox_preview ON client_outbox(preview_table, seq)',
+    ],
   };
 
   static final List<RegExp> _additive = <RegExp>[
@@ -283,9 +316,13 @@ class OutboxStore {
     String? previewJson,
     required DateTime now,
     int apiVersion = kPaperApiVersion,
+    String? previewTable,
+    String? previewKey,
   }) async {
     await db.insert('client_outbox', <String, Object?>{
       'api_version': apiVersion,
+      'preview_table': previewTable,
+      'preview_key': previewKey,
       'id': id,
       'operation_type': operationType,
       'method': method,
@@ -320,14 +357,43 @@ class OutboxStore {
     return rows.map(OutboxEntry.fromRow).toList(growable: false);
   }
 
+  /// The entry that recorded the record now going by [tempId], or null.
+  Future<OutboxEntry?> byTempId(int tempId) async {
+    if (tempId >= 0) return null;
+    final rows = await db.query('client_outbox', where: 'seq = ?', whereArgs: <Object?>[-tempId], limit: 1);
+    return rows.isEmpty ? null : OutboxEntry.fromRow(rows.first);
+  }
+
+  /// Every write that shows on [table], oldest first.
+  Future<List<OutboxEntry>> showingOn(String table) async {
+    final rows = await db.query('client_outbox',
+        where: 'preview_table = ?', whereArgs: <Object?>[table], orderBy: 'seq ASC');
+    return rows.map(OutboxEntry.fromRow).toList(growable: false);
+  }
+
+  /// Every write that shows on some table, oldest first.
+  Future<List<OutboxEntry>> showing() async {
+    final rows = await db.query('client_outbox', where: 'preview_table IS NOT NULL', orderBy: 'seq ASC');
+    return rows.map(OutboxEntry.fromRow).toList(growable: false);
+  }
+
+  /// Temporary id → server id, for every create the server has numbered.
+  Future<Map<int, int>> numbered() async {
+    final rows = await db.query('client_outbox',
+        columns: const <String>['seq', 'server_id'], where: 'server_id IS NOT NULL');
+    return <int, int>{for (final r in rows) -(r['seq']! as int): r['server_id']! as int};
+  }
+
   Future<void> update(String id, Map<String, Object?> values) =>
       db.update('client_outbox', values, where: 'id = ?', whereArgs: <Object?>[id]);
 
   Future<void> delete(String id) => db.delete('client_outbox', where: 'id = ?', whereArgs: <Object?>[id]);
 
-  /// Synced entries are kept a day for their answers, then dropped.
+  /// Synced entries are kept a day for their answers, then dropped — but
+  /// never one older than a write still unsent, which may name it by
+  /// `{ref:}` (a Mac offline for more than a day).
   Future<void> prune(DateTime now) => db.delete('client_outbox',
-      where: 'status = ? AND created_at < ?',
+      where: "status = ? AND created_at < ? AND seq < COALESCE((SELECT MIN(seq) FROM client_outbox WHERE status != 'synced'), 9223372036854775807)",
       whereArgs: <Object?>[OutboxStatus.synced, now.subtract(const Duration(days: 1)).toUtc().toIso8601String()]);
 }
 
@@ -393,9 +459,56 @@ class OutboxSyncEngine {
       previewJson: preview == null ? null : jsonEncode(preview),
       now: _now(),
     );
-    _changes.add(null);
+    _changed();
     await drain();
     return (await store.entry(entry.id))!;
+  }
+
+  /// Records a write and returns at once; it is sent in the background
+  /// (Docs/architecture/18-local-first-writes.md). The Save button does not
+  /// wait for the server: [preview] says what the screens show meanwhile,
+  /// given the temporary id a record this write creates goes by.
+  Future<OutboxEntry> record({
+    required String operationType,
+    required String method,
+    required String endpoint,
+    required Object? body,
+    OutboxPreview Function(int tempId)? preview,
+    String? id,
+  }) async {
+    var entry = await store.add(
+      id: id ?? newId(),
+      operationType: operationType,
+      method: method,
+      endpoint: endpoint,
+      payloadJson: jsonEncode(body),
+      now: _now(),
+    );
+    final shown = preview?.call(entry.tempId);
+    if (shown != null) {
+      await store.update(entry.id, <String, Object?>{
+        'preview_table': shown.table,
+        'preview_key': '${shown.key}',
+        'preview_json': jsonEncode(shown.toJson()),
+      });
+      entry = (await store.entry(entry.id))!;
+    }
+    _changed();
+    unawaited(drain());
+    return entry;
+  }
+
+  /// [id] as it goes in an endpoint: a server id as it is; a temporary one
+  /// as `{ref:<entry>}`, filled in with the server's id when sent — or that
+  /// id already, if the server has numbered it.
+  Future<String> pathId(int id) async => '${await bodyId(id)}';
+
+  /// [id] as it goes in a JSON body: see [pathId].
+  Future<Object> bodyId(int id) async {
+    if (id >= 0) return id;
+    final entry = await store.byTempId(id);
+    if (entry == null) throw StateError('Record $id is not in the outbox.');
+    return entry.serverId ?? '{ref:${entry.id}}';
   }
 
   /// Sends what is due, oldest first. One drain at a time; a call during one
@@ -414,7 +527,7 @@ class OutboxSyncEngine {
   Future<void> _drainLoop() async {
     do {
       _again = false;
-      while (true) {
+      while (!_disposed) {
         final head = await store.head();
         if (head == null) break;
         final due = head.nextAttemptAt;
@@ -425,21 +538,23 @@ class OutboxSyncEngine {
           break;
         }
         final carryOn = await _send(head);
-        _changes.add(null);
+        _changed();
         if (!carryOn) break;
       }
     } while (_again);
   }
 
   void _scheduleRetry(Duration after) {
+    if (_disposed) return;
     _retryTimer?.cancel();
     _retryTimer = Timer(after, () => drain());
   }
 
   /// Sends one entry. Returns whether the queue may move on to the next.
   Future<bool> _send(OutboxEntry entry) async {
-    final endpoint = await _resolve(entry);
-    if (endpoint == null) return true; // marked conflict by _resolve
+    final resolved = await _resolve(entry);
+    if (resolved == null) return true; // marked conflict by _resolve
+    final (endpoint, payload) = resolved;
     await store.update(entry.id, <String, Object?>{'status': OutboxStatus.inFlight});
 
     http.Response response;
@@ -449,7 +564,9 @@ class OutboxSyncEngine {
         ..headers['X-Idempotency-Key'] = entry.id
         // The shape it was recorded in; the server converts an older one.
         ..headers[kApiVersionHeader] = '${entry.apiVersion}'
-        ..body = entry.payloadJson;
+        // When it was saved, not when it arrived (backend occurredAtOf).
+        ..headers['X-Paper-Occurred-At'] = entry.createdAt.toUtc().toIso8601String()
+        ..body = payload;
       response = await http.Response.fromStream(await _client.send(request).timeout(_timeout));
     } catch (error) {
       // Never reached the server, or its answer never reached us. Either way
@@ -460,12 +577,14 @@ class OutboxSyncEngine {
 
     final status = response.statusCode;
     final answer = _decode(response.body);
+    final changeId = int.tryParse(response.headers['x-paper-change-id'] ?? '');
     final code = answer is Map ? '${answer['code'] ?? ''}' : '';
     if (status >= 200 && status < 300) {
       await store.update(entry.id, <String, Object?>{
         'status': OutboxStatus.synced,
         'server_response_json': response.body,
         'server_id': serverIdOf(answer),
+        'change_id': changeId,
         'last_error': null,
       });
       return true;
@@ -502,6 +621,7 @@ class OutboxSyncEngine {
       'status': OutboxStatus.conflict,
       'last_error': answer is Map ? '${answer['error'] ?? 'Refused ($status).'}' : 'Refused ($status).',
       'server_response_json': response.body,
+      'change_id': changeId,
     });
     return true;
   }
@@ -520,24 +640,56 @@ class OutboxSyncEngine {
 
   static final RegExp _ref = RegExp(r'\{ref:([^}]+)\}');
 
-  /// Fills in `{ref:<entry>}` with that entry's server id. Null — and this
-  /// entry marked conflict — when the entry it depends on was refused or its
-  /// id is not known.
-  Future<String?> _resolve(OutboxEntry entry) async {
-    final match = _ref.firstMatch(entry.endpoint);
-    if (match == null) return entry.endpoint;
-    final parent = await store.entry(match.group(1)!);
-    final id = parent?.serverId;
-    if (parent == null || parent.status == OutboxStatus.conflict || id == null) {
-      await store.update(entry.id, <String, Object?>{
-        'status': OutboxStatus.conflict,
-        'last_error': parent?.status == OutboxStatus.conflict
+  static final RegExp _wholeRef = RegExp(r'^\{ref:([^}]+)\}$');
+
+  /// Fills in every `{ref:<entry>}` — in the endpoint, and as a whole string
+  /// value anywhere in the JSON body (where it becomes the number) — with
+  /// that entry's server id. Null, and this entry marked conflict, when an
+  /// entry it depends on was refused or its id is not known.
+  Future<(String, String)?> _resolve(OutboxEntry entry) async {
+    final ids = <String, int>{};
+    String? problem;
+    Future<int?> idOf(String parentId) async {
+      if (ids.containsKey(parentId)) return ids[parentId];
+      final parent = await store.entry(parentId);
+      final id = parent?.serverId;
+      if (parent == null || parent.status == OutboxStatus.conflict || id == null) {
+        problem ??= parent?.status == OutboxStatus.conflict
             ? 'Depends on a write the server refused.'
-            : 'Depends on a write whose server id is not known.',
-      });
+            : 'Depends on a write whose server id is not known.';
+        return null;
+      }
+      return ids[parentId] = id;
+    }
+
+    var endpoint = entry.endpoint;
+    for (final match in _ref.allMatches(entry.endpoint)) {
+      final id = await idOf(match.group(1)!);
+      if (id != null) endpoint = endpoint.replaceFirst(match.group(0)!, '$id');
+    }
+
+    var payload = entry.payloadJson;
+    if (payload.contains('{ref:')) {
+      Future<Object?> walk(Object? value) async {
+        if (value is String) {
+          final m = _wholeRef.firstMatch(value);
+          return m == null ? value : await idOf(m.group(1)!);
+        }
+        if (value is List) return [for (final v in value) await walk(v)];
+        if (value is Map) {
+          return <String, Object?>{for (final e in value.entries) '${e.key}': await walk(e.value)};
+        }
+        return value;
+      }
+
+      payload = jsonEncode(await walk(jsonDecode(payload)));
+    }
+
+    if (problem != null) {
+      await store.update(entry.id, <String, Object?>{'status': OutboxStatus.conflict, 'last_error': problem});
       return null;
     }
-    return entry.endpoint.replaceFirst(match.group(0)!, '$id');
+    return (endpoint, payload);
   }
 
   /// Sends a refused entry again — after the worker has seen why.
@@ -545,7 +697,7 @@ class OutboxSyncEngine {
     await store.update(id, <String, Object?>{
       'status': OutboxStatus.pending, 'next_attempt_at': null, 'last_error': null,
     });
-    _changes.add(null);
+    _changed();
     await drain();
   }
 
@@ -567,10 +719,19 @@ class OutboxSyncEngine {
   /// Gives a write up. Its id is never sent again.
   Future<void> discard(String id) async {
     await store.delete(id);
-    _changes.add(null);
+    _changed();
+  }
+
+  bool _disposed = false;
+
+  /// Tells listeners the queue moved — unless this engine is gone (a sign-out
+  /// while a background send was still out).
+  void _changed() {
+    if (!_disposed) _changes.add(null);
   }
 
   void dispose() {
+    _disposed = true;
     _retryTimer?.cancel();
     _changes.close();
   }
@@ -589,8 +750,62 @@ class OutboxSyncEngine {
   static int? serverIdOf(Object? answer) {
     if (answer is! Map) return null;
     for (final value in answer.values) {
-      if (value is Map && value['id'] is num) return (value['id'] as num).toInt();
+      if (value is Map) {
+        final id = idIn(value);
+        if (id != null) return id;
+      }
     }
     return null;
   }
+
+  /// A record's id as a number, also when its payload carries it as text —
+  /// a die's and a machine's answer (`{die: {id: '503'}}`): read as a
+  /// number only, a die made offline was never numbered and the part
+  /// linking it waited on it for ever.
+  static int? idIn(Map<dynamic, dynamic> record) => switch (record['id']) {
+    final num n => n.toInt(),
+    final String s => int.tryParse(s.trim()),
+    _ => null,
+  };
+}
+
+/// What a recorded write shows on screen until the replica holds it: one
+/// record of one replica table, as the replica's own payload (`row`), or its
+/// removal. [label] names it where a person reads the queue (the Action
+/// Center's Not saved list).
+class OutboxPreview {
+  const OutboxPreview.upsert({
+    required this.table,
+    required this.key,
+    required Map<String, dynamic> this.row,
+    required this.label,
+    this.answerIsRecord = true,
+  }) : op = 'upsert';
+
+  const OutboxPreview.delete({
+    required this.table,
+    required this.key,
+    required this.label,
+  })  : op = 'delete',
+        row = null,
+        answerIsRecord = false;
+
+  final String table;
+  final Object key;
+  final String op;
+  final Map<String, dynamic>? row;
+  final String label;
+
+  /// Whether the server answers this write with the record [row] is — an
+  /// item save answers with the item. False when it answers with something
+  /// else (a person added to a company answers with the person, a raw plan
+  /// with the plan): then the answer is never laid over [row].
+  final bool answerIsRecord;
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'op': op,
+        'label': label,
+        if (row != null) 'row': row,
+        if (!answerIsRecord) 'answer': false,
+      };
 }

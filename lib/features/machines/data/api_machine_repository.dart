@@ -388,6 +388,11 @@ class ApiMachineRepository implements MachineRepository {
   /// so the local-first decorator parses a replica row exactly as this does.
   Machine machineFromJson(Map<String, dynamic> json) => _machineFromJson(json);
 
+  /// What a save sends — and, laid over the stored row, what a save queued
+  /// on this computer shows until the server has it (doc 18).
+  Map<String, dynamic> machineToJson(Machine machine) =>
+      _machineToJson(machine);
+
   Machine _machineFromJson(Map<String, dynamic> json) {
     return Machine(
       id: json['id'] as String? ?? '',

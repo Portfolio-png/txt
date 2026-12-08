@@ -573,8 +573,11 @@ class ItemVariationNodeRequest {
 
   Map<String, dynamic> toJson() {
     return {
-      'id': id,
-      'parentNodeId': parentNodeId,
+      // Below 1 is a node numbered on this computer while its save waited in
+      // the queue (item_record_preview.dart): new to the server, which
+      // refuses ids under 1.
+      'id': (id ?? 0) > 0 ? id : null,
+      'parentNodeId': (parentNodeId ?? 0) > 0 ? parentNodeId : null,
       'kind': _nodeKindToJson(kind),
       'name': name,
       'code': code,

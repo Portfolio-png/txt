@@ -5,6 +5,8 @@ import 'package:http/http.dart' as http;
 
 import '../services/socket_service.dart';
 import 'outbox.dart';
+import 'pending_overlay.dart';
+import 'replica_session.dart';
 
 /// The signed-in user's outbox, for the whole app (desktop and phone alike).
 ///
@@ -46,6 +48,13 @@ class OutboxSession {
       _relay = _engine!.changes.listen((_) => _changes.add(null));
       SocketService.instance.streamLive.removeListener(_onLive);
       SocketService.instance.streamLive.addListener(_onLive);
+      // What the queue holds shows on screen until the replica has it
+      // (Docs/architecture/18-local-first-writes.md).
+      PendingOverlay.instance.attach(
+        replicaCursor: ReplicaSession.instance.cursor,
+        outboxChanges: _changes.stream,
+        replicaChanges: ReplicaSession.instance.changedTables,
+      );
       _changes.add(null);
       unawaited(_engine!.drain());
     } catch (error) {
