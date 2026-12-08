@@ -1,13 +1,80 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../../core/services/socket_service.dart';
 
 import '../../domain/department_definition.dart';
 import '../../domain/employee_definition.dart';
 import '../../data/repositories/departments_repository.dart';
 
 class DepartmentsProvider extends ChangeNotifier {
-  DepartmentsProvider({required DepartmentsRepository repository})
-    : _repository = repository;
+  /// Follows changes made anywhere (owner, 2026-12-08: "keep it realtime
+  /// sync"): a department or employee added, edited, moved or removed in
+  /// another window or on another computer re-reads both lists, quietly.
+  /// [replicaChanges] is the replica's "these local tables just changed"
+  /// (ReplicaSession.changedTables): it fires once the local copy of the
+  /// departments holds the change, which the socket event can beat.
+  DepartmentsProvider({
+    required DepartmentsRepository repository,
+    Stream<Set<String>>? replicaChanges,
+    bool followServer = true,
+  }) : _repository = repository,
+       _followServer = followServer {
+    if (followServer) {
+      SocketService.instance.on(kDepartmentsEvent, _onRemoteChange);
+      SocketService.instance.on(kEmployeesEvent, _onRemoteChange);
+    }
+    _replicaSub = replicaChanges?.listen((tables) {
+      if (tables.contains(kDepartmentsReplicaTable)) _onRemoteChange(null);
+    });
+  }
+
+  static const String kDepartmentsEvent = 'departments_changed';
+  static const String kEmployeesEvent = 'employees_changed';
+  static const String kDepartmentsReplicaTable = 'local_departments';
+
+  final bool _followServer;
+  StreamSubscription<Set<String>>? _replicaSub;
+  bool _disposed = false;
+  bool _loadedOnce = false;
+  Future<void>? _remoteRefresh;
+  bool _remoteDirty = false;
+
+  /// One quiet re-read at a time; changes arriving during it cost one more,
+  /// not one each. Nothing to follow until the screen has loaded once.
+  void _onRemoteChange(dynamic _) {
+    if (_disposed || !_loadedOnce) return;
+    if (_remoteRefresh != null) {
+      _remoteDirty = true;
+      return;
+    }
+    _remoteRefresh = _reload(quiet: true).whenComplete(() {
+      _remoteRefresh = null;
+      if (_remoteDirty && !_disposed) {
+        _remoteDirty = false;
+        _onRemoteChange(null);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    if (_followServer) {
+      SocketService.instance.off(kDepartmentsEvent, _onRemoteChange);
+      SocketService.instance.off(kEmployeesEvent, _onRemoteChange);
+    }
+    _replicaSub?.cancel();
+    super.dispose();
+  }
+
+  @override
+  void notifyListeners() {
+    if (_disposed) return;
+    super.notifyListeners();
+  }
 
   final DepartmentsRepository _repository;
 
@@ -61,25 +128,43 @@ class DepartmentsProvider extends ChangeNotifier {
     return null;
   }
 
-  Future<void> load() async {
-    _setLoading(true);
-    _clearError();
+  Future<void> load() => _reload(quiet: false);
+
+  /// [quiet]: a change made elsewhere — no spinner, and a failed re-read
+  /// keeps what is on screen rather than putting up an error.
+  Future<void> _reload({required bool quiet}) async {
+    if (!quiet) {
+      _setLoading(true);
+      _clearError();
+    }
     try {
       final futures = await Future.wait([
         _repository.getDepartments(),
         _repository.getEmployees(),
       ]);
-      _departments = futures[0] as List<DepartmentDefinition>;
-      _employees = futures[1] as List<EmployeeDefinition>;
+      if (_disposed) return;
+      // Copies: a list straight off the replica was fixed-length, and a
+      // create adds to these (a new department showed an error, then
+      // appeared on the next visit).
+      _departments = List<DepartmentDefinition>.of(
+        futures[0] as List<DepartmentDefinition>,
+      );
+      _employees = List<EmployeeDefinition>.of(
+        futures[1] as List<EmployeeDefinition>,
+      );
+      _loadedOnce = true;
       _sortLists();
-      if (_selectedDepartment != null &&
-          !_departments.any((d) => d.id == _selectedDepartment!.id)) {
-        _selectedDepartment = null;
+      final selected = _selectedDepartment;
+      if (selected != null) {
+        // The fresh copy, or none if it was deleted elsewhere.
+        _selectedDepartment = _departments
+            .where((d) => d.id == selected.id)
+            .firstOrNull;
       }
     } catch (e) {
-      _setError(e.toString());
+      if (!quiet) _setError(e.toString());
     } finally {
-      _setLoading(false);
+      if (!quiet) _setLoading(false);
     }
   }
 

@@ -258,6 +258,9 @@ class SocketService {
           emitEvent = 'units_changed';
         } else if (tableName == 'departments') {
           emitEvent = 'departments_changed';
+        } else if (tableName == 'employees') {
+          // Not replicated; the WorkForce screen re-reads on it.
+          emitEvent = 'employees_changed';
         } else if (tableName == 'pipeline_templates' ||
             tableName == 'pipeline_runs') {
           emitEvent = 'production_changed';

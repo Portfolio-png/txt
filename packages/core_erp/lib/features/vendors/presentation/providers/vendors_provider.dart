@@ -1,3 +1,4 @@
+import '../../../../core/domain/delete_all.dart';
 import 'package:flutter/material.dart';
 
 import '../../data/repositories/vendor_repository.dart';
@@ -53,7 +54,9 @@ class VendorsProvider extends ChangeNotifier {
     if (repo == null) return;
     try {
       final groups = await repo.getVendorGroups();
-      groups.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+      groups.sort(
+        (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+      );
       _groups = groups;
     } catch (error) {
       _errorMessage = error.toString();
@@ -310,6 +313,33 @@ class VendorsProvider extends ChangeNotifier {
 
   Future<VendorDefinition?> updateVendor(UpdateVendorInput input) =>
       _saveVendor(() => _repository.updateVendor(input));
+
+  /// Every vendor to the trash, but those still named somewhere (owner,
+  /// 2026-12-08). [confirm] is the typed phrase; the server checks it.
+  /// Null when the server refused ([errorMessage] says why).
+  Future<DeleteAllResult?> deleteAll(String confirm) async {
+    final repo = _repository;
+    if (repo is! DeletesAll) {
+      _errorMessage = 'Delete all is not available here.';
+      notifyListeners();
+      return null;
+    }
+    if (_isSaving) return null;
+    _isSaving = true;
+    _errorMessage = null;
+    notifyListeners();
+    try {
+      final result = await (repo as DeletesAll).deleteAll(confirm);
+      await refresh();
+      return result;
+    } catch (error) {
+      _errorMessage = error.toString();
+      return null;
+    } finally {
+      _isSaving = false;
+      notifyListeners();
+    }
+  }
 
   Future<void> deleteVendor(int id) async {
     if (_isSaving) return;

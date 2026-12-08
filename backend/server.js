@@ -11073,6 +11073,7 @@ desk.register('vendors', {
   operations: require('./modules/vendors/operations')({
     service: vendorsService,
     get,
+    all,
     run,
     challans: challansClient(desk.as('vendors')),
     itemsPorts: itemsClient(desk.as('vendors')),

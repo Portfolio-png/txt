@@ -13,6 +13,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../core/services/generic_asset_service.dart';
 import '../../../../core/widgets/export_preview_dialog.dart';
 
+import '../../../../core/domain/delete_all.dart';
+import '../../../../core/widgets/delete_all_flow.dart';
 import '../../../../core/services/party_import_service.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/party_import_dialog.dart';
@@ -142,6 +144,24 @@ class _VendorsScreenState extends State<VendorsScreen> {
             action: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
+                // Drawn disabled, not hidden, when there is nothing to delete.
+                AppButton(
+                  key: const ValueKey<String>('vendors-delete-all'),
+                  label: 'Delete all',
+                  icon: Icons.delete_sweep_outlined,
+                  variant: AppButtonVariant.secondary,
+                  onPressed: vendors.vendors.isEmpty || vendors.isSaving
+                      ? null
+                      : () => runDeleteAllFlow(
+                          context,
+                          plural: 'vendors',
+                          count: vendors.vendors.length,
+                          phrase: kDeleteAllVendorsPhrase,
+                          deleteAll: vendors.deleteAll,
+                          errorMessage: () => vendors.errorMessage,
+                        ),
+                ),
+                const SizedBox(width: 10),
                 AppButton(
                   label: 'Import from Excel',
                   icon: Icons.table_view_outlined,
@@ -236,6 +256,7 @@ class _VendorsScreenState extends State<VendorsScreen> {
             alias: values['alias'] ?? '',
             gstNumber: values['gstNumber'] ?? '',
             address: values['address'] ?? '',
+            addressParts: importedAddressParts(values),
             contactName: values['contactName'] ?? '',
             phone: values['phone'] ?? '',
             email: values['email'] ?? '',
@@ -300,13 +321,15 @@ class _VendorSectionsState extends State<_VendorSections> {
   Widget build(BuildContext context) {
     final sections = <_Section>[];
     if (widget.dieMakers.isNotEmpty) {
-      sections.add(_Section(
-        key: 'die-makers',
-        title: 'Die makers',
-        count: widget.dieMakers.length,
-        rows: [for (final m in widget.dieMakers) _DieMakerRow(maker: m)],
-        cards: [for (final m in widget.dieMakers) _dieMakerCard(context, m)],
-      ));
+      sections.add(
+        _Section(
+          key: 'die-makers',
+          title: 'Die makers',
+          count: widget.dieMakers.length,
+          rows: [for (final m in widget.dieMakers) _DieMakerRow(maker: m)],
+          cards: [for (final m in widget.dieMakers) _dieMakerCard(context, m)],
+        ),
+      );
     }
     final raw = [
       for (final v in widget.vendors)
@@ -320,7 +343,9 @@ class _VendorSectionsState extends State<_VendorSections> {
         for (final v in widget.vendors)
           if (v.vendorGroupId == group.id) v,
       ];
-      sections.add(_vendorSection('group-${group.id}', group.name, members, group: group));
+      sections.add(
+        _vendorSection('group-${group.id}', group.name, members, group: group),
+      );
     }
     final rest = [
       for (final v in widget.vendors)
@@ -362,16 +387,38 @@ class _VendorSectionsState extends State<_VendorSections> {
   static Widget _vendorCard(BuildContext context, VendorDefinition vendor) =>
       SoftEntityCard(
         title: vendor.name,
-        subtitle: vendor.alias.trim().isEmpty ? vendor.contactName : vendor.alias,
+        subtitle: vendor.alias.trim().isEmpty
+            ? vendor.contactName
+            : vendor.alias,
         photoUrl: vendor.photoUrl.isNotEmpty ? vendor.photoUrl : vendor.logoUrl,
         fallbackIcon: Icons.local_shipping_outlined,
         onTap: () => VendorsScreen.openEditor(context, vendor: vendor),
         details: [
-          SoftEntityDetail(icon: Icons.badge_outlined, label: 'GST', value: vendor.gstNumber),
-          SoftEntityDetail(icon: Icons.person_outline, label: 'Contact', value: vendor.contactName),
-          SoftEntityDetail(icon: Icons.call_outlined, label: 'Phone', value: vendor.phone),
-          SoftEntityDetail(icon: Icons.mail_outline, label: 'Email', value: vendor.email),
-          SoftEntityDetail(icon: Icons.place_outlined, label: 'Address', value: vendor.address),
+          SoftEntityDetail(
+            icon: Icons.badge_outlined,
+            label: 'GST',
+            value: vendor.gstNumber,
+          ),
+          SoftEntityDetail(
+            icon: Icons.person_outline,
+            label: 'Contact',
+            value: vendor.contactName,
+          ),
+          SoftEntityDetail(
+            icon: Icons.call_outlined,
+            label: 'Phone',
+            value: vendor.phone,
+          ),
+          SoftEntityDetail(
+            icon: Icons.mail_outline,
+            label: 'Email',
+            value: vendor.email,
+          ),
+          SoftEntityDetail(
+            icon: Icons.place_outlined,
+            label: 'Address',
+            value: vendor.address,
+          ),
         ],
       );
 
@@ -383,11 +430,31 @@ class _VendorSectionsState extends State<_VendorSections> {
         fallbackIcon: Icons.handyman_outlined,
         onTap: () => DieMakerEditor.open(context, dieMaker: maker),
         details: [
-          SoftEntityDetail(icon: Icons.badge_outlined, label: 'GST', value: maker.gstNumber),
-          SoftEntityDetail(icon: Icons.person_outline, label: 'Contact', value: maker.contactName),
-          SoftEntityDetail(icon: Icons.call_outlined, label: 'Phone', value: maker.phone),
-          SoftEntityDetail(icon: Icons.mail_outline, label: 'Email', value: maker.email),
-          SoftEntityDetail(icon: Icons.place_outlined, label: 'Address', value: maker.address),
+          SoftEntityDetail(
+            icon: Icons.badge_outlined,
+            label: 'GST',
+            value: maker.gstNumber,
+          ),
+          SoftEntityDetail(
+            icon: Icons.person_outline,
+            label: 'Contact',
+            value: maker.contactName,
+          ),
+          SoftEntityDetail(
+            icon: Icons.call_outlined,
+            label: 'Phone',
+            value: maker.phone,
+          ),
+          SoftEntityDetail(
+            icon: Icons.mail_outline,
+            label: 'Email',
+            value: maker.email,
+          ),
+          SoftEntityDetail(
+            icon: Icons.place_outlined,
+            label: 'Address',
+            value: maker.address,
+          ),
         ],
       );
 }
@@ -439,7 +506,10 @@ class _SectionBand extends StatelessWidget {
               key: ValueKey<String>('vendor-section-${section.key}'),
               onTap: onToggle,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 8,
+                ),
                 decoration: BoxDecoration(
                   color: SoftErpTheme.accentSurface.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(10),
@@ -447,7 +517,9 @@ class _SectionBand extends StatelessWidget {
                 child: Row(
                   children: [
                     Icon(
-                      collapsed ? Icons.folder_rounded : Icons.folder_open_rounded,
+                      collapsed
+                          ? Icons.folder_rounded
+                          : Icons.folder_open_rounded,
                       size: 18,
                       color: SoftErpTheme.accentInk,
                     ),
@@ -462,11 +534,16 @@ class _SectionBand extends StatelessWidget {
                     ),
                     const SizedBox(width: 8),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
                       decoration: BoxDecoration(
                         color: SoftErpTheme.cardSurface,
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
+                        border: Border.all(
+                          color: SoftErpTheme.adapt(const Color(0xFFE2E8F0)),
+                        ),
                       ),
                       child: Text(
                         '${section.count} vendor${section.count == 1 ? '' : 's'}',
@@ -484,13 +561,19 @@ class _SectionBand extends StatelessWidget {
                         tooltip: 'Edit group',
                         visualDensity: VisualDensity.compact,
                         icon: const Icon(Icons.edit_outlined, size: 18),
-                        onPressed: () => VendorGroupDialog.open(context, group: group),
+                        onPressed: () =>
+                            VendorGroupDialog.open(context, group: group),
                       ),
                       IconButton(
-                        key: ValueKey<String>('vendor-group-delete-${group.id}'),
+                        key: ValueKey<String>(
+                          'vendor-group-delete-${group.id}',
+                        ),
                         tooltip: 'Delete group (its vendors stay)',
                         visualDensity: VisualDensity.compact,
-                        icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                        icon: const Icon(
+                          Icons.delete_outline_rounded,
+                          size: 18,
+                        ),
                         onPressed: () async {
                           final ok = await showConfirmDialog(
                             context,
@@ -499,8 +582,11 @@ class _SectionBand extends StatelessWidget {
                                 'The ${section.count} vendor${section.count == 1 ? '' : 's'} in it stay, ungrouped.',
                           );
                           if (!ok || !context.mounted) return;
-                          final error = await context.read<VendorsProvider>().deleteGroup(group.id);
-                          if (error != null) showGlobalToast(error, kind: AppToastKind.error);
+                          final error = await context
+                              .read<VendorsProvider>()
+                              .deleteGroup(group.id);
+                          if (error != null)
+                            showGlobalToast(error, kind: AppToastKind.error);
                         },
                       ),
                     ],
@@ -529,7 +615,10 @@ class _SectionBand extends StatelessWidget {
                             padding: EdgeInsets.symmetric(horizontal: 14),
                             child: Text(
                               'No vendors in this group yet — edit it to add some.',
-                              style: TextStyle(fontSize: 14, color: SoftErpTheme.textSecondary),
+                              style: TextStyle(
+                                fontSize: 14,
+                                color: SoftErpTheme.textSecondary,
+                              ),
                             ),
                           )
                         : isGridView
@@ -552,7 +641,9 @@ class _SectionBand extends StatelessWidget {
   static Widget _rowsTable(List<Widget> rows) => LayoutBuilder(
     builder: (context, constraints) {
       const minWidth = 1320.0;
-      final width = constraints.maxWidth < minWidth ? minWidth : constraints.maxWidth;
+      final width = constraints.maxWidth < minWidth
+          ? minWidth
+          : constraints.maxWidth;
       return SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         physics: constraints.maxWidth < minWidth
@@ -602,11 +693,31 @@ class _DieMakerRow extends StatelessWidget {
     return SoftMasterRow(
       key: ValueKey<String>('vendor-die-maker-${maker.id}'),
       children: [
-        Expanded(flex: 2, child: SoftInlineText(maker.displayLabel, weight: FontWeight.w700)),
-        Expanded(flex: 2, child: SoftInlineText(maker.contactName.isEmpty ? '—' : maker.contactName)),
-        Expanded(flex: 2, child: SoftInlineText(gstPhone.isEmpty ? '—' : gstPhone.join(' • '))),
-        Expanded(flex: 2, child: SoftInlineText(maker.email.isEmpty ? '—' : maker.email)),
-        Expanded(flex: 3, child: SoftInlineText(maker.address.isEmpty ? '—' : maker.address, maxLines: 2)),
+        Expanded(
+          flex: 2,
+          child: SoftInlineText(maker.displayLabel, weight: FontWeight.w700),
+        ),
+        Expanded(
+          flex: 2,
+          child: SoftInlineText(
+            maker.contactName.isEmpty ? '—' : maker.contactName,
+          ),
+        ),
+        Expanded(
+          flex: 2,
+          child: SoftInlineText(gstPhone.isEmpty ? '—' : gstPhone.join(' • ')),
+        ),
+        Expanded(
+          flex: 2,
+          child: SoftInlineText(maker.email.isEmpty ? '—' : maker.email),
+        ),
+        Expanded(
+          flex: 3,
+          child: SoftInlineText(
+            maker.address.isEmpty ? '—' : maker.address,
+            maxLines: 2,
+          ),
+        ),
         Expanded(
           flex: 1,
           child: SoftStatusPill(
@@ -931,7 +1042,10 @@ class _VendorEditorSheetState extends State<_VendorEditorSheet> {
       title: 'Address',
       caption: 'Billing or dispatch',
       icon: Icons.place_rounded,
-      child: AddressPartsFields(controllers: _addressParts, keyPrefix: 'vendor'),
+      child: AddressPartsFields(
+        controllers: _addressParts,
+        keyPrefix: 'vendor',
+      ),
     );
     final contact = FormCard(
       keyPrefix: 'vendor-section',
@@ -1116,7 +1230,9 @@ class _VendorEditorSheetState extends State<_VendorEditorSheet> {
       ),
       canCreateOption: (query, options) =>
           query.trim().isNotEmpty &&
-          !options.any((o) => o.label.toLowerCase() == query.trim().toLowerCase()),
+          !options.any(
+            (o) => o.label.toLowerCase() == query.trim().toLowerCase(),
+          ),
       createOptionLabelBuilder: (query) => 'New group "${query.trim()}"',
       onCreateOption: (query) async {
         final made = await provider.createGroup(query);
@@ -1434,7 +1550,9 @@ class _VendorImagePickerFieldState extends State<_VendorImagePickerField> {
               decoration: BoxDecoration(
                 color: SoftErpTheme.adaptFill(const Color(0xFFF1F5F9)),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFE2E8F0))),
+                border: Border.all(
+                  color: SoftErpTheme.adapt(const Color(0xFFE2E8F0)),
+                ),
               ),
               clipBehavior: Clip.antiAlias,
               child: url.isNotEmpty
@@ -1465,11 +1583,15 @@ class _VendorImagePickerFieldState extends State<_VendorImagePickerField> {
                   fillColor: SoftErpTheme.adaptFill(const Color(0xFFF9FAFB)),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
-                    borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFD7DBE7))),
+                    borderSide: BorderSide(
+                      color: SoftErpTheme.adapt(const Color(0xFFD7DBE7)),
+                    ),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
-                    borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFD7DBE7))),
+                    borderSide: BorderSide(
+                      color: SoftErpTheme.adapt(const Color(0xFFD7DBE7)),
+                    ),
                   ),
                   suffixIcon: url.isNotEmpty
                       ? IconButton(

@@ -68,10 +68,11 @@ class ReplicaReader {
       whereArgs: whereArgs,
     );
     if (rows.isEmpty) return null;
-    return rows
-        .map((row) => _decode(row, fromJson))
-        .whereType<T>()
-        .toList(growable: false);
+    // Growable: providers keep this list and add a record they just created
+    // to it. A fixed-length one threw "Cannot add to a fixed-length list"
+    // after the server had saved (a new department showed an error, then
+    // appeared on the next visit).
+    return rows.map((row) => _decode(row, fromJson)).whereType<T>().toList();
   }
 
   /// One row by its key, or null to ask the network.
@@ -98,7 +99,10 @@ class ReplicaReader {
     return _decode(rows.first, fromJson);
   }
 
-  T? _decode<T>(Map<String, Object?> row, T? Function(Map<String, dynamic>) fromJson) {
+  T? _decode<T>(
+    Map<String, Object?> row,
+    T? Function(Map<String, dynamic>) fromJson,
+  ) {
     final raw = row['raw_payload_json'];
     if (raw is! String || raw.isEmpty) return null;
     try {

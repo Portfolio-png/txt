@@ -26,6 +26,9 @@ dependencies:
   url_launcher: ^6.3.2
   printing: ^5.14.3
   excel: ^4.0.6
+  # Read directly only to repair an .xlsx the excel package cannot open
+  # (absolute part paths); already in the tree through excel.
+  archive: ^3.6.1
   pdf: ^3.12.0
   shared_preferences: ^2.5.5
   showcaseview: ^3.0.0

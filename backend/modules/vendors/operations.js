@@ -24,6 +24,7 @@
 const { refusing } = require('../../kernel/desk-kit');
 
 const id = { type: 'integer', required: true, gt: 0 };
+const DELETE_ALL_VENDORS = 'DELETE ALL VENDORS';
 const text = { type: 'string', nullable: true };
 const object = { type: 'object' };
 const vendorFields = {
@@ -49,6 +50,7 @@ const vendorResult = { fields: { vendor: { ...object, required: true } } };
 module.exports = function vendorOperations({
   service,
   get,
+  all,
   run,
   challans,
   itemsPorts,
@@ -167,6 +169,38 @@ module.exports = function vendorOperations({
         }
         await trashAndDelete('vendors', vendorId, { user: ctx.actor?.user || null });
         return { ok: true, before };
+      },
+    },
+
+    // Owner, 2026-12-08: "give me a delete all in the clients and vendors".
+    // As clients.deleteAll: trash every vendor no challan names, keep and say
+    // the rest. Die makers are their own master and stay.
+    'vendors.deleteAll': {
+      permission: 'vendors.delete',
+      summary: 'Move every vendor nothing names to the trash.',
+      input: { fields: { confirm: { type: 'string', required: true } } },
+      run: async (input, ctx) => {
+        if (String(input.confirm || '').trim() !== DELETE_ALL_VENDORS) {
+          return {
+            ok: false,
+            status: 400,
+            code: 'confirm_phrase',
+            error: `Type ${DELETE_ALL_VENDORS} to delete every vendor.`,
+          };
+        }
+        const rows = await all('SELECT * FROM vendors ORDER BY id');
+        const deleted = [];
+        const kept = [];
+        for (const row of rows) {
+          const blockers = await partyDeleteBlockers('vendors', row.id);
+          if (blockers.length > 0) {
+            kept.push({ id: row.id, name: row.name, reason: `named on ${blockers.join(' and ')}` });
+            continue;
+          }
+          await trashAndDelete('vendors', row.id, { user: ctx.actor?.user || null });
+          deleted.push(row);
+        }
+        return { ok: true, deleted: deleted.length, kept, deletedRows: deleted };
       },
     },
 

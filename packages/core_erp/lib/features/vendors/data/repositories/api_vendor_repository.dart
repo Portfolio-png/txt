@@ -1,4 +1,5 @@
 import '../../../../core/domain/address_parts.dart';
+import '../../../../core/domain/delete_all.dart';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -8,7 +9,8 @@ import '../../domain/vendor_group.dart';
 import '../../domain/vendor_inputs.dart';
 import 'vendor_repository.dart';
 
-class ApiVendorRepository implements VendorRepository, VendorGroupRepository {
+class ApiVendorRepository
+    implements VendorRepository, VendorGroupRepository, DeletesAll {
   ApiVendorRepository({
     required http.Client client,
     required this.baseUrl,
@@ -173,6 +175,26 @@ class ApiVendorRepository implements VendorRepository, VendorGroupRepository {
       return;
     }
     await _request('DELETE', '/api/vendors/$id');
+  }
+
+  @override
+  Future<DeleteAllResult> deleteAll(String confirm) async {
+    if (useMockResponses) {
+      if (confirm.trim() != kDeleteAllVendorsPhrase) {
+        throw VendorApiException(
+          'Type $kDeleteAllVendorsPhrase to delete every vendor.',
+        );
+      }
+      final n = _mockVendors.length;
+      _mockVendors.clear();
+      return DeleteAllResult(deleted: n);
+    }
+    final payload = await _request(
+      'POST',
+      '/api/vendors/delete-all',
+      body: {'confirm': confirm},
+    );
+    return DeleteAllResult.fromJson(payload);
   }
 
   @override
@@ -342,7 +364,8 @@ class ApiVendorRepository implements VendorRepository, VendorGroupRepository {
 
   /// One row of the list (or the record endpoint) as the app holds it. Public
   /// so the local-first decorator parses a replica row exactly as this does.
-  VendorDefinition vendorFromJson(Map<String, dynamic> json) => _vendorFromJson(json);
+  VendorDefinition vendorFromJson(Map<String, dynamic> json) =>
+      _vendorFromJson(json);
 
   VendorDefinition _vendorFromJson(Map<String, dynamic> json) {
     return VendorDefinition(
@@ -363,7 +386,8 @@ class ApiVendorRepository implements VendorRepository, VendorGroupRepository {
       photoUrl:
           json['photoUrl'] as String? ?? json['photo_url'] as String? ?? '',
       isArchived: json['isArchived'] as bool? ?? json['is_archived'] == 1,
-      suppliesRawMaterial: json['suppliesRawMaterial'] as bool? ??
+      suppliesRawMaterial:
+          json['suppliesRawMaterial'] as bool? ??
           json['supplies_raw_material'] == 1,
       doesOutsourcing:
           json['doesOutsourcing'] as bool? ?? json['does_outsourcing'] == 1,

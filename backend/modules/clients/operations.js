@@ -40,6 +40,7 @@ const F = require('../../kernel/fields');
 const { refusing, fromRefusal } = require('../../kernel/desk-kit');
 
 const id = { type: 'integer', required: true, gt: 0 };
+const DELETE_ALL_CLIENTS = 'DELETE ALL CLIENTS';
 const text = { type: 'string', nullable: true };
 const object = { type: 'object' };
 const clientFields = {
@@ -217,6 +218,40 @@ module.exports = function clientOperations({
         }
         await trashAndDelete('clients', clientId, { user: ctx.actor?.user || null });
         return { ok: true, before };
+      },
+    },
+
+    // Owner, 2026-12-08: "give me a delete all in the clients and vendors so
+    // production can refill these with new values or imports". Every client
+    // goes to the trash (restorable from the Action Center) except one still
+    // named somewhere, which is kept and said. The phrase is the server's to
+    // check, not only the dialog's: a stray request deletes nothing.
+    'clients.deleteAll': {
+      permission: 'clients.delete',
+      summary: 'Move every client nothing names to the trash.',
+      input: { fields: { confirm: { type: 'string', required: true } } },
+      run: async (input, ctx) => {
+        if (String(input.confirm || '').trim() !== DELETE_ALL_CLIENTS) {
+          return {
+            ok: false,
+            status: 400,
+            code: 'confirm_phrase',
+            error: `Type ${DELETE_ALL_CLIENTS} to delete every client.`,
+          };
+        }
+        const rows = await all('SELECT * FROM clients ORDER BY id');
+        const deleted = [];
+        const kept = [];
+        for (const row of rows) {
+          const blockers = await partyDeleteBlockers('clients', row.id);
+          if (blockers.length > 0) {
+            kept.push({ id: row.id, name: row.name, reason: `named on ${blockers.join(' and ')}` });
+            continue;
+          }
+          await trashAndDelete('clients', row.id, { user: ctx.actor?.user || null });
+          deleted.push(row);
+        }
+        return { ok: true, deleted: deleted.length, kept, deletedRows: deleted };
       },
     },
 

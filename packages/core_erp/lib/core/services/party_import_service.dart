@@ -1,7 +1,10 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:archive/archive.dart';
 import 'package:excel/excel.dart';
+
+import '../domain/address_parts.dart';
 
 import 'spreadsheet_text_reader.dart';
 import 'xls_workbook_reader.dart';
@@ -126,6 +129,75 @@ class PartyImportResult {
 ///
 /// The template a user downloads and the parser that reads it are defined from
 /// one column list, so a renamed or added column cannot drift between them.
+/// [bytes] repaired where the excel package cannot read valid .xlsx, or null
+/// when there was nothing to repair or the bytes are no zip:
+/// - every relationship Target written as an absolute part path
+///   ("/xl/worksheets/sheet1.xml") is made relative to its part's folder
+///   ("worksheets/sheet1.xml");
+/// - an empty inline-string cell (`<c r="B2" t="inlineStr"/>`, how openpyxl
+///   writes '') is dropped: the package expects text inside one.
+Uint8List? relativizeXlsxPartPaths(Uint8List bytes) {
+  try {
+    final archive = ZipDecoder().decodeBytes(bytes);
+    final out = Archive();
+    var changed = false;
+    for (final file in archive.files) {
+      if (!file.isFile) continue;
+      var content = file.content as List<int>;
+      if (file.name.endsWith('.rels')) {
+        // xl/_rels/workbook.xml.rels holds targets relative to xl/;
+        // _rels/.rels relative to the root.
+        final base = file.name.contains('/_rels/')
+            ? '/${file.name.substring(0, file.name.indexOf('/_rels/'))}/'
+            : '/';
+        final text = utf8.decode(content);
+        final fixed = text.replaceAllMapped(RegExp(r'Target="(/[^"]*)"'), (m) {
+          final target = m.group(1)!;
+          final relative = target.startsWith(base)
+              ? target.substring(base.length)
+              : target.substring(1);
+          return 'Target="$relative"';
+        });
+        if (fixed != text) {
+          changed = true;
+          content = utf8.encode(fixed);
+        }
+      } else if (file.name.startsWith('xl/worksheets/') &&
+          file.name.endsWith('.xml')) {
+        final text = utf8.decode(content);
+        final fixed = text.replaceAll(
+          RegExp(r'<c\b[^>]*\bt="inlineStr"[^>]*/>'),
+          '',
+        );
+        if (fixed != text) {
+          changed = true;
+          content = utf8.encode(fixed);
+        }
+      }
+      out.addFile(ArchiveFile(file.name, content.length, content));
+    }
+    if (!changed) return null;
+    final encoded = ZipEncoder().encode(out);
+    return encoded == null ? null : Uint8List.fromList(encoded);
+  } catch (_) {
+    return null;
+  }
+}
+
+/// A row's address parts, or null when it gave only a one-line address
+/// (then [PartyImportRow.values]' `address` is the address).
+AddressParts? importedAddressParts(Map<String, String> values) {
+  final parts = AddressParts(
+    line1: values['addressLine1'] ?? '',
+    line2: values['addressLine2'] ?? '',
+    city: values['addressCity'] ?? '',
+    district: values['addressDistrict'] ?? '',
+    state: values['addressState'] ?? '',
+    pincode: values['addressPincode'] ?? '',
+  );
+  return parts.isEmpty ? null : parts;
+}
+
 class PartyImportService {
   static const List<PartyColumn> clientColumns = <PartyColumn>[
     PartyColumn(
@@ -150,8 +222,65 @@ class PartyImportService {
     PartyColumn(
       header: 'Address',
       field: 'address',
-      hint: 'Optional.',
+      hint: 'Optional. One line; or use the address parts beside it.',
       example: 'Plot 14, MIDC, Pune',
+    ),
+    // The address in the parts the form asks for (owner, 2026-12-08: "the
+    // way our form is, adjust the address details in that way"). Fill these,
+    // or the one-line Address above — not both.
+    PartyColumn(
+      header: 'House / Flat No., Building',
+      field: 'addressLine1',
+      hint: 'Optional. 160 characters at most.',
+      example: 'Plot 14',
+    ),
+    PartyColumn(
+      header: 'Street, Area / Locality',
+      field: 'addressLine2',
+      hint: 'Optional. 160 characters at most.',
+      example: 'MIDC Bhosari',
+    ),
+    PartyColumn(
+      header: 'City / Town / Village',
+      field: 'addressCity',
+      hint: 'Optional.',
+      example: 'Pune',
+    ),
+    PartyColumn(
+      header: 'District',
+      field: 'addressDistrict',
+      hint: 'Optional.',
+      example: 'Pune',
+    ),
+    PartyColumn(
+      header: 'State',
+      field: 'addressState',
+      hint: 'Optional.',
+      example: 'Maharashtra',
+    ),
+    PartyColumn(
+      header: 'PIN Code',
+      field: 'addressPincode',
+      hint: 'Optional. Six digits.',
+      example: '411026',
+    ),
+    PartyColumn(
+      header: 'Contact Name',
+      field: 'contactName',
+      hint: 'Optional.',
+      example: 'S. Deshpande',
+    ),
+    PartyColumn(
+      header: 'Phone',
+      field: 'phone',
+      hint: 'Optional. Digits, spaces and + only.',
+      example: '+91 98220 54321',
+    ),
+    PartyColumn(
+      header: 'Email',
+      field: 'email',
+      hint: 'Optional.',
+      example: 'purchase@fibrous.example',
     ),
   ];
 
@@ -178,8 +307,47 @@ class PartyImportService {
     PartyColumn(
       header: 'Address',
       field: 'address',
-      hint: 'Optional.',
+      hint: 'Optional. One line; or use the address parts beside it.',
       example: 'Gat 22, Chakan, Pune',
+    ),
+    // The address in the parts the form asks for (owner, 2026-12-08: "the
+    // way our form is, adjust the address details in that way"). Fill these,
+    // or the one-line Address above — not both.
+    PartyColumn(
+      header: 'House / Flat No., Building',
+      field: 'addressLine1',
+      hint: 'Optional. 160 characters at most.',
+      example: 'Gat 22',
+    ),
+    PartyColumn(
+      header: 'Street, Area / Locality',
+      field: 'addressLine2',
+      hint: 'Optional. 160 characters at most.',
+      example: 'Chakan MIDC',
+    ),
+    PartyColumn(
+      header: 'City / Town / Village',
+      field: 'addressCity',
+      hint: 'Optional.',
+      example: 'Chakan',
+    ),
+    PartyColumn(
+      header: 'District',
+      field: 'addressDistrict',
+      hint: 'Optional.',
+      example: 'Pune',
+    ),
+    PartyColumn(
+      header: 'State',
+      field: 'addressState',
+      hint: 'Optional.',
+      example: 'Maharashtra',
+    ),
+    PartyColumn(
+      header: 'PIN Code',
+      field: 'addressPincode',
+      hint: 'Optional. Six digits.',
+      example: '410501',
     ),
     PartyColumn(
       header: 'Contact Name',
@@ -615,15 +783,28 @@ class PartyImportService {
     PartyKind kind, {
     required Iterable<String> existingNames,
   }) {
-    final Excel excel;
+    Excel? decoded;
     try {
-      excel = Excel.decodeBytes(bytes);
+      decoded = Excel.decodeBytes(bytes);
     } catch (_) {
+      // Files from some tools (openpyxl, which many exporters use) name
+      // their sheets by absolute part paths, "/xl/worksheets/sheet1.xml".
+      // That is valid, but the excel package only follows relative ones and
+      // fails with a null check. Retry with the paths made relative.
+      final repaired = relativizeXlsxPartPaths(bytes);
+      if (repaired != null) {
+        try {
+          decoded = Excel.decodeBytes(repaired);
+        } catch (_) {}
+      }
+    }
+    if (decoded == null) {
       return const PartyImportResult(
         rows: [],
         headerProblems: ['This file could not be read as a spreadsheet.'],
       );
     }
+    final excel = decoded;
 
     if (excel.tables.isEmpty) {
       return const PartyImportResult(
@@ -744,7 +925,20 @@ class PartyImportService {
       'gst': 'gst number',
       'gst in': 'gst number',
       'billing address': 'address',
-      'address 1': 'address',
+      'address line 1': 'house / flat no., building',
+      'line 1': 'house / flat no., building',
+      'address line 2': 'street, area / locality',
+      'line 2': 'street, area / locality',
+      'area': 'street, area / locality',
+      'locality': 'street, area / locality',
+      'city': 'city / town / village',
+      'town': 'city / town / village',
+      'village': 'city / town / village',
+      'pin': 'pin code',
+      'pincode': 'pin code',
+      'pin code no': 'pin code',
+      'postal code': 'pin code',
+      'zip': 'pin code',
       'contact person': 'contact name',
       'contact': 'contact name',
       'mobile no': 'phone',
@@ -972,7 +1166,22 @@ class PartyImportService {
         }
       }
 
-      if (stateCol >= 0) {
+      final hasAddressParts =
+          kind != PartyKind.employee &&
+          [
+            'addressLine1',
+            'addressLine2',
+            'addressCity',
+            'addressDistrict',
+            'addressPincode',
+          ].any((f) => (values[f] ?? '').isNotEmpty);
+      if (kind != PartyKind.employee && !hasAddressParts) {
+        // A State with no other part is Tally's column beside a one-line
+        // address: it goes onto that line, not into the parts (which would
+        // make the address just the state).
+        values.remove('addressState');
+      }
+      if (stateCol >= 0 && !hasAddressParts) {
         // Tally keeps the state out of the address; put it back unless the
         // address already ends with it.
         final state = cellAt(row, stateCol);
@@ -1018,6 +1227,27 @@ class PartyImportService {
       final gst = values['gstNumber'] ?? '';
       if (gst.isNotEmpty && gst.length != 15) {
         errors.add('GST number should be 15 characters (got ${gst.length}).');
+      }
+      if (hasAddressParts) {
+        // The server's limits (kernel/address-parts.js), said per row here
+        // rather than as one refusal at save time.
+        final pin = (values['addressPincode'] ?? '').replaceAll(' ', '');
+        if (pin.isNotEmpty) values['addressPincode'] = pin;
+        if (pin.isNotEmpty && !RegExp(r'^\d{6}$').hasMatch(pin)) {
+          errors.add('PIN code "$pin" should be six digits.');
+        }
+        for (final (field, label, longest) in const [
+          ('addressLine1', 'House / Flat No., Building', 160),
+          ('addressLine2', 'Street, Area / Locality', 160),
+          ('addressCity', 'City / Town / Village', 80),
+          ('addressDistrict', 'District', 80),
+          ('addressState', 'State', 80),
+        ]) {
+          final v = values[field] ?? '';
+          if (v.length > longest) {
+            errors.add('$label is too long (${v.length}; $longest at most).');
+          }
+        }
       }
 
       final normalized = name.toLowerCase();

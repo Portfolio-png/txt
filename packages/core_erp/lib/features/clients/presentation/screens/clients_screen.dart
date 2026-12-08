@@ -11,6 +11,8 @@ import 'package:file_selector/file_selector.dart';
 import 'package:http/http.dart' as http;
 import 'package:mime/mime.dart';
 
+import '../../../../core/domain/delete_all.dart';
+import '../../../../core/widgets/delete_all_flow.dart';
 import '../../../../core/services/party_import_service.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/party_import_dialog.dart';
@@ -163,6 +165,24 @@ class _ClientsScreenState extends State<ClientsScreen> {
                 // Sub-contractors have their own shape; the template covers
                 // clients only.
                 if (clients.viewType != ClientMasterView.subContractors) ...[
+                  // Drawn disabled, not hidden, when there is nothing to delete.
+                  AppButton(
+                    key: const ValueKey<String>('clients-delete-all'),
+                    label: 'Delete all',
+                    icon: Icons.delete_sweep_outlined,
+                    variant: AppButtonVariant.secondary,
+                    onPressed: clients.clients.isEmpty || clients.isSaving
+                        ? null
+                        : () => runDeleteAllFlow(
+                            context,
+                            plural: 'clients',
+                            count: clients.clients.length,
+                            phrase: kDeleteAllClientsPhrase,
+                            deleteAll: clients.deleteAll,
+                            errorMessage: () => clients.errorMessage,
+                          ),
+                  ),
+                  const SizedBox(width: 10),
                   AppButton(
                     label: 'Import from Excel',
                     icon: Icons.table_view_outlined,
@@ -233,6 +253,10 @@ class _ClientsScreenState extends State<ClientsScreen> {
             alias: values['alias'] ?? '',
             gstNumber: values['gstNumber'] ?? '',
             address: values['address'] ?? '',
+            addressParts: importedAddressParts(values),
+            contactName: values['contactName'] ?? '',
+            phone: values['phone'] ?? '',
+            email: values['email'] ?? '',
           ),
         );
         return created == null
@@ -777,7 +801,10 @@ class _ClientEditorSheetState extends State<_ClientEditorSheet> {
       title: 'Address',
       caption: 'Billing or main office',
       icon: Icons.place_rounded,
-      child: AddressPartsFields(controllers: _addressParts, keyPrefix: 'client'),
+      child: AddressPartsFields(
+        controllers: _addressParts,
+        keyPrefix: 'client',
+      ),
     );
     final contact = FormCard(
       keyPrefix: 'client-section',
@@ -815,7 +842,8 @@ class _ClientEditorSheetState extends State<_ClientEditorSheet> {
     final documents = FormCard(
       keyPrefix: 'client-section',
       title: 'Documents',
-      caption: 'GST certificate, agreements, drawings — any file or phone photo',
+      caption:
+          'GST certificate, agreements, drawings — any file or phone photo',
       icon: Icons.description_rounded,
       child: CompanyDocumentsBox(
         owner: PhotoOwner.client,
@@ -1374,9 +1402,10 @@ class _SubContractorEditorSheetState extends State<_SubContractorEditorSheet> {
             photoUrl: _photoUrlController.text.trim(),
           ),
         );
-        result = subProvider.allSubContractors
-            .where((entry) => entry.id == widget.subContractor!.id)
-            .firstOrNull ??
+        result =
+            subProvider.allSubContractors
+                .where((entry) => entry.id == widget.subContractor!.id)
+                .firstOrNull ??
             subProvider
                 .forClient(widget.subContractor!.clientId)
                 .where((entry) => entry.id == widget.subContractor!.id)
@@ -1466,11 +1495,15 @@ class _ClientTextField extends StatelessWidget {
         fillColor: SoftErpTheme.adaptFill(const Color(0xFFF9FAFB)),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8),
-          borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFD7DBE7))),
+          borderSide: BorderSide(
+            color: SoftErpTheme.adapt(const Color(0xFFD7DBE7)),
+          ),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8),
-          borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFD7DBE7))),
+          borderSide: BorderSide(
+            color: SoftErpTheme.adapt(const Color(0xFFD7DBE7)),
+          ),
         ),
       ),
       validator: (value) {
@@ -1538,9 +1571,9 @@ class _ClientPreviewCard extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             previewAddress,
-            style: Theme.of(
-              context,
-            ).textTheme.bodyMedium?.copyWith(color: SoftErpTheme.adapt(const Color(0xFF475569))),
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: SoftErpTheme.adapt(const Color(0xFF475569)),
+            ),
           ),
         ],
       ),
@@ -1599,8 +1632,9 @@ class _ClientPurchasesSheetState extends State<_ClientPurchasesSheet> {
     return FutureBuilder<List<OrderEntry>>(
       future: _purchases,
       builder: (context, snapshot) {
-        final purchases = List<OrderEntry>.from(snapshot.data ?? const <OrderEntry>[])
-          ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+        final purchases = List<OrderEntry>.from(
+          snapshot.data ?? const <OrderEntry>[],
+        )..sort((a, b) => b.createdAt.compareTo(a.createdAt));
         return _buildSheet(context, purchases, snapshot.connectionState);
       },
     );
@@ -1665,7 +1699,9 @@ class _ClientPurchasesSheetState extends State<_ClientPurchasesSheet> {
                                 'Order No: ${order.orderNo} • Qty: ${order.quantity} ${order.unitSymbol}',
                                 style: TextStyle(
                                   fontSize: 12,
-                                  color: SoftErpTheme.adaptInk(const Color(0xFF64748B)),
+                                  color: SoftErpTheme.adaptInk(
+                                    const Color(0xFF64748B),
+                                  ),
                                 ),
                               ),
                             ],
@@ -1850,7 +1886,9 @@ class _ClientImagePickerFieldState extends State<_ClientImagePickerField> {
               decoration: BoxDecoration(
                 color: SoftErpTheme.adaptFill(const Color(0xFFF1F5F9)),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: SoftErpTheme.adapt(const Color(0xFFDDE1F0))),
+                border: Border.all(
+                  color: SoftErpTheme.adapt(const Color(0xFFDDE1F0)),
+                ),
               ),
               clipBehavior: Clip.antiAlias,
               child: url.isNotEmpty
@@ -1881,11 +1919,15 @@ class _ClientImagePickerFieldState extends State<_ClientImagePickerField> {
                   fillColor: SoftErpTheme.adaptFill(const Color(0xFFF9FAFB)),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
-                    borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFD7DBE7))),
+                    borderSide: BorderSide(
+                      color: SoftErpTheme.adapt(const Color(0xFFD7DBE7)),
+                    ),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
-                    borderSide: BorderSide(color: SoftErpTheme.adapt(const Color(0xFFD7DBE7))),
+                    borderSide: BorderSide(
+                      color: SoftErpTheme.adapt(const Color(0xFFD7DBE7)),
+                    ),
                   ),
                   suffixIcon: url.isNotEmpty
                       ? IconButton(
@@ -1938,9 +1980,7 @@ class _PortalSettingsSheetState extends State<_PortalSettingsSheet> {
       final clients = context.read<ClientsProvider>();
       await context.read<ItemsProvider>().initialize();
       if (!mounted) return;
-      final itemIds = await clients.getPortalCatalog(
-        widget.client.id,
-      );
+      final itemIds = await clients.getPortalCatalog(widget.client.id);
       if (mounted) {
         setState(() {
           _selectedItemIds = itemIds.toSet();
@@ -2039,13 +2079,18 @@ class _PortalSettingsSheetState extends State<_PortalSettingsSheet> {
           ),
           Text(
             'Select which items this client is allowed to see and order.',
-            style: TextStyle(color: SoftErpTheme.adaptInk(Colors.grey), fontSize: 12),
+            style: TextStyle(
+              color: SoftErpTheme.adaptInk(Colors.grey),
+              fontSize: 12,
+            ),
           ),
           const SizedBox(height: 12),
           Container(
             height: 300,
             decoration: BoxDecoration(
-              border: Border.all(color: SoftErpTheme.adaptFill(Colors.grey.shade300)),
+              border: Border.all(
+                color: SoftErpTheme.adaptFill(Colors.grey.shade300),
+              ),
               borderRadius: BorderRadius.circular(8),
             ),
             child: ListView.builder(

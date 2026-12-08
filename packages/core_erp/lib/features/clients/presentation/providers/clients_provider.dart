@@ -1,3 +1,4 @@
+import '../../../../core/domain/delete_all.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:flutter/material.dart';
@@ -281,22 +282,20 @@ class ClientsProvider extends ChangeNotifier {
     int clientId,
     PartyContact contact, {
     bool refreshAfter = true,
-  }) =>
-      _contactWrite(
-        () => _repository.addContact(clientId, contact),
-        refreshAfter,
-      );
+  }) => _contactWrite(
+    () => _repository.addContact(clientId, contact),
+    refreshAfter,
+  );
 
   /// Saves a change to a person already on file, or null with [errorMessage].
   Future<PartyContact?> updateContact(
     int clientId,
     PartyContact contact, {
     bool refreshAfter = true,
-  }) =>
-      _contactWrite(
-        () => _repository.updateContact(clientId, contact),
-        refreshAfter,
-      );
+  }) => _contactWrite(
+    () => _repository.updateContact(clientId, contact),
+    refreshAfter,
+  );
 
   /// Archives a person (never deletes), or null with [errorMessage].
   Future<PartyContact?> archiveContact(
@@ -304,11 +303,10 @@ class ClientsProvider extends ChangeNotifier {
     int contactId, {
     bool archived = true,
     bool refreshAfter = true,
-  }) =>
-      _contactWrite(
-        () => _repository.archiveContact(clientId, contactId, archived: archived),
-        refreshAfter,
-      );
+  }) => _contactWrite(
+    () => _repository.archiveContact(clientId, contactId, archived: archived),
+    refreshAfter,
+  );
 
   Future<PartyContact?> _contactWrite(
     Future<PartyContact> Function() write,
@@ -373,6 +371,33 @@ class ClientsProvider extends ChangeNotifier {
       _errorMessage = error.toString();
       notifyListeners();
       return false;
+    } finally {
+      _isSaving = false;
+      notifyListeners();
+    }
+  }
+
+  /// Every client to the trash, but those still named somewhere (owner,
+  /// 2026-12-08). [confirm] is the typed phrase; the server checks it.
+  /// Null when the server refused ([errorMessage] says why).
+  Future<DeleteAllResult?> deleteAll(String confirm) async {
+    final repo = _repository;
+    if (repo is! DeletesAll) {
+      _errorMessage = 'Delete all is not available here.';
+      notifyListeners();
+      return null;
+    }
+    if (_isSaving) return null;
+    _isSaving = true;
+    _errorMessage = null;
+    notifyListeners();
+    try {
+      final result = await (repo as DeletesAll).deleteAll(confirm);
+      await refresh();
+      return result;
+    } catch (error) {
+      _errorMessage = error.toString();
+      return null;
     } finally {
       _isSaving = false;
       notifyListeners();

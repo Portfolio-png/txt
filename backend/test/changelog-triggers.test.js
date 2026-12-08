@@ -32,6 +32,7 @@ const REPLICATED = [
 const LATER = [
   'entity_links', 'entity_variation_nodes', 'process_routes',
   'die_makers', 'process_stages', 'party_contacts', 'item_sheet_properties',
+  'employees',
 ];
 const ALL_TRIGGERED = [...REPLICATED, ...LATER];
 

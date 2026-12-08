@@ -1,5 +1,6 @@
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import '../../../../core/domain/delete_all.dart';
 import '../../../../core/sync/replica_reader.dart';
 import '../../domain/party_contact.dart';
 import '../../domain/client_definition.dart';
@@ -15,7 +16,7 @@ import 'client_repository.dart';
 /// rows, and only when it is not known to be behind on this table (a live change
 /// it has not applied, or a write this client just made) — see
 /// ReplicaFreshness. Otherwise the network answers, as it always did.
-class LocalFirstClientRepository implements ClientRepository {
+class LocalFirstClientRepository implements ClientRepository, DeletesAll {
   LocalFirstClientRepository({
     required ClientRepository remote,
     required Future<Database?> Function() replica,
@@ -35,7 +36,8 @@ class LocalFirstClientRepository implements ClientRepository {
   Future<List<ClientDefinition>> getClients() async {
     final local = await _reader.readAll<ClientDefinition>(
       'local_clients',
-      orderBy: "json_extract(raw_payload_json, '\$.isArchived') ASC, LOWER(name) ASC",
+      orderBy:
+          "json_extract(raw_payload_json, '\$.isArchived') ASC, LOWER(name) ASC",
       fromJson: (json) => ClientDto.fromJson(json).toDomain(),
     );
     return local ?? _remote.getClients();
@@ -53,19 +55,32 @@ class LocalFirstClientRepository implements ClientRepository {
   }
 
   @override
-  Future<ClientDefinition> createClient(CreateClientInput input) => _wrote(_remote.createClient(input));
+  Future<ClientDefinition> createClient(CreateClientInput input) =>
+      _wrote(_remote.createClient(input));
 
   @override
-  Future<ClientDefinition> updateClient(UpdateClientInput input) => _wrote(_remote.updateClient(input));
+  Future<ClientDefinition> updateClient(UpdateClientInput input) =>
+      _wrote(_remote.updateClient(input));
 
   @override
-  Future<ClientDefinition> archiveClient(int id) => _wrote(_remote.archiveClient(id));
+  Future<ClientDefinition> archiveClient(int id) =>
+      _wrote(_remote.archiveClient(id));
 
   @override
-  Future<ClientDefinition> restoreClient(int id) => _wrote(_remote.restoreClient(id));
+  Future<ClientDefinition> restoreClient(int id) =>
+      _wrote(_remote.restoreClient(id));
 
   @override
   Future<void> deleteClient(int id) => _wrote(_remote.deleteClient(id));
+
+  @override
+  Future<DeleteAllResult> deleteAll(String confirm) {
+    final remote = _remote;
+    if (remote is! DeletesAll) {
+      throw UnsupportedError('This client store cannot delete all.');
+    }
+    return _wrote((remote as DeletesAll).deleteAll(confirm));
+  }
 
   // A client's people ride inside its payload, so changing one changes the row.
   @override
@@ -77,15 +92,17 @@ class LocalFirstClientRepository implements ClientRepository {
       _wrote(_remote.updateContact(clientId, contact));
 
   @override
-  Future<PartyContact> archiveContact(int clientId, int contactId, {bool archived = true}) =>
-      _wrote(_remote.archiveContact(clientId, contactId, archived: archived));
+  Future<PartyContact> archiveContact(
+    int clientId,
+    int contactId, {
+    bool archived = true,
+  }) => _wrote(_remote.archiveContact(clientId, contactId, archived: archived));
 
   /// A write just went to the server: until the replica has applied it, reads
   /// of what it touched go to the network.
-  Future<T> _wrote<T>(Future<T> write) =>
-      write.whenComplete(() {
-        for (final table in const <String>['local_clients']) {
-          _reader.wrote(table);
-        }
-      });
+  Future<T> _wrote<T>(Future<T> write) => write.whenComplete(() {
+    for (final table in const <String>['local_clients']) {
+      _reader.wrote(table);
+    }
+  });
 }

@@ -115,6 +115,25 @@ module.exports = function registerVendorRoutes(ctx) {
     }
   });
 
+  // Every vendor at once (owner, 2026-12-08), each to the trash; the body must
+  // carry the typed phrase. Declared before /:id so "delete-all" is no id.
+  app.post('/api/vendors/delete-all', requirePermission('config.write'), async (req, res) => {
+    try {
+      const result = await ask(req, 'vendors.deleteAll', { confirm: (req.body || {}).confirm });
+      if (!result.ok) {
+        return res.status(result.status || 400).json({
+          success: false,
+          ...(result.code ? { code: result.code } : {}),
+          error: result.error,
+        });
+      }
+      for (const row of result.deletedRows) trackDelete('vendors', row.id, row, req);
+      res.json({ success: true, deleted: result.deleted, kept: result.kept, error: null });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
   app.delete('/api/vendors/:id', requirePermission('config.write'), async (req, res) => {
     try {
       const id = Number(req.params.id);

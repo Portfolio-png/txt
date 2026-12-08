@@ -71,9 +71,11 @@ void main() {
 
     test('flags a missing name, bad email and short GST', () {
       final bytes = sheetWith(PartyKind.vendor, [
-        ['', '', '', '', '', '', ''],
-        ['Bad Email Co', '', '', '', '', '', 'not-an-email'],
-        ['Short GST Co', '', '123', '', '', '', ''],
+        // Name, Alias, GST, Address, the six address parts, Contact, Phone,
+        // Email.
+        ['', '', '', '', '', '', '', '', '', '', '', '', ''],
+        ['Bad Email Co', '', '', '', '', '', '', '', '', '', '', '', 'not-an-email'],
+        ['Short GST Co', '', '123', '', '', '', '', '', '', '', '', '', ''],
       ]);
       final result = PartyImportService.parse(
         bytes,

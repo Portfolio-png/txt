@@ -2,13 +2,14 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../../../../core/domain/delete_all.dart';
 import '../../domain/client_definition.dart';
 import '../../domain/party_contact.dart';
 import '../../domain/client_inputs.dart';
 import '../models/client_api_models.dart';
 import 'client_repository.dart';
 
-class ApiClientRepository implements ClientRepository {
+class ApiClientRepository implements ClientRepository, DeletesAll {
   ApiClientRepository({
     http.Client? client,
     this.baseUrl = 'http://localhost:8080',
@@ -249,6 +250,35 @@ class ApiClientRepository implements ClientRepository {
   }
 
   @override
+  Future<DeleteAllResult> deleteAll(String confirm) async {
+    if (useMockResponses) {
+      if (confirm.trim() != kDeleteAllClientsPhrase) {
+        throw ClientApiException(
+          'Type $kDeleteAllClientsPhrase to delete every client.',
+        );
+      }
+      _seedMockStoreIfNeeded();
+      final n = _mockClients.length;
+      _mockClients.clear();
+      return DeleteAllResult(deleted: n);
+    }
+    final response = await _client.post(
+      Uri.parse('$baseUrl/api/clients/delete-all'),
+      headers: const {'Content-Type': 'application/json'},
+      body: jsonEncode({'confirm': confirm}),
+    );
+    final payload = _decodeJsonObject(response.body);
+    if (response.statusCode < 200 ||
+        response.statusCode >= 300 ||
+        payload['success'] != true) {
+      throw ClientApiException(
+        payload['error'] as String? ?? 'Could not delete the clients.',
+      );
+    }
+    return DeleteAllResult.fromJson(payload);
+  }
+
+  @override
   Future<PartyContact> addContact(int clientId, PartyContact contact) async {
     if (useMockResponses) {
       _seedMockStoreIfNeeded();
@@ -333,8 +363,9 @@ class ApiClientRepository implements ClientRepository {
       );
     }
 
-    final uri =
-        Uri.parse('$baseUrl/api/clients/$clientId/contacts/$contactId/archive');
+    final uri = Uri.parse(
+      '$baseUrl/api/clients/$clientId/contacts/$contactId/archive',
+    );
     final response = await _client.patch(
       uri,
       headers: const {'Content-Type': 'application/json'},
@@ -365,7 +396,9 @@ class ApiClientRepository implements ClientRepository {
     if (at < 0) throw ClientApiException('No such person at this client.');
     final changed = change(client.contacts[at]);
     final contacts = [...client.contacts]..[at] = changed;
-    _mockClients[index] = _withMirroredPrimary(client.copyWith(contacts: contacts));
+    _mockClients[index] = _withMirroredPrimary(
+      client.copyWith(contacts: contacts),
+    );
     return changed;
   }
 

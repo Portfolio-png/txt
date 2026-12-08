@@ -112,3 +112,28 @@ END;
 
 CREATE INDEX IF NOT EXISTS idx_entity_links_relation
   ON entity_links (relation);
+
+-- Employees (owner, 2026-12-08: "keep it realtime sync"). Not replicated —
+-- the app reads them from the server — but a change must still reach other
+-- windows, so the WorkForce screen refreshes when someone adds, moves or
+-- separates a person elsewhere. The app's sync skips a table it does not copy.
+CREATE TRIGGER IF NOT EXISTS trg_changelog_employees_ai
+  AFTER INSERT ON employees
+BEGIN
+  INSERT INTO changelog (table_name, record_id, event_type, timestamp)
+  VALUES ('employees', NEW.id, 'INSERT', datetime('now'));
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_changelog_employees_au
+  AFTER UPDATE ON employees
+BEGIN
+  INSERT INTO changelog (table_name, record_id, event_type, timestamp)
+  VALUES ('employees', NEW.id, 'UPDATE', datetime('now'));
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_changelog_employees_ad
+  AFTER DELETE ON employees
+BEGIN
+  INSERT INTO changelog (table_name, record_id, event_type, timestamp)
+  VALUES ('employees', OLD.id, 'DELETE', datetime('now'));
+END;

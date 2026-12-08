@@ -968,9 +968,14 @@ class MyApp extends StatelessWidget {
         ChangeNotifierProxyProvider<DepartmentsRepository, DepartmentsProvider>(
           create: (context) => DepartmentsProvider(
             repository: context.read<DepartmentsRepository>(),
+            replicaChanges: ReplicaSession.instance.changedTables,
           ),
           update: (context, repository, previous) =>
-              previous ?? DepartmentsProvider(repository: repository),
+              previous ??
+              DepartmentsProvider(
+                repository: repository,
+                replicaChanges: ReplicaSession.instance.changedTables,
+              ),
         ),
         ChangeNotifierProxyProvider<SearchRepository, SearchProvider>(
           create: (context) =>

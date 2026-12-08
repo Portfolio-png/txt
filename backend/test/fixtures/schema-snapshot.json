@@ -1820,6 +1820,24 @@
     },
     {
       "type": "trigger",
+      "name": "trg_changelog_employees_ad",
+      "table": "employees",
+      "sql": "CREATE TRIGGER trg_changelog_employees_ad AFTER DELETE ON employees BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('employees', OLD.id, 'DELETE', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_changelog_employees_ai",
+      "table": "employees",
+      "sql": "CREATE TRIGGER trg_changelog_employees_ai AFTER INSERT ON employees BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('employees', NEW.id, 'INSERT', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_changelog_employees_au",
+      "table": "employees",
+      "sql": "CREATE TRIGGER trg_changelog_employees_au AFTER UPDATE ON employees BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('employees', NEW.id, 'UPDATE', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
       "name": "trg_changelog_entity_links_ad",
       "table": "entity_links",
       "sql": "CREATE TRIGGER trg_changelog_entity_links_ad AFTER DELETE ON entity_links BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('entity_links', OLD.id, 'DELETE', datetime('now')); END"
@@ -3769,6 +3787,24 @@
       "name": "trg_changelog_dies_au",
       "table": "dies",
       "sql": "CREATE TRIGGER trg_changelog_dies_au AFTER UPDATE ON dies BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('dies', NEW.id, 'UPDATE', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_changelog_employees_ad",
+      "table": "employees",
+      "sql": "CREATE TRIGGER trg_changelog_employees_ad AFTER DELETE ON employees BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('employees', OLD.id, 'DELETE', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_changelog_employees_ai",
+      "table": "employees",
+      "sql": "CREATE TRIGGER trg_changelog_employees_ai AFTER INSERT ON employees BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('employees', NEW.id, 'INSERT', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_changelog_employees_au",
+      "table": "employees",
+      "sql": "CREATE TRIGGER trg_changelog_employees_au AFTER UPDATE ON employees BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('employees', NEW.id, 'UPDATE', datetime('now')); END"
     },
     {
       "type": "trigger",
