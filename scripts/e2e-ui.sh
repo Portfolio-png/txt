@@ -333,6 +333,20 @@ if [[ "${PHOTOS}" != "0" ]]; then
     [[ -s "${WORK}/uploads/${KEY}" ]] || fail "the sweep took the kept ${KEY}"
   done
 fi
+# A die's photo from its own form (L36): in its gallery (uploaded_assets), and
+# the die's photo list naming it — not a loose file only on the list.
+if [[ "${TESTS[0]}" == "die_photo" ]]; then
+  DIE_PHOTOS="$(sqlite3 "${DB}" "
+    SELECT COUNT(*) FROM uploaded_assets a JOIN dies d ON d.id = a.entity_id
+     WHERE a.entity_type = 'die' AND a.status = 'uploaded' AND a.is_primary = 1
+       AND d.tool_code = 'E2E-DIE-PH1'
+       AND d.photo_urls LIKE '%' || a.object_key || '%';")"
+  sqlite3 -noheader "${DB}" "
+    SELECT '  die #' || d.id || ' ' || d.tool_code || ' photos=' || d.photo_urls
+      FROM dies d WHERE d.tool_code = 'E2E-DIE-PH1';"
+  [[ "${DIE_PHOTOS}" == "1" ]] || fail "the die's photo is not its gallery's main photo on its list"
+  say "OK — die photo in its gallery"; exit 0
+fi
 [[ "${TESTS[0]}" == "sheet_photo" ]] && {
   [[ "${PHOTOS}" == "1" ]] || fail "the part's photos were not stored as one kept, one removed"
   say "OK — part photos only"; exit 0;

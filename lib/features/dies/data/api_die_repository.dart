@@ -468,7 +468,10 @@ class ApiDieRepository implements DieRepository {
           .map((e) => e.trim())
           .where((e) => e.isNotEmpty)
           .toList(),
-      'photoUrls': d.photoUrls,
+      // No 'photoUrls': the die's gallery (uploaded_assets) keeps its photos
+      // and the server copies the main one onto the die. Sent from a form or
+      // copy opened before a photo was added, it put the old list back over
+      // the gallery's (L36). Absent, the server keeps what it has.
       'operationalNotes': d.operationalNotes,
       'compatibleMachineGroupIds': d.compatibleMachineGroupIds,
       'clientId': d.clientId,

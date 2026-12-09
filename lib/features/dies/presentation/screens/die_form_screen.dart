@@ -1,15 +1,10 @@
 import 'package:core_erp/features/variations/data/variation_tree_service.dart';
 import 'package:core_erp/features/variations/presentation/widgets/variation_tree_editor.dart';
 import 'package:flutter/material.dart';
-import 'package:core_erp/core/media/paper_image.dart';
-import 'package:core_erp/core/services/entity_photos.dart' show maxPartPhotos;
-import 'package:core_erp/core/services/generic_asset_service.dart';
-import 'package:core_erp/core/sync/outbox_session.dart';
+import 'package:core_erp/core/services/entity_photos.dart';
+import 'package:core_erp/core/widgets/mini_photo.dart';
+import 'package:core_erp/features/items/presentation/widgets/part_photo_gallery.dart';
 import 'package:provider/provider.dart';
-import 'package:crypto/crypto.dart';
-import 'package:file_selector/file_selector.dart';
-import 'package:http/http.dart' as http;
-import 'package:mime/mime.dart';
 
 import 'package:core_erp/core/widgets/app_button.dart';
 import 'package:core_erp/core/widgets/app_toast.dart';
@@ -106,7 +101,6 @@ class _DieEditorSheetState extends State<DieEditorSheet> {
 
   DieStatus _status = DieStatus.ready;
   DieOwnership _ownership = DieOwnership.inHouse;
-  bool _isUploading = false;
   int? _clientId;
 
   // Custom properties as a list of mutable objects for editing
@@ -115,8 +109,6 @@ class _DieEditorSheetState extends State<DieEditorSheet> {
   // Compatible groups
   final List<int> _compatibleMachineGroupIds = [];
 
-  // Multiple photos
-  final List<String> _photoUrls = [];
 
   @override
   void initState() {
@@ -176,7 +168,6 @@ class _DieEditorSheetState extends State<DieEditorSheet> {
       _status = widget.die!.status;
       _ownership = widget.die!.ownership;
       _clientId = widget.die!.clientId;
-      _photoUrls.addAll(widget.die!.photoUrls);
       _compatibleMachineGroupIds.addAll(widget.die!.compatibleMachineGroupIds);
 
       for (var prop in widget.die!.physicalSpecs) {
@@ -260,15 +251,20 @@ class _DieEditorSheetState extends State<DieEditorSheet> {
   /// True while a save is in flight, so a second click does not post twice.
   bool _isSaving = false;
 
-  /// Photos need the die's real id; a new or duplicated die has none yet.
-  bool get _canUploadPhotos =>
-      (widget.die?.id ?? '').trim().isNotEmpty ||
-      OutboxSession.instance.engine != null;
+  /// The die's id, or null while it is new (or a copy not saved yet): its
+  /// photos are filed against it.
+  String? get _dieId {
+    final id = (widget.die?.id ?? '').trim();
+    return id.isEmpty ? null : id;
+  }
 
-  /// A die keeps up to [maxPartPhotos] (the server's MAX_PART_PHOTOS). A
-  /// photo queued here goes on the die's own list, not through the gallery's
-  /// count, so the form holds the limit itself (Q4).
-  bool get _photosFull => _photoUrls.length >= maxPartPhotos;
+  /// What the gallery is headed with: the code, else the name.
+  String _galleryName() {
+    final code = _toolCodeController.text.trim();
+    if (code.isNotEmpty) return code;
+    final name = _nameController.text.trim();
+    return name.isNotEmpty ? name : 'this die';
+  }
 
   void _addCustomProperty() {
     setState(() {
@@ -323,137 +319,6 @@ class _DieEditorSheetState extends State<DieEditorSheet> {
           )) {
         _customProperties[index].value = '';
       }
-    });
-  }
-
-  String _contentTypeFromExtension(String fileName) {
-    final ext = fileName.split('.').last.toLowerCase();
-    switch (ext) {
-      case 'png':
-        return 'image/png';
-      case 'jpg':
-      case 'jpeg':
-        return 'image/jpeg';
-      case 'webp':
-        return 'image/webp';
-      default:
-        return 'application/octet-stream';
-    }
-  }
-
-  Future<void> _pickAndUploadImage() async {
-    final dieId =
-        widget.die?.id ?? DateTime.now().millisecondsSinceEpoch.toString();
-
-    final file = await openFile(
-      acceptedTypeGroups: const [
-        XTypeGroup(
-          label: 'Images',
-          mimeTypes: ['image/png', 'image/jpeg', 'image/webp'],
-          extensions: ['png', 'jpg', 'jpeg', 'webp'],
-        ),
-      ],
-    );
-    if (file == null || !mounted) {
-      return;
-    }
-
-    setState(() => _isUploading = true);
-    final provider = context.read<DiesProvider>();
-    final assetService = GenericAssetService.resolve(context);
-    try {
-      final bytes = await file.readAsBytes();
-      final digest = sha256.convert(bytes).toString();
-      final contentType =
-          file.mimeType ??
-          lookupMimeType(file.name, headerBytes: bytes.take(24).toList()) ??
-          _contentTypeFromExtension(file.name);
-
-      if (OutboxSession.instance.engine != null) {
-        final local = await assetService.queueUpload(
-          bytes: bytes,
-          fileName: file.name,
-          contentType: contentType,
-          label: 'Die photo',
-        );
-        if (local != null) {
-          if (!mounted) return;
-          setState(() {
-            _photoUrls.add(local);
-          });
-          showAppSnack(
-            const SnackBar(
-              content: Text(
-                'Photo saved on this computer — it goes to the server with the die.',
-              ),
-            ),
-          );
-          return;
-        }
-      }
-
-      final intent = await provider.createAssetUploadIntent(
-        DieAssetUploadIntentInput(
-          dieId: dieId,
-          fileName: file.name,
-          contentType: contentType,
-          sizeBytes: bytes.length,
-          sha256: digest,
-          isPrimary: _photoUrls.isEmpty,
-        ),
-      );
-      if (intent == null) {
-        throw Exception(provider.errorMessage ?? 'Failed to prepare upload.');
-      }
-      if (intent.alreadyUploaded && intent.photoUrl != null) {
-        setState(() {
-          _photoUrls.add(intent.photoUrl!);
-        });
-        showAppSnack(const SnackBar(content: Text('Image already uploaded.')));
-        return;
-      }
-      final upload = intent.upload;
-      if (upload == null) {
-        throw Exception('Upload target was not returned.');
-      }
-      if (upload.uploadUrl.host != 'mock.local') {
-        final response = await http.put(
-          upload.uploadUrl,
-          headers: upload.headers,
-          body: bytes,
-        );
-        if (response.statusCode < 200 || response.statusCode >= 300) {
-          throw Exception(
-            'Image upload failed with status ${response.statusCode}.',
-          );
-        }
-      }
-      final finalUrl = await provider.completeAssetUpload(
-        CompleteDieAssetUploadInput(
-          uploadSessionId: upload.uploadSessionId,
-          objectKey: upload.objectKey,
-          dieId: dieId,
-        ),
-      );
-      if (finalUrl == null) {
-        throw Exception(provider.errorMessage ?? 'Failed to finish upload.');
-      }
-      setState(() {
-        _photoUrls.add(finalUrl);
-      });
-      showAppSnack(const SnackBar(content: Text('Die photo uploaded.')));
-    } catch (error) {
-      showAppSnack(SnackBar(content: Text('Image upload failed: $error')));
-    } finally {
-      if (mounted) {
-        setState(() => _isUploading = false);
-      }
-    }
-  }
-
-  void _removePhoto(int index) {
-    setState(() {
-      _photoUrls.removeAt(index);
     });
   }
 
@@ -1055,106 +920,53 @@ class _DieEditorSheetState extends State<DieEditorSheet> {
                   ErpDialogSectionCard(
                     title: 'Photos',
                     subtitle:
-                        'Multiple images of the die, setup conditions, or parts.',
+                        'Up to $maxPartPhotos, from this computer or your '
+                        'phone — the same gallery the die has on the item '
+                        'sheet.',
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(16),
-                          decoration: BoxDecoration(
-                            color: SoftErpTheme.adaptFill(const Color(0xFFF8FAFC)),
-                            border: Border.all(
-                              color: SoftErpTheme.adapt(const Color(0xFFE2E8F0)),
-                              style: BorderStyle.solid,
-                            ),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Column(
-                            children: [
-                              Icon(
-                                Icons.collections_outlined,
-                                size: 32,
-                                color: SoftErpTheme.textMuted,
+                        // The die's gallery (uploaded_assets), as a machine's
+                        // and a part's: before, this card queued a loose file
+                        // onto the die's photo list, which the gallery never
+                        // saw and the five-photo limit never counted (L36).
+                        if (MiniPhoto.isAvailable(context))
+                          Center(
+                            child: MiniPhoto(
+                              key: ValueKey<String>(
+                                'die_form_photos_${_dieId ?? 'new'}',
                               ),
-                              const SizedBox(height: 8),
-                              // A photo is filed against the die's id, and a
-                              // die not saved yet has none — the upload was
-                              // refused every time. Drawn off, with why.
-                              Tooltip(
-                                message: !_canUploadPhotos
-                                    ? 'Save the die first, then add photos.'
-                                    : _photosFull
-                                    ? 'A die keeps up to $maxPartPhotos photos — remove one first.'
-                                    : '',
-                                child: AppButton(
-                                  label: 'Upload New Photo',
-                                  variant: AppButtonVariant.secondary,
-                                  isLoading: _isUploading,
-                                  onPressed: _canUploadPhotos && !_photosFull
-                                      ? _pickAndUploadImage
-                                      : null,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        if (_photoUrls.isNotEmpty) const SizedBox(height: 12),
-                        ..._photoUrls.asMap().entries.map((entry) {
-                          final index = entry.key;
-                          final url = entry.value;
-                          return Padding(
-                            padding: const EdgeInsets.only(bottom: 12.0),
-                            child: Row(
-                              children: [
-                                Container(
-                                  width: 64,
-                                  height: 64,
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(8),
-                                    border: Border.all(
-                                      color: SoftErpTheme.adapt(const Color(0xFFE2E8F0)),
+                              owner: PhotoOwner.die,
+                              id: _dieId,
+                              size: 220,
+                              fit: BoxFit.contain,
+                              label: 'Die photos',
+                              what: 'die photo',
+                              fallbackUrl: widget.die?.photoUrls.firstOrNull,
+                              disabledReason:
+                                  'Save the die first — then add photos from '
+                                  'this computer or the phone',
+                              onOpen: _dieId == null
+                                  ? null
+                                  : () => showDiePhotoGallery(
+                                      context,
+                                      dieId: _dieId!,
+                                      dieName: _galleryName(),
                                     ),
-                                  ),
-                                  child: ClipRRect(
-                                    borderRadius: BorderRadius.circular(8),
-                                    child: PaperImage(
-                                      url: url,
-                                      fit: BoxFit.cover,
-                                      errorBuilder: (_, _, _) => Icon(
-                                        Icons.broken_image,
-                                        size: 24,
-                                        color: SoftErpTheme.adaptInk(Colors.grey),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: TextFormField(
-                                    initialValue: url,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Photo URL',
-                                      isDense: true,
-                                    ),
-                                    onChanged: (val) {
-                                      _photoUrls[index] = val;
-                                      setState(() {});
-                                    },
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                IconButton(
-                                  icon: Icon(
-                                    Icons.remove_circle_outline,
-                                    color: SoftErpTheme.adaptInk(Colors.red),
-                                  ),
-                                  onPressed: () => _removePhoto(index),
-                                ),
-                              ],
                             ),
-                          );
-                        }),
+                          ),
+                        if (_dieId == null) ...[
+                          const SizedBox(height: 12),
+                          AppButton(
+                            key: const ValueKey<String>('die-save-add-photos'),
+                            label: 'Save & add photos',
+                            icon: Icons.add_a_photo_outlined,
+                            variant: AppButtonVariant.secondary,
+                            dense: true,
+                            isLoading: _isSaving,
+                            onPressed: () => _submit(addPhotos: true),
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -1208,7 +1020,7 @@ class _DieEditorSheetState extends State<DieEditorSheet> {
             AppButton(
               label: widget.die == null ? 'Create Die' : 'Save Changes',
               isLoading: isLoading || _isSaving,
-              onPressed: _submit,
+              onPressed: () => _submit(),
             ),
           ],
         ),
@@ -1419,7 +1231,9 @@ class _DieEditorSheetState extends State<DieEditorSheet> {
     );
   }
 
-  void _submit() async {
+  /// [addPhotos]: "Save & add photos" on a new die — saved first so its
+  /// photos have somewhere to go, then its gallery opens.
+  void _submit({bool addPhotos = false}) async {
     if (_isSaving) return;
     if (!_formKey.currentState!.validate()) return;
     final problem = _numberProblem();
@@ -1429,13 +1243,13 @@ class _DieEditorSheetState extends State<DieEditorSheet> {
     }
     setState(() => _isSaving = true);
     try {
-      await _save();
+      await _save(addPhotos: addPhotos);
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }
   }
 
-  Future<void> _save() async {
+  Future<void> _save({bool addPhotos = false}) async {
 
     // Construct Custom Properties list
     final customPropsList = <CustomProperty>[];
@@ -1461,7 +1275,9 @@ class _DieEditorSheetState extends State<DieEditorSheet> {
       id: id,
       name: _nameController.text.trim(),
       toolCode: _toolCodeController.text.trim(),
-      photoUrls: _photoUrls,
+      // Not sent (the gallery keeps the die's photos and the server copies
+      // its main one onto the die): kept here only for the copy's row.
+      photoUrls: widget.die?.photoUrls ?? const <String>[],
       operationalNotes: _operationalNotesController.text.trim(),
       compatibleMachineGroupIds: _compatibleMachineGroupIds,
       strokeCount: widget.die?.strokeCount ?? 0,
@@ -1526,6 +1342,17 @@ class _DieEditorSheetState extends State<DieEditorSheet> {
       if (failure != null && mounted) {
         showAppToast(context, failure, kind: AppToastKind.error);
       }
+    }
+
+    // Saved so its photos have somewhere to go: its gallery opens on the die
+    // just made (its id is this computer's until the server numbers it; the
+    // photos wait in the queue behind it).
+    if (addPhotos && savedDie != null && mounted) {
+      await showDiePhotoGallery(
+        context,
+        dieId: savedDie.id,
+        dieName: _galleryName(),
+      );
     }
 
     if (mounted) {

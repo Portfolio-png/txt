@@ -119,6 +119,15 @@ for (const kind of [
       assert.equal(resaved.status, 200, JSON.stringify(resaved.body));
       assert.equal(resaved.body.machine.primaryPhotoUrl, shown, 'a stale empty link is ignored');
     }
+    if (kind.type === 'die') {
+      // The die's own photo list is the gallery's copy, main photo first. The
+      // app's die saves no longer send it (L36); one that leaves it out keeps it.
+      const before = (await call('GET', `/api/dies/${dieId}`)).body.die.photoUrls;
+      assert.match(before[0] || '', /\/api\/assets\/view\//, 'the main photo is on the die');
+      const resaved = await call('POST', '/api/dies', { ...kind.body, id: dieId, rackNo: 'R-9' });
+      assert.equal(resaved.status, 200, JSON.stringify(resaved.body));
+      assert.deepEqual(resaved.body.die.photoUrls, before, 'a save without the list keeps it');
+    }
   } finally {
     await new Promise((resolve) => server.close(resolve));
     await backend.closeDb();

@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:core_erp/core/media/file_cache.dart';
 import 'package:core_erp/core/sync/generic_upload_step.dart';
@@ -206,19 +205,14 @@ void main() {
       endpoint: '/api/groups',
       body: const {'name': 'Presses', 'groupType': 'machine'},
     );
-    final photoRef = await GenericUploadStep.queue(
-      engine,
-      bytes: Uint8List.fromList([1, 2, 3]),
-      fileName: 'die.png',
-      contentType: 'image/png',
-      label: 'Die photo',
-    );
-    final savedDie = await dies.saveDie(
+    await dies.saveDie(
       Die(
         id: '',
         name: 'D-99',
         toolCode: 'D-99',
-        photoUrls: [photoRef],
+        // A list from a form opened earlier: never sent — the die's photos
+        // are its gallery's (L36).
+        photoUrls: const ['https://files.test/old-die-photo'],
         operationalNotes: '',
         compatibleMachineGroupIds: [machineGroupEntry.tempId, 3],
         dieMakerId: makerEntry.tempId,
@@ -228,7 +222,6 @@ void main() {
         updatedAt: DateTime(2026, 12, 9),
       ),
     );
-    expect(savedDie.photoUrls, [photoRef]);
 
     refuseDieDelete = true;
     await dies.deleteDie('50');
@@ -243,8 +236,6 @@ void main() {
       [
         'POST /api/die-makers',
         'POST /api/groups',
-        'POST /api/upload/generic',
-        'PUT /k/die-photo',
         'POST /api/dies',
         'DELETE /api/dies/50',
         'DELETE /api/machines/60',
@@ -253,7 +244,8 @@ void main() {
     final dieBody = jsonDecode(
       received.firstWhere((r) => '${r.method} ${r.url.path}' == 'POST /api/dies').body,
     ) as Map<String, dynamic>;
-    expect(dieBody['photoUrls'], ['https://files.test/k/die-photo']);
+    expect(dieBody.containsKey('photoUrls'), isFalse,
+        reason: 'it would put an old list back over the gallery (L36)');
     expect(dieBody['dieMakerId'], 700);
     expect(dieBody['compatibleMachineGroupIds'], [701, 3],
         reason: 'the group the server made, not the temp id (Q6)');
