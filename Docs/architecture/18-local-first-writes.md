@@ -104,10 +104,15 @@ overlay is read from the outbox file.
 - [x] Photos in the background — a photo is one queue entry (`assets.upload`) whose body is the upload intent and whose bytes (photo + small copy) sit beside it in the outbox file (`client_outbox_files`, outbox v4, add-only); at send time `AssetUploadStep` runs intent → PUT to storage → complete, so the storage link is always fresh; storage refusing the bytes or an expired session goes again later, the server's own refusal (photo limit) is a person's decision; a lost answer is safe (the server finds the photo by its fingerprint). Shown at once from its bytes with the clock (slot, gallery, the sheet's photo section); the gallery's removals and order queue too, the order naming new photos by `{ref:}`; a part saved here and not numbered yet takes photos (they wait for it). Documents still go straight (not a photo) — `photo_queue_test.dart`
 - [x] Files kept on this computer — `FileCache` (core/media/file_cache.dart): memory (96 MB, LRU) + disk per workspace (1 GB, oldest-read trimmed), keyed by the asset (`asset:<id>[:thumb]`) or the link without its signature, so a fresh signed link is the same file; the same file asked twice at once is downloaded once; what is saved here goes in before it is sent, so it is never downloaded back. `PaperImage` (core/media/paper_image.dart) draws from it in the first frame and downloads only on a miss — every `Image.network` in the desktop and phone apps (35 places: parts, companies, people, departments, sets, dies, machines, groups, challans, templates) is now one. A record's photo list and the photo index are kept too (`json:` keys), so a gallery or slot opens with what was last seen and the server is checked quietly after — `local_files_test.dart`
 - [x] Documents through the queue — a company document's upload, rename and removal are queue entries (upload = `assets.upload` with `documentTitle`); the list shows the change at once (a new one marked "saved on this computer, sending…", a refused one red); the list last read opens at once next time; opening a document reads the copy saved here or opened before (images in the dialog, other files with the Mac's own app from a named file), downloading once otherwise — `local_files_test.dart`
-- [ ] Files saved with a record (`/api/upload/generic`: logos, people's photos and IDs, set photos, CAD, PO documents, template backgrounds, die photos) — each needs its record's save queued, so it moves with that module (Phases 2–4): one generic upload step + `{ref:ENTRY#objectKey}` in the record body
+- [ ] Files saved with a record (`/api/upload/generic`) — the mechanism is built (Phase 2: `GenericUploadStep` + `paper-file:` in the body); clients and vendors use it. People's photos and IDs, set photos, CAD, PO documents, template backgrounds and die photos switch on (`queued: true`) as their module's save moves
 - [ ] E2E on a throttled link (backend/test/benchmarks/throttle-proxy.js) — save while 0 Mbps, see it land
 
 ### Phase 2 — clients, vendors (contacts), WorkForce, units, groups
+- [x] Clients: edit, archive, restore, remove and a person archived are queue entries (`LocalFirstClientRepository`); with create, people added and changed (Phase 1) nothing a company's screen saves waits for the server. Same name, and the same GST at the same address, refused here at once from the copy (the server's `findClientDuplicate`); an archive the server refuses (`client_in_use`) comes back red. Archiving the first call hands it to the longest-standing person, as the server does — `local_first_party_saves_test.dart`
+- [x] Vendors: create, edit, remove queued (`LocalFirstVendorRepository`, bodies shared with the API repository: `ApiVendorRepository.createBody/updateBody`); same duplicate rule here; vendor groups stay online (not replicated) and refuse a vendor not numbered yet, saying so
+- [x] Files saved in a record — a logo or photo picked in the client or vendor editor is its own queue entry (`uploads.generic`, `GenericUploadStep`: `/api/upload/generic` → PUT → `{url}`); the field carries `paper-file:<entry>` meanwhile, drawn from `FileCache`, and the engine fills in the upload's link when the record's save goes out (a refused file refuses the save, saying why). Sub-contractors' photo still uploads straight (their saves are not queued)
+- [x] A removal the server refuses keeps the record listed (the server still has it) and red in the Action Center — `ReplicaReader` (L16)
+- [ ] Sub-contractors (no replica table yet), vendor groups, WorkForce, units, groups' own screen
 ### Phase 3 — machines, dies, die makers, process routes
 ### Phase 4 — stock, orders, challans (switch to record), production, jobs
 
@@ -129,7 +134,8 @@ flowchart TD
   e4 --> e5[groups, companies, people, dies, machines, property columns recorded]
   e5 --> e6[photos queued: bytes in the outbox, steps run at send time]
   e6 --> e7[files kept on this computer: FileCache + PaperImage everywhere; documents queued]
-  e7 --> f[next: E2E on a throttled link; Phase 2 with record files]
+  e7 --> e8[Phase 2: clients + vendors queued, record files via paper-file]
+  e8 --> f[next: WorkForce, sub-contractors, units; E2E on a throttled link]
 ```
 
 ## Bugs found
@@ -151,6 +157,7 @@ flowchart TD
 | L13 | 2026-12-09 | A queued DELETE with no body went out as the JSON text `null`, which the server's parser refuses — the write would have been refused | fixed: the engine sends no body for `null` |
 | L14 | 2026-12-09 | A send still out when the engine was disposed (sign-out) wrote to the closed outbox and threw | fixed: the drain stops quietly once disposed; the entry stays in flight on disk and `recover()` puts it back |
 | L15 | 2026-12-09 | The photo index save timer ran in tests with nowhere to keep it, leaving a timer pending after the widget tree went | fixed: nothing is saved when files are not kept on disk (`FileCache.onDisk`) |
+| L16 | 2026-12-09 | A queued removal the server refused (still in use) hid the record for good — the server still had it, and only Discard in the Action Center brought it back | fixed: `ReplicaReader` lists a refused removal's record from the copy, marked refused |
 | L11 (update) | 2026-12-09 | Photo slots of a part not numbered yet were drawn disabled | superseded: with the queue they take photos, which wait for the part |
 
 ## Notes for the module phases

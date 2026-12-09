@@ -1,5 +1,6 @@
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import '../../../../core/domain/address_parts.dart';
 import '../../../../core/domain/delete_all.dart';
 import '../../../../core/sync/outbox.dart';
 import '../../../../core/sync/outbox_session.dart';
@@ -77,17 +78,11 @@ class LocalFirstClientRepository implements ClientRepository, DeletesAll {
     final engine = _outbox();
     if (engine == null) return _wrote(_remote.createClient(input));
     final name = input.name.trim();
-    final known = await _reader.readAll<ClientDefinition>(
-      _table,
-      orderBy: 'id',
-      fromJson: (json) => ClientDto.fromJson(json).toDomain(),
+    await _refuseDuplicate(
+      name: name,
+      gstNumber: input.gstNumber,
+      address: input.addressParts?.oneLine ?? input.address,
     );
-    if (known != null &&
-        known.any((c) => _same(c.name, name))) {
-      throw const ClientApiException(
-        'A client with the same name already exists.',
-      );
-    }
     final body = CreateClientRequest.fromInput(input).toJson();
     final stamp = _clock().toUtc().toIso8601String();
     final saved = await QueuedSave(engine).save(
@@ -114,20 +109,134 @@ class LocalFirstClientRepository implements ClientRepository, DeletesAll {
       a.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ') ==
       b.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
 
+  static String _gst(String value) =>
+      value.toUpperCase().replaceAll(RegExp(r'\s+'), '');
+
+  /// The server's rule (clients/service findClientDuplicate), made here and
+  /// now from the copy: the same name is refused; the same GST number only
+  /// at the same address (one company, many addresses). The server still
+  /// checks when the save arrives.
+  Future<void> _refuseDuplicate({
+    required String name,
+    required String gstNumber,
+    required String address,
+    int? excludeId,
+  }) async {
+    final known = await _reader.readAll<ClientDefinition>(
+      _table,
+      orderBy: 'id',
+      fromJson: (json) => ClientDto.fromJson(json).toDomain(),
+    );
+    if (known == null) return;
+    final gst = _gst(gstNumber);
+    final where = normalizeAddressForMatch(address);
+    for (final c in known) {
+      if (excludeId != null && c.id == excludeId) continue;
+      if (_same(c.name, name)) {
+        throw const ClientApiException(
+          'A client with the same name already exists.',
+        );
+      }
+      if (gst.isNotEmpty &&
+          _gst(c.gstNumber) == gst &&
+          normalizeAddressForMatch(c.address) == where) {
+        throw const ClientApiException(
+          'A client with the same GST number at the same address already exists.',
+        );
+      }
+    }
+  }
+
+  /// Saved on this computer, sent by the queue (doc 18): the editor closes
+  /// at once and the list shows the change; a refusal comes back red in the
+  /// Action Center's Not saved tab.
   @override
-  Future<ClientDefinition> updateClient(UpdateClientInput input) =>
-      _wrote(_remote.updateClient(input));
+  Future<ClientDefinition> updateClient(UpdateClientInput input) async {
+    final engine = _outbox();
+    final stored = engine == null ? null : await _stored(input.id);
+    if (engine == null || stored == null) {
+      return _wrote(_remote.updateClient(input));
+    }
+    final name = input.name.trim();
+    await _refuseDuplicate(
+      name: name,
+      gstNumber: input.gstNumber,
+      address: input.addressParts?.oneLine ?? input.address,
+      excludeId: input.id,
+    );
+    final body = UpdateClientRequest.fromInput(input).toJson();
+    final q = QueuedSave(engine);
+    final saved = await q.save(
+      table: _table,
+      operationType: 'clients.update',
+      method: 'PATCH',
+      endpoint: '/api/clients/${await q.ref(input.id)}',
+      body: body,
+      id: input.id,
+      row: (_) => <String, dynamic>{
+        ...stored,
+        ...body,
+        'name': name,
+        'updatedAt': _clock().toUtc().toIso8601String(),
+      },
+      label: 'Company $name',
+    );
+    return ClientDto.fromJson(saved.row).toDomain();
+  }
 
   @override
-  Future<ClientDefinition> archiveClient(int id) =>
-      _wrote(_remote.archiveClient(id));
+  Future<ClientDefinition> archiveClient(int id) => _setArchived(id, true);
 
   @override
-  Future<ClientDefinition> restoreClient(int id) =>
-      _wrote(_remote.restoreClient(id));
+  Future<ClientDefinition> restoreClient(int id) => _setArchived(id, false);
+
+  /// The server may still refuse an archive (something names the company,
+  /// `client_in_use`): that comes back red, the company shown as it was.
+  Future<ClientDefinition> _setArchived(int id, bool archived) async {
+    final engine = _outbox();
+    final stored = engine == null ? null : await _stored(id);
+    if (engine == null || stored == null) {
+      return _wrote(
+        archived ? _remote.archiveClient(id) : _remote.restoreClient(id),
+      );
+    }
+    final q = QueuedSave(engine);
+    final saved = await q.save(
+      table: _table,
+      operationType: archived ? 'clients.archive' : 'clients.restore',
+      method: 'PATCH',
+      endpoint:
+          '/api/clients/${await q.ref(id)}/${archived ? 'archive' : 'unarchive'}',
+      body: const <String, dynamic>{},
+      id: id,
+      row: (_) => <String, dynamic>{
+        ...stored,
+        'isArchived': archived,
+        'updatedAt': _clock().toUtc().toIso8601String(),
+      },
+      label: '${archived ? 'Archived' : 'Restored'} ${stored['name'] ?? 'company'}',
+    );
+    return ClientDto.fromJson(saved.row).toDomain();
+  }
 
   @override
-  Future<void> deleteClient(int id) => _wrote(_remote.deleteClient(id));
+  Future<void> deleteClient(int id) async {
+    final engine = _outbox();
+    if (engine == null) return _wrote(_remote.deleteClient(id));
+    final stored = await _stored(id);
+    final key = await QueuedSave(engine).keyOf(id) ?? id;
+    await engine.record(
+      operationType: 'clients.delete',
+      method: 'DELETE',
+      endpoint: '/api/clients/${await engine.pathId(id)}',
+      body: null,
+      preview: (_) => OutboxPreview.delete(
+        table: _table,
+        key: key,
+        label: 'Removed ${stored?['name'] ?? 'company'}',
+      ),
+    );
+  }
 
   @override
   Future<DeleteAllResult> deleteAll(String confirm) {
@@ -257,12 +366,78 @@ class LocalFirstClientRepository implements ClientRepository, DeletesAll {
     return null;
   }
 
+  /// Archived (or back) on this computer, sent by the queue. The first
+  /// active person stays the company's main contact, as the server keeps it.
   @override
   Future<PartyContact> archiveContact(
     int clientId,
     int contactId, {
     bool archived = true,
-  }) => _wrote(_remote.archiveContact(clientId, contactId, archived: archived));
+  }) async {
+    final engine = _outbox();
+    final stored = engine == null ? null : await _stored(clientId);
+    if (engine == null ||
+        stored == null ||
+        _personIn(stored, contactId) == null) {
+      return _wrote(
+        _remote.archiveContact(clientId, contactId, archived: archived),
+      );
+    }
+    final q = QueuedSave(engine);
+    final saved = await q.save(
+      table: _table,
+      operationType: 'clients.contacts.archive',
+      method: 'PATCH',
+      endpoint:
+          '/api/clients/${await q.ref(clientId)}/contacts/${await q.ref(contactId)}/archive',
+      body: <String, dynamic>{'isArchived': archived},
+      id: clientId,
+      row: (_) => _withArchived(stored, contactId, archived),
+      label:
+          '${archived ? 'Archived' : 'Restored'} ${_personIn(stored, contactId)!.name}',
+      answerIsRecord: false,
+    );
+    return _personIn(saved.row, contactId)!;
+  }
+
+  static Map<String, dynamic> _withArchived(
+    Map<String, dynamic> stored,
+    int contactId,
+    bool archived,
+  ) {
+    final people = <Map<String, dynamic>>[
+      for (final row in (stored['contacts'] as List<dynamic>? ?? const []))
+        if (row is Map) row.cast<String, dynamic>().map(MapEntry.new),
+    ];
+    var wasPrimary = false;
+    for (final p in people) {
+      if ('${p['id']}' != '$contactId') continue;
+      wasPrimary = p['isPrimary'] == true;
+      p['isArchived'] = archived;
+      if (archived) p['isPrimary'] = false;
+    }
+    // Archiving the first call hands it to the longest-standing person still
+    // on file (lowest id), as the server does (parties/contacts update).
+    if (archived && wasPrimary) {
+      final next = people
+          .where((p) => p['isArchived'] != true && p['id'] is int && (p['id'] as int) > 0)
+          .toList()
+        ..sort((a, b) => (a['id'] as int).compareTo(b['id'] as int));
+      if (next.isNotEmpty) next.first['isPrimary'] = true;
+    }
+    Map<String, dynamic>? primary;
+    for (final p in people) {
+      if (p['isArchived'] != true && p['isPrimary'] == true) primary = p;
+    }
+    return <String, dynamic>{
+      ...stored,
+      'contacts': people,
+      'contactName': primary?['name'] ?? '',
+      'designation': primary?['designation'] ?? '',
+      'phone': primary?['phone'] ?? '',
+      'email': primary?['email'] ?? '',
+    };
+  }
 
   /// A write just went to the server: until the replica has applied it, reads
   /// of what it touched go to the network.

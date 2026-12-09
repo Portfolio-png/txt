@@ -1,7 +1,13 @@
 import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter/widgets.dart';
 import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
+
+import '../sync/generic_upload_step.dart';
+import '../sync/outbox.dart';
+import '../sync/outbox_session.dart';
 
 class GenericAssetUploadIntentInput {
   const GenericAssetUploadIntentInput({
@@ -36,9 +42,36 @@ class GenericAssetService {
     http.Client? client,
     this.baseUrl = 'http://localhost:8080',
     this.useMockResponses = true,
-  }) : _client = client ?? http.Client();
+    OutboxSyncEngine? Function()? outbox,
+  }) : _client = client ?? http.Client(),
+       _outbox = outbox ?? (() => OutboxSession.instance.engine);
 
   final http.Client _client;
+  final OutboxSyncEngine? Function() _outbox;
+
+  /// Saves a picked file on this computer and queues its upload
+  /// (Docs/architecture/18-local-first-writes.md, Files): answers what the
+  /// record's field carries until the file is sent — drawn from this
+  /// computer meanwhile, and replaced by the file's link when the record's
+  /// save goes out. Only for a record whose save is queued too. Null when
+  /// there is no queue (demo mode, signed out): upload it directly.
+  Future<String?> queueUpload({
+    required Uint8List bytes,
+    required String fileName,
+    required String contentType,
+    String label = 'Picture',
+  }) async {
+    if (useMockResponses) return null;
+    final engine = _outbox();
+    if (engine == null) return null;
+    return GenericUploadStep.queue(
+      engine,
+      bytes: bytes,
+      fileName: fileName,
+      contentType: contentType,
+      label: label,
+    );
+  }
   final String baseUrl;
   final bool useMockResponses;
 

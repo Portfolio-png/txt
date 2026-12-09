@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import '../media/file_cache.dart';
 import '../services/socket_service.dart';
 import 'asset_upload_step.dart';
+import 'generic_upload_step.dart';
 import 'outbox.dart';
 import 'pending_overlay.dart';
 import 'replica_session.dart';
@@ -53,7 +54,10 @@ class OutboxSession {
         client: client,
         baseUrl: baseUrl,
         // A photo is three steps, made when it is sent (doc 18).
-        runners: const {AssetUploadStep.operationType: AssetUploadStep.run},
+        runners: const {
+          AssetUploadStep.operationType: AssetUploadStep.run,
+          GenericUploadStep.operationType: GenericUploadStep.run,
+        },
       );
       _relay = _engine!.changes.listen((_) => _changes.add(null));
       SocketService.instance.streamLive.removeListener(_onLive);

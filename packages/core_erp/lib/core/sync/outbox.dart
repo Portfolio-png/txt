@@ -754,6 +754,18 @@ class OutboxSyncEngine {
 
   static final RegExp _wholeRef = RegExp(r'^\{ref:([^}]+)\}$');
 
+  static final RegExp _localFileRef = RegExp(r'^paper-file:(.+)$');
+
+  /// What a record's file field (a logo, a photo) carries while its file
+  /// waits in the queue: drawn from this computer's copy
+  /// ([FileCache] keeps the bytes under this same text), and filled in with
+  /// the file's link when the record's save is sent — the upload entry,
+  /// recorded first, has gone by then (GenericUploadStep).
+  static String localFile(String entryId) => 'paper-file:$entryId';
+
+  /// Whether [value] names a file still waiting in the queue.
+  static bool isLocalFile(String value) => value.startsWith('paper-file:');
+
   /// Fills in every `{ref:<entry>}` — in the endpoint, and as a whole string
   /// value anywhere in the JSON body (where it becomes the number) — with
   /// that entry's server id. Null, and this entry marked conflict, when an
@@ -774,6 +786,26 @@ class OutboxSyncEngine {
       return ids[parentId] = id;
     }
 
+    // A file sent before this entry: its link, from the upload's answer.
+    Future<String?> linkOf(String parentId) async {
+      final parent = await store.entry(parentId);
+      Object? answer;
+      try {
+        answer = parent?.serverResponseJson == null ? null : jsonDecode(parent!.serverResponseJson!);
+      } catch (_) {}
+      final url = answer is Map ? answer['url'] : null;
+      if (parent == null ||
+          parent.status != OutboxStatus.synced ||
+          url is! String ||
+          url.isEmpty) {
+        problem ??= parent?.status == OutboxStatus.conflict
+            ? 'Its file was refused by the server.'
+            : 'Its file has not been stored.';
+        return null;
+      }
+      return url;
+    }
+
     var endpoint = entry.endpoint;
     for (final match in _ref.allMatches(entry.endpoint)) {
       final id = await idOf(match.group(1)!);
@@ -781,9 +813,11 @@ class OutboxSyncEngine {
     }
 
     var payload = entry.payloadJson;
-    if (payload.contains('{ref:')) {
+    if (payload.contains('{ref:') || payload.contains('paper-file:')) {
       Future<Object?> walk(Object? value) async {
         if (value is String) {
+          final file = _localFileRef.firstMatch(value);
+          if (file != null) return await linkOf(file.group(1)!);
           final m = _wholeRef.firstMatch(value);
           return m == null ? value : await idOf(m.group(1)!);
         }

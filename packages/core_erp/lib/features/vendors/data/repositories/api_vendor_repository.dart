@@ -92,22 +92,7 @@ class ApiVendorRepository
     final payload = await _request(
       'POST',
       '/api/vendors',
-      body: {
-        'name': input.name,
-        'alias': input.alias,
-        'gstNumber': input.gstNumber,
-        'address': input.address,
-        if (input.addressParts != null)
-          'addressParts': input.addressParts!.toJson(),
-        'contactName': input.contactName,
-        'phone': input.phone,
-        'email': input.email,
-        'logoUrl': input.logoUrl,
-        'photoUrl': input.photoUrl,
-        'suppliesRawMaterial': input.suppliesRawMaterial,
-        'doesOutsourcing': input.doesOutsourcing,
-        if (input.vendorGroupId != null) 'vendorGroupId': input.vendorGroupId,
-      },
+      body: createBody(input),
     );
     return _vendorFromJson(payload['vendor'] as Map<String, dynamic>);
   }
@@ -146,24 +131,7 @@ class ApiVendorRepository
     final payload = await _request(
       'PATCH',
       '/api/vendors/${input.id}',
-      body: {
-        'name': input.name,
-        'alias': input.alias,
-        'gstNumber': input.gstNumber,
-        'address': input.address,
-        if (input.addressParts != null)
-          'addressParts': input.addressParts!.toJson(),
-        'contactName': input.contactName,
-        'phone': input.phone,
-        'email': input.email,
-        'logoUrl': input.logoUrl,
-        'photoUrl': input.photoUrl,
-        if (input.suppliesRawMaterial != null)
-          'suppliesRawMaterial': input.suppliesRawMaterial,
-        if (input.doesOutsourcing != null)
-          'doesOutsourcing': input.doesOutsourcing,
-        if (input.sendsGroup) 'vendorGroupId': input.vendorGroupId,
-      },
+      body: updateBody(input),
     );
     return _vendorFromJson(payload['vendor'] as Map<String, dynamic>);
   }
@@ -361,6 +329,44 @@ class ApiVendorRepository
     }
     return payload;
   }
+
+  /// What POST /api/vendors takes — the queue records the same body.
+  static Map<String, dynamic> createBody(CreateVendorInput input) => {
+    'name': input.name,
+    'alias': input.alias,
+    'gstNumber': input.gstNumber,
+    'address': input.address,
+    if (input.addressParts != null)
+      'addressParts': input.addressParts!.toJson(),
+    'contactName': input.contactName,
+    'phone': input.phone,
+    'email': input.email,
+    'logoUrl': input.logoUrl,
+    'photoUrl': input.photoUrl,
+    'suppliesRawMaterial': input.suppliesRawMaterial,
+    'doesOutsourcing': input.doesOutsourcing,
+    if (input.vendorGroupId != null) 'vendorGroupId': input.vendorGroupId,
+  };
+
+  /// What PATCH /api/vendors/:id takes; absent fields keep what is stored.
+  static Map<String, dynamic> updateBody(UpdateVendorInput input) => {
+    'name': input.name,
+    'alias': input.alias,
+    'gstNumber': input.gstNumber,
+    'address': input.address,
+    if (input.addressParts != null)
+      'addressParts': input.addressParts!.toJson(),
+    'contactName': input.contactName,
+    'phone': input.phone,
+    'email': input.email,
+    'logoUrl': input.logoUrl,
+    'photoUrl': input.photoUrl,
+    if (input.suppliesRawMaterial != null)
+      'suppliesRawMaterial': input.suppliesRawMaterial,
+    if (input.doesOutsourcing != null)
+      'doesOutsourcing': input.doesOutsourcing,
+    if (input.sendsGroup) 'vendorGroupId': input.vendorGroupId,
+  };
 
   /// One row of the list (or the record endpoint) as the app holds it. Public
   /// so the local-first decorator parses a replica row exactly as this does.

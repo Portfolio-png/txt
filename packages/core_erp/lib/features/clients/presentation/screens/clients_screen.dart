@@ -872,6 +872,7 @@ class _ClientEditorSheetState extends State<_ClientEditorSheet> {
             child: _ClientImagePickerField(
               controller: _logoUrlController,
               label: 'Logo',
+              queued: true,
               hintText: 'Paste logo image URL…',
               placeholderIcon: Icons.business_rounded,
               compact: true,
@@ -882,6 +883,7 @@ class _ClientEditorSheetState extends State<_ClientEditorSheet> {
             child: _ClientImagePickerField(
               controller: _photoUrlController,
               label: 'Client Photo',
+              queued: true,
               hintText: 'Paste contact photo URL…',
               placeholderIcon: Icons.person_rounded,
               compact: true,
@@ -1742,6 +1744,7 @@ class _ClientImagePickerField extends StatefulWidget {
     required this.hintText,
     required this.placeholderIcon,
     this.compact = false,
+    this.queued = false,
   });
 
   final TextEditingController controller;
@@ -1752,6 +1755,11 @@ class _ClientImagePickerField extends StatefulWidget {
   /// The side-column tile: the picture big, click to upload (the horizontal
   /// dialog, 2026-12-01). Off: preview, URL box and Upload in a row.
   final bool compact;
+
+  /// The record's save goes by the queue, so the picture does too: saved on
+  /// this computer at once and sent with the save (doc 18, Files). Off for
+  /// a record still saved straight to the server.
+  final bool queued;
 
   @override
   State<_ClientImagePickerField> createState() =>
@@ -1810,6 +1818,24 @@ class _ClientImagePickerFieldState extends State<_ClientImagePickerField> {
           file.mimeType ??
           lookupMimeType(file.name, headerBytes: bytes.take(24).toList()) ??
           _contentTypeFromExtension(file.name);
+
+      if (widget.queued) {
+        final local = await service.queueUpload(
+          bytes: bytes,
+          fileName: file.name,
+          contentType: contentType,
+          label: widget.label,
+        );
+        if (local != null) {
+          widget.controller.text = local;
+          showAppSnack(
+            const SnackBar(
+              content: Text('Picture saved on this computer — it goes to the server with the save.'),
+            ),
+          );
+          return;
+        }
+      }
 
       final intent = await service.createUploadIntent(
         GenericAssetUploadIntentInput(

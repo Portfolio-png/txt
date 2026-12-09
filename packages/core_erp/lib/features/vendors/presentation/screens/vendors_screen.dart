@@ -1421,6 +1421,11 @@ class _VendorImagePickerField extends StatefulWidget {
   /// dialog, 2026-12-01). Off: preview, URL box and Upload in a row.
   final bool compact;
 
+  /// The record's save goes by the queue, so the picture does too: saved on
+  /// this computer at once and sent with the save (doc 18, Files). Off for
+  /// a record still saved straight to the server. Vendors' saves all are.
+  bool get queued => true;
+
   @override
   State<_VendorImagePickerField> createState() =>
       _VendorImagePickerFieldState();
@@ -1478,6 +1483,24 @@ class _VendorImagePickerFieldState extends State<_VendorImagePickerField> {
           file.mimeType ??
           lookupMimeType(file.name, headerBytes: bytes.take(24).toList()) ??
           _contentTypeFromExtension(file.name);
+
+      if (widget.queued) {
+        final local = await service.queueUpload(
+          bytes: bytes,
+          fileName: file.name,
+          contentType: contentType,
+          label: widget.label,
+        );
+        if (local != null) {
+          widget.controller.text = local;
+          showAppSnack(
+            const SnackBar(
+              content: Text('Picture saved on this computer — it goes to the server with the save.'),
+            ),
+          );
+          return;
+        }
+      }
 
       final intent = await service.createUploadIntent(
         GenericAssetUploadIntentInput(

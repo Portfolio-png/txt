@@ -102,6 +102,11 @@ class ReplicaReader {
       } else if (!mine.deleted) {
         final value = _fromRow(mine.row, fromJson) ?? _decode(row, fromJson);
         if (value != null) out.add(value);
+      } else if (mine.state == PendingState.refused) {
+        // A removal the server refused (still in use): the server keeps the
+        // record, so it stays listed; the Action Center says why.
+        final value = _decode(row, fromJson);
+        if (value != null) out.add(value);
       }
     }
     if (includeNew) {
@@ -140,7 +145,9 @@ class ReplicaReader {
     // numbered it: the queue and the replica both know it by the server's.
     if (key is int && key < 0) key = await _overlay.serverIdOf(key) ?? key;
     final mine = (await _overlay.rowsFor(table))['$key'];
-    if (mine != null) {
+    final refusedRemoval =
+        mine != null && mine.deleted && mine.state == PendingState.refused;
+    if (mine != null && !refusedRemoval) {
       // Saved here: the queue's copy is the truth for now, even offline.
       return mine.deleted ? null : _fromRow(mine.row, fromJson);
     }
