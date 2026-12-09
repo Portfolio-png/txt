@@ -84,6 +84,9 @@ void main() {
     if (path == '/api/die-makers') {
       return answer({'success': true, 'dieMaker': {...body, 'id': nextId++}});
     }
+    if (path == '/api/groups') {
+      return answer({'success': true, 'group': {...body, 'id': nextId++}});
+    }
     if (path == '/api/dies') {
       final id = body['id'] ?? nextId++;
       return answer({'success': true, 'die': {...body, 'id': '$id'}});
@@ -196,6 +199,13 @@ void main() {
       endpoint: '/api/die-makers',
       body: const {'name': 'Offline Toolworks'},
     );
+    // Q6: a machine group made here, not sent yet.
+    final machineGroupEntry = await engine.record(
+      operationType: 'groups.create',
+      method: 'POST',
+      endpoint: '/api/groups',
+      body: const {'name': 'Presses', 'groupType': 'machine'},
+    );
     final photoRef = await GenericUploadStep.queue(
       engine,
       bytes: Uint8List.fromList([1, 2, 3]),
@@ -210,7 +220,7 @@ void main() {
         toolCode: 'D-99',
         photoUrls: [photoRef],
         operationalNotes: '',
-        compatibleMachineGroupIds: const [],
+        compatibleMachineGroupIds: [machineGroupEntry.tempId, 3],
         dieMakerId: makerEntry.tempId,
         status: DieStatus.ready,
         ownership: DieOwnership.inHouse,
@@ -232,6 +242,7 @@ void main() {
       [for (final r in received) '${r.method} ${r.url.path}'],
       [
         'POST /api/die-makers',
+        'POST /api/groups',
         'POST /api/upload/generic',
         'PUT /k/die-photo',
         'POST /api/dies',
@@ -244,6 +255,8 @@ void main() {
     ) as Map<String, dynamic>;
     expect(dieBody['photoUrls'], ['https://files.test/k/die-photo']);
     expect(dieBody['dieMakerId'], 700);
+    expect(dieBody['compatibleMachineGroupIds'], [701, 3],
+        reason: 'the group the server made, not the temp id (Q6)');
     // Refused die delete brings D-50 back into the list.
     expect((await dies.fetchDies()).any((d) => d.id == '50'), isTrue);
   });

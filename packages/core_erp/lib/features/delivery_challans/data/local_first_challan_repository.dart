@@ -264,6 +264,15 @@ class LocalFirstChallanRepository implements ChallanRepository {
     DeliveryChallanDraftInput input,
   ) async {
     final body = Map<String, dynamic>.from(input.toJson());
+    body['challan_no'] = realChallanNo(input.challanNo);
+    // toJson keeps only server ids (> 0); an order, vendor or client made on
+    // this computer and not sent yet goes by its temp id, which [QueuedSave.ref]
+    // turns into the server's id at send time (P2). Dropped, the challan was
+    // saved with no vendor/order/owner.
+    if (input.orderId < 0) body['order_id'] = input.orderId;
+    if (input.vendorId < 0) body['vendor_id'] = input.vendorId;
+    final owner = input.materialOwnerClientId;
+    if (owner != null && owner < 0) body['material_owner_client_id'] = owner;
     if (body['order_id'] != null) {
       body['order_id'] = await q.ref(body['order_id']);
     }
@@ -302,12 +311,12 @@ class LocalFirstChallanRepository implements ChallanRepository {
     required String stamp,
     Map<String, dynamic>? existing,
   }) {
-    final typed = input.challanNo.trim();
-    final existingNo =
-        '${existing?['challanNo'] ?? existing?['challan_no'] ?? ''}'.trim();
+    final typed = realChallanNo(input.challanNo);
+    final existingNo = realChallanNo(
+        '${existing?['challanNo'] ?? existing?['challan_no'] ?? ''}');
     final challanNo = typed.isNotEmpty
         ? typed
-        : (existingNo.isNotEmpty ? existingNo : 'Pending upload');
+        : (existingNo.isNotEmpty ? existingNo : kPendingChallanNo);
     final me = _currentUserId();
     return <String, dynamic>{
       ...?existing,
@@ -436,7 +445,7 @@ class LocalFirstChallanRepository implements ChallanRepository {
     final nextRow = <String, dynamic>{
       ...?stored,
       'id': key,
-      if (!hasNo) 'challanNo': 'Pending upload',
+      if (!hasNo) 'challanNo': kPendingChallanNo,
       'status': status,
       'updatedAt': stamp,
     };

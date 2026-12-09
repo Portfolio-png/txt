@@ -7,6 +7,7 @@ import '../../../../core/sync/outbox.dart';
 import '../../../../core/sync/outbox_session.dart';
 import '../../../../core/sync/queued_save.dart';
 import '../../../../core/sync/replica_reader.dart';
+import '../../../../core/sync/same_record.dart';
 import '../../domain/vendor_definition.dart';
 import '../../domain/vendor_group.dart';
 import '../../domain/vendor_inputs.dart';
@@ -42,6 +43,14 @@ class LocalFirstVendorRepository
   final ReplicaReader _reader;
   final VendorDefinition Function(Map<String, dynamic>) _fromJson;
   final OutboxSyncEngine? Function() _outbox;
+
+  /// [other] is the record [self] names, whichever id each goes by (Q3).
+  Future<bool> _isSelf(int other, int? self) async {
+    if (self == null) return false;
+    if (other == self) return true;
+    final engine = _outbox();
+    return engine != null && await QueuedSave(engine).sameRecord(other, self);
+  }
   final DateTime Function() _clock;
 
   static const String _table = 'local_vendors';
@@ -98,7 +107,7 @@ class LocalFirstVendorRepository
     final gst = _gst(gstNumber);
     final where = normalizeAddressForMatch(address);
     for (final v in known) {
-      if (excludeId != null && v.id == excludeId) continue;
+      if (await _isSelf(v.id, excludeId)) continue;
       if (_same(v.name, name)) {
         throw const VendorApiException(
           'A vendor with the same name already exists.',
@@ -257,7 +266,7 @@ class LocalFirstVendorRepository
     );
     if (known != null) {
       for (final g in known) {
-        if (excludeId != null && g.id == excludeId) continue;
+        if (await _isSelf(g.id, excludeId)) continue;
         if (_same(g.name, trimmed)) {
           throw VendorGroupException(
             'There is already a vendor group called "$trimmed".',

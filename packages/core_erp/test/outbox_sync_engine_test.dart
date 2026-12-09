@@ -22,6 +22,9 @@ class _Server {
   String? refusePath;
 
   int failNext5xx = 0;
+
+  /// Answer 503 (a server still starting, a gateway with nothing behind it).
+  int failNext503 = 0;
   final List<String> received = <String>[];
   final List<String?> keys = <String?>[];
   final Map<String, http.Response> kept = <String, http.Response>{};
@@ -33,6 +36,10 @@ class _Server {
     received.add('${request.method} ${request.url.path}');
     keys.add(key);
     if (key != null && kept.containsKey(key)) return kept[key]!;
+    if (failNext503 > 0) {
+      failNext503 -= 1;
+      return http.Response('{"success":false,"error":"Backend is still starting."}', 503);
+    }
     if (failNext5xx > 0) {
       failNext5xx -= 1;
       return http.Response('{"success":false,"error":"boom"}', 500);
@@ -139,6 +146,52 @@ void main() {
     expect((await engine.store.entry(second.id))!.status, OutboxStatus.synced);
     expect(OutboxSyncEngine.backoff(4), const Duration(seconds: 8));
     expect(OutboxSyncEngine.backoff(12), const Duration(seconds: 30), reason: 'capped');
+  });
+
+  // L31: a save the server fails on every time held every save behind it.
+  Future<void> drainAfterBackoff(String id) async {
+    final e = (await engine.store.entry(id))!;
+    if (e.nextAttemptAt != null) clock = e.nextAttemptAt!;
+    await engine.drain();
+  }
+
+  test('a save the server fails on every time becomes a refusal, and the queue moves on (L31)', () async {
+    server.failNext5xx = 1000;
+    final bad = await submit('group with no unit');
+    final next = await submit('next');
+    for (var i = 1; i < OutboxSyncEngine.serverFailuresBeforeRefusal; i++) {
+      final e = (await engine.store.entry(bad.id))!;
+      expect(e.status, OutboxStatus.pending, reason: 'failure $i of a run still waits');
+      expect(e.serverFailures, i);
+      expect((await engine.store.entry(next.id))!.status, OutboxStatus.pending);
+      await drainAfterBackoff(bad.id);
+    }
+    final refused = (await engine.store.entry(bad.id))!;
+    expect(refused.status, OutboxStatus.conflict);
+    expect(refused.lastError, contains('failed on this save 6 times in a row (boom)'));
+    expect(server.received, hasLength(OutboxSyncEngine.serverFailuresBeforeRefusal + 1),
+        reason: 'the one behind it was sent at last');
+    server.failNext5xx = 0;
+    await drainAfterBackoff(next.id);
+    expect((await engine.store.entry(next.id))!.status, OutboxStatus.synced, reason: 'no longer held');
+
+    await engine.retry(bad.id);
+    final again = (await engine.store.entry(bad.id))!;
+    expect(again.status, OutboxStatus.synced, reason: 'a person sent it again once fixed');
+    expect(again.serverFailures, 0);
+  });
+
+  test('a server still starting (503) keeps waiting however long it takes (L31)', () async {
+    server.failNext503 = 20;
+    final first = await submit('first');
+    for (var i = 0; i < 19; i++) {
+      await drainAfterBackoff(first.id);
+    }
+    final e = (await engine.store.entry(first.id))!;
+    expect(e.status, OutboxStatus.pending);
+    expect(e.serverFailures, 0);
+    await drainAfterBackoff(first.id);
+    expect((await engine.store.entry(first.id))!.status, OutboxStatus.synced);
   });
 
   test('a refusal becomes a conflict for a person, is not retried alone, and does not block the rest', () async {

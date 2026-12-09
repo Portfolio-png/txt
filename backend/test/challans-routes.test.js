@@ -428,3 +428,22 @@ test('settling an in-use challan puts its weight into scrap and finished-goods s
   const after = await ctx.backend.get("SELECT COUNT(*) AS c FROM materials WHERE barcode LIKE 'LOT-RECON-%'");
   assert.equal(after.c, 2);
 });
+
+test('an edit sent without a number keeps the challan\'s number (P4)', async (t) => {
+  // A Mac's queue never sends its "Pending upload" placeholder: an empty
+  // number on an update means unchanged, not "number it again".
+  const ctx = await boot();
+  t.after(() => closeServer(ctx.server));
+  const challan = await makeChallan(ctx, 'RT-KEEP-1');
+  const edited = await api(ctx, 'PUT', `/api/delivery-challans/${challan.id}`, {
+    type: 'delivery',
+    challanNo: '',
+    date: '2026-08-27',
+    status: 'draft',
+    customerName: 'Edited offline',
+    maintainStocks: false,
+    items: [{ itemId: challan.items[0].item_id ?? challan.items[0].itemId, variationLeafNodeId: 0, particulars: 'Line', quantityPcs: '5', weight: '10', lineNo: 1 }],
+  });
+  assert.equal(edited.status, 200, JSON.stringify(edited.body));
+  assert.equal(edited.body.data.challan_no ?? edited.body.data.challanNo, 'RT-KEEP-1');
+});

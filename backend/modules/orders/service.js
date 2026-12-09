@@ -140,9 +140,14 @@ function createOrdersService({
 
   async function cleanupStaleUnlinkedPoDocuments({
     olderThanHours = 24,
+    // An uploaded PO waits for the order that names it. On a Mac whose queue
+    // was offline, that order can arrive days later (doc 18): it is kept as
+    // long as the server keeps an idempotency key, not one day (P7).
+    documentsOlderThanHours = 90 * 24,
     now = new Date(),
   } = {}) {
     const cutoff = new Date(now.getTime() - olderThanHours * 60 * 60 * 1000).toISOString();
+    const documentCutoff = new Date(now.getTime() - documentsOlderThanHours * 60 * 60 * 1000).toISOString();
     await run(
       `
       DELETE FROM po_upload_sessions
@@ -158,7 +163,7 @@ function createOrdersService({
         AND COALESCE(uploaded_at, created_at) <= ?
         AND id NOT IN (SELECT document_id FROM order_po_documents)
       `,
-      [cutoff],
+      [documentCutoff],
     );
   }
 

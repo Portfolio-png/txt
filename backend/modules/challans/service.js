@@ -965,7 +965,12 @@ function createChallanService({
     const requestedChallanNo = String(
       input.challanNo ?? input.challan_no ?? '',
     ).trim();
-    const challanNo = requestedChallanNo || await generateChallanNumber(challanType);
+    // An edit sent without a number keeps the one it has: a Mac's queue never
+    // sends its "Pending upload" placeholder (P4), so an empty number on an
+    // update means "unchanged", not "number it again".
+    const challanNo = requestedChallanNo
+      || String(existing?.challan_no || '').trim()
+      || await generateChallanNumber(challanType);
     const duplicate = await get(
       'SELECT id FROM delivery_challans WHERE LOWER(TRIM(challan_no)) = LOWER(TRIM(?)) AND id != ?',
       [challanNo, id || 0],

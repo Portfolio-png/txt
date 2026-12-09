@@ -261,14 +261,16 @@ void main() {
   test('a new Group and a Type under it save with the line down, filed '
       'as the server files them, and go out joined', () async {
     final repo = groups();
+    // The sheet names a unit (item_sheet_binding _unitForNewGroup): the
+    // server refuses an item group without one, and so does this computer.
     final group = await repo.createGroup(
-      const CreateGroupInput(name: 'Brackets'),
+      const CreateGroupInput(name: 'Brackets', unitId: 1),
     );
     expect(group.id, isNegative);
     expect(group.parentGroupId, 1,
         reason: 'a new top-level group sits under Primary Group');
     final type = await repo.createGroup(
-      CreateGroupInput(name: 'L brackets', parentGroupId: group.id),
+      CreateGroupInput(name: 'L brackets', parentGroupId: group.id, unitId: 1),
     );
     expect(type.parentGroupId, group.id);
     expect(remote.asked, isEmpty, reason: 'no server between click and Save');
@@ -287,7 +289,7 @@ void main() {
   test('the groups screen with covers keeps a group made offline, and falls '
       'back to the copy when the server cannot be reached', () async {
     final repo = groups();
-    final made = await repo.createGroup(const CreateGroupInput(name: 'Brackets'));
+    final made = await repo.createGroup(const CreateGroupInput(name: 'Brackets', unitId: 1));
     final shown = await repo.getGroups(withCovers: true);
     expect(shown.map((g) => g.id), containsAll([1, made.id]));
     expect(remote.asked, [#getGroups]);

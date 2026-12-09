@@ -60,6 +60,27 @@ test('a write says how far the changelog got; a read does not', async (t) => {
   const read = await call('GET', '/api/clients');
   assert.equal(read.headers.get('x-paper-change-id'), null);
 
+  // Production writes live outside /api, and are queued too (L29): the same
+  // change id and the same idempotency, so a lost answer sent again is one
+  // template, answered again — not a 500 that holds the queue for good.
+  const tplKey = { 'X-Idempotency-Key': 'local-first-template-1' };
+  const tpl = {
+    id: 'tpl-local-first-1',
+    name: 'Queued template',
+    factoryId: 'f1',
+    stageLabels: ['Input', 'Output'],
+    laneLabels: ['Lane 1'],
+    nodes: [{ id: 'n1', name: 'Input', processType: 'Input' }],
+    flows: [],
+  };
+  const tplFirst = await call('POST', '/templates', tpl, tplKey);
+  assert.equal(tplFirst.status, 201);
+  assert.ok(tplFirst.headers.get('x-paper-change-id'), 'a production write says how far the changelog got');
+  const tplAgain = await call('POST', '/templates', tpl, tplKey);
+  assert.equal(tplAgain.status, 201);
+  assert.equal(tplAgain.headers.get('idempotent-replayed'), 'true');
+  assert.ok(tplAgain.headers.get('x-paper-change-id'));
+
   // A replay (the first answer was lost on the way) carries one too (L23).
   const key = { 'X-Idempotency-Key': 'local-first-replay-1' };
   const first = await call('POST', '/api/clients', { name: 'Replay Co' }, key);
@@ -144,4 +165,22 @@ test('a part\'s full record carries its raw plans and routes, and they announce 
 
   const boot1 = (await call('GET', '/api/replica/bootstrap?tables=items')).body;
   assert.equal(boot1.lists.items.find((i) => i.id === part.id).dieRawPlans.length, 1);
+});
+
+test('a save the server can never apply is refused, not failed (L31)', async (t) => {
+  // The queue retries a 500 and stops at a refusal. A save that fails the same
+  // way every time must therefore be a 4xx, or it holds every save behind it.
+  const { backend, server, call } = await boot();
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+
+  const noUnit = await call('POST', '/api/groups', { name: 'No unit group', groupType: 'item' });
+  assert.equal(noUnit.status, 400, JSON.stringify(noUnit.body));
+  assert.match(String(noUnit.body.error), /unit/i);
+
+  const client = await call('POST', '/api/clients', { name: 'Deleted elsewhere' });
+  assert.equal(client.status, 201);
+  await backend.run('DELETE FROM clients WHERE id = ?', [client.body.client.id]);
+  const orphan = await call('POST', `/api/clients/${client.body.client.id}/sub-contractors`, { name: 'Under a gone client' });
+  assert.equal(orphan.status, 404, JSON.stringify(orphan.body));
+  assert.equal(orphan.body.code, 'client_not_found');
 });

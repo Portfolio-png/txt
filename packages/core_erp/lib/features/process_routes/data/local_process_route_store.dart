@@ -4,6 +4,7 @@ import '../../../core/sync/outbox.dart';
 import '../../../core/sync/outbox_session.dart';
 import '../../../core/sync/queued_save.dart';
 import '../../../core/sync/replica_reader.dart';
+import '../../../core/sync/same_record.dart';
 import '../domain/part_route.dart';
 import '../domain/process_stage.dart';
 import 'process_route_service.dart';
@@ -113,9 +114,19 @@ class LocalProcessRouteStore {
           if (rawRoute is! Map) continue;
           if ('${rawRoute['status'] ?? ''}' == 'retired') continue;
           final steps = rawRoute['steps'] as List<dynamic>? ?? const [];
-          final matches = steps.any(
-            (s) => s is Map && (s['stageId'] as num?)?.toInt() == key,
-          );
+          // The server's routes carry stage_id, a route saved here stageId;
+          // either may be a stage made here and numbered since (Q2). Read
+          // as stageId only, a stage in use counted as unused and retired.
+          var matches = false;
+          for (final s in steps) {
+            if (s is! Map) continue;
+            final raw = s['stageId'] ?? s['stage_id'];
+            final stepStage = raw is num ? raw.toInt() : int.tryParse('$raw');
+            if (await q.sameRecord(stepStage, key)) {
+              matches = true;
+              break;
+            }
+          }
           if (matches) uses += 1;
         }
       }

@@ -420,7 +420,7 @@ class _PurchaseWizardScreenState extends State<PurchaseWizardScreen> {
           onSubmit: _submit,
         );
       case _Step.done:
-        return _DoneStep(
+        return PurchaseDoneStep(
           challan: _created!,
           onFinish: () => Navigator.of(context).pop(true),
         );
@@ -1232,8 +1232,10 @@ class _PreviewStep extends StatelessWidget {
 
 // ============================================================= step 5: done
 
-class _DoneStep extends StatelessWidget {
-  const _DoneStep({required this.challan, required this.onFinish});
+/// Public for its test only (P3).
+@visibleForTesting
+class PurchaseDoneStep extends StatelessWidget {
+  const PurchaseDoneStep({super.key, required this.challan, required this.onFinish});
 
   final DeliveryChallan challan;
   final VoidCallback onFinish;
@@ -1305,6 +1307,7 @@ class _DoneStep extends StatelessWidget {
               challanId: challan.id,
               challanNo: challan.challanNo,
               item: challan.items[i],
+              pending: challan.isPendingSync || challan.id < 0,
             ),
           ),
         ),
@@ -1337,11 +1340,16 @@ class _SheetTagsPanel extends StatefulWidget {
     required this.challanId,
     required this.challanNo,
     required this.item,
+    this.pending = false,
   });
 
   final int challanId;
   final String challanNo;
   final DeliveryChallanItem item;
+
+  /// Not on the server yet (P3): no number to put on a tag and no challan
+  /// line to keep the sheet codes on. Printing is shown, disabled, with why.
+  final bool pending;
 
   @override
   State<_SheetTagsPanel> createState() => _SheetTagsPanelState();
@@ -1371,7 +1379,7 @@ class _SheetTagsPanelState extends State<_SheetTagsPanel> {
   }
 
   Future<void> _ensureGenerated() async {
-    if (_generated || _busy) return;
+    if (widget.pending || _generated || _busy) return;
     final qty = (double.tryParse(widget.item.quantityPcs) ?? 0).toInt();
     if (qty <= 0) return;
     setState(() {
@@ -1456,6 +1464,26 @@ class _SheetTagsPanelState extends State<_SheetTagsPanel> {
   }
 
   Widget _buildBody() {
+    if (widget.pending) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            "Tags carry the challan's number, which the server gives it when "
+            'it arrives. Print them from the Challan Book once it is sent.',
+            style: TextStyle(color: Colors.grey.shade700, fontSize: 14, fontWeight: FontWeight.w600),
+          ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              icon: const Icon(Icons.print_rounded, size: 18),
+              label: const Text('Print all', style: TextStyle(fontWeight: FontWeight.w800)),
+              onPressed: null,
+            ),
+          ),
+        ],
+      );
+    }
     if (_busy) {
       return const Padding(
         padding: EdgeInsets.all(20),

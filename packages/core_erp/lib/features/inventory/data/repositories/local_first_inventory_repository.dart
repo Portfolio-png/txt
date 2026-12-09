@@ -535,8 +535,15 @@ class LocalFirstInventoryRepository
     final stamp = now.toUtc().toIso8601String();
     var onHand = (stored['onHand'] as num?)?.toDouble() ?? 0;
     var reserved = (stored['reserved'] as num?)?.toDouble() ?? 0;
+    // As the server moves it (backend/modules/inventory/service.js
+    // applyInventoryMovementCore): adjust, split and merge ADD the quantity
+    // (the form takes a positive amount, not the new total — P5); a
+    // transfer moves stock between places and leaves the total.
     switch (input.movementType) {
       case InventoryMovementType.receive:
+      case InventoryMovementType.adjust:
+      case InventoryMovementType.split:
+      case InventoryMovementType.merge:
         onHand += input.qty;
       case InventoryMovementType.issue:
       case InventoryMovementType.consume:
@@ -545,11 +552,7 @@ class LocalFirstInventoryRepository
         reserved += input.qty;
       case InventoryMovementType.release:
         reserved = (reserved - input.qty).clamp(0, double.infinity);
-      case InventoryMovementType.adjust:
-        onHand = input.qty;
       case InventoryMovementType.transfer:
-      case InventoryMovementType.split:
-      case InventoryMovementType.merge:
         break;
     }
     final atp = onHand - reserved;

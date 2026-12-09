@@ -135,7 +135,7 @@ void main() {
     expect(sent, isEmpty, reason: 'blanks would wipe the real numbers');
     final after = (await engine.store.entry(edit.id))!;
     expect(after.status, OutboxStatus.conflict);
-    expect(after.lastError, contains('type them again'));
+    expect(after.lastError, contains('Restart Paper and send it again'));
 
     // Nor shown blank: the overlay leaves it off (the server's copy shows).
     final overlay = PendingOverlay(store: () async => engine.store);

@@ -74,6 +74,7 @@ class OutboxEntry {
     this.previewKey,
     this.changeId,
     this.sendRound = 0,
+    this.serverFailures = 0,
   });
 
   final String id;
@@ -125,6 +126,12 @@ class OutboxEntry {
   /// time a person sends it again.
   String get idempotencyKey => sendRound == 0 ? id : '$id:s$sendRound';
 
+  /// How many times in a row the server ran this write and failed on it with
+  /// its own 500 (L31). One the server fails on every time would hold its
+  /// lane forever; after [OutboxSyncEngine.serverFailuresBeforeRefusal] it
+  /// is a refusal a person decides on instead.
+  final int serverFailures;
+
   /// The id a record this write creates goes by until the server has
   /// numbered it: negative, so it can never be a server id.
   int get tempId => -seq;
@@ -152,6 +159,7 @@ class OutboxEntry {
         previewKey: row['preview_key'] as String?,
         changeId: row['change_id'] as int?,
         sendRound: (row['send_round'] as int?) ?? 0,
+        serverFailures: (row['server_failures'] as int?) ?? 0,
       );
 }
 
@@ -181,7 +189,8 @@ class OutboxStore {
       preview_table TEXT,
       preview_key TEXT,
       change_id INTEGER,
-      send_round INTEGER NOT NULL DEFAULT 0
+      send_round INTEGER NOT NULL DEFAULT 0,
+      server_failures INTEGER NOT NULL DEFAULT 0
     )
     ''',
     'CREATE INDEX IF NOT EXISTS idx_outbox_status ON client_outbox(status, seq)',
@@ -202,7 +211,7 @@ class OutboxStore {
 
   /// The outbox file's format. A new install gets [schemaStatements] as they
   /// stand; an older file is brought up by [upgrades], step by step.
-  static const int schemaVersion = 5;
+  static const int schemaVersion = 6;
 
   /// What turns a file at version N-1 into version N.
   ///
@@ -226,6 +235,8 @@ class OutboxStore {
     4: <String>[_filesTable],
     // Send again under a new idempotency key (L24).
     5: <String>['ALTER TABLE client_outbox ADD COLUMN send_round INTEGER NOT NULL DEFAULT 0'],
+    // A save the server fails on every time stops holding the queue (L31).
+    6: <String>['ALTER TABLE client_outbox ADD COLUMN server_failures INTEGER NOT NULL DEFAULT 0'],
   };
 
   static final List<RegExp> _additive = <RegExp>[
@@ -553,12 +564,18 @@ class OutboxStore {
   /// `paper-file:`, in its endpoint or body: its answer is that write's server
   /// id or file link (a Mac offline for more than a day, a refusal fixed
   /// next week). L20: this kept the opposite — the newer entries — and
-  /// dropped exactly those parents.
+  /// dropped exactly those parents. Nor one newer than a refusal of the same
+  /// record ([newerSaveFor] needs it, L32).
   Future<void> prune(DateTime now) async {
     await db.delete('client_outbox',
         where: "status = ? AND created_at < ? AND NOT EXISTS ("
             "SELECT 1 FROM client_outbox u WHERE u.status != 'synced' AND "
-            "(instr(u.payload_json, client_outbox.id) > 0 OR instr(u.endpoint, client_outbox.id) > 0))",
+            "(instr(u.payload_json, client_outbox.id) > 0 OR instr(u.endpoint, client_outbox.id) > 0)) "
+            // Nor a newer save of a record an older refusal is about: it is
+            // what stops Send again on that refusal overwriting it (L32).
+            "AND NOT EXISTS (SELECT 1 FROM client_outbox c WHERE c.status = 'conflict' "
+            "AND c.seq < client_outbox.seq AND c.preview_table = client_outbox.preview_table "
+            "AND c.preview_key = client_outbox.preview_key)",
         whereArgs: <Object?>[OutboxStatus.synced, now.subtract(const Duration(days: 1)).toUtc().toIso8601String()]);
     await dropSentFiles();
   }
@@ -674,6 +691,12 @@ class OutboxSyncEngine {
   }
 
   /// Exponential: 1, 2, 4, 8, 16, then 30 seconds.
+  /// How many 500s in a row, each from the server's own error handler, make
+  /// a write a refusal (L31). About two minutes of backoff: long enough that
+  /// a passing failure has passed, short enough that the queue behind it is
+  /// not held for the day.
+  static const int serverFailuresBeforeRefusal = 6;
+
   static Duration backoff(int attempt) =>
       Duration(seconds: min(30, 1 << max(0, min(attempt - 1, 5))));
 
@@ -818,11 +841,50 @@ class OutboxSyncEngine {
       'last_error': null,
       'server_response_json': null,
       'send_round': nextRound,
+      'server_failures': 0,
     });
+    await _settleDependentsOfAmended(existing, shown.table, '${shown.key}');
     final updated = (await store.entry(existing.id))!;
     _changed();
     unawaited(drain());
     return updated;
+  }
+
+  /// The writes held back because [create] was refused ("Depends on a write
+  /// the server refused"), now that a person has corrected it (L32).
+  ///
+  /// A whole-record save of the same record is folded in: the corrected save
+  /// was made from the screen that already showed it, so it carries those
+  /// fields. Sent after the create (it keeps its old place), it would put the
+  /// refused values back over the correction. Anything else (an issue on the
+  /// challan, a photo of the part) goes again, after the create.
+  Future<void> _settleDependentsOfAmended(OutboxEntry create, String table, String key) async {
+    final rows = await store.db.query(
+      'client_outbox',
+      where: 'status = ? AND seq > ? AND (instr(payload_json, ?) > 0 OR instr(endpoint, ?) > 0)',
+      whereArgs: <Object?>[OutboxStatus.conflict, create.seq, create.id, create.id],
+      orderBy: 'seq ASC',
+    );
+    for (final dependent in rows.map(OutboxEntry.fromRow)) {
+      if (!(dependent.lastError ?? '').startsWith('Depends on a write')) continue;
+      final sameRecord = dependent.previewTable == table && dependent.previewKey == key;
+      if (sameRecord && isFullReplaceOperation(dependent.operationType)) {
+        await store.update(dependent.id, <String, Object?>{
+          'status': OutboxStatus.synced,
+          'change_id': null,
+          'server_response_json': null,
+          'last_error': 'Folded into the corrected save of this record.',
+        });
+      } else {
+        await store.update(dependent.id, <String, Object?>{
+          'status': OutboxStatus.pending,
+          'retry_count': 0,
+          'next_attempt_at': null,
+          'last_error': null,
+          'server_failures': 0,
+        });
+      }
+    }
   }
 
   static Map<String, dynamic> _sealPreviewJson(OutboxPreview preview) {
@@ -902,8 +964,13 @@ class OutboxSyncEngine {
         final now = _now();
         OutboxEntry? nextMedia;
         DateTime? earliestWait;
+        var photoWriteBefore = false;
         for (final e in active) {
-          if (!isUploadOperation(e.operationType)) continue;
+          if (!isUploadOperation(e.operationType)) {
+            if (_isPhotoWrite(e)) photoWriteBefore = true;
+            continue;
+          }
+          if (photoWriteBefore) continue;
           if (_hasUnsettledParent(e, byId)) continue;
           final due = e.nextAttemptAt;
           if (due != null && due.isAfter(now)) {
@@ -949,33 +1016,52 @@ class OutboxSyncEngine {
         OutboxEntry? nextMedia;
         OutboxEntry? nextControl;
         DateTime? blockingControlDue;
-        final blockedControlRecords = <(String, String)>{};
+        final numbered = await store.numbered();
+        // Records a write held back (waiting on an upload) touches: nothing
+        // later that touches them overtakes it (L32). A held write that says
+        // nothing of what it touches holds everything after it.
+        final held = <(String, String)>{};
+        var holdAll = false;
+        var uploadBefore = false;
+        var photoWriteBefore = false;
 
         for (final e in active) {
-          if (e.id == _mediaInFlightId) continue;
           final due = e.nextAttemptAt;
           final inBackoff = due != null && due.isAfter(now);
           if (isUploadOperation(e.operationType)) {
+            uploadBefore = true;
+            if (e.id == _mediaInFlightId) continue;
+            // A photo removed or reordered before this one was added goes
+            // first: on a part with five photos the add is refused (L32).
             if (!inBackoff &&
                 nextMedia == null &&
+                !photoWriteBefore &&
                 !_hasUnsettledParent(e, byId)) {
               nextMedia = e;
             }
             continue;
           }
-          final recordKey =
-              e.previewTable != null && e.previewKey != null
-                  ? (e.previewTable!, e.previewKey!)
-                  : null;
+          if (_isPhotoWrite(e)) photoWriteBefore = true;
+          final records = _recordsOf(e, numbered);
+          void hold() {
+            if (records.isEmpty) holdAll = true;
+            held.addAll(records);
+          }
           if (_hasUnsettledParent(e, byId)) {
-            if (recordKey != null) blockedControlRecords.add(recordKey);
+            hold();
             continue;
           }
           if (inBackoff) {
             blockingControlDue ??= due;
             break;
           }
-          if (recordKey != null && blockedControlRecords.contains(recordKey)) {
+          if (holdAll ||
+              (held.isNotEmpty && records.isEmpty) ||
+              records.any(held.contains) ||
+              // A record deleted while a photo of it is still going up: the
+              // photo first, or it lands on nothing and is refused (L32).
+              (uploadBefore && _isDelete(e))) {
+            hold();
             continue;
           }
           nextControl = e;
@@ -1038,12 +1124,20 @@ class OutboxSyncEngine {
         final active = await store.active();
         final byId = <String, OutboxEntry>{for (final e in active) e.id: e};
         final now = _now();
-        final hasReadyMedia = active.any(
-          (e) =>
-              isUploadOperation(e.operationType) &&
+        var photoWriteBefore = false;
+        var hasReadyMedia = false;
+        for (final e in active) {
+          if (!isUploadOperation(e.operationType)) {
+            if (_isPhotoWrite(e)) photoWriteBefore = true;
+            continue;
+          }
+          if (!photoWriteBefore &&
               (e.nextAttemptAt == null || !e.nextAttemptAt!.isAfter(now)) &&
-              !_hasUnsettledParent(e, byId),
-        );
+              !_hasUnsettledParent(e, byId)) {
+            hasReadyMedia = true;
+            break;
+          }
+        }
         if (hasReadyMedia) _startMediaDrain();
       }
     } while (_again && !_disposed);
@@ -1059,6 +1153,44 @@ class OutboxSyncEngine {
     if (_disposed) return;
     _mediaRetryTimer?.cancel();
     _mediaRetryTimer = Timer(after, () => _startMediaDrain());
+  }
+
+  /// A removal or reordering of photos (not an upload): an upload recorded
+  /// after one waits for it.
+  static bool _isPhotoWrite(OutboxEntry e) =>
+      e.operationType.startsWith('assets.') && !isUploadOperation(e.operationType);
+
+  static bool _isDelete(OutboxEntry e) =>
+      e.method.toUpperCase() == 'DELETE' || e.preview?['op'] == 'delete';
+
+  /// The replica records [e] shows on — its own and its `also` rows — each
+  /// under its temp key and, once numbered, its server id too.
+  static Set<(String, String)> _recordsOf(OutboxEntry e, Map<int, int> numbered) {
+    final out = <(String, String)>{};
+    void add(Object? table, Object? key) {
+      if (table is! String || key == null || '$key'.isEmpty) return;
+      out.add((table, '$key'));
+      final n = int.tryParse('$key');
+      if (n != null && n < 0) {
+        final serverId = numbered[n];
+        if (serverId != null) out.add((table, '$serverId'));
+      }
+    }
+
+    add(e.previewTable, e.previewKey);
+    Map<String, dynamic>? preview;
+    try {
+      preview = e.preview;
+    } catch (_) {
+      preview = null;
+    }
+    final also = preview?['also'];
+    if (also is List) {
+      for (final sub in also) {
+        if (sub is Map) add(sub['table'], sub['key']);
+      }
+    }
+    return out;
   }
 
   bool _hasUnsettledParent(OutboxEntry entry, Map<String, OutboxEntry> activeById) {
@@ -1104,9 +1236,10 @@ class OutboxSyncEngine {
         // ones on the server. A person decides (doc 18, L28).
         await store.update(entry.id, <String, Object?>{
           'status': OutboxStatus.conflict,
-          'last_error': 'Its ID numbers (Aadhar, PAN, bank) were saved on this '
-              'Mac under a key it no longer has, so it was not sent. Open the '
-              'person, type them again and save; then discard this. ($error)',
+          'last_error': 'Its ID numbers (Aadhar, PAN, bank) cannot be read on '
+              'this Mac right now, so it was not sent. Restart Paper and send it '
+              'again; if it is still refused, discard it and enter this person\'s '
+              'change again. ($error)',
         });
         _changed();
         return true;
@@ -1115,6 +1248,10 @@ class OutboxSyncEngine {
     await store.update(entry.id, <String, Object?>{'status': OutboxStatus.inFlight});
 
     Future<http.Response> call(String method, String path, String? body, {String? key}) async {
+      // Signed out while a long step ran (an upload to storage): the client
+      // now carries the NEXT person's token. Nothing more goes out under it;
+      // the entry is still in flight on disk and recover() puts it back.
+      if (_disposed) throw StateError('The queue was stopped (signed out).');
       final request = http.Request(method, Uri.parse('$_baseUrl$path'))
         ..headers['Content-Type'] = 'application/json'
         // The shape it was recorded in; the server converts an older one.
@@ -1201,6 +1338,30 @@ class OutboxSyncEngine {
       // decision: it waits, in order, for the server to be updated.
       await _later(entry, 'Waiting for the server to be updated — this app is newer than it.', mediaLane: mediaLane);
       return false;
+    }
+    final serverError = answer is Map
+        ? (answer['error'] is String ? answer['error'] as String : answer['message'] is String ? answer['message'] as String : null)
+        : null;
+    if (status == 500 && serverError != null && _runners[entry.operationType] == null) {
+      // The server ran this write and failed on it, and answered so itself
+      // (a gateway or a server not yet started answers 502/503/504, which
+      // keep retrying below). Some of those it fails on every time: a group
+      // with no unit, a sub-contractor whose client was deleted elsewhere.
+      // Retried forever, one would hold every save behind it (L31).
+      final failures = entry.serverFailures + 1;
+      if (failures >= serverFailuresBeforeRefusal) {
+        await store.update(entry.id, <String, Object?>{
+          'status': OutboxStatus.conflict,
+          'server_failures': failures,
+          'last_error':
+              'The server failed on this save $failures times in a row ($serverError). '
+              'Check it and send it again, or discard it.',
+          'server_response_json': response.body,
+          'change_id': changeId,
+        });
+        return true;
+      }
+      await store.update(entry.id, <String, Object?>{'server_failures': failures});
     }
     if (status == 401 || status >= 500) {
       // A server failure, or a session to renew: not this write's fault, and
@@ -1360,6 +1521,7 @@ class OutboxSyncEngine {
     }
     await store.update(id, <String, Object?>{
       'status': OutboxStatus.pending, 'next_attempt_at': null, 'last_error': null,
+      'server_failures': 0,
     });
     await store.db.rawUpdate(
         'UPDATE client_outbox SET send_round = send_round + 1 WHERE id = ?', <Object?>[id]);

@@ -167,6 +167,17 @@ abstract class ChallanRepository {
 
 typedef DeliveryChallanRepository = ChallanRepository;
 
+/// What a challan the server has not numbered yet shows as its number. A
+/// label only: never sent as the challan's number (P4) — the server would
+/// keep it, and every unsent challan would carry the same one.
+const String kPendingChallanNo = 'Pending upload';
+
+/// The number [typed] stands for: empty when it is only the placeholder.
+String realChallanNo(String typed) {
+  final t = typed.trim();
+  return t == kPendingChallanNo ? '' : t;
+}
+
 class ChallanDraftInput {
   const ChallanDraftInput({
     required this.type,

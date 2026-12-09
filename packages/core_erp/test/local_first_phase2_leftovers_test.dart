@@ -418,6 +418,74 @@ void main() {
     await replica.close();
   });
 
+  // Q3: a record made here, sent, and edited from a screen that still holds
+  // its temp id met itself in the "same name" check and was refused.
+  group('A record edited by its temp id after the server numbered it (Q3)', () {
+    Future<int> sendAndCopy(String table, Map<String, dynamic> row) async {
+      server.reachable = true;
+      await engine.flushNow();
+      final serverId = server.nextId - 1;
+      await replica.insert(table, {
+        'id': serverId,
+        'name': row['name'],
+        if (table == 'local_units') 'symbol': row['symbol'],
+        'raw_payload_json': jsonEncode({...row, 'id': serverId}),
+      });
+      return serverId;
+    }
+
+    test('a unit', () async {
+      final made = await units.createUnit(
+        const CreateUnitInput(name: 'Gram', symbol: 'g', unitGroupName: 'Weight', conversionFactor: 0.001),
+      );
+      await sendAndCopy('local_units', {
+        'name': 'Gram', 'symbol': 'g', 'unitGroupName': 'Weight', 'conversionFactor': 0.001,
+        'conversionBaseUnitId': 1, 'isArchived': false, 'usageCount': 0,
+      });
+      final edited = await units.updateUnit(
+        UpdateUnitInput(id: made.id, name: 'Gram', symbol: 'g', unitGroupName: 'Weight', conversionFactor: 0.001),
+      );
+      expect(edited.name, 'Gram');
+    });
+
+    test('a group', () async {
+      final made = await groups.createGroup(
+        const CreateGroupInput(name: 'Hinges', unitId: 1, parentGroupId: 1),
+      );
+      await sendAndCopy('local_groups', {
+        'name': 'Hinges', 'unitId': 1, 'parentGroupId': 1, 'groupType': 'item',
+        'groupStructure': 'hierarchical', 'isArchived': false,
+      });
+      final edited = await groups.updateGroup(
+        UpdateGroupInput(id: made.id, name: 'Hinges', unitId: 1, parentGroupId: 1, description: 'brass'),
+      );
+      expect(edited.name, 'Hinges');
+    });
+
+    test('a vendor and a vendor group', () async {
+      final group = await vendors.createVendorGroup('Platers');
+      await sendAndCopy('local_vendor_groups', {'name': 'Platers', 'vendorCount': 0});
+      expect((await vendors.renameVendorGroup(group.id, 'Platers')).name, 'Platers');
+    });
+  });
+
+  // Q1: the server refuses these every time; queued, one held the queue.
+  test('a group with no name or no unit is refused here, before it is queued (Q1)', () async {
+    await expectLater(
+      groups.createGroup(const CreateGroupInput(name: '  ', unitId: 1)),
+      throwsA(isA<GroupApiException>()),
+    );
+    await expectLater(
+      groups.createGroup(const CreateGroupInput(name: 'Loose')),
+      throwsA(isA<GroupApiException>().having((e) => e.message, 'message', contains('unit'))),
+    );
+    // A combination or component carries no unit of its own; a machine group none.
+    await groups.createGroup(const CreateGroupInput(name: 'Kit', groupStructure: 'combination'));
+    await groups.createGroup(const CreateGroupInput(name: 'Parts of', groupStructure: 'component'));
+    await groups.createGroup(const CreateGroupInput(name: 'Presses', groupType: 'machine'));
+    expect(await engine.store.db.query('client_outbox'), hasLength(3));
+  });
+
   group('Units', () {
     test('create, edit, duplicate check and delete work offline; refused delete returns', () async {
       final made = await units.createUnit(

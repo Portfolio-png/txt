@@ -406,6 +406,13 @@ function createClientService({ get, all, run, logChange, desk }) {
       return { refusal: { status: 400, body: { success: false, error: readParts.refusal } } };
     }
 
+    // A client deleted on another Mac while this one was queued: a refusal a
+    // person reads, not a FOREIGN KEY 500 the app retries forever (L31).
+    const client = await get('SELECT id FROM clients WHERE id = ?', [clientId]);
+    if (!client) {
+      return { refusal: { status: 404, body: { success: false, code: 'client_not_found', error: 'That client no longer exists.' } } };
+    }
+
     const now = new Date().toISOString();
     const result = await run(
       `INSERT INTO sub_contractors (client_id, name, designation, phone, email, notes, gst_number, address, photo_url, created_at, updated_at)

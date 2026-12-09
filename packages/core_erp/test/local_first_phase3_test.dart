@@ -224,12 +224,14 @@ void main() {
             'status': 'active',
             'name': 'Bracket pipeline',
             'note': '',
+            // The server's own shape (modules/process_routes/service.js
+            // stepsFor): stage_id, which the in-use count missed (Q2).
             'steps': [
               {
                 'seq': 1,
-                'stageId': 1,
-                'stageCode': 'cutting',
-                'stageName': 'Cutting',
+                'stage_id': 1,
+                'stage_code': 'cutting',
+                'stage_name': 'Cutting',
               },
             ],
           },

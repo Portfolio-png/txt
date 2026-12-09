@@ -2,6 +2,7 @@ import 'package:core_erp/features/variations/data/variation_tree_service.dart';
 import 'package:core_erp/features/variations/presentation/widgets/variation_tree_editor.dart';
 import 'package:flutter/material.dart';
 import 'package:core_erp/core/media/paper_image.dart';
+import 'package:core_erp/core/services/entity_photos.dart' show maxPartPhotos;
 import 'package:core_erp/core/services/generic_asset_service.dart';
 import 'package:core_erp/core/sync/outbox_session.dart';
 import 'package:provider/provider.dart';
@@ -263,6 +264,11 @@ class _DieEditorSheetState extends State<DieEditorSheet> {
   bool get _canUploadPhotos =>
       (widget.die?.id ?? '').trim().isNotEmpty ||
       OutboxSession.instance.engine != null;
+
+  /// A die keeps up to [maxPartPhotos] (the server's MAX_PART_PHOTOS). A
+  /// photo queued here goes on the die's own list, not through the gallery's
+  /// count, so the form holds the limit itself (Q4).
+  bool get _photosFull => _photoUrls.length >= maxPartPhotos;
 
   void _addCustomProperty() {
     setState(() {
@@ -1076,14 +1082,16 @@ class _DieEditorSheetState extends State<DieEditorSheet> {
                               // die not saved yet has none — the upload was
                               // refused every time. Drawn off, with why.
                               Tooltip(
-                                message: _canUploadPhotos
-                                    ? ''
-                                    : 'Save the die first, then add photos.',
+                                message: !_canUploadPhotos
+                                    ? 'Save the die first, then add photos.'
+                                    : _photosFull
+                                    ? 'A die keeps up to $maxPartPhotos photos — remove one first.'
+                                    : '',
                                 child: AppButton(
                                   label: 'Upload New Photo',
                                   variant: AppButtonVariant.secondary,
                                   isLoading: _isUploading,
-                                  onPressed: _canUploadPhotos
+                                  onPressed: _canUploadPhotos && !_photosFull
                                       ? _pickAndUploadImage
                                       : null,
                                 ),

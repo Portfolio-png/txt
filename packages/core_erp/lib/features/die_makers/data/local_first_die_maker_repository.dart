@@ -5,6 +5,7 @@ import '../../../../core/sync/outbox.dart';
 import '../../../../core/sync/outbox_session.dart';
 import '../../../../core/sync/queued_save.dart';
 import '../../../../core/sync/replica_reader.dart';
+import '../../../../core/sync/same_record.dart';
 import '../domain/die_maker.dart';
 import 'die_maker_repository.dart';
 
@@ -27,6 +28,14 @@ class LocalFirstDieMakerRepository implements DieMakerRepository {
   final DieMakerRepository _remote;
   final ReplicaReader _reader;
   final OutboxSyncEngine? Function() _outbox;
+
+  /// [other] is the record [self] names, whichever id each goes by (Q3).
+  Future<bool> _isSelf(int other, int? self) async {
+    if (self == null) return false;
+    if (other == self) return true;
+    final engine = _outbox();
+    return engine != null && await QueuedSave(engine).sameRecord(other, self);
+  }
   final DateTime Function() _clock;
 
   static const String _table = 'local_die_makers';
@@ -65,7 +74,7 @@ class LocalFirstDieMakerRepository implements DieMakerRepository {
     if (known == null) return;
     final needle = _norm(name);
     for (final m in known) {
-      if (excludeId != null && m.id == excludeId) continue;
+      if (await _isSelf(m.id, excludeId)) continue;
       if (_norm(m.name) == needle) {
         throw DieMakerException(
           excludeId == null

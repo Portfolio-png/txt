@@ -2484,7 +2484,9 @@ class _ChallanEditorState extends State<_ChallanEditor> {
     _selectedVendorId = source?.vendorId;
     _selectedClientId = source?.clientId;
     _challanNumberController = TextEditingController(
-      text: source?.challanNo ?? '',
+      // An unsent challan shows "Pending upload" as its number; the field
+      // starts empty so the label is never saved back as the number (P4).
+      text: realChallanNo(source?.challanNo ?? ''),
     );
     _dateController = TextEditingController(
       text: _date(source?.date ?? DateTime.now()),
@@ -3568,7 +3570,7 @@ class _ChallanEditorState extends State<_ChallanEditor> {
     }
     return input.type == source.type &&
         input.purpose == source.purpose &&
-        _sameText(input.challanNo, source.challanNo) &&
+        _sameText(input.challanNo, realChallanNo(source.challanNo)) &&
         _date(input.date) == _date(source.date) &&
         _sameText(input.location, source.location) &&
         _sameText(input.sourceReference, source.sourceReference) &&

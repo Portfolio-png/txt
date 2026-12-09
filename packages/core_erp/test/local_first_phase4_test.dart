@@ -433,11 +433,31 @@ void main() {
       ),
     );
     expect(detail.material.onHand, 60.0);
+    // P5: an adjustment ADDS its quantity, as the server does; it showed the
+    // quantity as the new total (5), the screen then jumping to 65.
+    final adjusted = await inventory.createInventoryMovement(
+      const CreateInventoryMovementInput(
+        materialBarcode: 'PAR-70',
+        movementType: InventoryMovementType.adjust,
+        qty: 5,
+      ),
+    );
+    expect(adjusted.material.onHand, 65.0);
+    final moved = await inventory.createInventoryMovement(
+      const CreateInventoryMovementInput(
+        materialBarcode: 'PAR-70',
+        movementType: InventoryMovementType.transfer,
+        qty: 3,
+        fromLocationId: 'MAIN',
+        toLocationId: 'BAY-2',
+      ),
+    );
+    expect(moved.material.onHand, 65.0, reason: 'a transfer leaves the total');
 
     // Offline getOverview falls back to local materials + sets.
     final overview = await inventory.getOverview();
     expect(overview.materials!.first.name, 'Brass Coil');
-    expect(overview.materials!.first.onHand, 60.0);
+    expect(overview.materials!.first.onHand, 65.0);
     expect(overview.sets.any((s) => s.name == 'Offline Kit'), isTrue);
 
     await inventory.deleteSet(savedSet.id);
@@ -454,6 +474,8 @@ void main() {
         'POST /api/inventory/sets',
         'PATCH /api/materials/PAR-70',
         'PATCH /api/materials/PAR-70/link-item',
+        'POST /api/inventory/movements',
+        'POST /api/inventory/movements',
         'POST /api/inventory/movements',
         'DELETE /api/inventory/sets/801',
       ],

@@ -124,11 +124,17 @@ function createSave(deps, api) {
       }
     }
 
+    // 400, not a bare throw (500): a queued save the server refuses every
+    // time is a person's decision, not something to retry (L31).
     if (!trimmedName) {
-      throw new Error('name is required.');
+      const error = new Error('name is required.');
+      error.statusCode = 400;
+      throw error;
     }
     if (!isCombination && !isComponent && groupType !== 'machine' && !normalizedUnitId) {
-      throw new Error('unitId is required for non-machine hierarchical groups.');
+      const error = new Error('unitId is required for non-machine hierarchical groups.');
+      error.statusCode = 400;
+      throw error;
     }
 
     if (normalizedUnitId) {
@@ -326,7 +332,9 @@ function createSave(deps, api) {
       !normalizedUnitId ||
       !trimmedDisplayName
     ) {
-      throw new Error('name, displayName, groupId, and unitId are required.');
+      const error = new Error('name, displayName, groupId, and unitId are required.');
+      error.statusCode = 400;
+      throw error;
     }
 
     const groupRow = await get('SELECT * FROM groups WHERE id = ?', [normalizedGroupId]);

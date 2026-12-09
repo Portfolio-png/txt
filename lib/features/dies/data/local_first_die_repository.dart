@@ -121,6 +121,13 @@ class LocalFirstDieRepository implements DieRepository {
     body['id'] = await q.ref(key);
     body['clientId'] = await q.ref(body['clientId']);
     body['dieMakerId'] = await q.ref(body['dieMakerId']);
+    // A machine group made here and not sent yet goes by its temp id; sent
+    // as that, the server kept a die compatible with a group that is not
+    // there (Q6).
+    if (body['compatibleMachineGroupIds'] is List) {
+      body['compatibleMachineGroupIds'] =
+          await q.refs(body['compatibleMachineGroupIds'] as List);
+    }
     final stamp = _clock().toUtc().toIso8601String();
     final saved = await q.save(
       table: 'local_dies',

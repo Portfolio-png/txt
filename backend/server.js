@@ -1263,7 +1263,8 @@ app.use((req, res, next) => {
     return;
   }
   if (dbInitError) {
-    res.status(500).json({
+    // 503: nothing a queued save did; it waits for the server to be fixed (L31).
+    res.status(503).json({
       success: false,
       message: `Database initialization failed: ${dbInitError.message}`,
       error: `Database initialization failed: ${dbInitError.message}`,
@@ -9025,7 +9026,7 @@ app.use('/api', apiVersions.gate);
 // its queue until its replica has caught up to that id, then lets the replica
 // answer (Docs/architecture/18-local-first-writes.md). Before idempotency, so a
 // replayed answer carries one too.
-app.use('/api', (req, res, next) => {
+function withChangeId(req, res, next) {
   if (!['POST', 'PUT', 'DELETE', 'PATCH'].includes(req.method)) return next();
   const original = res.json.bind(res);
   res.json = (body) => {
@@ -9038,7 +9039,8 @@ app.use('/api', (req, res, next) => {
     return res;
   };
   next();
-});
+}
+app.use('/api', withChangeId);
 // After the permission checks: a write refused for permission is not an
 // operation, and must not take its idempotency key.
 app.use('/api', idempotency.middleware);
@@ -9681,6 +9683,14 @@ app.use('/runs', (req, res, next) => {
   }
   next();
 });
+// Production writes are queued on the Mac like every other (doc 18): the same
+// change id on each answer, and the same idempotency — a run's barcodes sent
+// twice after a lost answer took the stock twice, and a run or template made
+// twice answered 500, which holds the queue for good (L29).
+for (const root of ['/templates', '/runs']) {
+  app.use(root, withChangeId);
+  app.use(root, idempotency.middleware);
+}
 
 Sentry.setupExpressErrorHandler(app);
 
@@ -12164,7 +12174,12 @@ app.use('/api', (req, res) => {
 app.use((error, req, res, _next) => {
   console.error(`Request failed: ${req.method} ${req.originalUrl}`, error);
   const message = IS_PRODUCTION ? 'Request failed.' : error.message;
-  res.status(error.statusCode || 500).json({
+  // A busy database passes: 503 says "again later". The Mac's queue turns a
+  // 500 it keeps getting into a refusal for a person (L31), so a 500 must
+  // mean this request failed, not that the server was momentarily busy.
+  const busy = !error.statusCode && /SQLITE_BUSY|SQLITE_LOCKED/.test(`${error.code || ''} ${error.message || ''}`);
+  if (busy) res.set('Retry-After', '2');
+  res.status(error.statusCode || (busy ? 503 : 500)).json({
     success: false,
     message,
     error: message,

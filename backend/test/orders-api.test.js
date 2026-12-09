@@ -98,6 +98,25 @@ test('orders persistence functions create, list, and update lifecycle', async ()
     assert.equal(repeatedIntent.document.id, document.id);
 
     const staleTimestamp = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
+    // P7: an unlinked PO waits up to 90 days for its order (a Mac's queue may
+    // send the order days later); only an older one is cleared.
+    const abandonedTimestamp = new Date(Date.now() - 91 * 24 * 60 * 60 * 1000).toISOString();
+    await backend.run(
+      `
+      INSERT INTO po_documents (
+        file_name, content_type, size_bytes, sha256, object_key, status, created_at, uploaded_at
+      ) VALUES (?, ?, ?, ?, ?, 'uploaded', ?, ?)
+      `,
+      [
+        'abandoned-po.pdf',
+        'application/pdf',
+        256,
+        'f'.repeat(64),
+        'orders/po-docs/stale/abandoned-po.pdf',
+        abandonedTimestamp,
+        abandonedTimestamp,
+      ],
+    );
     await backend.run(
       `
       INSERT INTO po_documents (
@@ -142,7 +161,12 @@ test('orders persistence functions create, list, and update lifecycle', async ()
       "SELECT id FROM po_documents WHERE sha256 = ?",
       ['c'.repeat(64)],
     );
-    assert.equal(staleDocument == null, true);
+    assert.ok(staleDocument, 'two days unlinked: still waiting for its order');
+    const abandonedDocument = await backend.get(
+      "SELECT id FROM po_documents WHERE sha256 = ?",
+      ['f'.repeat(64)],
+    );
+    assert.equal(abandonedDocument == null, true);
     const staleSession = await backend.get(
       "SELECT id FROM po_upload_sessions WHERE id = ?",
       ['stale-upload-session'],

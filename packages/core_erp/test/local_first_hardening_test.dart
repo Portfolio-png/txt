@@ -431,12 +431,18 @@ void main() {
       method: 'POST',
       endpoint: '/api/items',
       body: <String, dynamic>{'name': 'CAD Part', 'cadFileKey': bigKey},
+      // Every real save says what it shows on; one that does not holds
+      // everything behind it while it waits (L32).
+      preview: (tempId) => OutboxPreview.upsert(
+        table: 'local_items', key: tempId, row: <String, dynamic>{'name': 'CAD Part'}, label: 'Part'),
     );
     await engine.record(
       operationType: 'orders.save',
       method: 'POST',
       endpoint: '/api/orders',
       body: const <String, dynamic>{'orderNo': 'FAST-ORD'},
+      preview: (tempId) => OutboxPreview.upsert(
+        table: 'local_orders', key: tempId, row: const <String, dynamic>{'orderNo': 'FAST-ORD'}, label: 'Order'),
     );
 
     // Unrelated order completes while big upload is STILL blocked.

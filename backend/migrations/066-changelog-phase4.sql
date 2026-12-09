@@ -145,3 +145,30 @@ BEGIN
   INSERT INTO changelog (table_name, record_id, event_type, timestamp)
   VALUES ('freelancer_job_tasks', OLD.id, 'DELETE', datetime('now'));
 END;
+
+-- A run's attached stock lives in run_barcode_inputs, which the run's own
+-- record carries (`attachedBarcodeInputs`): a change to it is a change to the
+-- run. Without these, stock put on a run queued on the Mac vanished from the
+-- run screen once sent, and never came back (doc 18, L30). Recreated at every
+-- boot by restoreChangelogTriggers, so a database that ran 066 before gets
+-- them too.
+CREATE TRIGGER IF NOT EXISTS trg_derived_run_inputs_runs_ai
+  AFTER INSERT ON run_barcode_inputs
+BEGIN
+  INSERT INTO changelog (table_name, record_id, event_type, timestamp)
+  VALUES ('pipeline_runs', NEW.run_id, 'UPDATE', datetime('now'));
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_derived_run_inputs_runs_au
+  AFTER UPDATE ON run_barcode_inputs
+BEGIN
+  INSERT INTO changelog (table_name, record_id, event_type, timestamp)
+  VALUES ('pipeline_runs', NEW.run_id, 'UPDATE', datetime('now'));
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_derived_run_inputs_runs_ad
+  AFTER DELETE ON run_barcode_inputs
+BEGIN
+  INSERT INTO changelog (table_name, record_id, event_type, timestamp)
+  VALUES ('pipeline_runs', OLD.run_id, 'UPDATE', datetime('now'));
+END;

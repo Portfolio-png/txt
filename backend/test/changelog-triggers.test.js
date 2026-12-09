@@ -407,6 +407,46 @@ test('a die edit is announced on every part that uses it', async (t) => {
   );
 });
 
+test('a material scanned into a run is announced on the run', async (t) => {
+  // A run's read carries its scanned inputs, so a scan on another Mac changes
+  // what this Mac's copy of the run should show. Before L30 run_barcode_inputs
+  // had no changelog trigger and the copy kept the old inputs.
+  const backend = await boot('paper-changelog-run-inputs-');
+  t.after(async () => {
+    await backend.closeDb();
+  });
+  await backend.run(
+    `INSERT INTO pipeline_templates (id, name, version, stage_labels_json, lane_labels_json, nodes_json, flows_json)
+     VALUES ('tpl-l30', 'L30 Template', 1, '[]', '[]', '[]', '[]')`,
+  );
+  await backend.run(
+    "INSERT INTO pipeline_runs (id, template_id, template_version) VALUES ('run-l30', 'tpl-l30', 1)",
+  );
+  await backend.drainChangelog();
+
+  const seen = [];
+  const listener = (event) => seen.push(event);
+  backend.changeEmitter.on('table-change', listener);
+  t.after(() => backend.changeEmitter.off('table-change', listener));
+  await backend.run(
+    `INSERT INTO run_barcode_inputs (id, run_id, node_id, barcode, material_payload_json)
+     VALUES ('rbi-l30', 'run-l30', 'node-1', 'B-L30', '{}')`,
+  );
+  await backend.drainChangelog();
+  assert.ok(
+    seen.some((e) => e.table === 'pipeline_runs' && String(e.recordId) === 'run-l30'),
+    `scan delivered: ${JSON.stringify(seen)}`,
+  );
+
+  seen.length = 0;
+  await backend.run("DELETE FROM run_barcode_inputs WHERE id = 'rbi-l30'");
+  await backend.drainChangelog();
+  assert.ok(
+    seen.some((e) => e.table === 'pipeline_runs' && String(e.recordId) === 'run-l30'),
+    `removal delivered: ${JSON.stringify(seen)}`,
+  );
+});
+
 test('a change is announced on the row it is VISIBLE on, not only where it happened', async (t) => {
   // The dangerous class, and the reason 040 alone is not enough.
   //

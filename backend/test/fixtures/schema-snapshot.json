@@ -2612,6 +2612,24 @@
     },
     {
       "type": "trigger",
+      "name": "trg_derived_run_inputs_runs_ad",
+      "table": "run_barcode_inputs",
+      "sql": "CREATE TRIGGER trg_derived_run_inputs_runs_ad AFTER DELETE ON run_barcode_inputs BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('pipeline_runs', OLD.run_id, 'UPDATE', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_derived_run_inputs_runs_ai",
+      "table": "run_barcode_inputs",
+      "sql": "CREATE TRIGGER trg_derived_run_inputs_runs_ai AFTER INSERT ON run_barcode_inputs BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('pipeline_runs', NEW.run_id, 'UPDATE', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_derived_run_inputs_runs_au",
+      "table": "run_barcode_inputs",
+      "sql": "CREATE TRIGGER trg_derived_run_inputs_runs_au AFTER UPDATE ON run_barcode_inputs BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('pipeline_runs', NEW.run_id, 'UPDATE', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
       "name": "trg_derived_set_lines_sets_ad",
       "table": "inventory_set_lines",
       "sql": "CREATE TRIGGER trg_derived_set_lines_sets_ad AFTER DELETE ON inventory_set_lines BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('inventory_sets', OLD.set_id, 'UPDATE', datetime('now')); END"
@@ -4603,6 +4621,24 @@
       "name": "trg_derived_pipeline_runs_order_items_au",
       "table": "pipeline_runs",
       "sql": "CREATE TRIGGER trg_derived_pipeline_runs_order_items_au AFTER UPDATE ON pipeline_runs BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) SELECT 'order_items', opa.order_item_id, 'UPDATE', datetime('now') FROM order_pipeline_assignments opa WHERE opa.pipeline_run_id = NEW.id; END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_derived_run_inputs_runs_ad",
+      "table": "run_barcode_inputs",
+      "sql": "CREATE TRIGGER trg_derived_run_inputs_runs_ad AFTER DELETE ON run_barcode_inputs BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('pipeline_runs', OLD.run_id, 'UPDATE', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_derived_run_inputs_runs_ai",
+      "table": "run_barcode_inputs",
+      "sql": "CREATE TRIGGER trg_derived_run_inputs_runs_ai AFTER INSERT ON run_barcode_inputs BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('pipeline_runs', NEW.run_id, 'UPDATE', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_derived_run_inputs_runs_au",
+      "table": "run_barcode_inputs",
+      "sql": "CREATE TRIGGER trg_derived_run_inputs_runs_au AFTER UPDATE ON run_barcode_inputs BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('pipeline_runs', NEW.run_id, 'UPDATE', datetime('now')); END"
     },
     {
       "type": "trigger",

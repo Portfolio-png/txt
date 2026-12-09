@@ -4,6 +4,7 @@ import '../../../../core/sync/outbox.dart';
 import '../../../../core/sync/outbox_session.dart';
 import '../../../../core/sync/queued_save.dart';
 import '../../../../core/sync/replica_reader.dart';
+import '../../../../core/sync/same_record.dart';
 import '../../domain/group_definition.dart';
 import '../../domain/group_inputs.dart';
 import '../../domain/group_overview.dart';
@@ -173,6 +174,12 @@ class LocalFirstGroupRepository implements GroupRepository {
     // Save with the line down.
     final engine = _outbox();
     if (engine == null) return _wrote(_remote.createGroup(input));
+    _refuseWhatTheServerRefuses(
+      name: input.name,
+      unitId: input.unitId,
+      groupType: input.groupType,
+      groupStructure: input.groupStructure,
+    );
     final q = QueuedSave(engine);
     final body = CreateGroupRequest.fromInput(input).toJson();
     body['parentGroupId'] = await q.ref(body['parentGroupId']);
@@ -201,6 +208,35 @@ class LocalFirstGroupRepository implements GroupRepository {
     );
     return GroupDto.fromJson(saved.row).toDomain();
   }
+
+  /// The server refuses these every time (backend/modules/items/save.js
+  /// saveGroup). Queued, one used to hold every save behind it on a 500
+  /// (Q1, L31); here it is refused before it is saved.
+  static void _refuseWhatTheServerRefuses({
+    required String name,
+    required int? unitId,
+    required String groupType,
+    required String groupStructure,
+  }) {
+    if (name.trim().isEmpty) {
+      throw const GroupApiException('name is required.');
+    }
+    final structure = groupStructure.toLowerCase();
+    final needsUnit = structure != 'combination' &&
+        structure != 'component' &&
+        groupType != 'machine';
+    // The server reads 0 as none too (`unitId ? Number(unitId) : null`).
+    if (needsUnit && (unitId == null || unitId == 0)) {
+      throw const GroupApiException('Pick a unit for this group.');
+    }
+  }
+
+  /// Whether [other] is the group [self] names. A group made here goes by its
+  /// temp id until the server numbers it, and by the server's id after; a
+  /// screen may still hold either (Q3). Without this a group saved twice met
+  /// itself as "the same name already exists here".
+  Future<bool> _same(QueuedSave q, int other, int self) =>
+      q.sameRecord(other, self);
 
   /// Where the server files a new top-level group (modules/items/save.js):
   /// under "Primary Group" of its kind — except a combination, or a group
@@ -276,11 +312,17 @@ class LocalFirstGroupRepository implements GroupRepository {
       fromJson: (json) => json,
     );
     if (items != null) {
-      return items
-          .where(
-            (row) => row['groupId'] == groupId && row['isArchived'] != true,
-          )
-          .length;
+      final engine = _outbox();
+      final q = engine == null ? null : QueuedSave(engine);
+      var count = 0;
+      for (final row in items) {
+        final gid = row['groupId'];
+        if (row['isArchived'] == true || gid is! int) continue;
+        if (gid == groupId || (q != null && await _same(q, gid, groupId))) {
+          count++;
+        }
+      }
+      return count;
     }
     return (stored['itemCount'] as num?)?.toInt() ?? 0;
   }
@@ -293,9 +335,13 @@ class LocalFirstGroupRepository implements GroupRepository {
       return _wrote(_remote.updateGroup(input));
     }
     final name = input.name.trim();
-    if (name.isEmpty) {
-      throw const GroupApiException('name is required.');
-    }
+    _refuseWhatTheServerRefuses(
+      name: name,
+      unitId: input.unitId,
+      groupType: input.groupType,
+      groupStructure: input.groupStructure,
+    );
+    final q = QueuedSave(engine);
     final systemKey = stored['systemKey'] as String?;
     final parent =
         input.parentGroupId ??
@@ -307,7 +353,7 @@ class LocalFirstGroupRepository implements GroupRepository {
                 groupStructure: input.groupStructure,
                 excludeId: input.id,
               ));
-    if (parent == input.id) {
+    if (parent != null && await _same(q, parent, input.id)) {
       throw const GroupApiException('A group cannot be its own parent.');
     }
     if (systemKey != null) {
@@ -325,14 +371,19 @@ class LocalFirstGroupRepository implements GroupRepository {
     }
     final known = await _knownGroups();
     if (known != null) {
-      if (_wouldCreateCycle(known, input.id, parent)) {
+      if (_wouldCreateCycle(known, await q.keyOf(input.id) ?? input.id,
+          parent == null ? null : await q.keyOf(parent) ?? parent)) {
         throw const GroupApiException(
           'A group cannot move under its own descendant.',
         );
       }
+      final parentKey = parent == null ? null : await q.keyOf(parent) ?? parent;
       for (final g in known) {
-        if (g.id == input.id) continue;
-        if (g.parentGroupId == parent && _norm(g.name) == _norm(name)) {
+        if (await _same(q, g.id, input.id)) continue;
+        final gParent = g.parentGroupId == null
+            ? null
+            : await q.keyOf(g.parentGroupId) ?? g.parentGroupId;
+        if (gParent == parentKey && _norm(g.name) == _norm(name)) {
           throw const GroupApiException(
             'A group with the same name already exists here.',
           );
@@ -348,7 +399,6 @@ class LocalFirstGroupRepository implements GroupRepository {
       );
     }
 
-    final q = QueuedSave(engine);
     final body = UpdateGroupRequest.fromInput(input).toJson();
     body['parentGroupId'] = await q.ref(body['parentGroupId']);
     body['unitId'] = await q.ref(body['unitId']);
@@ -388,7 +438,7 @@ class LocalFirstGroupRepository implements GroupRepository {
     final also = <OutboxPreview>[];
     final known = await _knownGroups();
     if (known != null) {
-      final groupIds = <int>{id};
+      final groupIds = <int>{id, key};
       var added = true;
       while (added) {
         added = false;
@@ -464,9 +514,12 @@ class LocalFirstGroupRepository implements GroupRepository {
         );
       }
       final known = await _knownGroups();
-      final childCount = known == null
-          ? 0
-          : known.where((g) => g.parentGroupId == id && !g.isArchived).length;
+      final q = QueuedSave(engine);
+      var childCount = 0;
+      for (final g in known ?? const <GroupDefinition>[]) {
+        final p = g.parentGroupId;
+        if (p != null && !g.isArchived && await _same(q, p, id)) childCount++;
+      }
       final itemCount = await _activeItemCount(id, stored);
       final blockers = <String>[
         if (childCount > 0)
