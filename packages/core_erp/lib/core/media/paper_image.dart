@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
+import '../services/socket_service.dart';
 import 'file_cache.dart';
 
 /// A stored picture, drawn from this computer when it is kept here — at once,
@@ -65,7 +66,23 @@ class _PaperImageState extends State<PaperImage> {
   @override
   void initState() {
     super.initState();
+    SocketService.instance.streamLive.addListener(_onStreamLive);
     _ask();
+  }
+
+  @override
+  void dispose() {
+    SocketService.instance.streamLive.removeListener(_onStreamLive);
+    super.dispose();
+  }
+
+  void _onStreamLive() {
+    if (!mounted || !_failed) return;
+    if (SocketService.instance.streamLive.value) {
+      _asked = null;
+      setState(() => _failed = false);
+      _ask();
+    }
   }
 
   @override

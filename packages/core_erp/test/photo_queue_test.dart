@@ -263,6 +263,64 @@ void main() {
     expect(provider.queuedFor(PhotoOwner.item, '7'), isEmpty);
   });
 
+  test('removing a photo the server never got takes it out of the queue — '
+      'it stays gone, nothing is uploaded or deleted (L25)', () async {
+    final provider = EntityPhotosProvider(repository: repo, listen: false);
+    addTearDown(provider.dispose);
+    expect(await provider.upload(PhotoOwner.client, '9', photo()), isNull);
+    await engine.drain(); // line down: it waits
+    expect(provider.queuedPhotoOf(PhotoOwner.client, '9'), isNotNull);
+
+    expect(await provider.remove(PhotoOwner.client, '9'), isNull);
+    await provider.reloadQueued();
+    expect(provider.queuedPhotoOf(PhotoOwner.client, '9'), isNull);
+    expect(await engine.store.unsettled(), isEmpty);
+    server.reachable = true;
+    await engine.flushNow();
+    expect(server.calls, isEmpty);
+  });
+
+  test('a refused photo removed is gone too — no second refusal (L25)',
+      () async {
+    final provider = EntityPhotosProvider(repository: repo, listen: false);
+    addTearDown(provider.dispose);
+    server
+      ..reachable = true
+      ..limitReached = true;
+    expect(await provider.upload(PhotoOwner.client, '9', photo()), isNull);
+    await engine.flushNow();
+    await provider.reloadQueued();
+    expect(provider.queuedPhotoOf(PhotoOwner.client, '9')?.refused, isNotNull);
+
+    expect(await provider.remove(PhotoOwner.client, '9'), isNull);
+    await provider.reloadQueued();
+    expect(provider.queuedPhotoOf(PhotoOwner.client, '9'), isNull);
+    expect(await engine.store.unsettled(), isEmpty);
+  });
+
+  test('a waiting photo an order still names goes, then its removal — and '
+      'it stays off the screens meanwhile (L25)', () async {
+    final provider = EntityPhotosProvider(repository: repo, listen: false);
+    addTearDown(provider.dispose);
+    await provider.saveGallery(
+      '7',
+      removed: const [],
+      order: [StagedGalleryPhoto(photo(), _jpeg())],
+      main: null,
+    );
+    await provider.reloadQueued();
+    final waiting = provider.queuedFor(PhotoOwner.item, '7').single;
+
+    await provider.saveGallery('7', removed: [waiting.tempId], order: const [], main: null);
+    await provider.reloadQueued();
+    expect(provider.queuedFor(PhotoOwner.item, '7'), isEmpty);
+
+    server.reachable = true;
+    await engine.flushNow();
+    expect(server.calls, contains('DELETE /api/assets/70'));
+    expect(await engine.store.unsettled(), isEmpty);
+  });
+
   testWidgets('the photo slot shows a photo saved here at once, from its '
       'bytes, with the clock', (tester) async {
     late EntityPhotosProvider provider;

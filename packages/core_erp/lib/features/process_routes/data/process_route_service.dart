@@ -49,6 +49,10 @@ class ProcessRouteService {
     this.useMockResponses = false,
     this.localRoutes,
     this.recordRoutes,
+    this.localStages,
+    this.recordStageCreate,
+    this.recordStageRetire,
+    this.localStandingRoutes,
   }) : _client = client ?? http.Client();
 
   final http.Client _client;
@@ -60,8 +64,8 @@ class ProcessRouteService {
   /// does not hold the part whole. Absent: every read goes to the server.
   final Future<List<Map<String, dynamic>>?> Function(int partId)? localRoutes;
 
-  /// Queues a route write for [partId] on this computer — `POST
-  /// /api/items/:id/<path>` with [body] — and shows [routes] (the part's
+  /// Queues a route write for [partId] on this computer —
+  /// `POST /api/items/:id/<path>` with [body] — and shows [routes] (the part's
   /// routes as they will be) until the server has it. False when it cannot
   /// (no queue, or the copy does not hold the part whole): the save then goes
   /// to the server and waits, as before. Doc 18.
@@ -72,6 +76,19 @@ class ProcessRouteService {
     List<Map<String, dynamic>> routes,
   )?
   recordRoutes;
+
+  /// The stage master from this computer's copy; null when not ready.
+  final Future<List<ProcessStage>?> Function({bool includeInactive})?
+  localStages;
+
+  /// Queues a new stage in the local outbox; null falls back to HTTP.
+  final Future<ProcessStage?> Function(String name)? recordStageCreate;
+
+  /// Queues retiring a stage in the local outbox; false falls back to HTTP.
+  final Future<bool> Function(int id)? recordStageRetire;
+
+  /// Standing routes from the local replica; null falls back to HTTP.
+  final Future<List<PartRoute>?> Function()? localStandingRoutes;
 
   /// Demo builds keep routes in memory, so the ribbon works with no backend.
   final Map<int, List<PartRoute>> _mock = {};
@@ -94,6 +111,8 @@ class ProcessRouteService {
 
   Future<List<ProcessStage>> stages({bool includeInactive = false}) async {
     if (useMockResponses) return List.unmodifiable(_mockStageList);
+    final local = await localStages?.call(includeInactive: includeInactive);
+    if (local != null) return local;
     final payload = await _get(
       '/api/process-stages${includeInactive ? '?includeInactive=true' : ''}',
     );
@@ -116,6 +135,12 @@ class ProcessRouteService {
         code: 'stage_name_required',
       );
     }
+    if (clean.length > 60) {
+      throw ProcessRouteException(
+        'Keep a stage name under 60 characters.',
+        code: 'stage_name_long',
+      );
+    }
     if (useMockResponses) {
       for (final stage in _mockStageList) {
         if (stage.name.toLowerCase() == clean.toLowerCase()) return stage;
@@ -136,6 +161,8 @@ class ProcessRouteService {
       _mockStageList.add(made);
       return made;
     }
+    final queued = await recordStageCreate?.call(clean);
+    if (queued != null) return queued;
     final payload = await _post('/api/process-stages', {'name': clean});
     final raw = payload['stage'];
     final stage = raw is Map<String, dynamic>
@@ -155,6 +182,7 @@ class ProcessRouteService {
       _mockStageList.removeWhere((stage) => stage.id == id);
       return;
     }
+    if (await recordStageRetire?.call(id) == true) return;
     await _delete('/api/process-stages/$id');
   }
 
@@ -170,8 +198,18 @@ class ProcessRouteService {
 
   Future<List<PartRoute>> routesFor(int partId) async {
     if (useMockResponses) return _mock[partId] ?? const [];
-    final payload = await _get('/api/items/$partId/routes');
-    return _readRoutes(payload);
+    if (partId < 0) {
+      final local = await localRoutesFor(partId);
+      if (local != null) return local;
+    }
+    try {
+      final payload = await _get('/api/items/$partId/routes');
+      return _readRoutes(payload);
+    } on ProcessRouteException {
+      final local = await localRoutesFor(partId);
+      if (local != null) return local;
+      rethrow;
+    }
   }
 
   /// Every part's standing route — its active one, or its newest draft where
@@ -184,13 +222,16 @@ class ProcessRouteService {
           ...routes.where((r) => r.status != RouteStatus.retired).take(1),
       ];
     }
+    final local = await localStandingRoutes?.call();
+    if (local != null) return local;
     final payload = await _get('/api/process-stages/network');
     return _readRoutes(payload);
   }
 
   /// The one route a shop floor cares about, or null if the part has none.
   Future<PartRoute?> activeRoute(int partId) async {
-    final routes = await routesFor(partId);
+    final local = await localRoutesFor(partId);
+    final routes = local ?? await routesFor(partId);
     for (final route in routes) {
       if (route.isActive) return route;
     }
@@ -208,8 +249,9 @@ class ProcessRouteService {
     String status = 'active',
     String note = '',
   }) async {
-    if (useMockResponses)
+    if (useMockResponses) {
       return _mockSave(partId, steps, status: status, note: note);
+    }
     final body = <String, dynamic>{
       'steps': [for (final step in steps) step.toJson()],
       'status': status,

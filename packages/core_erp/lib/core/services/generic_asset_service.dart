@@ -60,6 +60,7 @@ class GenericAssetService {
     required String fileName,
     required String contentType,
     String label = 'Picture',
+    bool asObjectKey = false,
   }) async {
     if (useMockResponses) return null;
     final engine = _outbox();
@@ -70,6 +71,7 @@ class GenericAssetService {
       fileName: fileName,
       contentType: contentType,
       label: label,
+      asObjectKey: asObjectKey,
     );
   }
   final String baseUrl;

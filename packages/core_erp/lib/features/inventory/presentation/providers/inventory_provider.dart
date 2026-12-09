@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import '../../data/repositories/api_inventory_repository.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/services/socket_service.dart';
+import '../../../../core/sync/pending_overlay.dart';
 import '../../data/repositories/inventory_repository.dart';
 import '../../domain/create_parent_material_input.dart';
 import '../../domain/effective_group_schema.dart';
@@ -49,6 +52,8 @@ class InventoryProvider extends ChangeNotifier {
   InventoryHealthSnapshot _healthSnapshot = const InventoryHealthSnapshot();
   List<InventorySetDefinition> _sets = const [];
   String _setsQuery = '';
+  bool _disposed = false;
+  StreamSubscription<(int, int)>? _renumbered;
 
   List<MaterialRecord> get materials => _materials;
   List<VariationStockRecord> get variationStock => _variationStock;
@@ -103,6 +108,14 @@ class InventoryProvider extends ChangeNotifier {
     SocketService.instance.on('inventory_updated', (data) => refresh());
     SocketService.instance.on('challan_updated', (data) => refresh());
     SocketService.instance.on('challan_generated_ok', (data) => refresh());
+    _renumbered = PendingOverlay.instance.renumbered.listen((ids) {
+      if (_disposed) return;
+      if (_sets.any((s) => s.id == ids.$1)) {
+        _reloadSets().then((_) {
+          if (!_disposed) notifyListeners();
+        });
+      }
+    });
 
     _initialized = true;
     _isLoading = true;
@@ -813,6 +826,8 @@ class InventoryProvider extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
+    _renumbered?.cancel();
     SocketService.instance.off('inventory_updated');
     SocketService.instance.off('challan_updated');
     SocketService.instance.off('challan_generated_ok');

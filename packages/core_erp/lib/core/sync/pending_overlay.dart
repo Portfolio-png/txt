@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
+import '../database/pii_vault.dart';
 import 'outbox.dart';
 import 'outbox_session.dart';
 
@@ -119,11 +120,14 @@ class PendingOverlay extends ChangeNotifier {
   Future<Map<String, PendingRow>> rowsFor(String table) async {
     final store = await _store();
     if (store == null) return const <String, PendingRow>{};
-    return _fold(
-      await store.showingOn(table),
-      await store.numbered(),
-      await _cursor(),
-    );
+    if (table == 'local_employees') await PiiVault.instance.ensureKey();
+    return _foldAll(
+          await store.showingOn(table),
+          await store.numbered(),
+          await _cursor(),
+          onlyTable: table,
+        )[table] ??
+        const <String, PendingRow>{};
   }
 
   /// Re-reads the whole overlay for [stateOf] and listeners (marks on rows,
@@ -138,6 +142,9 @@ class PendingOverlay extends ChangeNotifier {
       return;
     }
     final entries = await store.showing();
+    if (entries.any((e) => e.previewTable == 'local_employees')) {
+      await PiiVault.instance.ensureKey();
+    }
     final numbered = await store.numbered();
     final cursor = await _cursor();
     final before = _numbered;
@@ -147,20 +154,41 @@ class PendingOverlay extends ChangeNotifier {
         _renumbered.add((pair.key, pair.value));
       }
     }
-    final byTable = <String, List<OutboxEntry>>{};
-    for (final e in entries) {
-      (byTable[e.previewTable!] ??= <OutboxEntry>[]).add(e);
-    }
-    _cache = <String, Map<String, PendingRow>>{
-      for (final t in byTable.entries) t.key: _fold(t.value, numbered, cursor),
-    };
+    _cache = _foldAll(entries, numbered, cursor);
     notifyListeners();
+  }
+
+  /// Clears cached overlay state (called on sign-out).
+  void clear() {
+    _outboxChanges?.cancel();
+    _replicaChanges?.cancel();
+    _outboxChanges = null;
+    _replicaChanges = null;
+    _numbered = const <int, int>{};
+    if (_cache.isNotEmpty) {
+      _cache = const <String, Map<String, PendingRow>>{};
+      notifyListeners();
+    }
   }
 
   /// How [key] of [table] stands, from the last [refresh]; null when the
   /// replica alone speaks for it.
   PendingState? stateOf(String table, Object key) =>
       _cache[table]?['$key']?.state;
+
+  /// True when [key] on [table] still has a write waiting or refused in the
+  /// outbox (not yet sent to the server), read fresh from storage.
+  Future<bool> hasUnsettledWrite(String table, Object key) async {
+    final numeric = key is int ? key : int.tryParse('$key');
+    final resolvedKey =
+        numeric != null && numeric < 0
+            ? (await serverIdOf(numeric)) ?? numeric
+            : key;
+    final row = (await rowsFor(table))['$resolvedKey'];
+    if (row == null) return false;
+    return row.state == PendingState.waiting ||
+        row.state == PendingState.refused;
+  }
 
   /// The refusal for [key] of [table], if it was refused.
   PendingRow? rowOf(String table, Object key) => _cache[table]?['$key'];
@@ -174,46 +202,76 @@ class PendingOverlay extends ChangeNotifier {
     }
   }
 
-  static Map<String, PendingRow> _fold(
+  static Map<String, Map<String, PendingRow>> _foldAll(
     List<OutboxEntry> entries,
     Map<int, int> numbered,
-    int? cursor,
-  ) {
-    final out = <String, PendingRow>{};
-    // The newest answer the server gave for each record, with the row that
-    // write showed here: the truth for what it carries, also under a later
-    // write whose own answer is not the record (a raw plan's, a route's) —
-    // except where that later write changed it since (a person added to a
-    // company the server had answered without them).
+    int? cursor, {
+    String? onlyTable,
+  }) {
+    final byTable = <String, Map<String, PendingRow>>{};
+    // The newest answer the server gave for each record (keyed by `$table/$key`),
+    // with the row that write showed here: the truth for what it carries, also
+    // under a later write whose own answer is not the record (a raw plan's, a
+    // route's) — except where that later write changed it since (a person added
+    // to a company the server had answered without them).
     final answers =
         <String, ({Map<String, dynamic> answer, Map<String, dynamic>? basis})>{};
-    for (final e in entries) {
-      final preview = e.preview;
-      if (preview == null || e.previewKey == null) continue;
-      final temp = int.tryParse(e.previewKey!);
+
+    void apply(
+      OutboxEntry e, {
+      required String table,
+      required String rawKey,
+      required Map<String, dynamic> preview,
+      required bool isPrimary,
+    }) {
+      if (onlyTable != null && table != onlyTable) return;
+      final temp = int.tryParse(rawKey);
       final key = temp != null && temp < 0 && numbered.containsKey(temp)
           ? '${numbered[temp]}'
-          : e.previewKey!;
+          : rawKey;
+      final out = byTable[table] ??= <String, PendingRow>{};
       final deleted = preview['op'] == 'delete';
       final label = '${preview['label'] ?? ''}';
+      final answerKey = '$table/$key';
 
       if (e.status == OutboxStatus.synced) {
+        final earlier = out[key];
+        // Its answer is still the truth for what it carries under a later
+        // write still waiting (the part code the server gave), also once the
+        // replica holds it: recorded before the write leaves.
+        final shown = deleted
+            ? null
+            : _shown(e, preview, key, answerKey, answers, isPrimary: isPrimary);
+        // An earlier write to this record was refused: it stays marked red
+        // until a person sends it again or discards it (L21).
+        if (earlier?.state == PendingState.refused) {
+          out[key] = PendingRow(
+            key: key,
+            state: PendingState.refused,
+            deleted: deleted,
+            entryId: earlier!.entryId,
+            row: deleted ? null : shown,
+            error: earlier.error,
+            label: earlier.label,
+          );
+          return;
+        }
         // In the replica once its cursor has reached the write — or at once
         // when the server did not say how far (an answer it lost): from then
         // on the replica answers alone.
         if (e.changeId == null || (cursor != null && cursor >= e.changeId!)) {
           out.remove(key);
-          continue;
+          return;
         }
         out[key] = PendingRow(
           key: key,
           state: PendingState.saved,
           deleted: deleted,
           entryId: e.id,
-          row: deleted ? null : _shown(e, key, answers),
+          row: shown,
           label: label,
         );
-        continue;
+        return;
       }
 
       final refused = e.status == OutboxStatus.conflict;
@@ -226,16 +284,57 @@ class PendingOverlay extends ChangeNotifier {
             : PendingState.waiting,
         deleted: deleted,
         entryId: e.id,
-        row: deleted ? null : _shown(e, key, answers),
+        row: deleted
+            ? null
+            : _shown(e, preview, key, answerKey, answers, isPrimary: isPrimary),
         error: refused ? e.lastError : earlier?.error,
         label: label,
       );
     }
-    return out;
+
+    for (final e in entries) {
+      final preview = e.preview;
+      if (preview == null || e.previewTable == null || e.previewKey == null) {
+        continue;
+      }
+      try {
+        apply(
+          e,
+          table: e.previewTable!,
+          rawKey: e.previewKey!,
+          preview: preview,
+          isPrimary: true,
+        );
+      } on PiiUnreadable {
+        // Sealed under a key this Mac no longer has: not shown (blank ID
+        // numbers on screen get saved back as blanks). The copy from the
+        // server shows instead; the queue refuses the write when it comes
+        // to it, and it waits in Not saved for a person (L28).
+        continue;
+      }
+      final also = preview['also'];
+      if (also is List) {
+        for (final sub in also) {
+          if (sub is! Map) continue;
+          final subMap = sub.cast<String, dynamic>();
+          final subTable = subMap['table'] as String?;
+          final subKey = subMap['key']?.toString();
+          if (subTable == null || subKey == null) continue;
+          apply(
+            e,
+            table: subTable,
+            rawKey: subKey,
+            preview: subMap,
+            isPrimary: false,
+          );
+        }
+      }
+    }
+    return byTable;
   }
 
-  /// What [e] shows for [key]: its own answer laid over its preview when the
-  /// server answered with the record — the truth for what it carries, and a
+  /// What [preview] shows for [key]: its own answer laid over its preview when
+  /// the server answered with the record — the truth for what it carries, and a
   /// write's answer can be shorter than the replica's record (an item save
   /// answers without its raw plans and routes), so the rest stays as saved.
   /// Otherwise the preview, with the record's last answer filling in what
@@ -243,20 +342,33 @@ class PendingOverlay extends ChangeNotifier {
   /// server gave, under a raw plan saved before the part was sent).
   static Map<String, dynamic>? _shown(
     OutboxEntry e,
+    Map<String, dynamic> preview,
     String key,
+    String answerKey,
     Map<String, ({Map<String, dynamic> answer, Map<String, dynamic>? basis})>
-    answers,
-  ) {
-    final preview = e.preview!;
-    final row = _withId(preview['row'], key);
-    final own = e.status == OutboxStatus.synced && preview['answer'] != false
+    answers, {
+    required bool isPrimary,
+  }) {
+    final rawRow = _withId(preview['row'], key);
+    final row =
+        rawRow != null && e.previewTable == 'local_employees'
+            ? PiiVault.instance.unsealEmployeePayloadSync(rawRow)
+            : rawRow;
+    final rawOwn =
+        isPrimary &&
+            e.status == OutboxStatus.synced &&
+            preview['answer'] != false
         ? _answerRow(e)
         : null;
+    final own =
+        rawOwn != null && e.previewTable == 'local_employees'
+            ? PiiVault.instance.unsealEmployeePayloadSync(rawOwn)
+            : rawOwn;
     if (own != null && own.isNotEmpty) {
-      answers[key] = (answer: own, basis: row);
+      answers[answerKey] = (answer: own, basis: row);
       return <String, dynamic>{...?row, ...own};
     }
-    final carried = answers[key];
+    final carried = answers[answerKey];
     if (carried == null) return row;
     final basis = carried.basis;
     return <String, dynamic>{
@@ -299,7 +411,9 @@ class PendingOverlay extends ChangeNotifier {
       final answer = jsonDecode(raw);
       if (answer is! Map) return null;
       for (final value in answer.values) {
-        if (value is Map && OutboxSyncEngine.idIn(value) != null) {
+        if (value is Map &&
+            (OutboxSyncEngine.idIn(value) != null ||
+                (value['id'] is String && (value['id'] as String).isNotEmpty))) {
           return value.cast<String, dynamic>();
         }
       }

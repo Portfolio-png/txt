@@ -7269,6 +7269,23 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
           lookupMimeType(file.name) ??
           'application/octet-stream';
 
+      final queued = await service.queueUpload(
+        bytes: bytes,
+        fileName: file.name,
+        contentType: contentType,
+        label: 'Attachment',
+        asObjectKey: true,
+      );
+      if (queued != null) {
+        if (!mounted) return;
+        setState(() {
+          draft.objectKey = queued;
+          draft.isUploading = false;
+        });
+        _handleChange();
+        return;
+      }
+
       final intent = await service.createUploadIntent(
         GenericAssetUploadIntentInput(
           fileName: file.name,
@@ -9170,6 +9187,26 @@ class _ItemPhotoPickerFieldState extends State<_ItemPhotoPickerField> {
           lookupMimeType(file.name, headerBytes: bytes.take(24).toList()) ??
           _contentTypeFromExtension(file.name);
 
+      final queued = await service.queueUpload(
+        bytes: bytes,
+        fileName: file.name,
+        contentType: contentType,
+        label: 'Part image',
+      );
+      if (queued != null) {
+        widget.controller.text = queued;
+        if (mounted) {
+          showAppSnack(
+            const SnackBar(
+              content: Text(
+                'Image saved on this computer — it goes to the server with the save.',
+              ),
+            ),
+          );
+        }
+        return;
+      }
+
       final intent = await service.createUploadIntent(
         GenericAssetUploadIntentInput(
           fileName: file.name,
@@ -9645,6 +9682,28 @@ class _CadFilePickerFieldState extends State<_CadFilePickerField> {
           file.mimeType ??
           lookupMimeType(file.name) ??
           'application/octet-stream';
+
+      final queued = await service.queueUpload(
+        bytes: bytes,
+        fileName: file.name,
+        contentType: contentType,
+        label: 'CAD file',
+        asObjectKey: true,
+      );
+      if (queued != null) {
+        widget.keyController.text = queued;
+        widget.nameController.text = file.name;
+        if (mounted) {
+          showAppSnack(
+            SnackBar(
+              content: Text(
+                '${file.name} saved on this computer — it goes to the server with the save.',
+              ),
+            ),
+          );
+        }
+        return;
+      }
 
       final intent = await service.createUploadIntent(
         GenericAssetUploadIntentInput(

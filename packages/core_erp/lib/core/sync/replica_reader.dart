@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import '../database/pii_vault.dart';
 import 'pending_overlay.dart';
 import 'replica_freshness.dart';
 
@@ -77,6 +78,8 @@ class ReplicaReader {
     if (_freshness.isBehind(table)) return null;
     final db = await available();
     if (db == null) return null;
+    final decryptEmployee = table == 'local_employees';
+    if (decryptEmployee) await PiiVault.instance.ensureKey();
     final rows = await db.query(
       table,
       columns: <String>[keyColumn, 'raw_payload_json'],
@@ -90,40 +93,57 @@ class ReplicaReader {
     // to it. A fixed-length one threw "Cannot add to a fixed-length list"
     // after the server had saved (a new department showed an error, then
     // appeared on the next visit).
-    final out = <T>[];
-    final seen = <String>{};
-    for (final row in rows) {
-      final key = '${row[keyColumn]}';
-      seen.add(key);
-      final mine = pending[key];
-      if (mine == null) {
-        final value = _decode(row, fromJson);
-        if (value != null) out.add(value);
-      } else if (!mine.deleted) {
-        final value = _fromRow(mine.row, fromJson) ?? _decode(row, fromJson);
-        if (value != null) out.add(value);
-      } else if (mine.state == PendingState.refused) {
-        // A removal the server refused (still in use): the server keeps the
-        // record, so it stays listed; the Action Center says why.
-        final value = _decode(row, fromJson);
-        if (value != null) out.add(value);
+    // A sealed ID number this Mac cannot open (another key) makes the copy
+    // no use for this table: the network answers instead — never a person
+    // shown, then saved, with blanks (L28).
+    try {
+      final out = <T>[];
+      final seen = <String>{};
+      for (final row in rows) {
+        final key = '${row[keyColumn]}';
+        seen.add(key);
+        final mine = pending[key];
+        if (mine == null) {
+          final value = _decode(
+            row,
+            fromJson,
+            decryptEmployee: decryptEmployee,
+          );
+          if (value != null) out.add(value);
+        } else if (!mine.deleted) {
+          final value =
+              _fromRow(mine.row, fromJson, decryptEmployee: decryptEmployee) ??
+              _decode(row, fromJson, decryptEmployee: decryptEmployee);
+          if (value != null) out.add(value);
+        } else if (mine.state == PendingState.refused) {
+          // A removal the server refused (still in use): the server keeps the
+          // record, so it stays listed; the Action Center says why.
+          final value = _decode(
+            row,
+            fromJson,
+            decryptEmployee: decryptEmployee,
+          );
+          if (value != null) out.add(value);
+        }
       }
-    }
-    if (includeNew) {
-      final added = <T>[
-        for (final mine in pending.values)
-          if (!seen.contains(mine.key) && !mine.deleted)
-            ?_fromRow(mine.row, fromJson),
-      ];
-      if (overlaySort != null && added.isNotEmpty) {
-        out
-          ..addAll(added)
-          ..sort(overlaySort);
-      } else {
-        out.addAll(added);
+      if (includeNew) {
+        final added = <T>[
+          for (final mine in pending.values)
+            if (!seen.contains(mine.key) && !mine.deleted)
+              ?_fromRow(mine.row, fromJson, decryptEmployee: decryptEmployee),
+        ];
+        if (overlaySort != null && added.isNotEmpty) {
+          out
+            ..addAll(added)
+            ..sort(overlaySort);
+        } else {
+          out.addAll(added);
+        }
       }
+      return out;
+    } on PiiUnreadable {
+      return null;
     }
-    return out;
   }
 
   /// How the queue stands on [key] of [table]; null when the replica alone
@@ -149,12 +169,19 @@ class ReplicaReader {
     // A record created here, asked for by its temporary id after the server
     // numbered it: the queue and the replica both know it by the server's.
     if (key is int && key < 0) key = await _overlay.serverIdOf(key) ?? key;
+    final decryptEmployee = table == 'local_employees';
+    if (decryptEmployee) await PiiVault.instance.ensureKey();
     final mine = (await _overlay.rowsFor(table))['$key'];
     final refusedRemoval =
         mine != null && mine.deleted && mine.state == PendingState.refused;
     if (mine != null && !refusedRemoval) {
       // Saved here: the queue's copy is the truth for now, even offline.
-      return mine.deleted ? null : _fromRow(mine.row, fromJson);
+      if (mine.deleted) return null;
+      try {
+        return _fromRow(mine.row, fromJson, decryptEmployee: decryptEmployee);
+      } on PiiUnreadable {
+        return null;
+      }
     }
     if (!evenIfBehind && _freshness.isBehind(table)) return null;
     final db = await available();
@@ -167,16 +194,26 @@ class ReplicaReader {
       limit: 1,
     );
     if (rows.isEmpty) return null;
-    return _decode(rows.first, fromJson);
+    try {
+      return _decode(rows.first, fromJson, decryptEmployee: decryptEmployee);
+    } on PiiUnreadable {
+      return null;
+    }
   }
 
   T? _fromRow<T>(
     Map<String, dynamic>? row,
-    T? Function(Map<String, dynamic>) fromJson,
-  ) {
+    T? Function(Map<String, dynamic>) fromJson, {
+    bool decryptEmployee = false,
+  }) {
     if (row == null) return null;
     try {
-      return fromJson(row);
+      final map = decryptEmployee
+          ? PiiVault.instance.unsealEmployeePayloadSync(row)
+          : row;
+      return fromJson(map);
+    } on PiiUnreadable {
+      rethrow;
     } catch (_) {
       return null;
     }
@@ -184,14 +221,21 @@ class ReplicaReader {
 
   T? _decode<T>(
     Map<String, Object?> row,
-    T? Function(Map<String, dynamic>) fromJson,
-  ) {
+    T? Function(Map<String, dynamic>) fromJson, {
+    bool decryptEmployee = false,
+  }) {
     final raw = row['raw_payload_json'];
     if (raw is! String || raw.isEmpty) return null;
     try {
       final decoded = jsonDecode(raw);
       if (decoded is! Map) return null;
-      return fromJson(decoded.cast<String, dynamic>());
+      final cast = decoded.cast<String, dynamic>();
+      final map = decryptEmployee
+          ? PiiVault.instance.unsealEmployeePayloadSync(cast)
+          : cast;
+      return fromJson(map);
+    } on PiiUnreadable {
+      rethrow;
     } catch (_) {
       // One unreadable row costs that row, not the list. A screen rendering
       // nothing because a single payload was truncated is the worse outcome.

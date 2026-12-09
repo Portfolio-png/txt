@@ -1,3 +1,4 @@
+import 'package:core_erp/core/sync/generic_upload_step.dart';
 import 'package:core_erp/core/sync/outbox.dart';
 import 'package:core_erp/core/sync/outbox_session.dart';
 import 'package:core_erp/core/sync/queued_save.dart';
@@ -76,26 +77,31 @@ class LocalFirstDieRepository implements DieRepository {
     final engine = _outbox();
     final toJson = _toJson;
     if (engine == null || toJson == null) {
+      GenericUploadStep.refuseWaitingFiles(die.photoUrls);
       return _wrote(_remote.saveDie(die));
     }
     final q = QueuedSave(engine);
     final id = die.id.trim();
     final key = id.isEmpty ? null : int.tryParse(id);
+    final selfKey = key == null ? id : '${(await q.keyOf(key)) ?? key}';
     final all = await _reader.readAll<Die>(
       'local_dies',
       orderBy: 'id',
       fromJson: _fromJson,
     );
     final wanted = die.toolCode.trim().toUpperCase();
-    final clash = wanted.isEmpty || all == null
-        ? null
-        : all
-              .where(
-                (other) =>
-                    other.id != die.id &&
-                    other.toolCode.trim().toUpperCase() == wanted,
-              )
-              .firstOrNull;
+    Die? clash;
+    if (wanted.isNotEmpty && all != null) {
+      for (final other in all) {
+        final otherKey = '${(await q.keyOf(other.id)) ?? other.id}';
+        if (other.id != id &&
+            otherKey != selfKey &&
+            other.toolCode.trim().toUpperCase() == wanted) {
+          clash = other;
+          break;
+        }
+      }
+    }
     if (clash != null) {
       throw DieSaveException(
         'Die "${die.toolCode.trim()}" is already used by die #${clash.id}.',
@@ -109,10 +115,12 @@ class LocalFirstDieRepository implements DieRepository {
             keyColumn: 'id',
             key: key,
             fromJson: (json) => json,
+            evenIfBehind: true,
           );
     final body = toJson(die);
     body['id'] = await q.ref(key);
     body['clientId'] = await q.ref(body['clientId']);
+    body['dieMakerId'] = await q.ref(body['dieMakerId']);
     final stamp = _clock().toUtc().toIso8601String();
     final saved = await q.save(
       table: 'local_dies',
@@ -135,7 +143,32 @@ class LocalFirstDieRepository implements DieRepository {
   }
 
   @override
-  Future<void> deleteDie(String id) => _wrote(_remote.deleteDie(id));
+  Future<void> deleteDie(String id) async {
+    final engine = _outbox();
+    final parsed = int.tryParse(id.trim());
+    if (engine == null || parsed == null) {
+      return _wrote(_remote.deleteDie(id));
+    }
+    final stored = await _reader.readOne<Map<String, dynamic>>(
+      'local_dies',
+      keyColumn: 'id',
+      key: parsed,
+      fromJson: (json) => json,
+      evenIfBehind: true,
+    );
+    final key = await QueuedSave(engine).keyOf(parsed) ?? parsed;
+    await engine.record(
+      operationType: 'dies.delete',
+      method: 'DELETE',
+      endpoint: '/api/dies/${await engine.pathId(parsed)}',
+      body: null,
+      preview: (_) => OutboxPreview.delete(
+        table: 'local_dies',
+        key: key,
+        label: 'Removed ${stored?['toolCode'] ?? 'die'}',
+      ),
+    );
+  }
 
   @override
   Future<DieAssetUploadIntent?> createAssetUploadIntent(DieAssetUploadIntentInput input) =>

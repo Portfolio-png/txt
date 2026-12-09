@@ -211,7 +211,7 @@ Future<void> _uploadToGallery(WidgetTester tester, String prefix, String what) a
   await tester.tap(find.byKey(const ValueKey<String>('gallery_from_computer')));
   await pumpUntil(tester, find.text('1 of 5'), reason: 'the file should be held');
   await tester.tap(find.byKey(const ValueKey<String>('gallery_save')));
-  await pumpUntil(tester, find.text('Photos saved.'), reason: 'the $what photo should upload');
+  await pumpUntil(tester, find.textContaining('Photos saved'), reason: 'the $what photo should upload');
 }
 
 /// The confirmation fades on its own; waited out between steps, untimed, so
@@ -342,7 +342,7 @@ void main() {
 
     // --- photos ----------------------------------------------------------------
     await _step('upload the part photo', () => _uploadToGallery(tester, 'photo-item-', 'part'));
-    await pumpUntilGone(tester, find.text('Photos saved.'), timeout: const Duration(seconds: 10));
+    await pumpUntilGone(tester, find.textContaining('Photos saved'), timeout: const Duration(seconds: 10));
     await _step('upload the company logo', () => _uploadPhoto(tester, 'photo-client-'));
     await _letToastGo(tester);
     await _step('upload the person photo', () => _uploadPhoto(tester, 'photo-party_contact-'));
@@ -353,14 +353,14 @@ void main() {
       await _tapVisible(tester, _savedTab('die'));
       await _uploadToGallery(tester, 'photo-die-', 'die');
     });
-    await pumpUntilGone(tester, find.text('Photos saved.'), timeout: const Duration(seconds: 10));
+    await pumpUntilGone(tester, find.textContaining('Photos saved'), timeout: const Duration(seconds: 10));
     await _letToastGo(tester);
     // A machine keeps up to five too (2026-11-24), the same gallery.
     await _step('upload the machine photo', () async {
       await _tapVisible(tester, _savedTab('machine'));
       await _uploadToGallery(tester, 'photo-machine-', 'machine');
     });
-    await pumpUntilGone(tester, find.text('Photos saved.'), timeout: const Duration(seconds: 10));
+    await pumpUntilGone(tester, find.textContaining('Photos saved'), timeout: const Duration(seconds: 10));
 
     await _step('delete the person photo', () async {
       await _tapVisible(tester, _keyed('photo-party_contact-'));
@@ -606,6 +606,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       await snapshot(tester, 'item_report_lower');
     });
+
+    // Saves return at once; the queue sends them. Everything has reached
+    // the server before the database is dumped.
+    await waitForQueue(tester);
 
     final total = _timings.values.fold<int>(0, (a, b) => a + b);
     // ignore: avoid_print

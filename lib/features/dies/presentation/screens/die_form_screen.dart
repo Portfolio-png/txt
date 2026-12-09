@@ -2,6 +2,8 @@ import 'package:core_erp/features/variations/data/variation_tree_service.dart';
 import 'package:core_erp/features/variations/presentation/widgets/variation_tree_editor.dart';
 import 'package:flutter/material.dart';
 import 'package:core_erp/core/media/paper_image.dart';
+import 'package:core_erp/core/services/generic_asset_service.dart';
+import 'package:core_erp/core/sync/outbox_session.dart';
 import 'package:provider/provider.dart';
 import 'package:crypto/crypto.dart';
 import 'package:file_selector/file_selector.dart';
@@ -258,7 +260,9 @@ class _DieEditorSheetState extends State<DieEditorSheet> {
   bool _isSaving = false;
 
   /// Photos need the die's real id; a new or duplicated die has none yet.
-  bool get _canUploadPhotos => (widget.die?.id ?? '').trim().isNotEmpty;
+  bool get _canUploadPhotos =>
+      (widget.die?.id ?? '').trim().isNotEmpty ||
+      OutboxSession.instance.engine != null;
 
   void _addCustomProperty() {
     setState(() {
@@ -350,6 +354,7 @@ class _DieEditorSheetState extends State<DieEditorSheet> {
 
     setState(() => _isUploading = true);
     final provider = context.read<DiesProvider>();
+    final assetService = GenericAssetService.resolve(context);
     try {
       final bytes = await file.readAsBytes();
       final digest = sha256.convert(bytes).toString();
@@ -357,6 +362,29 @@ class _DieEditorSheetState extends State<DieEditorSheet> {
           file.mimeType ??
           lookupMimeType(file.name, headerBytes: bytes.take(24).toList()) ??
           _contentTypeFromExtension(file.name);
+
+      if (OutboxSession.instance.engine != null) {
+        final local = await assetService.queueUpload(
+          bytes: bytes,
+          fileName: file.name,
+          contentType: contentType,
+          label: 'Die photo',
+        );
+        if (local != null) {
+          if (!mounted) return;
+          setState(() {
+            _photoUrls.add(local);
+          });
+          showAppSnack(
+            const SnackBar(
+              content: Text(
+                'Photo saved on this computer — it goes to the server with the die.',
+              ),
+            ),
+          );
+          return;
+        }
+      }
 
       final intent = await provider.createAssetUploadIntent(
         DieAssetUploadIntentInput(

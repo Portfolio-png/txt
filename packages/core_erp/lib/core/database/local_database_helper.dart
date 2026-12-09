@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'pii_vault.dart';
 import 'sync_metadata_store.dart';
 
 /// The local read replica.
@@ -40,7 +41,9 @@ class LocalDatabaseHelper {
   /// one a save starts from, with its raw plans per die and its routes
   /// (Docs/architecture/18-local-first-writes.md). Rows stored before were
   /// the short list form.
-  static const int schemaVersion = 2;
+  /// 3 (2026-12-09): `local_employees` seals sensitive PII fields (Aadhar,
+  /// PAN, UAN, ESIC, bank numbers) with [PiiVault] before writing SQLite.
+  static const int schemaVersion = 3;
 
   /// What this build's replica is: [schemaVersion] plus a fingerprint of
   /// [schemaStatements]. Kept in `sync_metadata`; a replica whose stamp is
@@ -98,6 +101,7 @@ class LocalDatabaseHelper {
       sqfliteFfiInit();
       databaseFactory = databaseFactoryFfi;
     }
+    await PiiVault.instance.ensureKey();
     final directory = await getApplicationSupportDirectory();
     final path = p.join(
       directory.path,
@@ -105,8 +109,64 @@ class LocalDatabaseHelper {
       _namespace ?? 'anonymous',
       'paper_local.db',
     );
-    return openAt(path, factory: databaseFactory);
+    return _underThisKey(
+      await openAt(path, factory: databaseFactory),
+      path,
+      databaseFactory,
+    );
   }
+
+  /// [db] if its sealed ID numbers are under the key this Mac has now, else
+  /// a fresh, empty copy (taken again from the server): a copy sealed under
+  /// another key — another Mac's, a reset Keychain's, or a key an older build
+  /// made up for one run — reads as nothing, and nothing must not be shown
+  /// and then saved back (L28).
+  static Future<Database> _underThisKey(
+    Database db,
+    String path,
+    DatabaseFactory factory,
+  ) async {
+    const metaKey = 'pii_key_id';
+    final current = PiiVault.instance.keyId;
+    final stored = await db.query(
+      'sync_metadata',
+      columns: const <String>['value'],
+      where: 'key = ?',
+      whereArgs: const <Object?>[metaKey],
+      limit: 1,
+    );
+    final was = stored.isEmpty ? null : stored.first['value'] as String?;
+    if (was != current) {
+      final sealed = await db.rawQuery(
+        "SELECT 1 FROM local_employees WHERE raw_payload_json LIKE '%enc:v1:%' LIMIT 1",
+      );
+      if (sealed.isNotEmpty) {
+        lastRebuildReason = 'sealed under another key ($was, now $current)';
+        debugPrint('Replica rebuilt: $lastRebuildReason');
+        await db.close();
+        await factory.deleteDatabase(path);
+        db = await openAt(path, factory: factory);
+      }
+    }
+    await db.insert(
+      'sync_metadata',
+      <String, Object?>{
+        'key': metaKey,
+        'value': current,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      },
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+    return db;
+  }
+
+  /// For tests: [openAt], then the key check [_open] makes.
+  @visibleForTesting
+  static Future<Database> openUnderThisKey(
+    String path, {
+    required DatabaseFactory factory,
+  }) async =>
+      _underThisKey(await openAt(path, factory: factory), path, factory);
 
   /// The replica at [path], as this build's tables. A replica stamped by
   /// another build is deleted first and made empty — the catch-up then takes
@@ -377,11 +437,29 @@ class LocalDatabaseHelper {
       raw_payload_json TEXT NOT NULL
     )
     ''',
+    // Sub-contractors (doc 18, Phase 2): opened and saved from here.
+    '''
+    CREATE TABLE IF NOT EXISTS local_sub_contractors (
+      id INTEGER PRIMARY KEY,
+      client_id INTEGER,
+      name TEXT NOT NULL DEFAULT '',
+      raw_payload_json TEXT NOT NULL
+    )
+    ''',
+    'CREATE INDEX IF NOT EXISTS idx_local_sub_contractors_client ON local_sub_contractors(client_id)',
     '''
     CREATE TABLE IF NOT EXISTS local_vendors (
       id INTEGER PRIMARY KEY,
       name TEXT NOT NULL DEFAULT '',
       gst_number TEXT NOT NULL DEFAULT '',
+      raw_payload_json TEXT NOT NULL
+    )
+    ''',
+    // Vendor groups (doc 18, Phase 2): opened and saved from here.
+    '''
+    CREATE TABLE IF NOT EXISTS local_vendor_groups (
+      id INTEGER PRIMARY KEY,
+      name TEXT NOT NULL DEFAULT '',
       raw_payload_json TEXT NOT NULL
     )
     ''',
@@ -403,6 +481,15 @@ class LocalDatabaseHelper {
       tool_code TEXT NOT NULL DEFAULT '',
       status TEXT NOT NULL DEFAULT '',
       ownership TEXT NOT NULL DEFAULT '',
+      raw_payload_json TEXT NOT NULL
+    )
+    ''',
+    // Die makers (doc 18, Phase 3): opened and saved from here.
+    '''
+    CREATE TABLE IF NOT EXISTS local_die_makers (
+      id INTEGER PRIMARY KEY,
+      name TEXT NOT NULL DEFAULT '',
+      is_archived INTEGER NOT NULL DEFAULT 0,
       raw_payload_json TEXT NOT NULL
     )
     ''',
@@ -438,6 +525,16 @@ class LocalDatabaseHelper {
       raw_payload_json TEXT NOT NULL
     )
     ''',
+    // Process stages (doc 18, Phase 3): route authoring reads and adds from here.
+    '''
+    CREATE TABLE IF NOT EXISTS local_process_stages (
+      id INTEGER PRIMARY KEY,
+      name TEXT NOT NULL DEFAULT '',
+      position INTEGER NOT NULL DEFAULT 0,
+      active INTEGER NOT NULL DEFAULT 1,
+      raw_payload_json TEXT NOT NULL
+    )
+    ''',
     // Text-keyed on the server, so text-keyed here.
     '''
     CREATE TABLE IF NOT EXISTS local_pipeline_templates (
@@ -453,6 +550,37 @@ class LocalDatabaseHelper {
       name TEXT NOT NULL DEFAULT '',
       status TEXT NOT NULL DEFAULT '',
       template_id TEXT NOT NULL DEFAULT '',
+      raw_payload_json TEXT NOT NULL
+    )
+    ''',
+    // Inventory sets & freelancer jobs (doc 18, Phase 4).
+    '''
+    CREATE TABLE IF NOT EXISTS local_inventory_sets (
+      id INTEGER PRIMARY KEY,
+      name TEXT NOT NULL DEFAULT '',
+      raw_payload_json TEXT NOT NULL
+    )
+    ''',
+    '''
+    CREATE TABLE IF NOT EXISTS local_freelancer_jobs (
+      id INTEGER PRIMARY KEY,
+      batch_id INTEGER,
+      status TEXT NOT NULL DEFAULT 'pending',
+      raw_payload_json TEXT NOT NULL
+    )
+    ''',
+    '''
+    CREATE TABLE IF NOT EXISTS local_freelancer_job_batches (
+      id INTEGER PRIMARY KEY,
+      freelancer_id INTEGER,
+      batch_number TEXT NOT NULL DEFAULT '',
+      raw_payload_json TEXT NOT NULL
+    )
+    ''',
+    '''
+    CREATE TABLE IF NOT EXISTS local_freelancer_job_tasks (
+      id INTEGER PRIMARY KEY,
+      job_id INTEGER,
       raw_payload_json TEXT NOT NULL
     )
     ''',

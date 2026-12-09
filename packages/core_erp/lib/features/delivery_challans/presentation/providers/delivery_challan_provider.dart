@@ -1,11 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
+import '../../../../core/services/socket_service.dart';
+import '../../../../core/sync/pending_overlay.dart';
 import '../../data/delivery_challan_repository.dart';
 import 'package:core_erp/app/reports/domain/reconciliation_report.dart';
 import '../../domain/challan_template.dart';
 import '../../domain/delivery_challan.dart';
 import '../../domain/models/cancel_challan_options.dart';
-import '../../../../core/services/socket_service.dart';
 
 class ChallanProvider extends ChangeNotifier {
   ChallanProvider({required ChallanRepository repository})
@@ -25,6 +28,8 @@ class ChallanProvider extends ChangeNotifier {
   bool _isSaving = false;
   String? _errorMessage;
   bool _initialized = false;
+  bool _disposed = false;
+  StreamSubscription<(int, int)>? _renumbered;
 
   List<DeliveryChallan> get challans =>
       List<DeliveryChallan>.unmodifiable(_challans);
@@ -56,6 +61,13 @@ class ChallanProvider extends ChangeNotifier {
     SocketService.instance.on('challan_updated', _handleChallanEvent);
     SocketService.instance.on('challan_generated_ok', _handleChallanEvent);
     SocketService.instance.on('realtime:reconnected', _handleReconnect);
+    _renumbered = PendingOverlay.instance.renumbered.listen((ids) {
+      if (_disposed) return;
+      final index = _challans.indexWhere((c) => c.id == ids.$1);
+      if (index != -1) {
+        refresh(silent: true);
+      }
+    });
     await refresh();
   }
 
@@ -102,6 +114,8 @@ class ChallanProvider extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
+    _renumbered?.cancel();
     SocketService.instance.off('challan_updated');
     SocketService.instance.off('challan_generated_ok');
     SocketService.instance.off('realtime:reconnected', _handleReconnect);

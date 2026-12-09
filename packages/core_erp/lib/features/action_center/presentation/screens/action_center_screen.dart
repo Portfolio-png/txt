@@ -31,6 +31,30 @@ const Map<String, String> _ownerNavKeys = {
   'inventory_movements': 'inventory',
 };
 
+const Map<String, String> _previewNavKeys = {
+  'local_items': 'configurator_items',
+  'local_item_sheet_properties': 'configurator_items',
+  'local_groups': 'configurator_groups',
+  'local_units': 'configurator_units',
+  'local_clients': 'clients',
+  'local_sub_contractors': 'clients',
+  'local_vendors': 'vendors',
+  'local_vendor_groups': 'vendors',
+  'local_departments': 'departments',
+  'local_employees': 'departments',
+  'local_dies': 'dies',
+  'local_machines': 'machines',
+  'local_die_makers': 'die_makers',
+  'local_process_stages': 'process_routes',
+  'local_order_items': 'orders',
+  'local_delivery_challans': 'delivery_challans',
+  'local_inventory_sets': 'inventory',
+  'local_materials': 'inventory',
+  'local_freelancer_jobs': 'jobs',
+  'local_pipeline_templates': 'production',
+  'local_pipeline_runs': 'production',
+};
+
 class ActionCenterScreen extends StatefulWidget {
   const ActionCenterScreen({super.key, this.notSaved});
 
@@ -47,15 +71,27 @@ class ActionCenterScreen extends StatefulWidget {
 class _ActionCenterScreenState extends State<ActionCenterScreen> {
   _AcView _view = _AcView.alerts;
   List<OutboxEntry> _notSaved = const <OutboxEntry>[];
+  Set<String> _staleIds = const <String>{};
   StreamSubscription<void>? _outboxChanges;
 
   NotSavedSource get _source => widget.notSaved ?? NotSavedSource.outbox;
 
   Future<void> _loadNotSaved() async {
     final entries = await _source.refused();
+    final stale = <String>{};
+    final checker = _source.isSuperseded;
+    if (checker != null) {
+      for (final entry in entries) {
+        if (OutboxSyncEngine.isFullReplaceOperation(entry.operationType) &&
+            await checker(entry)) {
+          stale.add(entry.id);
+        }
+      }
+    }
     if (!mounted) return;
     setState(() {
       _notSaved = entries;
+      _staleIds = stale;
       // Nothing refused any more: leave the empty tab for the usual one.
       if (entries.isEmpty && _view == _AcView.notSaved) _view = _AcView.alerts;
     });
@@ -391,13 +427,30 @@ class _ActionCenterScreenState extends State<ActionCenterScreen> {
       separatorBuilder: (_, _) => const SizedBox(height: 10),
       itemBuilder: (context, index) {
         final entry = _notSaved[index];
+        final isStale = _staleIds.contains(entry.id);
+        final fixNavKey = _previewNavKeys[entry.previewTable];
         return _NotSavedCard(
           entry: entry,
-          onSendAgain: () => _source.sendAgain(entry.id),
+          isStale: isStale,
+          onFix:
+              fixNavKey == null
+                  ? null
+                  : () => context.read<AppNavigation>().select(fixNavKey),
+          onSendAgain: isStale ? null : () => _sendAgain(entry),
           onDiscard: () => _discard(context, entry),
         );
       },
     );
+  }
+
+  Future<void> _sendAgain(OutboxEntry entry) async {
+    try {
+      await _source.sendAgain(entry.id);
+    } on StaleOutboxRetryException catch (error) {
+      if (!mounted) return;
+      showAppToast(context, error.toString(), kind: AppToastKind.error);
+      await _loadNotSaved();
+    }
   }
 
   Future<void> _discard(BuildContext context, OutboxEntry entry) async {
@@ -601,12 +654,14 @@ class NotSavedSource {
     required this.sendAgain,
     required this.discard,
     required this.changes,
+    this.isSuperseded,
   });
 
   final Future<List<OutboxEntry>> Function() refused;
   final Future<void> Function(String id) sendAgain;
   final Future<void> Function(String id) discard;
   final Stream<void> changes;
+  final Future<bool> Function(OutboxEntry entry)? isSuperseded;
 
   static final NotSavedSource outbox = NotSavedSource(
     refused: () async {
@@ -620,18 +675,27 @@ class NotSavedSource {
     sendAgain: (id) async => OutboxSession.instance.engine?.retry(id),
     discard: (id) async => OutboxSession.instance.engine?.discard(id),
     changes: OutboxSession.instance.changes,
+    isSuperseded: (entry) async {
+      final store = OutboxSession.instance.engine?.store;
+      if (store == null) return false;
+      return (await store.newerSaveFor(entry)) != null;
+    },
   );
 }
 
 class _NotSavedCard extends StatelessWidget {
   const _NotSavedCard({
     required this.entry,
-    required this.onSendAgain,
+    this.isStale = false,
+    this.onFix,
+    this.onSendAgain,
     required this.onDiscard,
   });
 
   final OutboxEntry entry;
-  final VoidCallback onSendAgain;
+  final bool isStale;
+  final VoidCallback? onFix;
+  final VoidCallback? onSendAgain;
   final VoidCallback onDiscard;
 
   /// What the save was, in words: its preview's label, else its kind.
@@ -682,19 +746,30 @@ class _NotSavedCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  'Saved on this computer $when',
+                  isStale
+                      ? 'Superseded by a newer save — sending this old copy could overwrite newer edits.'
+                      : 'Saved on this computer $when',
                   style: TextStyle(
-                    color: SoftErpTheme.textSecondary,
+                    color:
+                        isStale
+                            ? SoftErpTheme.adaptInk(const Color(0xFF92400E))
+                            : SoftErpTheme.textSecondary,
                     fontSize: 14,
-                    fontWeight: FontWeight.w500,
+                    fontWeight: isStale ? FontWeight.w600 : FontWeight.w500,
                   ),
                 ),
               ],
             ),
           ),
           const SizedBox(width: 12),
-          SoftActionLink(label: 'Send again', onTap: onSendAgain),
-          const SizedBox(width: 8),
+          if (onFix != null) ...[
+            SoftActionLink(label: 'Fix', onTap: onFix),
+            const SizedBox(width: 8),
+          ],
+          if (!isStale && onSendAgain != null) ...[
+            SoftActionLink(label: 'Send again', onTap: onSendAgain),
+            const SizedBox(width: 8),
+          ],
           SoftActionLink(label: 'Discard', onTap: onDiscard),
         ],
       ),

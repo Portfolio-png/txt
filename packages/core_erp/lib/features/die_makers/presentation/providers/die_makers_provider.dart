@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../../../../core/services/socket_service.dart';
+import '../../../../core/sync/pending_overlay.dart';
 
 import '../../data/die_maker_repository.dart';
 import '../../domain/die_maker.dart';
@@ -18,18 +21,32 @@ class DieMakersProvider extends ChangeNotifier {
   DieMakersProvider({required DieMakerRepository repository})
       : _repository = repository {
     SocketService.instance.on('die_makers_changed', _onRemoteChange);
+    _renumbered = PendingOverlay.instance.renumbered.listen((ids) {
+      if (_dieMakers.any((m) => m.id == ids.$1)) unawaited(refresh());
+    });
   }
+
+  StreamSubscription<(int, int)>? _renumbered;
+  bool _disposed = false;
 
   /// A maker added, renamed or archived in another window — the die sheet's
   /// picker kept the list it first loaded until the app restarted.
   void _onRemoteChange(dynamic _) {
-    if (_initialized && !_isLoading) refresh();
+    if (_initialized && !_isLoading && !_disposed) refresh();
   }
 
   @override
   void dispose() {
+    _disposed = true;
+    _renumbered?.cancel();
     SocketService.instance.off('die_makers_changed', _onRemoteChange);
     super.dispose();
+  }
+
+  @override
+  void notifyListeners() {
+    if (_disposed) return;
+    super.notifyListeners();
   }
 
   final DieMakerRepository _repository;

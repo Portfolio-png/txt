@@ -496,6 +496,21 @@ class EntityPhotoRepository {
   Future<String?> queueRemove(String owner, String id, int assetId) async {
     final engine = queue;
     if (engine == null) return null;
+    // A photo the server never got (waiting, or refused) is taken out of the
+    // queue, not uploaded only to be deleted — a refused one would make the
+    // removal refused too (L25). Not one being sent right now, nor one a
+    // write still waiting names (an order of the gallery): those go, then
+    // the removal after them.
+    if (assetId < 0) {
+      final upload = await engine.store.byTempId(assetId);
+      if (upload != null &&
+          (upload.status == OutboxStatus.pending ||
+              upload.status == OutboxStatus.conflict) &&
+          !await engine.store.isNamed(upload.id)) {
+        await engine.discard(upload.id);
+        return null;
+      }
+    }
     final entry = await engine.record(
       operationType: 'assets.delete',
       method: 'DELETE',
@@ -504,6 +519,7 @@ class EntityPhotoRepository {
       preview: (_) => OutboxPreview.delete(
         table: queuedTable,
         key: '$assetId',
+        row: {'entityType': owner, 'entityId': id, 'assetId': assetId},
         label: '${_photoLabel(owner)} removed',
       ),
     );
@@ -556,7 +572,12 @@ class EntityPhotoRepository {
       preview: (_) => OutboxPreview.upsert(
         table: queuedTable,
         key: 'title:$assetId',
-        row: {'entityType': owner, 'entityId': id, 'title': title},
+        row: {
+          'entityType': owner,
+          'entityId': id,
+          'assetId': assetId,
+          'title': title,
+        },
         label: 'Document renamed to "$title"',
         answerIsRecord: false,
       ),
@@ -839,10 +860,15 @@ class EntityPhotosProvider extends ChangeNotifier {
   bool get queues => _repository.queue != null;
 
   /// [owner] [id]'s photos waiting in the queue, oldest first.
-  List<QueuedPhoto> queuedFor(String owner, String id) => [
-    for (final q in _queued)
-      if (q.owner == owner && q.id == id) q,
-  ];
+  List<QueuedPhoto> queuedFor(String owner, String id) {
+    // One whose removal waits behind it stays off the screens (L25): the
+    // queue re-reads the upload, which is still to go.
+    final removing = removingFrom(owner, id);
+    return [
+      for (final q in _queued)
+        if (q.owner == owner && q.id == id && !removing.contains(q.tempId)) q,
+    ];
+  }
 
   /// The photo [owner] [id] shows while its own is waiting: the newest
   /// queued main photo, or one just sent whose stored copy is not read yet.
@@ -872,9 +898,25 @@ class EntityPhotosProvider extends ChangeNotifier {
     }
     final still = {for (final q in now) q.entryId};
     final engine = _repository.queue;
-    final unsettled = engine == null
-        ? <String>{}
-        : {for (final e in await engine.store.unsettled()) e.id};
+    final unsettledEntries = engine == null
+        ? const <OutboxEntry>[]
+        : await engine.store.unsettled();
+    final unsettled = {for (final e in unsettledEntries) e.id};
+    final removalsBefore = _removals.length;
+    final previousRemovalKeys = _removals.keys.toSet();
+    for (final e in unsettledEntries) {
+      if (e.operationType != 'assets.delete') continue;
+      final row = e.preview?['row'];
+      if (row is! Map) continue;
+      final owner = '${row['entityType'] ?? ''}';
+      final rawEntityId = '${row['entityId'] ?? ''}';
+      final assetId = (row['assetId'] as num?)?.toInt() ?? int.tryParse(e.previewKey ?? '');
+      if (owner.isEmpty || rawEntityId.isEmpty || assetId == null) continue;
+      final entityId = await _resolveEntityId(engine!, rawEntityId);
+      final k = _key(owner, entityId);
+      _removals[e.id] = (key: k, assetId: assetId);
+      _waitingOn[e.id] = k;
+    }
     final sent = <String>{};
     for (final entry in _waitingOn.entries.toList()) {
       if (unsettled.contains(entry.key)) continue;
@@ -882,12 +924,20 @@ class EntityPhotosProvider extends ChangeNotifier {
       _removals.remove(entry.key);
       sent.add(entry.value);
       final gone = before[entry.key];
-      if (gone != null && gone.isPrimary) _landing[entry.value] = gone;
+      // Sent: shown until its stored copy is read. Discarded (no longer in
+      // the queue at all): never shown again (L25).
+      final discarded = engine != null && await engine.store.entry(entry.key) == null;
+      if (gone != null && gone.isPrimary && !discarded) _landing[entry.value] = gone;
     }
     for (final q in before.values) {
       if (!still.contains(q.entryId)) _bytes.remove(q.entryId);
     }
+    final removalsChanged =
+        removalsBefore != _removals.length ||
+        !previousRemovalKeys.containsAll(_removals.keys) ||
+        !_removals.keys.toSet().containsAll(previousRemovalKeys);
     final same = sent.isEmpty &&
+        !removalsChanged &&
         now.length == _queued.length &&
         [for (var i = 0; i < now.length; i++) i].every(
           (i) => now[i].entryId == _queued[i].entryId &&
@@ -905,6 +955,13 @@ class EntityPhotosProvider extends ChangeNotifier {
       request(owner, id);
     }
     notifyListeners();
+  }
+
+  Future<String> _resolveEntityId(OutboxSyncEngine engine, String raw) async {
+    final numeric = int.tryParse(raw);
+    if (numeric == null || numeric >= 0) return raw;
+    final serverId = (await engine.store.byTempId(numeric))?.serverId;
+    return serverId == null ? raw : '$serverId';
   }
 
   void _waitFor(String? entryId, String owner, String id) {

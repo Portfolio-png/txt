@@ -43,6 +43,8 @@ import 'package:core_erp/features/search/presentation/providers/search_provider.
 
 import 'package:core_erp/core/network/conditional_cache_client.dart';
 import 'package:core_erp/core/database/local_database_helper.dart';
+import 'package:core_erp/core/database/pii_vault.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:core_erp/core/sync/outbox_session.dart';
 import 'package:core_erp/core/sync/replica_session.dart';
 import 'package:core_erp/features/clients/data/repositories/local_first_client_repository.dart';
@@ -74,6 +76,11 @@ import 'services/socket_service.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  const secureStorage = FlutterSecureStorage();
+  PiiVault.instance.configureKeyStore(
+    read: (key) => secureStorage.read(key: key),
+    write: (key, value) => secureStorage.write(key: key, value: value),
+  );
   // Seed feature flags with the global defaults so release builds read real
   // values instead of the empty-config `false` fallback. Without this the app
   // never populates FeatureFlags._config (it has no per-client config source),
@@ -1012,6 +1019,8 @@ class _AuthGateState extends State<_AuthGate> {
             : null;
     if (authenticated && sessionKey != null) {
       _refreshAfterAuthentication(sessionKey);
+    } else if (!authenticated) {
+      _lastRefreshToken = null;
     }
     
     // No separate error page any more (B44). A failed sign-in used to swap

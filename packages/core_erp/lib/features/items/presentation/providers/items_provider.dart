@@ -86,7 +86,7 @@ class ItemsProvider extends ChangeNotifier {
       // queue — a part refused, or numbered by the server, or answered with
       // its code — with a local re-read, no network.
       _queueSub = OutboxSession.instance.changes.listen(
-        (_) => _refreshForReplica(),
+        (_) => _followQueue(),
       );
       _renumberSub = PendingOverlay.instance.renumbered.listen((ids) {
         // The row now comes under the server's id; the one written under
@@ -97,6 +97,31 @@ class ItemsProvider extends ChangeNotifier {
   }
 
   StreamSubscription<void>? _queueSub;
+
+  /// Parts written this session that the queue was seen holding.
+  final Set<int> _queueHeld = <int>{};
+
+  /// The queue moved. A save it held and holds no more (in the copy now, or
+  /// discarded in the Action Center) is no longer held here either: the copy
+  /// answers for it — otherwise a discarded new part stayed listed, and a
+  /// discarded edit kept showing, for the whole session (L27).
+  Future<void> _followQueue() async {
+    if (_writtenHere.isNotEmpty) {
+      try {
+        final held = await PendingOverlay.instance.rowsFor(kItemsReplicaTable);
+        for (final id in _writtenHere.keys.toList()) {
+          if (held.containsKey('$id')) {
+            _queueHeld.add(id);
+          } else if (_queueHeld.remove(id)) {
+            _writtenHere.remove(id);
+          }
+        }
+      } catch (_) {
+        // No queue to ask: the reads below sort it out as before.
+      }
+    }
+    _refreshForReplica();
+  }
   StreamSubscription<(int, int)>? _renumberSub;
 
   static const String kItemsReplicaTable = 'local_items';
@@ -1342,11 +1367,19 @@ class ItemsProvider extends ChangeNotifier {
     int itemId,
     Map<int, PenPaperBaseline> shown,
   ) async {
+    if (itemId < 0) return;
+    if (await PendingOverlay.instance.hasUnsettledWrite('local_items', itemId)) {
+      return;
+    }
     try {
       final server = await repository
           .serverDieRawPlans(itemId)
           .timeout(const Duration(seconds: 10));
       if (_disposed || _samePlans(server, shown)) return;
+      // Never overwrite a newer queued/refused save with an older server plan.
+      if (await PendingOverlay.instance.hasUnsettledWrite('local_items', itemId)) {
+        return;
+      }
       unawaited(DieRawPlanLocalStore.instance.putAll(itemId, server));
       _diePlansChanged.add((itemId, server));
     } catch (_) {

@@ -7,6 +7,7 @@ import '../database/local_database_helper.dart';
 import '../database/sync_metadata_store.dart';
 import '../services/socket_service.dart';
 import 'delta_sync_engine.dart';
+import 'outbox_session.dart';
 import 'replica_api.dart';
 import 'replica_sync_service.dart';
 
@@ -23,6 +24,13 @@ class ReplicaSession {
 
   ReplicaSyncService? _service;
   Set<String>? _tables;
+  Future<void> _opChain = Future<void>.value();
+
+  Future<void> _serialize(Future<void> Function() task) {
+    final next = _opChain.then((_) => task(), onError: (_) => task());
+    _opChain = next.catchError((_) {});
+    return next;
+  }
 
   final StreamController<Set<String>> _changedTables = StreamController<Set<String>>.broadcast();
   StreamSubscription<Set<String>>? _changedRelay;
@@ -63,6 +71,20 @@ class ReplicaSession {
     required String namespace,
     Set<String>? tables,
     bool catchUp = true,
+  }) => _serialize(() => _start(
+    client: client,
+    baseUrl: baseUrl,
+    namespace: namespace,
+    tables: tables,
+    catchUp: catchUp,
+  ));
+
+  Future<void> _start({
+    required http.Client client,
+    required String baseUrl,
+    required String namespace,
+    Set<String>? tables,
+    bool catchUp = true,
   }) async {
     try {
       final api = ReplicaApi(client: client, baseUrl: baseUrl);
@@ -76,6 +98,7 @@ class ReplicaSession {
           fetchChangesPage: api.fetchChangesPage,
           fetchBootstrap: () => api.fetchBootstrap(tables: tables),
           tables: tables,
+          onFreshCopy: _forgetSentAfterFreshCopy,
         );
         await _changedRelay?.cancel();
         _changedRelay = _service!.changedTables.listen(_changedTables.add);
@@ -101,6 +124,26 @@ class ReplicaSession {
       debugPrint('Replica unavailable, staying on the network: $error');
     }
   }
+
+  /// Stops replica sync and closes the open local database on sign-out,
+  /// serialized with [start] so logout/login cannot race DB handles.
+  Future<void> stop() => _serialize(() async {
+    SocketService.instance.off('table-change', _onTableChange);
+    SocketService.instance.off('workspace_reset', _onWorkspaceReset);
+    SocketService.instance.streamLive.removeListener(_onStreamLive);
+    await _changedRelay?.cancel();
+    _changedRelay = null;
+    await _replacedRelay?.cancel();
+    _replacedRelay = null;
+    final current = _service;
+    _service = null;
+    _tables = null;
+    if (current != null) {
+      await current.stop().catchError((_) {});
+    }
+    await LocalDatabaseHelper.instance.close().catchError((_) {});
+    lastSyncedAt.value = null;
+  });
 
   /// The last changelog id this copy has applied, or null when there is no
   /// copy to ask. Compared with the server's head, it says how far behind the
@@ -129,6 +172,28 @@ class ReplicaSession {
     final service = _service;
     if (service == null || !SocketService.instance.streamLive.value) return;
     service.catchUp().then((_) => _readLastSync());
+  }
+
+  /// The queue's sent writes, as they stood before a catch-up; if it takes a
+  /// fresh copy they leave the overlay (OutboxStore.forgetChangeIds).
+  static Future<Future<void> Function()> _forgetSentAfterFreshCopy() async {
+    // The queue opens beside the replica at sign-in; the first catch-up must
+    // not find it missing and skip it.
+    await OutboxSession.instance.ready;
+    final store = OutboxSession.instance.engine?.store;
+    if (store == null) return () async {};
+    try {
+      final sent = await store.awaitingReplica();
+      return () async {
+        try {
+          await store.forgetChangeIds(sent);
+        } catch (_) {
+          // A closed outbox (sign-out mid catch-up): nothing left to show.
+        }
+      };
+    } catch (_) {
+      return () async {};
+    }
   }
 
   /// The workspace was wiped. The catch-up finds the hole the wipe left in

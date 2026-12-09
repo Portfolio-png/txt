@@ -25,9 +25,12 @@ const REPLICA_LISTS = Object.freeze({
   order_items: '/api/orders',
   materials: '/api/materials',
   clients: '/api/clients',
+  sub_contractors: '/api/sub-contractors',
   vendors: '/api/vendors',
+  vendor_groups: '/api/vendors/groups',
   machines: '/api/machines',
   dies: '/api/dies',
+  die_makers: '/api/die-makers?includeArchived=true',
   units: '/api/units',
   groups: '/api/groups',
   departments: '/api/departments',
@@ -36,8 +39,13 @@ const REPLICA_LISTS = Object.freeze({
   employees: '/api/employees',
   // The item sheet's "+" columns: the sheet opens with them from the copy.
   item_sheet_properties: '/api/item-sheet-properties',
+  process_stages: '/api/process-stages?includeInactive=true',
   pipeline_templates: '/api/production/pipeline-templates',
   pipeline_runs: '/runs',
+  inventory_sets: '/api/inventory/sets',
+  freelancer_jobs: '/api/freelancer-jobs?section=jobs',
+  freelancer_job_batches: '/api/freelancer-jobs?section=batches',
+  freelancer_job_tasks: '/api/freelancer-jobs?section=tasks',
 });
 
 // The list out of a list endpoint's envelope. They are not consistent —

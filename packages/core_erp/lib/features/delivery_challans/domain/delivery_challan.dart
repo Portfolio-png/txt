@@ -607,6 +607,9 @@ class DeliveryChallan {
     ChallanPurpose? purpose,
     List<UploadedAsset>? assets,
     String? actionNotice,
+    String? outboxId,
+    String? outboxState,
+    String? outboxError,
   }) {
     return DeliveryChallan(
       id: id,
@@ -642,6 +645,9 @@ class DeliveryChallan {
       assets: assets ?? this.assets,
       createdAt: createdAt,
       updatedAt: updatedAt,
+      outboxId: outboxId ?? this.outboxId,
+      outboxState: outboxState ?? this.outboxState,
+      outboxError: outboxError ?? this.outboxError,
     );
   }
 }

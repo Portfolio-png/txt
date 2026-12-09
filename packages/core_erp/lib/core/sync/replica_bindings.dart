@@ -164,11 +164,25 @@ const Map<String, ReplicaBinding> kReplicaBindings = <String, ReplicaBinding>{
     strategy: DeltaStrategy.fetchById,
     why: 'GET /api/clients/:id.',
   ),
+  'sub_contractors': ReplicaBinding(
+    serverTable: 'sub_contractors',
+    localTable: 'local_sub_contractors',
+    strategy: DeltaStrategy.refetchList,
+    why: 'No by-id endpoint; list includes clientName. Sub-contractors open '
+        'and save from the copy (doc 18, Phase 2).',
+  ),
   'vendors': ReplicaBinding(
     serverTable: 'vendors',
     localTable: 'local_vendors',
     strategy: DeltaStrategy.fetchById,
     why: 'GET /api/vendors/:id.',
+  ),
+  'vendor_groups': ReplicaBinding(
+    serverTable: 'vendor_groups',
+    localTable: 'local_vendor_groups',
+    strategy: DeltaStrategy.refetchList,
+    why: 'No by-id endpoint; small flat list with vendorCount. Vendor groups '
+        'open and save from the copy (doc 18, Phase 2).',
   ),
   'machines': ReplicaBinding(
     serverTable: 'machines',
@@ -181,6 +195,20 @@ const Map<String, ReplicaBinding> kReplicaBindings = <String, ReplicaBinding>{
     localTable: 'local_dies',
     strategy: DeltaStrategy.fetchById,
     why: 'GET /api/dies/:id.',
+  ),
+  'die_makers': ReplicaBinding(
+    serverTable: 'die_makers',
+    localTable: 'local_die_makers',
+    strategy: DeltaStrategy.refetchList,
+    why: 'Small flat master with usageCount. Die makers open and save from the '
+        'copy (doc 18, Phase 3).',
+  ),
+  'process_stages': ReplicaBinding(
+    serverTable: 'process_stages',
+    localTable: 'local_process_stages',
+    strategy: DeltaStrategy.refetchList,
+    why: 'No by-id endpoint; small flat stage master. Routes open and add '
+        'stages from the copy (doc 18, Phase 3).',
   ),
   'pipeline_templates': ReplicaBinding(
     serverTable: 'pipeline_templates',
@@ -195,5 +223,29 @@ const Map<String, ReplicaBinding> kReplicaBindings = <String, ReplicaBinding>{
     strategy: DeltaStrategy.fetchById,
     keyIsText: true,
     why: 'GET /runs/:id. The id is text (`demo-dolly-run-active`).',
+  ),
+  'inventory_sets': ReplicaBinding(
+    serverTable: 'inventory_sets',
+    localTable: 'local_inventory_sets',
+    strategy: DeltaStrategy.refetchList,
+    why: 'No by-id endpoint; small set master (doc 18, Phase 4).',
+  ),
+  'freelancer_jobs': ReplicaBinding(
+    serverTable: 'freelancer_jobs',
+    localTable: 'local_freelancer_jobs',
+    strategy: DeltaStrategy.refetchList,
+    why: 'Board list returned from /api/freelancer-jobs?section=jobs (doc 18, Phase 4).',
+  ),
+  'freelancer_job_batches': ReplicaBinding(
+    serverTable: 'freelancer_job_batches',
+    localTable: 'local_freelancer_job_batches',
+    strategy: DeltaStrategy.refetchList,
+    why: 'Batches returned from /api/freelancer-jobs?section=batches (doc 18, Phase 4).',
+  ),
+  'freelancer_job_tasks': ReplicaBinding(
+    serverTable: 'freelancer_job_tasks',
+    localTable: 'local_freelancer_job_tasks',
+    strategy: DeltaStrategy.refetchList,
+    why: 'Tasks returned from /api/freelancer-jobs?section=tasks (doc 18, Phase 4).',
   ),
 };

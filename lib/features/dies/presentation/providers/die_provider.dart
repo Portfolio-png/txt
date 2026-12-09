@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:core_erp/core/services/socket_service.dart';
+import 'package:core_erp/core/sync/pending_overlay.dart';
 
 import '../../data/die_repository.dart';
 import '../../domain/die.dart';
@@ -7,7 +10,12 @@ import '../../domain/die.dart';
 class DiesProvider extends ChangeNotifier {
   DiesProvider({required DieRepository repository}) : _repository = repository {
     SocketService.instance.on('dies_changed', _onRemoteChange);
+    _renumbered = PendingOverlay.instance.renumbered.listen((ids) {
+      if (_dies.any((d) => d.id == '${ids.$1}')) unawaited(refresh());
+    });
   }
+
+  StreamSubscription<(int, int)>? _renumbered;
 
   bool _disposed = false;
 
@@ -21,6 +29,7 @@ class DiesProvider extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _renumbered?.cancel();
     SocketService.instance.off('dies_changed', _onRemoteChange);
     super.dispose();
   }

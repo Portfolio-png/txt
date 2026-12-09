@@ -243,6 +243,7 @@ function createProductionWork({
   async function startRun(req) {
     try {
       const {
+        id,
         templateId,
         name,
         orderNo,
@@ -266,7 +267,7 @@ function createProductionWork({
         orderItemId,
         scrapRouting || 'inventory',
         actorFromRequest(req),
-        { outputVariationLeafNodeId, outputVariationPathLabel },
+        { id, outputVariationLeafNodeId, outputVariationPathLabel },
       );
       if (!run) {
         return answer(404, {

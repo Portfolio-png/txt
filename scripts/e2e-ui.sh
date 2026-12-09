@@ -92,6 +92,17 @@ if lsof -nP -iTCP:"${PORT}" -sTCP:LISTEN >/dev/null 2>&1; then
 still up. Kill it, or set PORT= to something else."
 fi
 
+# The app's copies of THIS address (replica, queue, kept files) belong to the
+# last run's server. The new one restarts its changelog at the same number
+# after seeding, so the old copy looks current and the old queue's sent writes
+# show as records (a phantom part, then "no Add" in the picker). Only folders
+# keyed to this throwaway port go; nothing else in the container is touched.
+APP_SUPPORT="${HOME}/Library/Containers/com.example.paper/Data/Library/Application Support/com.example.paper"
+if [[ -d "${APP_SUPPORT}" ]]; then
+  find "${APP_SUPPORT}" -maxdepth 2 -type d -name "127.0.0.1_${PORT}__*" \
+    -exec rm -rf {} + 2>/dev/null || true
+fi
+
 say "Starting the backend on ${BASE_URL}"
 # `exec`, so the subshell is REPLACED by node and $! is node's own pid.
 #
@@ -374,6 +385,8 @@ fi
 [[ "${TESTS[0]}" == "quit_guard" ]] && { say "OK — quit guard only"; exit 0; }
 # Two companies on one part: checked above, against item_deals.
 [[ "${TESTS[0]}" == "sheet_deals" ]] && { say "OK — two companies on one part"; exit 0; }
+# The Keychain round trip: the test itself is the check (nothing on the server).
+[[ "${TESTS[0]}" == "keychain" ]] && { say "OK — the app's Keychain options keep a key"; exit 0; }
 
 ROUTES="$(sqlite3 "${DB}" "SELECT COUNT(*) FROM process_routes WHERE status='active';")"
 if [[ "${ROUTES}" == "0" ]]; then

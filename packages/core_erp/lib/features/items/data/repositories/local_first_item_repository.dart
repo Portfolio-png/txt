@@ -1,6 +1,7 @@
 import '../../domain/part_code.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import '../../../../core/sync/generic_upload_step.dart';
 import '../../../../core/sync/outbox.dart';
 import '../../../../core/sync/outbox_session.dart';
 import '../../../../core/sync/pending_overlay.dart';
@@ -91,13 +92,34 @@ class LocalFirstItemRepository implements ItemRepository {
   /// with its raw plans and routes (Docs/architecture/18-local-first-writes.md)
   /// — or null when the copy does not hold it whole (a row stored by an older
   /// build, or a part not caught up yet).
-  Future<Map<String, dynamic>?> localFullRecord(int id) =>
+  ///
+  /// [evenIfBehind] for a save's starting row: the copy marks the part's
+  /// table behind after every change to it (your own saves too) until its
+  /// refetch lands; a save that skipped the queue then went straight with
+  /// ids made here, which the server dropped (L26).
+  Future<Map<String, dynamic>?> localFullRecord(int id, {bool evenIfBehind = false}) =>
       _reader.readOne<Map<String, dynamic>>(
         'local_items',
         keyColumn: 'id',
         key: id,
+        evenIfBehind: evenIfBehind,
         fromJson: (json) => json.containsKey('dieRawPlans') ? json : null,
       );
+
+  /// A save going straight to the server may not name what only this
+  /// computer has numbered (negative): the server cannot know it, and drops
+  /// or refuses it without saying which.
+  static void _refuseMadeHere(Iterable<Object?> ids) {
+    for (final id in ids) {
+      final n = id is int ? id : int.tryParse('$id');
+      if (n != null && n < 0) {
+        throw StateError(
+          'Something in this save is still waiting to reach the server. '
+          'Save again once it has (the sync pill shows it).',
+        );
+      }
+    }
+  }
 
   /// The part to save from: this computer's copy, no server asked. The
   /// server only when the copy does not hold the part whole. A save is never
@@ -151,7 +173,45 @@ class LocalFirstItemRepository implements ItemRepository {
   // --- everything below only the server can do -------------------------------
 
   @override
-  Future<void> archiveItem(int id) => _wrote(_remote.archiveItem(id));
+  Future<void> archiveItem(int id) async {
+    final engine = _outbox();
+    if (engine == null) {
+      _refuseMadeHere([id]);
+      return _wrote(_remote.archiveItem(id));
+    }
+    final q = QueuedSave(engine);
+    final key = await q.keyOf(id) ?? id;
+    final stored = await _reader.readOne<Map<String, dynamic>>(
+      _table,
+      keyColumn: 'id',
+      key: key,
+      fromJson: (json) => json,
+      evenIfBehind: true,
+    );
+    if (stored == null) {
+      _refuseMadeHere([id]);
+      return _wrote(_remote.archiveItem(id));
+    }
+    final row = <String, dynamic>{
+      ...stored,
+      'id': key,
+      'isArchived': true,
+      'updatedAt': _clock().toUtc().toIso8601String(),
+    };
+    await engine.record(
+      operationType: 'items.archive',
+      method: 'PATCH',
+      endpoint: '/api/items/${await engine.pathId(id)}/archive',
+      body: null,
+      preview: (_) => OutboxPreview.upsert(
+        table: _table,
+        key: key,
+        row: row,
+        label: 'Archive ${_label('${row['name'] ?? ''}', '${row['partCode'] ?? ''}')}',
+        answerIsRecord: false,
+      ),
+    );
+  }
 
   // --- saves: finished on this computer, sent by the queue -------------------
   //
@@ -166,7 +226,17 @@ class LocalFirstItemRepository implements ItemRepository {
   @override
   Future<ItemDefinition> createItem(CreateItemInput input) async {
     final engine = _outbox();
-    if (engine == null) return _wrote(_remote.createItem(input));
+    if (engine == null) {
+      GenericUploadStep.refuseWaitingFiles(
+        _waitingFileFields(
+          photoUrl: input.photoUrl,
+          cadFileKey: input.cadFileKey,
+          attachments: input.attachments,
+          variationTree: input.variationTree,
+        ),
+      );
+      return _wrote(_remote.createItem(input));
+    }
     final dies = await _copies('local_dies', input.dieIds);
     final machines = await _copies('local_machines', input.machineIds);
     late Map<String, dynamic> row;
@@ -197,8 +267,17 @@ class LocalFirstItemRepository implements ItemRepository {
   @override
   Future<ItemDefinition> updateItem(UpdateItemInput input) async {
     final engine = _outbox();
-    final base = engine == null ? null : await localFullRecord(input.id);
+    final base = engine == null ? null : await localFullRecord(input.id, evenIfBehind: true);
     if (engine == null || base == null) {
+      GenericUploadStep.refuseWaitingFiles(
+        _waitingFileFields(
+          photoUrl: input.photoUrl,
+          cadFileKey: input.cadFileKey,
+          attachments: input.attachments,
+          variationTree: input.variationTree,
+        ),
+      );
+      _refuseMadeHere([input.id, ...input.dieIds, ...input.machineIds]);
       return _wrote(_remote.updateItem(input));
     }
     final target = await engine.bodyId(input.id);
@@ -211,6 +290,29 @@ class LocalFirstItemRepository implements ItemRepository {
       dies: await _copies('local_dies', input.dieIds),
       machines: await _copies('local_machines', input.machineIds),
     );
+    if (key < 0) {
+      final createJson = Map<String, dynamic>.of(
+        UpdateItemRequest.fromInput(input).toJson(),
+      )..remove('partIdentitySpecified');
+      if (!input.partIdentitySpecified) {
+        if (input.partNo == null) createJson.remove('partNo');
+        if (input.partCode == null) createJson.remove('partCode');
+      }
+      final amended = await engine.amendUnsentCreate(
+        tempId: key,
+        body: await _withRefs(engine, createJson),
+        preview: (_) => OutboxPreview.upsert(
+          table: _table,
+          key: key,
+          row: row,
+          label: _label(input.name, '${row['partCode'] ?? ''}'),
+        ),
+        mergeExistingBody: false,
+      );
+      if (amended != null) {
+        return ItemDto.fromJson(row).toDomain();
+      }
+    }
     await engine.record(
       operationType: 'items.update',
       method: 'PATCH',
@@ -232,8 +334,9 @@ class LocalFirstItemRepository implements ItemRepository {
     Map<String, String> tree,
   ) async {
     final engine = _outbox();
-    final base = engine == null ? null : await localFullRecord(itemId);
+    final base = engine == null ? null : await localFullRecord(itemId, evenIfBehind: true);
     if (engine == null || base == null) {
+      _refuseMadeHere([itemId]);
       return _wrote(_remote.saveSectionTree(itemId, tree));
     }
     final target = await engine.bodyId(itemId);
@@ -276,8 +379,9 @@ class LocalFirstItemRepository implements ItemRepository {
     PenPaperBaseline baseline,
   ) async {
     final engine = _outbox();
-    final base = engine == null ? null : await localFullRecord(itemId);
+    final base = engine == null ? null : await localFullRecord(itemId, evenIfBehind: true);
     if (engine == null || base == null) {
+      _refuseMadeHere([itemId, dieId]);
       return _remote.saveDieRawPlan(itemId, dieId, baseline);
     }
     final target = await engine.bodyId(itemId);
@@ -339,11 +443,88 @@ class LocalFirstItemRepository implements ItemRepository {
   );
 
   @override
-  Future<void> deleteItem(int id) => _wrote(_remote.deleteItem(id));
+  Future<void> deleteItem(int id) async {
+    final engine = _outbox();
+    if (engine == null) {
+      _refuseMadeHere([id]);
+      return _wrote(_remote.deleteItem(id));
+    }
+    final q = QueuedSave(engine);
+    final key = await q.keyOf(id) ?? id;
+    if (key < 0) {
+      final createEntry = await engine.store.byTempId(key);
+      if (createEntry != null &&
+          ((createEntry.status == OutboxStatus.pending &&
+                  createEntry.retryCount == 0) ||
+              createEntry.status == OutboxStatus.conflict) &&
+          !await engine.store.isNamed(createEntry.id)) {
+        await engine.discard(createEntry.id);
+        return;
+      }
+    }
+    final stored = await _reader.readOne<Map<String, dynamic>>(
+      _table,
+      keyColumn: 'id',
+      key: key,
+      fromJson: (json) => json,
+      evenIfBehind: true,
+    );
+    final name = '${stored?['name'] ?? ''}';
+    final code = '${stored?['partCode'] ?? ''}';
+    await engine.record(
+      operationType: 'items.delete',
+      method: 'DELETE',
+      endpoint: '/api/items/${await engine.pathId(id)}',
+      body: null,
+      preview: (_) => OutboxPreview.delete(
+        table: _table,
+        key: key,
+        label: name.isEmpty ? 'Delete item' : 'Delete ${_label(name, code)}',
+      ),
+    );
+  }
 
   @override
-  Future<ItemDefinition> reassignItemGroup(int id, int groupId) =>
-      _wrote(_remote.reassignItemGroup(id, groupId));
+  Future<ItemDefinition> reassignItemGroup(int id, int groupId) async {
+    final engine = _outbox();
+    final q = engine == null ? null : QueuedSave(engine);
+    final key = q == null ? id : (await q.keyOf(id) ?? id);
+    final stored =
+        engine == null
+            ? null
+            : await _reader.readOne<Map<String, dynamic>>(
+                _table,
+                keyColumn: 'id',
+                key: key,
+                fromJson: (json) => json,
+                evenIfBehind: true,
+              );
+    if (engine == null || q == null || stored == null) {
+      _refuseMadeHere([id, groupId]);
+      return _wrote(_remote.reassignItemGroup(id, groupId));
+    }
+    final shownGroup = await q.keyOf(groupId) ?? groupId;
+    final row = <String, dynamic>{
+      ...stored,
+      'id': key,
+      'groupId': shownGroup,
+      'updatedAt': _clock().toUtc().toIso8601String(),
+    };
+    await engine.record(
+      operationType: 'items.reassignGroup',
+      method: 'PATCH',
+      endpoint: '/api/items/${await engine.pathId(id)}/group',
+      body: <String, dynamic>{'groupId': await q.ref(groupId)},
+      preview: (_) => OutboxPreview.upsert(
+        table: _table,
+        key: key,
+        row: row,
+        label:
+            'Move ${_label('${row['name'] ?? ''}', '${row['partCode'] ?? ''}')}',
+      ),
+    );
+    return ItemDto.fromJson(row).toDomain();
+  }
 
   @override
   Future<Uri> createCadFileReadUrl(int itemId) =>
@@ -432,7 +613,7 @@ class LocalFirstItemRepository implements ItemRepository {
     List<Map<String, dynamic>> routes,
   ) async {
     final engine = _outbox();
-    final base = engine == null ? null : await localFullRecord(partId);
+    final base = engine == null ? null : await localFullRecord(partId, evenIfBehind: true);
     if (engine == null || base == null) return false;
     final target = await engine.bodyId(partId);
     final key = target is int ? target : partId;
@@ -446,6 +627,8 @@ class LocalFirstItemRepository implements ItemRepository {
           if (step is Map)
             <String, dynamic>{
               ...step.cast<String, dynamic>(),
+              if (step.containsKey('stageId'))
+                'stageId': await q.ref(step['stageId']),
               if (step.containsKey('dieId')) 'dieId': await q.ref(step['dieId']),
               if (step.containsKey('machineId'))
                 'machineId': await q.ref(step['machineId']),
@@ -493,6 +676,21 @@ class LocalFirstItemRepository implements ItemRepository {
 
     final out = Map<String, dynamic>.of(body);
     out['groupId'] = await q.ref(out['groupId']);
+    if (out.containsKey('unitId')) {
+      out['unitId'] = await q.ref(out['unitId']);
+    }
+    if (out['unitConversions'] is List) {
+      out['unitConversions'] = [
+        for (final raw in out['unitConversions'] as List)
+          if (raw is Map)
+            <String, dynamic>{
+              ...raw.cast<String, dynamic>(),
+              if (raw.containsKey('unitId')) 'unitId': await q.ref(raw['unitId']),
+            }
+          else
+            raw,
+      ];
+    }
     if (out.containsKey('baseItemId')) {
       out['baseItemId'] = await q.ref(out['baseItemId']);
     }
@@ -543,6 +741,26 @@ class LocalFirstItemRepository implements ItemRepository {
       }
     }
     return out;
+  }
+
+  static Iterable<String?> _waitingFileFields({
+    required String photoUrl,
+    required String cadFileKey,
+    required List<ItemAttachmentInput> attachments,
+    required List<ItemVariationNodeInput> variationTree,
+  }) sync* {
+    yield photoUrl;
+    yield cadFileKey;
+    for (final attachment in attachments) {
+      yield attachment.objectKey;
+    }
+    Iterable<String> walk(List<ItemVariationNodeInput> nodes) sync* {
+      for (final node in nodes) {
+        yield node.name;
+        yield* walk(node.children);
+      }
+    }
+    yield* walk(variationTree);
   }
 
   /// How the Action Center names a part's save.

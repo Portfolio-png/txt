@@ -304,9 +304,35 @@ class CompanyDocumentsProvider extends ChangeNotifier {
     }
     if (_disposed) return;
     final engine = _repository.assets.queue;
-    final unsettled = engine == null
-        ? <String>{}
-        : {for (final e in await engine.store.unsettled()) e.id};
+    final unsettledEntries = engine == null
+        ? const <OutboxEntry>[]
+        : await engine.store.unsettled();
+    final unsettled = {for (final e in unsettledEntries) e.id};
+    final beforeChangeKeys = {..._changes.keys};
+    for (final e in unsettledEntries) {
+      if (e.operationType != 'assets.rename' &&
+          e.operationType != 'assets.delete') {
+        continue;
+      }
+      final row = e.preview?['row'];
+      if (row is! Map) continue;
+      final owner = '${row['entityType'] ?? ''}';
+      final rawEntityId = '${row['entityId'] ?? ''}';
+      if (owner.isEmpty || rawEntityId.isEmpty) continue;
+      final rawKey = e.previewKey ?? '';
+      final assetId =
+          (row['assetId'] as num?)?.toInt() ??
+          int.tryParse(rawKey.replaceFirst('title:', ''));
+      if (assetId == null) continue;
+      final numericEntity = int.tryParse(rawEntityId);
+      final entityId =
+          numericEntity != null && numericEntity < 0
+              ? '${(await engine!.store.byTempId(numericEntity))?.serverId ?? rawEntityId}'
+              : rawEntityId;
+      final title =
+          e.operationType == 'assets.rename' ? row['title'] as String? : null;
+      _changes[e.id] = (key: _key(owner, entityId), id: assetId, title: title);
+    }
     final touched = <String>{
       for (final q in _queued)
         if (!now.any((n) => n.entryId == q.entryId)) _key(q.owner, q.id),
@@ -317,6 +343,13 @@ class CompanyDocumentsProvider extends ChangeNotifier {
       touched.add(entry.value.key);
     }
     _queued = now;
+    if (beforeChangeKeys.length == _changes.length &&
+        beforeChangeKeys.containsAll(_changes.keys) &&
+        touched.isEmpty &&
+        now.isEmpty &&
+        _queued.isEmpty) {
+      return;
+    }
     for (final key in touched) {
       final cut = key.indexOf(':');
       unawaited(refresh(key.substring(0, cut), key.substring(cut + 1)));

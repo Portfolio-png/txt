@@ -1844,6 +1844,10 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
       if (!mounted || _livePart?.id != partId) return;
       setState(() => _route = local!.firstOrNull);
     }
+    if (partId < 0 ||
+        await PendingOverlay.instance.hasUnsettledWrite('local_items', partId)) {
+      return;
+    }
     PartRoute? route;
     try {
       final routes = await service
@@ -1857,6 +1861,9 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
       route = null;
     }
     if (!mounted || _livePart?.id != partId) return;
+    if (await PendingOverlay.instance.hasUnsettledWrite('local_items', partId)) {
+      return;
+    }
     if (local != null && _sameRoute(_route, route)) return;
     setState(() => _route = route);
   }
@@ -3278,6 +3285,11 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
   void _onDiePlansChecked((int, Map<int, PenPaperBaseline>) update) {
     final (partId, plans) = update;
     if (!mounted || partId != _rawPartId || _rawEditing) return;
+    final pendingState = PendingOverlay.instance.stateOf('local_items', partId);
+    if (pendingState == PendingState.waiting ||
+        pendingState == PendingState.refused) {
+      return;
+    }
     setState(() {
       _diePlans = plans;
       _diePlansCached = null;

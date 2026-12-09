@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import '../database/pii_vault.dart';
 import '../database/sync_metadata_store.dart';
 import 'replica_bindings.dart';
 
@@ -377,6 +378,9 @@ class DeltaSyncEngine {
 
   Future<void> _replaceTable(String serverTable, List<Map<String, dynamic>> rows) async {
     final binding = _bindings[serverTable]!;
+    if (binding.localTable == 'local_employees') {
+      await PiiVault.instance.ensureKey();
+    }
     await _db.transaction((txn) async {
       // Replace wholesale: a list refetch is the authority on what exists, and
       // upserting alone would leave rows deleted on the server sitting locally
@@ -401,6 +405,9 @@ class DeltaSyncEngine {
   }
 
   Future<void> _upsert(ReplicaBinding binding, Map<String, dynamic> payload) async {
+    if (binding.localTable == 'local_employees') {
+      await PiiVault.instance.ensureKey();
+    }
     await _upsertRow(_db, binding.localTable!, binding.keyColumn, _columnsFor(binding, payload));
     if (binding.localTable == 'local_items') {
       await _mirrorVariationNodes(_db, payload);
@@ -501,7 +508,10 @@ class DeltaSyncEngine {
   /// sends the whole variation tree as a destructive replace, so a payload
   /// rebuilt from parts and sent back would delete whatever the rebuild missed.
   Map<String, Object?> _columnsFor(ReplicaBinding binding, Map<String, dynamic> payload) {
-    final row = <String, Object?>{'raw_payload_json': jsonEncode(payload)};
+    final stored = binding.localTable == 'local_employees'
+        ? PiiVault.instance.sealEmployeePayloadSync(payload)
+        : payload;
+    final row = <String, Object?>{'raw_payload_json': jsonEncode(stored)};
     final extractor = _extractors[binding.localTable];
     if (extractor != null) row.addAll(extractor(payload));
     return row;
@@ -615,10 +625,19 @@ class DeltaSyncEngine {
       'name': _str(p, <String>['name']),
       'gst_number': _str(p, <String>['gstNumber', 'gst_number']),
     },
+    'local_sub_contractors': (p) => <String, Object?>{
+      'id': _int(p, <String>['id']),
+      'client_id': _int(p, <String>['clientId', 'client_id']),
+      'name': _str(p, <String>['name']),
+    },
     'local_vendors': (p) => <String, Object?>{
       'id': _int(p, <String>['id']),
       'name': _str(p, <String>['name']),
       'gst_number': _str(p, <String>['gstNumber', 'gst_number']),
+    },
+    'local_vendor_groups': (p) => <String, Object?>{
+      'id': _int(p, <String>['id']),
+      'name': _str(p, <String>['name']),
     },
     'local_machines': (p) => <String, Object?>{
       'id': _int(p, <String>['id']),
@@ -632,6 +651,11 @@ class DeltaSyncEngine {
       'tool_code': _str(p, <String>['toolCode', 'tool_code']),
       'status': _str(p, <String>['status']),
       'ownership': _str(p, <String>['ownership']),
+    },
+    'local_die_makers': (p) => <String, Object?>{
+      'id': _int(p, <String>['id']),
+      'name': _str(p, <String>['name']),
+      'is_archived': _bool(p, <String>['isArchived', 'is_archived']),
     },
     'local_units': (p) => <String, Object?>{
       'id': _int(p, <String>['id']),
@@ -650,6 +674,12 @@ class DeltaSyncEngine {
       'id': _int(p, <String>['id']),
       'name': _str(p, <String>['name']),
     },
+    'local_process_stages': (p) => <String, Object?>{
+      'id': _int(p, <String>['id']),
+      'name': _str(p, <String>['name']),
+      'position': _int(p, <String>['position']) ?? 0,
+      'active': _bool(p, <String>['active']),
+    },
     'local_pipeline_templates': (p) => <String, Object?>{
       'id': _str(p, <String>['id']),
       'name': _str(p, <String>['name']),
@@ -660,6 +690,24 @@ class DeltaSyncEngine {
       'name': _str(p, <String>['name']),
       'status': _str(p, <String>['status']),
       'template_id': _str(p, <String>['templateId', 'template_id']),
+    },
+    'local_inventory_sets': (p) => <String, Object?>{
+      'id': _int(p, <String>['id']),
+      'name': _str(p, <String>['name']),
+    },
+    'local_freelancer_jobs': (p) => <String, Object?>{
+      'id': _int(p, <String>['id']),
+      'batch_id': _int(p, <String>['batchId', 'batch_id']),
+      'status': _str(p, <String>['status']),
+    },
+    'local_freelancer_job_batches': (p) => <String, Object?>{
+      'id': _int(p, <String>['id']),
+      'freelancer_id': _int(p, <String>['freelancerId', 'freelancer_id']),
+      'batch_number': _str(p, <String>['batchNumber', 'batch_number']),
+    },
+    'local_freelancer_job_tasks': (p) => <String, Object?>{
+      'id': _int(p, <String>['id']),
+      'job_id': _int(p, <String>['jobId', 'job_id']),
     },
   };
 }

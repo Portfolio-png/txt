@@ -45,6 +45,7 @@ class LocalFirstVendorRepository
   final DateTime Function() _clock;
 
   static const String _table = 'local_vendors';
+  static const String _groupsTable = 'local_vendor_groups';
 
   @override
   Future<void> init() => _remote.init();
@@ -127,8 +128,13 @@ class LocalFirstVendorRepository
       address: input.addressParts?.oneLine ?? input.address,
     );
     final body = ApiVendorRepository.createBody(input);
+    final q = QueuedSave(engine);
+    if (body['vendorGroupId'] != null) {
+      body['vendorGroupId'] = await q.ref(body['vendorGroupId']);
+    }
+    final shownGroupId = await q.keyOf(input.vendorGroupId);
     final stamp = _clock().toUtc().toIso8601String();
-    final saved = await QueuedSave(engine).save(
+    final saved = await q.save(
       table: _table,
       operationType: 'vendors.create',
       method: 'POST',
@@ -138,7 +144,7 @@ class LocalFirstVendorRepository
         ...body,
         'name': name,
         'address': input.addressParts?.oneLine ?? input.address,
-        'vendorGroupId': input.vendorGroupId,
+        'vendorGroupId': shownGroupId,
         'isArchived': false,
         'usageCount': 0,
         'createdAt': stamp,
@@ -166,6 +172,10 @@ class LocalFirstVendorRepository
     );
     final body = ApiVendorRepository.updateBody(input);
     final q = QueuedSave(engine);
+    if (body['vendorGroupId'] != null) {
+      body['vendorGroupId'] = await q.ref(body['vendorGroupId']);
+    }
+    final shownGroupId = await q.keyOf(input.vendorGroupId);
     final saved = await q.save(
       table: _table,
       operationType: 'vendors.update',
@@ -176,6 +186,7 @@ class LocalFirstVendorRepository
       row: (_) => <String, dynamic>{
         ...stored,
         ...body,
+        'vendorGroupId': shownGroupId,
         'name': name,
         'address': input.addressParts?.oneLine ?? input.address,
         'updatedAt': _clock().toUtc().toIso8601String(),
@@ -222,46 +233,237 @@ class LocalFirstVendorRepository
     return _wrote((remote as DeletesAll).deleteAll(confirm));
   }
 
-  // Groups are small and not replicated: always the network.
   VendorGroupRepository? get _groups => _remote is VendorGroupRepository
       ? _remote as VendorGroupRepository
       : null;
 
-  @override
-  Future<List<VendorGroup>> getVendorGroups() async =>
-      await _groups?.getVendorGroups() ?? const <VendorGroup>[];
+  Future<Map<String, dynamic>?> _storedGroup(int id) => _reader.readOne(
+    _groupsTable,
+    keyColumn: 'id',
+    key: id,
+    fromJson: (json) => json,
+    evenIfBehind: true,
+  );
+
+  Future<String> _checkVendorGroupName(String name, {int? excludeId}) async {
+    final trimmed = name.trim().replaceAll(RegExp(r'\s+'), ' ');
+    if (trimmed.isEmpty) {
+      throw const VendorGroupException('A vendor group needs a name.');
+    }
+    final known = await _reader.readAll<VendorGroup>(
+      _groupsTable,
+      orderBy: 'id',
+      fromJson: VendorGroup.fromJson,
+    );
+    if (known != null) {
+      for (final g in known) {
+        if (excludeId != null && g.id == excludeId) continue;
+        if (_same(g.name, trimmed)) {
+          throw VendorGroupException(
+            'There is already a vendor group called "$trimmed".',
+            code: 'vendor_group_exists',
+          );
+        }
+      }
+    }
+    return trimmed;
+  }
 
   @override
-  Future<VendorGroup> createVendorGroup(String name) =>
-      _groups!.createVendorGroup(name);
+  Future<List<VendorGroup>> getVendorGroups() async {
+    final local = await _reader.readAll<VendorGroup>(
+      _groupsTable,
+      orderBy: 'LOWER(name) ASC, id ASC',
+      fromJson: VendorGroup.fromJson,
+    );
+    return local ?? (await _groups?.getVendorGroups() ?? const <VendorGroup>[]);
+  }
 
   @override
-  Future<VendorGroup> renameVendorGroup(int id, String name) =>
-      _groups!.renameVendorGroup(id, name);
+  Future<VendorGroup> createVendorGroup(String name) async {
+    final engine = _outbox();
+    if (engine == null) return _groups!.createVendorGroup(name);
+    final trimmed = await _checkVendorGroupName(name);
+    final stamp = _clock().toUtc().toIso8601String();
+    final saved = await QueuedSave(engine).save(
+      table: _groupsTable,
+      operationType: 'vendors.groups.create',
+      method: 'POST',
+      endpoint: '/api/vendors/groups',
+      body: <String, dynamic>{'name': trimmed},
+      row: (_) => <String, dynamic>{
+        'name': trimmed,
+        'vendorCount': 0,
+        'createdAt': stamp,
+        'updatedAt': stamp,
+      },
+      label: 'Vendor group $trimmed',
+    );
+    return VendorGroup.fromJson(saved.row);
+  }
+
+  @override
+  Future<VendorGroup> renameVendorGroup(int id, String name) async {
+    final engine = _outbox();
+    final stored = engine == null ? null : await _storedGroup(id);
+    if (engine == null || stored == null) {
+      return _groups!.renameVendorGroup(id, name);
+    }
+    final trimmed = await _checkVendorGroupName(name, excludeId: id);
+    final q = QueuedSave(engine);
+    final saved = await q.save(
+      table: _groupsTable,
+      operationType: 'vendors.groups.update',
+      method: 'PATCH',
+      endpoint: '/api/vendors/groups/${await q.ref(id)}',
+      body: <String, dynamic>{'name': trimmed},
+      id: id,
+      row: (_) => <String, dynamic>{
+        ...stored,
+        'name': trimmed,
+        'updatedAt': _clock().toUtc().toIso8601String(),
+      },
+      label: 'Vendor group $trimmed',
+    );
+    return VendorGroup.fromJson(saved.row);
+  }
 
   @override
   Future<void> setVendorGroupMembers(int id, List<int> vendorIds) async {
-    // Groups go straight to the server: a vendor saved here and not numbered
-    // yet cannot be named in one.
     final engine = _outbox();
-    final ids = <int>[
-      for (final v in vendorIds)
-        engine == null ? v : (await QueuedSave(engine).keyOf(v) ?? v),
-    ];
-    if (ids.any((v) => v < 0)) {
-      throw const VendorApiException(
-        'A vendor saved on this computer is still on its way to the server — '
-        'put it in the group once it has arrived.',
-      );
+    final storedGroup = engine == null ? null : await _storedGroup(id);
+    if (engine == null || storedGroup == null) {
+      final ids = <int>[
+        for (final v in vendorIds)
+          engine == null ? v : (await QueuedSave(engine).keyOf(v) ?? v),
+      ];
+      if (ids.any((v) => v < 0)) {
+        throw const VendorApiException(
+          'A vendor saved on this computer is still on its way to the server — '
+          'put it in the group once it has arrived.',
+        );
+      }
+      return _wrote(_groups!.setVendorGroupMembers(id, ids));
     }
-    return _wrote(_groups!.setVendorGroupMembers(id, ids));
+    final q = QueuedSave(engine);
+    final groupKey = await q.keyOf(id) ?? id;
+    final uniqueIds = vendorIds.toSet().toList(growable: false);
+    final wantedKeys = <int>{};
+    for (final v in uniqueIds) {
+      wantedKeys.add(await q.keyOf(v) ?? v);
+    }
+    final stamp = _clock().toUtc().toIso8601String();
+    final also = <OutboxPreview>[];
+    final knownVendors = await _reader.readAll<Map<String, dynamic>>(
+      _table,
+      orderBy: 'id',
+      fromJson: (json) => json,
+    );
+    if (knownVendors != null) {
+      for (final row in knownVendors) {
+        final vendorId = (row['id'] as num?)?.toInt();
+        if (vendorId == null) continue;
+        final currentGroup = (row['vendorGroupId'] as num?)?.toInt();
+        final shouldBelong = wantedKeys.contains(vendorId);
+        if (shouldBelong && currentGroup != groupKey) {
+          also.add(
+            OutboxPreview.upsert(
+              table: _table,
+              key: vendorId,
+              row: <String, dynamic>{
+                ...row,
+                'vendorGroupId': groupKey,
+                'updatedAt': stamp,
+              },
+              label: 'Vendor ${row['name'] ?? vendorId}',
+              answerIsRecord: false,
+            ),
+          );
+        } else if (!shouldBelong && currentGroup == groupKey) {
+          also.add(
+            OutboxPreview.upsert(
+              table: _table,
+              key: vendorId,
+              row: <String, dynamic>{
+                ...row,
+                'vendorGroupId': null,
+                'updatedAt': stamp,
+              },
+              label: 'Vendor ${row['name'] ?? vendorId}',
+              answerIsRecord: false,
+            ),
+          );
+        }
+      }
+    }
+    await engine.record(
+      operationType: 'vendors.groups.setMembers',
+      method: 'PUT',
+      endpoint: '/api/vendors/groups/${await q.ref(id)}/members',
+      body: <String, dynamic>{'vendorIds': await q.refs(uniqueIds)},
+      preview: (_) => OutboxPreview.upsert(
+        table: _groupsTable,
+        key: groupKey,
+        row: <String, dynamic>{
+          ...storedGroup,
+          'vendorCount': wantedKeys.length,
+          'updatedAt': stamp,
+        },
+        label: 'Members of ${storedGroup['name'] ?? 'vendor group'}',
+        also: also,
+      ),
+    );
   }
 
-  /// Its vendors change too, so the vendors list reads from the network until
-  /// the replica has them.
+  /// Its vendors stay, in no group — cleared in the overlay too so they move
+  /// back to Ungrouped at once offline.
   @override
-  Future<void> deleteVendorGroup(int id) =>
-      _wrote(_groups!.deleteVendorGroup(id));
+  Future<void> deleteVendorGroup(int id) async {
+    final engine = _outbox();
+    if (engine == null) return _wrote(_groups!.deleteVendorGroup(id));
+    final q = QueuedSave(engine);
+    final key = await q.keyOf(id) ?? id;
+    final storedGroup = await _storedGroup(id);
+    final stamp = _clock().toUtc().toIso8601String();
+    final also = <OutboxPreview>[];
+    final knownVendors = await _reader.readAll<Map<String, dynamic>>(
+      _table,
+      orderBy: 'id',
+      fromJson: (json) => json,
+    );
+    if (knownVendors != null) {
+      for (final row in knownVendors) {
+        final vendorId = (row['id'] as num?)?.toInt();
+        if (vendorId != null && (row['vendorGroupId'] as num?)?.toInt() == key) {
+          also.add(
+            OutboxPreview.upsert(
+              table: _table,
+              key: vendorId,
+              row: <String, dynamic>{
+                ...row,
+                'vendorGroupId': null,
+                'updatedAt': stamp,
+              },
+              label: 'Vendor ${row['name'] ?? vendorId}',
+              answerIsRecord: false,
+            ),
+          );
+        }
+      }
+    }
+    await engine.record(
+      operationType: 'vendors.groups.delete',
+      method: 'DELETE',
+      endpoint: '/api/vendors/groups/${await engine.pathId(id)}',
+      body: null,
+      preview: (_) => OutboxPreview.delete(
+        table: _groupsTable,
+        key: key,
+        label: 'Removed ${storedGroup?['name'] ?? 'vendor group'}',
+        also: also,
+      ),
+    );
+  }
 
   /// A write just went to the server: until the replica has applied it, reads
   /// of what it touched go to the network.

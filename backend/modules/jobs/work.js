@@ -16,6 +16,10 @@ function createJobsWork({ run, jobs, desk, portalTokens }) {
   async function listJobs(req) {
     try {
       const { jobs: jobRows, tasks, batches } = await jobs.listAll();
+      const section = String(req.query?.section || '').trim();
+      if (section === 'jobs') return answer(200, { success: true, jobs: jobRows });
+      if (section === 'batches') return answer(200, { success: true, batches });
+      if (section === 'tasks') return answer(200, { success: true, tasks });
       return answer(200, { success: true, jobs: jobRows, tasks, batches });
     } catch (error) {
       return answer(500, { success: false, jobs: [], error: error.message });

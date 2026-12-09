@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -6,6 +8,8 @@ import '../../domain/auth_user.dart';
 import '../../domain/global_audit_log.dart';
 import '../../domain/track_event.dart';
 import '../../../../core/services/socket_service.dart';
+import '../../../../core/sync/outbox_session.dart';
+import '../../../../core/sync/replica_session.dart';
 
 class AuthProvider extends ChangeNotifier {
   AuthProvider({
@@ -224,6 +228,8 @@ class AuthProvider extends ChangeNotifier {
     _deleteRequestsHasMore = false;
     _authEventsHasMore = false;
     SocketService.instance.disconnect();
+    unawaited(OutboxSession.instance.stop());
+    unawaited(ReplicaSession.instance.stop());
     notifyListeners();
   }
 

@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import '../../../../core/domain/delete_all.dart';
 import '../../../../core/domain/address_parts.dart';
+import '../../../../core/sync/pending_overlay.dart';
 import 'package:flutter/material.dart';
 
 import '../../data/repositories/vendor_repository.dart';
@@ -29,8 +32,14 @@ class VendorsProvider extends ChangeNotifier {
            groupRepository ??
            (repository is VendorGroupRepository
                ? repository as VendorGroupRepository
-               : null);
+               : null) {
+    _renumbered = PendingOverlay.instance.renumbered.listen((ids) {
+      if (_vendors.any((v) => v.id == ids.$1)) unawaited(refresh());
+      if (_groups.any((g) => g.id == ids.$1)) unawaited(refreshGroups());
+    });
+  }
 
+  StreamSubscription<(int, int)>? _renumbered;
   final VendorRepository _repository;
   final VendorGroupRepository? _groupRepository;
 
@@ -213,6 +222,7 @@ class VendorsProvider extends ChangeNotifier {
 
   @override
   void dispose() {
+    _renumbered?.cancel();
     SocketService.instance.off('vendor_added');
     SocketService.instance.off('vendor_updated');
     SocketService.instance.off('vendor_deleted');

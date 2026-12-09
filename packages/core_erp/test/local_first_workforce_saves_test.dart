@@ -254,4 +254,17 @@ void main() {
       throwsA(isA<StateError>()),
     );
   });
+
+  test('…nor with a department only this computer has numbered (L26)',
+      () async {
+    expect(
+      () => people.assignEmployeeDepartment(999, -3),
+      throwsA(isA<StateError>()),
+    );
+    expect(
+      () => people.updateEmployee(999, -3, 'Ghost', '', '', '', '', '', '', '', '', 'in-house', ''),
+      throwsA(isA<StateError>()),
+    );
+    expect(server.calls, isEmpty);
+  });
 }

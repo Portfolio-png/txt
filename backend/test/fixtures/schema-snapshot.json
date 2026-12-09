@@ -1036,7 +1036,7 @@
       "type": "table",
       "name": "freelancer_jobs",
       "table": "freelancer_jobs",
-      "sql": "CREATE TABLE freelancer_jobs ( id INTEGER PRIMARY KEY AUTOINCREMENT, batch_id INTEGER REFERENCES freelancer_job_batches(id) ON DELETE SET NULL, item_id INTEGER REFERENCES items(id), variation_leaf_node_id INTEGER NOT NULL DEFAULT 0, quantity INTEGER NOT NULL DEFAULT 1, status TEXT NOT NULL DEFAULT 'pending', payout_balance REAL NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL , run_id TEXT REFERENCES pipeline_runs(id) ON DELETE CASCADE, node_id TEXT, rejected_quantity REAL NOT NULL DEFAULT 0, rejection_note TEXT NOT NULL DEFAULT '')"
+      "sql": "CREATE TABLE freelancer_jobs ( id INTEGER PRIMARY KEY AUTOINCREMENT, batch_id INTEGER REFERENCES freelancer_job_batches(id) ON DELETE SET NULL, item_id INTEGER REFERENCES items(id), variation_leaf_node_id INTEGER NOT NULL DEFAULT 0, quantity INTEGER NOT NULL DEFAULT 1, status TEXT NOT NULL DEFAULT 'pending', payout_balance REAL NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, run_id TEXT REFERENCES pipeline_runs(id) ON DELETE CASCADE, node_id TEXT, rejected_quantity REAL NOT NULL DEFAULT 0, rejection_note TEXT NOT NULL DEFAULT '' )"
     },
     {
       "type": "table",
@@ -1880,6 +1880,60 @@
     },
     {
       "type": "trigger",
+      "name": "trg_changelog_freelancer_job_batches_ad",
+      "table": "freelancer_job_batches",
+      "sql": "CREATE TRIGGER trg_changelog_freelancer_job_batches_ad AFTER DELETE ON freelancer_job_batches BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('freelancer_job_batches', OLD.id, 'DELETE', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_changelog_freelancer_job_batches_ai",
+      "table": "freelancer_job_batches",
+      "sql": "CREATE TRIGGER trg_changelog_freelancer_job_batches_ai AFTER INSERT ON freelancer_job_batches BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('freelancer_job_batches', NEW.id, 'INSERT', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_changelog_freelancer_job_batches_au",
+      "table": "freelancer_job_batches",
+      "sql": "CREATE TRIGGER trg_changelog_freelancer_job_batches_au AFTER UPDATE ON freelancer_job_batches BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('freelancer_job_batches', NEW.id, 'UPDATE', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_changelog_freelancer_job_tasks_ad",
+      "table": "freelancer_job_tasks",
+      "sql": "CREATE TRIGGER trg_changelog_freelancer_job_tasks_ad AFTER DELETE ON freelancer_job_tasks BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('freelancer_job_tasks', OLD.id, 'DELETE', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_changelog_freelancer_job_tasks_ai",
+      "table": "freelancer_job_tasks",
+      "sql": "CREATE TRIGGER trg_changelog_freelancer_job_tasks_ai AFTER INSERT ON freelancer_job_tasks BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('freelancer_job_tasks', NEW.id, 'INSERT', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_changelog_freelancer_job_tasks_au",
+      "table": "freelancer_job_tasks",
+      "sql": "CREATE TRIGGER trg_changelog_freelancer_job_tasks_au AFTER UPDATE ON freelancer_job_tasks BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('freelancer_job_tasks', NEW.id, 'UPDATE', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_changelog_freelancer_jobs_ad",
+      "table": "freelancer_jobs",
+      "sql": "CREATE TRIGGER trg_changelog_freelancer_jobs_ad AFTER DELETE ON freelancer_jobs BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('freelancer_jobs', OLD.id, 'DELETE', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_changelog_freelancer_jobs_ai",
+      "table": "freelancer_jobs",
+      "sql": "CREATE TRIGGER trg_changelog_freelancer_jobs_ai AFTER INSERT ON freelancer_jobs BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('freelancer_jobs', NEW.id, 'INSERT', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_changelog_freelancer_jobs_au",
+      "table": "freelancer_jobs",
+      "sql": "CREATE TRIGGER trg_changelog_freelancer_jobs_au AFTER UPDATE ON freelancer_jobs BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('freelancer_jobs', NEW.id, 'UPDATE', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
       "name": "trg_changelog_groups_ad",
       "table": "groups",
       "sql": "CREATE TRIGGER trg_changelog_groups_ad AFTER DELETE ON groups BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('groups', OLD.id, 'DELETE', datetime('now')); END"
@@ -1895,6 +1949,24 @@
       "name": "trg_changelog_groups_au",
       "table": "groups",
       "sql": "CREATE TRIGGER trg_changelog_groups_au AFTER UPDATE ON groups BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('groups', NEW.id, 'UPDATE', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_changelog_inventory_sets_ad",
+      "table": "inventory_sets",
+      "sql": "CREATE TRIGGER trg_changelog_inventory_sets_ad AFTER DELETE ON inventory_sets BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('inventory_sets', OLD.id, 'DELETE', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_changelog_inventory_sets_ai",
+      "table": "inventory_sets",
+      "sql": "CREATE TRIGGER trg_changelog_inventory_sets_ai AFTER INSERT ON inventory_sets BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('inventory_sets', NEW.id, 'INSERT', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_changelog_inventory_sets_au",
+      "table": "inventory_sets",
+      "sql": "CREATE TRIGGER trg_changelog_inventory_sets_au AFTER UPDATE ON inventory_sets BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('inventory_sets', NEW.id, 'UPDATE', datetime('now')); END"
     },
     {
       "type": "trigger",
@@ -2132,6 +2204,24 @@
     },
     {
       "type": "trigger",
+      "name": "trg_changelog_sub_contractors_ad",
+      "table": "sub_contractors",
+      "sql": "CREATE TRIGGER trg_changelog_sub_contractors_ad AFTER DELETE ON sub_contractors BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('sub_contractors', OLD.id, 'DELETE', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_changelog_sub_contractors_ai",
+      "table": "sub_contractors",
+      "sql": "CREATE TRIGGER trg_changelog_sub_contractors_ai AFTER INSERT ON sub_contractors BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('sub_contractors', NEW.id, 'INSERT', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_changelog_sub_contractors_au",
+      "table": "sub_contractors",
+      "sql": "CREATE TRIGGER trg_changelog_sub_contractors_au AFTER UPDATE ON sub_contractors BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('sub_contractors', NEW.id, 'UPDATE', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
       "name": "trg_changelog_units_ad",
       "table": "units",
       "sql": "CREATE TRIGGER trg_changelog_units_ad AFTER DELETE ON units BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('units', OLD.id, 'DELETE', datetime('now')); END"
@@ -2147,6 +2237,24 @@
       "name": "trg_changelog_units_au",
       "table": "units",
       "sql": "CREATE TRIGGER trg_changelog_units_au AFTER UPDATE ON units BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('units', NEW.id, 'UPDATE', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_changelog_vendor_groups_ad",
+      "table": "vendor_groups",
+      "sql": "CREATE TRIGGER trg_changelog_vendor_groups_ad AFTER DELETE ON vendor_groups BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('vendor_groups', OLD.id, 'DELETE', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_changelog_vendor_groups_ai",
+      "table": "vendor_groups",
+      "sql": "CREATE TRIGGER trg_changelog_vendor_groups_ai AFTER INSERT ON vendor_groups BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('vendor_groups', NEW.id, 'INSERT', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_changelog_vendor_groups_au",
+      "table": "vendor_groups",
+      "sql": "CREATE TRIGGER trg_changelog_vendor_groups_au AFTER UPDATE ON vendor_groups BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('vendor_groups', NEW.id, 'UPDATE', datetime('now')); END"
     },
     {
       "type": "trigger",
@@ -2213,6 +2321,12 @@
       "name": "trg_derived_challans_order_items_au",
       "table": "delivery_challans",
       "sql": "CREATE TRIGGER trg_derived_challans_order_items_au AFTER UPDATE ON delivery_challans BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) SELECT DISTINCT 'order_items', dci.order_item_id, 'UPDATE', datetime('now') FROM delivery_challan_items dci WHERE dci.challan_id = NEW.id AND dci.order_item_id IS NOT NULL; END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_derived_clients_sub_contractors_au",
+      "table": "clients",
+      "sql": "CREATE TRIGGER trg_derived_clients_sub_contractors_au AFTER UPDATE OF name ON clients WHEN OLD.name != NEW.name BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) SELECT 'sub_contractors', id, 'UPDATE', datetime('now') FROM sub_contractors WHERE client_id = NEW.id; END"
     },
     {
       "type": "trigger",
@@ -2495,6 +2609,24 @@
       "name": "trg_derived_process_routes_items_au",
       "table": "process_routes",
       "sql": "CREATE TRIGGER trg_derived_process_routes_items_au AFTER UPDATE ON process_routes BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('items', NEW.part_id, 'UPDATE', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_derived_set_lines_sets_ad",
+      "table": "inventory_set_lines",
+      "sql": "CREATE TRIGGER trg_derived_set_lines_sets_ad AFTER DELETE ON inventory_set_lines BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('inventory_sets', OLD.set_id, 'UPDATE', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_derived_set_lines_sets_ai",
+      "table": "inventory_set_lines",
+      "sql": "CREATE TRIGGER trg_derived_set_lines_sets_ai AFTER INSERT ON inventory_set_lines BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('inventory_sets', NEW.set_id, 'UPDATE', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_derived_set_lines_sets_au",
+      "table": "inventory_set_lines",
+      "sql": "CREATE TRIGGER trg_derived_set_lines_sets_au AFTER UPDATE ON inventory_set_lines BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('inventory_sets', NEW.set_id, 'UPDATE', datetime('now')); END"
     },
     {
       "type": "trigger",
@@ -3874,6 +4006,60 @@
     },
     {
       "type": "trigger",
+      "name": "trg_changelog_freelancer_job_batches_ad",
+      "table": "freelancer_job_batches",
+      "sql": "CREATE TRIGGER trg_changelog_freelancer_job_batches_ad AFTER DELETE ON freelancer_job_batches BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('freelancer_job_batches', OLD.id, 'DELETE', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_changelog_freelancer_job_batches_ai",
+      "table": "freelancer_job_batches",
+      "sql": "CREATE TRIGGER trg_changelog_freelancer_job_batches_ai AFTER INSERT ON freelancer_job_batches BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('freelancer_job_batches', NEW.id, 'INSERT', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_changelog_freelancer_job_batches_au",
+      "table": "freelancer_job_batches",
+      "sql": "CREATE TRIGGER trg_changelog_freelancer_job_batches_au AFTER UPDATE ON freelancer_job_batches BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('freelancer_job_batches', NEW.id, 'UPDATE', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_changelog_freelancer_job_tasks_ad",
+      "table": "freelancer_job_tasks",
+      "sql": "CREATE TRIGGER trg_changelog_freelancer_job_tasks_ad AFTER DELETE ON freelancer_job_tasks BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('freelancer_job_tasks', OLD.id, 'DELETE', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_changelog_freelancer_job_tasks_ai",
+      "table": "freelancer_job_tasks",
+      "sql": "CREATE TRIGGER trg_changelog_freelancer_job_tasks_ai AFTER INSERT ON freelancer_job_tasks BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('freelancer_job_tasks', NEW.id, 'INSERT', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_changelog_freelancer_job_tasks_au",
+      "table": "freelancer_job_tasks",
+      "sql": "CREATE TRIGGER trg_changelog_freelancer_job_tasks_au AFTER UPDATE ON freelancer_job_tasks BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('freelancer_job_tasks', NEW.id, 'UPDATE', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_changelog_freelancer_jobs_ad",
+      "table": "freelancer_jobs",
+      "sql": "CREATE TRIGGER trg_changelog_freelancer_jobs_ad AFTER DELETE ON freelancer_jobs BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('freelancer_jobs', OLD.id, 'DELETE', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_changelog_freelancer_jobs_ai",
+      "table": "freelancer_jobs",
+      "sql": "CREATE TRIGGER trg_changelog_freelancer_jobs_ai AFTER INSERT ON freelancer_jobs BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('freelancer_jobs', NEW.id, 'INSERT', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_changelog_freelancer_jobs_au",
+      "table": "freelancer_jobs",
+      "sql": "CREATE TRIGGER trg_changelog_freelancer_jobs_au AFTER UPDATE ON freelancer_jobs BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('freelancer_jobs', NEW.id, 'UPDATE', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
       "name": "trg_changelog_groups_ad",
       "table": "groups",
       "sql": "CREATE TRIGGER trg_changelog_groups_ad AFTER DELETE ON groups BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('groups', OLD.id, 'DELETE', datetime('now')); END"
@@ -3889,6 +4075,24 @@
       "name": "trg_changelog_groups_au",
       "table": "groups",
       "sql": "CREATE TRIGGER trg_changelog_groups_au AFTER UPDATE ON groups BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('groups', NEW.id, 'UPDATE', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_changelog_inventory_sets_ad",
+      "table": "inventory_sets",
+      "sql": "CREATE TRIGGER trg_changelog_inventory_sets_ad AFTER DELETE ON inventory_sets BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('inventory_sets', OLD.id, 'DELETE', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_changelog_inventory_sets_ai",
+      "table": "inventory_sets",
+      "sql": "CREATE TRIGGER trg_changelog_inventory_sets_ai AFTER INSERT ON inventory_sets BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('inventory_sets', NEW.id, 'INSERT', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_changelog_inventory_sets_au",
+      "table": "inventory_sets",
+      "sql": "CREATE TRIGGER trg_changelog_inventory_sets_au AFTER UPDATE ON inventory_sets BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('inventory_sets', NEW.id, 'UPDATE', datetime('now')); END"
     },
     {
       "type": "trigger",
@@ -4054,6 +4258,24 @@
     },
     {
       "type": "trigger",
+      "name": "trg_changelog_sub_contractors_ad",
+      "table": "sub_contractors",
+      "sql": "CREATE TRIGGER trg_changelog_sub_contractors_ad AFTER DELETE ON sub_contractors BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('sub_contractors', OLD.id, 'DELETE', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_changelog_sub_contractors_ai",
+      "table": "sub_contractors",
+      "sql": "CREATE TRIGGER trg_changelog_sub_contractors_ai AFTER INSERT ON sub_contractors BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('sub_contractors', NEW.id, 'INSERT', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_changelog_sub_contractors_au",
+      "table": "sub_contractors",
+      "sql": "CREATE TRIGGER trg_changelog_sub_contractors_au AFTER UPDATE ON sub_contractors BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('sub_contractors', NEW.id, 'UPDATE', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
       "name": "trg_changelog_units_ad",
       "table": "units",
       "sql": "CREATE TRIGGER trg_changelog_units_ad AFTER DELETE ON units BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('units', OLD.id, 'DELETE', datetime('now')); END"
@@ -4069,6 +4291,24 @@
       "name": "trg_changelog_units_au",
       "table": "units",
       "sql": "CREATE TRIGGER trg_changelog_units_au AFTER UPDATE ON units BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('units', NEW.id, 'UPDATE', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_changelog_vendor_groups_ad",
+      "table": "vendor_groups",
+      "sql": "CREATE TRIGGER trg_changelog_vendor_groups_ad AFTER DELETE ON vendor_groups BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('vendor_groups', OLD.id, 'DELETE', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_changelog_vendor_groups_ai",
+      "table": "vendor_groups",
+      "sql": "CREATE TRIGGER trg_changelog_vendor_groups_ai AFTER INSERT ON vendor_groups BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('vendor_groups', NEW.id, 'INSERT', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_changelog_vendor_groups_au",
+      "table": "vendor_groups",
+      "sql": "CREATE TRIGGER trg_changelog_vendor_groups_au AFTER UPDATE ON vendor_groups BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('vendor_groups', NEW.id, 'UPDATE', datetime('now')); END"
     },
     {
       "type": "trigger",
@@ -4135,6 +4375,12 @@
       "name": "trg_derived_challans_order_items_au",
       "table": "delivery_challans",
       "sql": "CREATE TRIGGER trg_derived_challans_order_items_au AFTER UPDATE ON delivery_challans BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) SELECT DISTINCT 'order_items', dci.order_item_id, 'UPDATE', datetime('now') FROM delivery_challan_items dci WHERE dci.challan_id = NEW.id AND dci.order_item_id IS NOT NULL; END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_derived_clients_sub_contractors_au",
+      "table": "clients",
+      "sql": "CREATE TRIGGER trg_derived_clients_sub_contractors_au AFTER UPDATE OF name ON clients WHEN OLD.name != NEW.name BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) SELECT 'sub_contractors', id, 'UPDATE', datetime('now') FROM sub_contractors WHERE client_id = NEW.id; END"
     },
     {
       "type": "trigger",
@@ -4357,6 +4603,24 @@
       "name": "trg_derived_pipeline_runs_order_items_au",
       "table": "pipeline_runs",
       "sql": "CREATE TRIGGER trg_derived_pipeline_runs_order_items_au AFTER UPDATE ON pipeline_runs BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) SELECT 'order_items', opa.order_item_id, 'UPDATE', datetime('now') FROM order_pipeline_assignments opa WHERE opa.pipeline_run_id = NEW.id; END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_derived_set_lines_sets_ad",
+      "table": "inventory_set_lines",
+      "sql": "CREATE TRIGGER trg_derived_set_lines_sets_ad AFTER DELETE ON inventory_set_lines BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('inventory_sets', OLD.set_id, 'UPDATE', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_derived_set_lines_sets_ai",
+      "table": "inventory_set_lines",
+      "sql": "CREATE TRIGGER trg_derived_set_lines_sets_ai AFTER INSERT ON inventory_set_lines BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('inventory_sets', NEW.set_id, 'UPDATE', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_derived_set_lines_sets_au",
+      "table": "inventory_set_lines",
+      "sql": "CREATE TRIGGER trg_derived_set_lines_sets_au AFTER UPDATE ON inventory_set_lines BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('inventory_sets', NEW.set_id, 'UPDATE', datetime('now')); END"
     },
     {
       "type": "trigger",

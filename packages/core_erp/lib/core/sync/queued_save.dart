@@ -63,6 +63,30 @@ class QueuedSave {
   }) async {
     final known = await keyOf(id);
     late Map<String, dynamic> shown;
+    if (known != null &&
+        known < 0 &&
+        OutboxSyncEngine.isFullReplaceOperation(operationType)) {
+      final amended = await engine.amendUnsentCreate(
+        tempId: known,
+        body: body,
+        preview: (tempId) {
+          shown = <String, dynamic>{
+            ...row(tempId),
+            'id': idAsText ? '$known' : known,
+          };
+          return OutboxPreview.upsert(
+            table: table,
+            key: known,
+            row: shown,
+            label: label,
+            answerIsRecord: answerIsRecord,
+          );
+        },
+      );
+      if (amended != null) {
+        return (row: shown, tempId: amended.tempId);
+      }
+    }
     final entry = await engine.record(
       operationType: operationType,
       method: method,

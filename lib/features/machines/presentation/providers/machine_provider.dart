@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:core_erp/core/services/socket_service.dart';
+import 'package:core_erp/core/sync/pending_overlay.dart';
 
 import '../../data/machine_repository.dart';
 import '../../domain/machine.dart';
@@ -8,7 +11,12 @@ class MachinesProvider extends ChangeNotifier {
   MachinesProvider({required MachineRepository repository})
     : _repository = repository {
     SocketService.instance.on('machines_changed', _onRemoteChange);
+    _renumbered = PendingOverlay.instance.renumbered.listen((ids) {
+      if (_machines.any((m) => m.id == '${ids.$1}')) unawaited(refresh());
+    });
   }
+
+  StreamSubscription<(int, int)>? _renumbered;
 
   /// A machine edited in another window. The item sheet copies a machine's
   /// photos, notes and capabilities from this list when it corrects one from
@@ -97,6 +105,7 @@ class MachinesProvider extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _renumbered?.cancel();
     SocketService.instance.off('machines_changed', _onRemoteChange);
     super.dispose();
   }

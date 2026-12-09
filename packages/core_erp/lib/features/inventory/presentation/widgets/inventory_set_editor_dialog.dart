@@ -326,13 +326,28 @@ class _InventorySetEditorDialogState extends State<InventorySetEditorDialog> {
     setState(() => _isUploadingPhoto = true);
     try {
       final bytes = await file.readAsBytes();
+      final contentType =
+          file.mimeType ??
+          lookupMimeType(file.name, headerBytes: bytes.take(24).toList()) ??
+          'image/png';
+      final queued = await service.queueUpload(
+        bytes: bytes,
+        fileName: file.name,
+        contentType: contentType,
+        label: 'Set photo',
+      );
+      if (queued != null) {
+        if (!mounted) return;
+        setState(() {
+          _photoUrl = queued;
+          _touched = true;
+        });
+        return;
+      }
       final intent = await service.createUploadIntent(
         GenericAssetUploadIntentInput(
           fileName: file.name,
-          contentType:
-              file.mimeType ??
-              lookupMimeType(file.name, headerBytes: bytes.take(24).toList()) ??
-              'image/png',
+          contentType: contentType,
           sizeBytes: bytes.length,
           sha256: sha256.convert(bytes).toString(),
         ),

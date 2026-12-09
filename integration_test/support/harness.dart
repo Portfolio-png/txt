@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:core_erp/core/sync/outbox_session.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
@@ -392,4 +393,29 @@ Future<void> typeNewInCell(
   );
   await tester.tap(find.textContaining('Add "$value"'));
   await waitForPickerClosed(tester);
+}
+
+/// Pumps until the outbox has sent everything saved on this computer
+/// (Docs/architecture/18-local-first-writes.md): a save returns at once, so a
+/// step that reads the server afterwards waits for the queue first.
+Future<void> waitForQueue(
+  WidgetTester tester, {
+  Duration timeout = const Duration(minutes: 1),
+}) async {
+  final end = DateTime.now().add(timeout);
+  while (DateTime.now().isBefore(end)) {
+    final engine = OutboxSession.instance.engine;
+    if (engine == null) return;
+    final waiting = (await tester.runAsync(() async {
+      await engine.flushNow();
+      return engine.store.unsettled();
+    }))!;
+    if (waiting.isEmpty) return;
+    await tester.pump(const Duration(milliseconds: 250));
+  }
+  final left = (await tester.runAsync(
+    () async => OutboxSession.instance.engine!.store.unsettled(),
+  ))!;
+  fail('the queue still holds ${left.length} after $timeout: '
+      '${[for (final e in left) '${e.operationType} ${e.status} ${e.lastError ?? ''}']}');
 }

@@ -551,6 +551,10 @@ const TRIGGER_LOGGED_TABLES = new Set([
   // 058 gave employees triggers too (live WorkForce); the trash's restore
   // and delete logged them a second time.
   'employees',
+  // 065: vendor groups and sub-contractors join the replica (doc 18, Phase 2).
+  'vendor_groups', 'sub_contractors',
+  // 066: inventory sets and freelancer jobs join the replica (doc 18, Phase 4).
+  'inventory_sets', 'freelancer_jobs', 'freelancer_job_batches', 'freelancer_job_tasks',
 ]);
 
 /// The highest changelog row already pushed to connected clients.

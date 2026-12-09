@@ -1388,11 +1388,16 @@
     ],
     "delivery_challans": [],
     "departments": [],
+    "die_makers": [],
     "dies": [],
     "employees": [],
+    "freelancer_job_batches": [],
+    "freelancer_job_tasks": [],
+    "freelancer_jobs": [],
     "groups": [
      "{…}"
     ],
+    "inventory_sets": [],
     "item_sheet_properties": [
      "{…}"
     ],
@@ -1412,9 +1417,14 @@
     "pipeline_templates": [
      "{…}"
     ],
+    "process_stages": [
+     "{…}"
+    ],
+    "sub_contractors": [],
     "units": [
      "{…}"
     ],
+    "vendor_groups": [],
     "vendors": []
    },
    "missing": [],

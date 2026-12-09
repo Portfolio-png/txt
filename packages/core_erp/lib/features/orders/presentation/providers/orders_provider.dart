@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../../domain/order_fulfilment.dart';
 import 'package:flutter/material.dart';
 
@@ -12,6 +14,7 @@ import '../../data/repositories/order_repository.dart';
 import '../../data/models/order_api_models.dart';
 
 import '../../../../core/services/socket_service.dart';
+import '../../../../core/sync/pending_overlay.dart';
 
 class OrdersProvider extends ChangeNotifier {
   OrdersProvider({required OrderRepository repository})
@@ -176,6 +179,12 @@ class OrdersProvider extends ChangeNotifier {
     }
     _initialized = true;
     SocketService.instance.on('orders_changed', _handleOrdersChanged);
+    _renumbered = PendingOverlay.instance.renumbered.listen((ids) {
+      if (_disposed) return;
+      if (_orders.any((o) => o.id == ids.$1)) {
+        refresh();
+      }
+    });
 
     await refresh();
   }
@@ -192,10 +201,12 @@ class OrdersProvider extends ChangeNotifier {
   @override
   void dispose() {
     SocketService.instance.off('orders_changed', _handleOrdersChanged);
+    _renumbered?.cancel();
     _disposed = true;
     super.dispose();
   }
 
+  StreamSubscription<(int, int)>? _renumbered;
   bool _disposed = false;
 
   Future<void> refresh() async {

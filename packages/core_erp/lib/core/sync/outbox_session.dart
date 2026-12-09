@@ -3,12 +3,14 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+import '../database/pii_vault.dart';
 import '../media/file_cache.dart';
 import '../services/socket_service.dart';
 import 'asset_upload_step.dart';
 import 'generic_upload_step.dart';
 import 'outbox.dart';
 import 'pending_overlay.dart';
+import 'po_upload_step.dart';
 import 'replica_session.dart';
 
 /// The signed-in user's outbox, for the whole app (desktop and phone alike).
@@ -25,14 +27,30 @@ class OutboxSession {
   String? _namespace;
   final StreamController<void> _changes = StreamController<void>.broadcast();
   StreamSubscription<void>? _relay;
+  Future<void> _opChain = Future<void>.value();
 
-  /// Null until [start] has opened this user's outbox.
+  /// Null until [start] has opened this user's outbox (or after [stop]).
   OutboxSyncEngine? get engine => _engine;
 
   /// The outbox moved: a write queued, sent, refused, retried or discarded.
   Stream<void> get changes => _changes.stream;
 
+  /// Done once the latest serialized [start] or [stop] finishes.
+  Future<void> get ready => _opChain;
+
+  Future<void> _serialize(Future<void> Function() task) {
+    final next = _opChain.then((_) => task(), onError: (_) => task());
+    _opChain = next.catchError((_) {});
+    return next;
+  }
+
   Future<void> start({
+    required http.Client client,
+    required String baseUrl,
+    required String namespace,
+  }) => _serialize(() => _start(client: client, baseUrl: baseUrl, namespace: namespace));
+
+  Future<void> _start({
     required http.Client client,
     required String baseUrl,
     required String namespace,
@@ -42,8 +60,8 @@ class OutboxSession {
       return;
     }
     try {
-      await _relay?.cancel();
-      _engine?.dispose();
+      await _teardownEngine();
+      await PiiVault.instance.ensureKey();
       // Stored files kept on this computer, per workspace (doc 18, Files).
       await FileCache.instance.open(namespace);
       final store = await OutboxStore.open(namespace);
@@ -57,6 +75,7 @@ class OutboxSession {
         runners: const {
           AssetUploadStep.operationType: AssetUploadStep.run,
           GenericUploadStep.operationType: GenericUploadStep.run,
+          PoUploadStep.operationType: PoUploadStep.run,
         },
       );
       _relay = _engine!.changes.listen((_) => _changes.add(null));
@@ -74,6 +93,29 @@ class OutboxSession {
     } catch (error) {
       // No outbox means writes behave as before: online, or an error.
       debugPrint('Outbox unavailable: $error');
+    }
+  }
+
+  /// Stops background draining, closes the active engine, and wipes in-memory
+  /// caches/keys on sign-out, serialized with [start] to eliminate races.
+  Future<void> stop() => _serialize(() async {
+    await _teardownEngine();
+    PendingOverlay.instance.clear();
+    PiiVault.instance.clearMemory();
+    FileCache.instance.clearMemory();
+    _changes.add(null);
+  });
+
+  Future<void> _teardownEngine() async {
+    SocketService.instance.streamLive.removeListener(_onLive);
+    await _relay?.cancel();
+    _relay = null;
+    final current = _engine;
+    _engine = null;
+    _namespace = null;
+    if (current != null) {
+      current.dispose();
+      await current.store.db.close().catchError((_) {});
     }
   }
 

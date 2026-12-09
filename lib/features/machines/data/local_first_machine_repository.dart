@@ -1,3 +1,4 @@
+import 'package:core_erp/core/sync/generic_upload_step.dart';
 import 'package:core_erp/core/sync/outbox.dart';
 import 'package:core_erp/core/sync/outbox_session.dart';
 import 'package:core_erp/core/sync/queued_save.dart';
@@ -78,26 +79,31 @@ class LocalFirstMachineRepository implements MachineRepository {
     final engine = _outbox();
     final toJson = _toJson;
     if (engine == null || toJson == null) {
+      GenericUploadStep.refuseWaitingFiles([machine.primaryPhotoUrl]);
       return _wrote(_remote.saveMachine(machine));
     }
     final q = QueuedSave(engine);
     final id = machine.id.trim();
     final key = id.isEmpty ? null : int.tryParse(id);
+    final selfKey = key == null ? id : '${(await q.keyOf(key)) ?? key}';
     final all = await _reader.readAll<Machine>(
       'local_machines',
       orderBy: 'id',
       fromJson: _fromJson,
     );
     final wanted = machine.assetId.trim().toUpperCase();
-    final clash = wanted.isEmpty || all == null
-        ? null
-        : all
-              .where(
-                (other) =>
-                    other.id != machine.id &&
-                    other.assetId.trim().toUpperCase() == wanted,
-              )
-              .firstOrNull;
+    Machine? clash;
+    if (wanted.isNotEmpty && all != null) {
+      for (final other in all) {
+        final otherKey = '${(await q.keyOf(other.id)) ?? other.id}';
+        if (other.id != id &&
+            otherKey != selfKey &&
+            other.assetId.trim().toUpperCase() == wanted) {
+          clash = other;
+          break;
+        }
+      }
+    }
     if (clash != null) {
       throw MachineSaveException(
         'Machine "${machine.assetId.trim()}" is already used by machine #${clash.id}.',
@@ -111,6 +117,7 @@ class LocalFirstMachineRepository implements MachineRepository {
             keyColumn: 'id',
             key: key,
             fromJson: (json) => json,
+            evenIfBehind: true,
           );
     final body = toJson(machine);
     body['id'] = await q.ref(key);
@@ -137,7 +144,32 @@ class LocalFirstMachineRepository implements MachineRepository {
   }
 
   @override
-  Future<void> deleteMachine(String id) => _wrote(_remote.deleteMachine(id));
+  Future<void> deleteMachine(String id) async {
+    final engine = _outbox();
+    final parsed = int.tryParse(id.trim());
+    if (engine == null || parsed == null) {
+      return _wrote(_remote.deleteMachine(id));
+    }
+    final stored = await _reader.readOne<Map<String, dynamic>>(
+      'local_machines',
+      keyColumn: 'id',
+      key: parsed,
+      fromJson: (json) => json,
+      evenIfBehind: true,
+    );
+    final key = await QueuedSave(engine).keyOf(parsed) ?? parsed;
+    await engine.record(
+      operationType: 'machines.delete',
+      method: 'DELETE',
+      endpoint: '/api/machines/${await engine.pathId(parsed)}',
+      body: null,
+      preview: (_) => OutboxPreview.delete(
+        table: 'local_machines',
+        key: key,
+        label: 'Removed ${stored?['assetId'] ?? stored?['name'] ?? 'machine'}',
+      ),
+    );
+  }
 
   @override
   Future<MachineAssetUploadIntent?> createAssetUploadIntent(MachineAssetUploadIntentInput input) =>

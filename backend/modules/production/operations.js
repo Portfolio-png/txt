@@ -213,7 +213,7 @@ module.exports = function productionOperations({ work, ports, outputRow, desk })
     'production.runs.start': {
       permission: 'config.write',
       summary: 'Start a run from a pipeline template, for an order line, an order, or nothing.',
-      input: { fields: { data: F.obj({ templateId: F.text, name: F.text, orderNo: F.text, orderItemId: F.int, scrapRouting: F.text, outputVariationLeafNodeId: F.int, outputVariationPathLabel: F.text }) } },
+      input: { fields: { data: F.obj({ id: F.text, templateId: F.text, name: F.text, orderNo: F.text, orderItemId: F.int, scrapRouting: F.text, outputVariationLeafNodeId: F.int, outputVariationPathLabel: F.text }) } },
       output: runResult,
       run: async (input, ctx) => answered(await work.startRun(asked(ctx, { body: input.data }))),
     },

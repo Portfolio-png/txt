@@ -32,6 +32,7 @@ abstract final class GenericUploadStep {
     required String fileName,
     required String contentType,
     String label = 'Picture',
+    bool asObjectKey = false,
   }) async {
     final entry = await engine.record(
       operationType: operationType,
@@ -55,7 +56,7 @@ abstract final class GenericUploadStep {
     final local = OutboxSyncEngine.localFile(entry.id);
     // Drawn at once, and after a restart, from this computer.
     await FileCache.instance.put(local, bytes);
-    return local;
+    return asObjectKey ? OutboxSyncEngine.localFileKey(entry.id) : local;
   }
 
   /// For a save that goes straight to the server (the copy not ready): a

@@ -18,6 +18,11 @@ import 'replica_freshness.dart';
 /// It does **not** serve reads. Repositories do that, straight off the replica.
 /// Keeping the two apart means a screen never waits on a sync: it paints from
 /// whatever is on disk, and this quietly makes that better.
+/// Run before each catch-up; what it returns runs if that catch-up took a
+/// fresh copy, before anyone is told. Two steps, so only what came before the
+/// copy is touched — a write sent while it downloaded may not be in it.
+typedef FreshCopyHook = Future<Future<void> Function()> Function();
+
 class ReplicaSyncService {
   ReplicaSyncService({
     required RecordFetcher fetchRecord,
@@ -28,7 +33,9 @@ class ReplicaSyncService {
     LocalDatabaseHelper? helper,
     Duration batchWindow = const Duration(milliseconds: 250),
     Set<String>? tables,
+    FreshCopyHook? onFreshCopy,
   }) : _scope = tables,
+       _onFreshCopy = onFreshCopy,
        _fetchRecord = fetchRecord,
        _fetchList = fetchList,
        _fetchChangesSince = fetchChangesSince,
@@ -150,6 +157,7 @@ class ReplicaSyncService {
   }
 
   Future<int>? _catchUpInFlight;
+  final FreshCopyHook? _onFreshCopy;
 
   Future<int> _catchUp() async {
     final engine = _engine;
@@ -163,6 +171,7 @@ class ReplicaSyncService {
       // anything a provider loaded from the old copy may name records that are
       // gone.
       final hadCopy = await cursor.lastChangelogId() > 0;
+      final afterFreshCopy = await _onFreshCopy?.call();
       final result = await ReplicaCatchUp(
         engine: engine,
         cursor: cursor,
@@ -173,6 +182,7 @@ class ReplicaSyncService {
         inScope: _scope == null ? null : (change) => _holds(change.table),
       ).run();
       if (result.hydrated) {
+        if (afterFreshCopy != null) await afterFreshCopy();
         _hydrated = true;
         _announce(<TableChange>[
           for (final table in _listTables)

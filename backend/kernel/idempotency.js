@@ -40,7 +40,7 @@ const { AsyncLocalStorage } = require('node:async_hooks');
 
 const HEADER = 'x-idempotency-key';
 const KEY_PATTERN = /^[A-Za-z0-9._:-]{8,128}$/;
-const RETENTION_MS = 24 * 60 * 60 * 1000;
+const RETENTION_MS = 90 * 24 * 60 * 60 * 1000;
 const MUTATIONS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 const SCHEMA = `
@@ -80,7 +80,7 @@ function requestHash(req) {
     .digest('hex');
 }
 
-function createIdempotency({ run, get }) {
+function createIdempotency({ run, get, retentionMs = RETENTION_MS }) {
   async function ensureSchema() {
     await run(SCHEMA);
     await run('CREATE INDEX IF NOT EXISTS idx_idempotency_log_created ON idempotency_log(created_at)');
@@ -94,7 +94,7 @@ function createIdempotency({ run, get }) {
   }
 
   async function prune() {
-    const cutoff = new Date(Date.now() - RETENTION_MS).toISOString();
+    const cutoff = new Date(Date.now() - retentionMs).toISOString();
     await run('DELETE FROM idempotency_log WHERE created_at < ?', [cutoff]);
   }
 
@@ -155,6 +155,19 @@ function createIdempotency({ run, get }) {
         }
         if (seen.state === 'done') {
           res.setHeader('Idempotent-Replayed', 'true');
+          // JSON goes back through res.json, which the server wraps to say how
+          // far its changelog has got (X-Paper-Change-Id). A replay is what a
+          // client gets after its answer was lost; without the header its
+          // queue let go of the write before the copy had it (doc 18, L23).
+          if (/json/i.test(seen.response_type || '') && seen.response_body) {
+            let parsed;
+            try {
+              parsed = JSON.parse(seen.response_body);
+            } catch (_) {
+              parsed = undefined;
+            }
+            if (parsed !== undefined) return res.status(seen.response_status || 200).json(parsed);
+          }
           if (seen.response_type) res.setHeader('Content-Type', seen.response_type);
           return res.status(seen.response_status || 200).send(seen.response_body ?? '');
         }

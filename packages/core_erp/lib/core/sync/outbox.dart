@@ -9,6 +9,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import '../database/pii_vault.dart';
 import 'api_version.dart';
 
 /// Writes made where the server could not be reached, kept until it can be.
@@ -36,6 +37,22 @@ class OutboxStatus {
   static const conflict = 'conflict';
 }
 
+/// Thrown by [OutboxSyncEngine.retry] when retrying an older full-record save
+/// would overwrite a newer save already queued or synced for the same record.
+class StaleOutboxRetryException implements Exception {
+  const StaleOutboxRetryException({
+    required this.entry,
+    required this.newer,
+  });
+
+  final OutboxEntry entry;
+  final OutboxEntry newer;
+
+  @override
+  String toString() =>
+      'A newer save for this record was already recorded; retrying this older save could overwrite it. Discard this draft or edit the current record instead.';
+}
+
 class OutboxEntry {
   const OutboxEntry({
     required this.id,
@@ -56,6 +73,7 @@ class OutboxEntry {
     this.previewTable,
     this.previewKey,
     this.changeId,
+    this.sendRound = 0,
   });
 
   final String id;
@@ -97,6 +115,16 @@ class OutboxEntry {
   /// here.
   final int? changeId;
 
+  /// How many times a person has pressed Send again on it. Each press sends
+  /// under a new idempotency key ([idempotencyKey]): under the old one the
+  /// server replays the refusal it kept, without looking again (L24).
+  final int sendRound;
+
+  /// The `X-Idempotency-Key` it goes under: its id, the same for every
+  /// automatic retry (the server then applies it once), and a new one each
+  /// time a person sends it again.
+  String get idempotencyKey => sendRound == 0 ? id : '$id:s$sendRound';
+
   /// The id a record this write creates goes by until the server has
   /// numbered it: negative, so it can never be a server id.
   int get tempId => -seq;
@@ -123,6 +151,7 @@ class OutboxEntry {
         previewTable: row['preview_table'] as String?,
         previewKey: row['preview_key'] as String?,
         changeId: row['change_id'] as int?,
+        sendRound: (row['send_round'] as int?) ?? 0,
       );
 }
 
@@ -151,7 +180,8 @@ class OutboxStore {
       api_version INTEGER,
       preview_table TEXT,
       preview_key TEXT,
-      change_id INTEGER
+      change_id INTEGER,
+      send_round INTEGER NOT NULL DEFAULT 0
     )
     ''',
     'CREATE INDEX IF NOT EXISTS idx_outbox_status ON client_outbox(status, seq)',
@@ -172,7 +202,7 @@ class OutboxStore {
 
   /// The outbox file's format. A new install gets [schemaStatements] as they
   /// stand; an older file is brought up by [upgrades], step by step.
-  static const int schemaVersion = 4;
+  static const int schemaVersion = 5;
 
   /// What turns a file at version N-1 into version N.
   ///
@@ -194,6 +224,8 @@ class OutboxStore {
     ],
     // Photos in the queue (doc 18): their bytes beside their write.
     4: <String>[_filesTable],
+    // Send again under a new idempotency key (L24).
+    5: <String>['ALTER TABLE client_outbox ADD COLUMN send_round INTEGER NOT NULL DEFAULT 0'],
   };
 
   static final List<RegExp> _additive = <RegExp>[
@@ -387,6 +419,37 @@ class OutboxStore {
     return bytes is Uint8List ? bytes : (bytes is List<int> ? Uint8List.fromList(bytes) : null);
   }
 
+  /// Sent writes the overlay still shows until the replica's cursor reaches
+  /// the changelog id the server answered with.
+  Future<List<String>> awaitingReplica() async => <String>[
+        for (final row in await db.query('client_outbox',
+            columns: const <String>['id'],
+            where: "status = 'synced' AND change_id IS NOT NULL"))
+          row['id']! as String,
+      ];
+
+  /// Forgets where in the changelog [ids] landed, so the overlay stops showing
+  /// them. For after a fresh copy: it already holds every write sent before
+  /// it was taken — or those ids belong to a changelog the server no longer
+  /// has (a wipe or a restore), where the new copy's cursor would read them as
+  /// not reached yet and paint them over whatever now has that id.
+  Future<void> forgetChangeIds(List<String> ids) async {
+    for (var i = 0; i < ids.length; i += 500) {
+      final part = ids.sublist(i, i + 500 > ids.length ? ids.length : i + 500);
+      await db.update('client_outbox', <String, Object?>{'change_id': null},
+          where: 'id IN (${List.filled(part.length, '?').join(',')})',
+          whereArgs: part);
+    }
+  }
+
+  /// Whether a write still unsent or refused names [id] (by `{ref:}` or
+  /// `paper-file:`, in its endpoint or body): its answer is still needed.
+  Future<bool> isNamed(String id) async => (await db.rawQuery(
+        "SELECT 1 FROM client_outbox WHERE status != 'synced' AND id != ? AND "
+        '(instr(payload_json, ?) > 0 OR instr(endpoint, ?) > 0) LIMIT 1',
+        <Object?>[id, id, id],
+      )).isNotEmpty;
+
   /// Bytes nothing will send any more: their write was sent or given up.
   Future<void> dropSentFiles() => db.delete('client_outbox_files',
       where: "entry_id NOT IN (SELECT id FROM client_outbox WHERE status != 'synced')");
@@ -401,6 +464,40 @@ class OutboxStore {
     final rows = await db.query('client_outbox',
         where: 'status IN (?, ?)', whereArgs: <Object?>[OutboxStatus.pending, OutboxStatus.inFlight],
         orderBy: 'seq ASC', limit: 1);
+    return rows.isEmpty ? null : OutboxEntry.fromRow(rows.first);
+  }
+
+  /// Every entry currently waiting or mid-flight, oldest first.
+  Future<List<OutboxEntry>> active() async {
+    final rows = await db.query(
+      'client_outbox',
+      where: 'status IN (?, ?)',
+      whereArgs: <Object?>[OutboxStatus.pending, OutboxStatus.inFlight],
+      orderBy: 'seq ASC',
+    );
+    return rows.map(OutboxEntry.fromRow).toList(growable: false);
+  }
+
+  /// If a newer non-conflicted write already touched [entry]'s record,
+  /// returns that newer entry so retrying [entry] cannot overwrite it.
+  Future<OutboxEntry?> newerSaveFor(OutboxEntry entry) async {
+    final table = entry.previewTable;
+    final key = entry.previewKey;
+    if (table == null || key == null || key.isEmpty) return null;
+    final keys = <String>{key};
+    final numeric = int.tryParse(key);
+    if (numeric != null && numeric < 0) {
+      final serverId = (await numbered())[numeric];
+      if (serverId != null) keys.add('$serverId');
+    }
+    final placeholders = List.filled(keys.length, '?').join(',');
+    final rows = await db.query(
+      'client_outbox',
+      where: 'seq > ? AND preview_table = ? AND preview_key IN ($placeholders) AND status != ?',
+      whereArgs: <Object?>[entry.seq, table, ...keys, OutboxStatus.conflict],
+      orderBy: 'seq ASC',
+      limit: 1,
+    );
     return rows.isEmpty ? null : OutboxEntry.fromRow(rows.first);
   }
 
@@ -420,10 +517,13 @@ class OutboxStore {
     return rows.isEmpty ? null : OutboxEntry.fromRow(rows.first);
   }
 
-  /// Every write that shows on [table], oldest first.
+  /// Every write that shows on [table], oldest first — either directly or as a
+  /// secondary effect (`also`) inside its preview.
   Future<List<OutboxEntry>> showingOn(String table) async {
     final rows = await db.query('client_outbox',
-        where: 'preview_table = ?', whereArgs: <Object?>[table], orderBy: 'seq ASC');
+        where: 'preview_table = ? OR preview_json LIKE ?',
+        whereArgs: <Object?>[table, '%"table":"$table"%'],
+        orderBy: 'seq ASC');
     return rows.map(OutboxEntry.fromRow).toList(growable: false);
   }
 
@@ -449,11 +549,16 @@ class OutboxStore {
   }
 
   /// Synced entries are kept a day for their answers, then dropped — but
-  /// never one older than a write still unsent, which may name it by
-  /// `{ref:}` (a Mac offline for more than a day).
+  /// never one a write still unsent or refused names, by `{ref:}` or
+  /// `paper-file:`, in its endpoint or body: its answer is that write's server
+  /// id or file link (a Mac offline for more than a day, a refusal fixed
+  /// next week). L20: this kept the opposite — the newer entries — and
+  /// dropped exactly those parents.
   Future<void> prune(DateTime now) async {
     await db.delete('client_outbox',
-        where: "status = ? AND created_at < ? AND seq < COALESCE((SELECT MIN(seq) FROM client_outbox WHERE status != 'synced'), 9223372036854775807)",
+        where: "status = ? AND created_at < ? AND NOT EXISTS ("
+            "SELECT 1 FROM client_outbox u WHERE u.status != 'synced' AND "
+            "(instr(u.payload_json, client_outbox.id) > 0 OR instr(u.endpoint, client_outbox.id) > 0))",
         whereArgs: <Object?>[OutboxStatus.synced, now.subtract(const Duration(days: 1)).toUtc().toIso8601String()]);
     await dropSentFiles();
   }
@@ -467,14 +572,67 @@ class OutboxSyncEngine {
     required String baseUrl,
     DateTime Function()? now,
     Duration requestTimeout = const Duration(seconds: 20),
+    Duration mediaYieldDelay = const Duration(milliseconds: 50),
     Map<String, OutboxRunner> runners = const {},
     http.Client? uploadClient,
   })  : _client = client,
         _baseUrl = baseUrl.replaceFirst(RegExp(r'/$'), ''),
         _now = now ?? DateTime.now,
         _timeout = requestTimeout,
+        _mediaYieldDelay = mediaYieldDelay,
         _runners = runners,
         _uploadClient = uploadClient ?? http.Client();
+
+  /// Queue operations that upload file bytes in a background media lane.
+  static const Set<String> uploadOperationTypes = <String>{
+    'assets.upload',
+    'uploads.generic',
+    'orders.poUpload',
+  };
+
+  /// Whether [operationType] uploads file bytes rather than mutating records directly.
+  static bool isUploadOperation(String operationType) =>
+      uploadOperationTypes.contains(operationType);
+
+  /// Operations that send a whole-record snapshot (where retrying an older
+  /// failed snapshot after a newer save can clobber newer fields, and where an
+  /// edit on an unsent create should amend the create in place).
+  static const Set<String> _fullReplaceOps = <String>{
+    'items.create',
+    'items.update',
+    'clients.create',
+    'clients.update',
+    'clients.subContractors.create',
+    'clients.subContractors.update',
+    'vendors.create',
+    'vendors.update',
+    'vendors.groups.create',
+    'vendors.groups.update',
+    'departments.create',
+    'departments.update',
+    'employees.create',
+    'employees.update',
+    'groups.create',
+    'groups.update',
+    'units.create',
+    'units.update',
+    'dieMakers.create',
+    'dieMakers.update',
+    'dies.save',
+    'machines.save',
+    'orders.save',
+    'orders.update',
+    'inventory.sets.save',
+    'materials.update',
+    'jobs.create',
+    'pipelines.templates.create',
+    'pipelines.templates.update',
+    'create_challan',
+    'update_challan',
+  };
+
+  static bool isFullReplaceOperation(String operationType) =>
+      _fullReplaceOps.contains(operationType);
 
   final OutboxStore store;
   final http.Client _client;
@@ -490,11 +648,16 @@ class OutboxSyncEngine {
   final String _baseUrl;
   final DateTime Function() _now;
   final Duration _timeout;
+  final Duration _mediaYieldDelay;
 
   final StreamController<void> _changes = StreamController<void>.broadcast();
   Timer? _retryTimer;
+  Timer? _mediaRetryTimer;
   Future<void>? _draining;
+  Future<void>? _mediaDraining;
+  String? _mediaInFlightId;
   bool _again = false;
+  bool _mediaAgain = false;
 
   /// Something in the outbox moved — a screen showing pending work re-reads.
   Stream<void> get changes => _changes.stream;
@@ -552,12 +715,19 @@ class OutboxSyncEngine {
     String? id,
     Map<String, Uint8List> files = const {},
   }) async {
+    final sealEmployee = operationType.startsWith('employees.');
+    Object? storedBody = body;
+    if (sealEmployee && body is Map) {
+      storedBody = await PiiVault.instance.sealEmployeePayload(
+        body.cast<String, dynamic>(),
+      );
+    }
     var entry = await store.add(
       id: id ?? newId(),
       operationType: operationType,
       method: method,
       endpoint: endpoint,
-      payloadJson: jsonEncode(body),
+      payloadJson: jsonEncode(storedBody),
       now: _now(),
       files: files,
     );
@@ -566,13 +736,103 @@ class OutboxSyncEngine {
       await store.update(entry.id, <String, Object?>{
         'preview_table': shown.table,
         'preview_key': '${shown.key}',
-        'preview_json': jsonEncode(shown.toJson()),
+        'preview_json': jsonEncode(_sealPreviewJson(shown)),
       });
+      // An older refused write to the same record is NOT taken away here:
+      // a refusal waits for a person's Send again or Discard, never
+      // resolved automatically (owner, 2026-12-09). Send again on it is
+      // refused while this newer save exists (StaleOutboxRetryException).
       entry = (await store.entry(entry.id))!;
     }
     _changed();
     unawaited(drain());
     return entry;
+  }
+
+  /// Replaces a refused `POST` create entry ([tempId]) in place when the user
+  /// edits and re-saves it, avoiding child `PATCH {ref:...}` writes that would
+  /// otherwise stay blocked behind the refused parent.
+  Future<OutboxEntry?> amendUnsentCreate({
+    required int tempId,
+    required Object? body,
+    required OutboxPreview Function(int tempId) preview,
+    bool mergeExistingBody = true,
+  }) async {
+    final existing = await store.byTempId(tempId);
+    if (existing == null || existing.method.toUpperCase() != 'POST') {
+      return null;
+    }
+    final rawResp = existing.serverResponseJson ?? '';
+    final unknownOutcome =
+        rawResp.contains('idempotency_outcome_unknown') ||
+        rawResp.contains('idempotency_already_applied');
+    if (existing.status != OutboxStatus.conflict || unknownOutcome) {
+      return null;
+    }
+    final shown = preview(tempId);
+    if (existing.previewTable != null && existing.previewTable != shown.table) {
+      return null;
+    }
+    final sealEmployee = existing.operationType.startsWith('employees.');
+    if (sealEmployee) await PiiVault.instance.ensureKey();
+    Object? nextBody = body;
+    if (mergeExistingBody && body is Map) {
+      final rawPrior = _decode(existing.payloadJson);
+      if (rawPrior is Map) {
+        final Map<String, dynamic> prior;
+        try {
+          prior =
+              sealEmployee
+                  ? PiiVault.instance.unsealEmployeePayloadSync(
+                      rawPrior.cast<String, dynamic>(),
+                    )
+                  : rawPrior.cast<String, dynamic>();
+        } on PiiUnreadable {
+          // Its old body cannot be read here: recorded as a new write
+          // instead, the refused one left for a person.
+          return null;
+        }
+        nextBody = <String, dynamic>{
+          ...prior,
+          ...body.cast<String, dynamic>(),
+        };
+      }
+    }
+    if (sealEmployee && nextBody is Map) {
+      nextBody = PiiVault.instance.sealEmployeePayloadSync(
+        nextBody.cast<String, dynamic>(),
+      );
+    }
+    final nextRound =
+        existing.status == OutboxStatus.conflict
+            ? existing.sendRound + 1
+            : existing.sendRound;
+    await store.update(existing.id, <String, Object?>{
+      'payload_json': jsonEncode(nextBody),
+      'preview_table': shown.table,
+      'preview_key': '${shown.key}',
+      'preview_json': jsonEncode(_sealPreviewJson(shown)),
+      'status': OutboxStatus.pending,
+      'retry_count': 0,
+      'next_attempt_at': null,
+      'last_error': null,
+      'server_response_json': null,
+      'send_round': nextRound,
+    });
+    final updated = (await store.entry(existing.id))!;
+    _changed();
+    unawaited(drain());
+    return updated;
+  }
+
+  static Map<String, dynamic> _sealPreviewJson(OutboxPreview preview) {
+    final json = preview.toJson();
+    if (preview.table == 'local_employees' && json['row'] is Map) {
+      json['row'] = PiiVault.instance.sealEmployeePayloadSync(
+        (json['row'] as Map).cast<String, dynamic>(),
+      );
+    }
+    return json;
   }
 
   /// [id] as it goes in an endpoint: a server id as it is; a temporary one
@@ -588,35 +848,183 @@ class OutboxSyncEngine {
     return entry.serverId ?? '{ref:${entry.id}}';
   }
 
-  /// Sends what is due, oldest first. One drain at a time; a call during one
-  /// asks for another pass after it.
-  Future<void> drain() {
-    final running = _draining;
-    if (running != null) {
+  /// Sends what is due across control and media lanes until settled or waiting
+  /// on backoff. Media uploads run in a background lane once they outlive
+  /// [_mediaYieldDelay] so one large file does not block unrelated saves.
+  Future<void> drain() async {
+    if (_draining != null) {
       _again = true;
-      return running;
+    } else {
+      _draining = _drainLoop().whenComplete(() => _draining = null);
     }
-    final run = _drainLoop().whenComplete(() => _draining = null);
-    _draining = run;
-    return run;
+    while (true) {
+      final ctrl = _draining;
+      final media = _mediaDraining;
+      if (ctrl == null && media == null) break;
+      await Future.wait<void>(<Future<void>>[
+        ?ctrl,
+        ?media,
+      ]);
+    }
+  }
+
+  void _startMediaDrain() {
+    if (_disposed) return;
+    if (_mediaDraining != null) {
+      _mediaAgain = true;
+      return;
+    }
+    _mediaDraining = _drainMediaLoop().whenComplete(() {
+      _mediaDraining = null;
+      _mediaInFlightId = null;
+      if (!_disposed && !_again) {
+        unawaited(_drainAfterMedia());
+      }
+    });
+  }
+
+  Future<void> _drainAfterMedia() async {
+    if (_disposed) return;
+    if (_draining != null) {
+      _again = true;
+      return;
+    }
+    _draining = _drainLoop().whenComplete(() => _draining = null);
+    await _draining;
+  }
+
+  Future<void> _drainMediaLoop() async {
+    do {
+      _mediaAgain = false;
+      while (!_disposed) {
+        final active = await store.active();
+        final byId = <String, OutboxEntry>{for (final e in active) e.id: e};
+        final now = _now();
+        OutboxEntry? nextMedia;
+        DateTime? earliestWait;
+        for (final e in active) {
+          if (!isUploadOperation(e.operationType)) continue;
+          if (_hasUnsettledParent(e, byId)) continue;
+          final due = e.nextAttemptAt;
+          if (due != null && due.isAfter(now)) {
+            if (earliestWait == null || due.isBefore(earliestWait)) {
+              earliestWait = due;
+            }
+            continue;
+          }
+          nextMedia = e;
+          break;
+        }
+        if (nextMedia == null) {
+          if (earliestWait != null) {
+            _scheduleMediaRetry(earliestWait.difference(now));
+          }
+          break;
+        }
+        _mediaInFlightId = nextMedia.id;
+        final bool carryOn;
+        try {
+          carryOn = await _send(nextMedia, mediaLane: true);
+        } catch (_) {
+          _mediaInFlightId = null;
+          if (_disposed) break;
+          rethrow;
+        }
+        _mediaInFlightId = null;
+        _changed();
+        if (!carryOn) break;
+      }
+    } while (_mediaAgain && !_disposed);
   }
 
   Future<void> _drainLoop() async {
     do {
       _again = false;
       while (!_disposed) {
-        final head = await store.head();
-        if (head == null) break;
-        final due = head.nextAttemptAt;
-        if (due != null && due.isAfter(_now())) {
-          // The head is backing off. Nothing behind it may go first: that would
-          // send writes out of the order they were made.
-          _scheduleRetry(due.difference(_now()));
+        final active = await store.active();
+        if (active.isEmpty) break;
+        final byId = <String, OutboxEntry>{for (final e in active) e.id: e};
+        final now = _now();
+
+        OutboxEntry? nextMedia;
+        OutboxEntry? nextControl;
+        DateTime? blockingControlDue;
+        final blockedControlRecords = <(String, String)>{};
+
+        for (final e in active) {
+          if (e.id == _mediaInFlightId) continue;
+          final due = e.nextAttemptAt;
+          final inBackoff = due != null && due.isAfter(now);
+          if (isUploadOperation(e.operationType)) {
+            if (!inBackoff &&
+                nextMedia == null &&
+                !_hasUnsettledParent(e, byId)) {
+              nextMedia = e;
+            }
+            continue;
+          }
+          final recordKey =
+              e.previewTable != null && e.previewKey != null
+                  ? (e.previewTable!, e.previewKey!)
+                  : null;
+          if (_hasUnsettledParent(e, byId)) {
+            if (recordKey != null) blockedControlRecords.add(recordKey);
+            continue;
+          }
+          if (inBackoff) {
+            blockingControlDue ??= due;
+            break;
+          }
+          if (recordKey != null && blockedControlRecords.contains(recordKey)) {
+            continue;
+          }
+          nextControl = e;
           break;
         }
+
+        if (_mediaDraining == null &&
+            nextMedia != null &&
+            (nextControl == null || nextMedia.seq < nextControl.seq)) {
+          _startMediaDrain();
+          final currentMedia = _mediaDraining;
+          if (currentMedia != null) {
+            if (_mediaYieldDelay == Duration.zero) {
+              await currentMedia;
+            } else {
+              await Future.any<void>(<Future<void>>[
+                currentMedia,
+                Future<void>.delayed(_mediaYieldDelay),
+              ]);
+            }
+          }
+          // Re-check loop: if media completed quickly, dependent control runs
+          // in strict order; if still uploading, next pass runs independent
+          // control work without waiting behind the upload.
+          if (!_disposed && (nextControl != null || _mediaDraining == null)) {
+            if (nextControl == null && _mediaDraining != null) break;
+            if (_mediaDraining != null && nextControl != null) {
+              // Run the independent control item immediately below.
+            } else {
+              continue;
+            }
+          } else {
+            break;
+          }
+        }
+
+        if (nextControl == null) {
+          if (nextMedia != null && _mediaDraining == null) {
+            _startMediaDrain();
+          }
+          if (blockingControlDue != null) {
+            _scheduleRetry(blockingControlDue.difference(now));
+          }
+          break;
+        }
+
         final bool carryOn;
         try {
-          carryOn = await _send(head);
+          carryOn = await _send(nextControl);
         } catch (_) {
           // Signed out while it was out: the store may be closed under it.
           // The entry is still in flight on disk; recover() puts it back.
@@ -626,7 +1034,19 @@ class OutboxSyncEngine {
         _changed();
         if (!carryOn) break;
       }
-    } while (_again);
+      if (!_disposed && _mediaDraining == null) {
+        final active = await store.active();
+        final byId = <String, OutboxEntry>{for (final e in active) e.id: e};
+        final now = _now();
+        final hasReadyMedia = active.any(
+          (e) =>
+              isUploadOperation(e.operationType) &&
+              (e.nextAttemptAt == null || !e.nextAttemptAt!.isAfter(now)) &&
+              !_hasUnsettledParent(e, byId),
+        );
+        if (hasReadyMedia) _startMediaDrain();
+      }
+    } while (_again && !_disposed);
   }
 
   void _scheduleRetry(Duration after) {
@@ -635,11 +1055,63 @@ class OutboxSyncEngine {
     _retryTimer = Timer(after, () => drain());
   }
 
-  /// Sends one entry. Returns whether the queue may move on to the next.
-  Future<bool> _send(OutboxEntry entry) async {
+  void _scheduleMediaRetry(Duration after) {
+    if (_disposed) return;
+    _mediaRetryTimer?.cancel();
+    _mediaRetryTimer = Timer(after, () => _startMediaDrain());
+  }
+
+  bool _hasUnsettledParent(OutboxEntry entry, Map<String, OutboxEntry> activeById) {
+    for (final m in _ref.allMatches(entry.endpoint)) {
+      if (activeById.containsKey(m.group(1))) return true;
+    }
+    if (!entry.payloadJson.contains('{ref:') &&
+        !entry.payloadJson.contains('paper-file:') &&
+        !entry.payloadJson.contains('paper-file-key:')) {
+      return false;
+    }
+    final decoded = _decode(entry.payloadJson);
+    bool scan(Object? value) {
+      if (value is String) {
+        final fKey = _localFileKeyRef.firstMatch(value);
+        if (fKey != null) return activeById.containsKey(fKey.group(1));
+        final f = _localFileRef.firstMatch(value);
+        if (f != null) return activeById.containsKey(f.group(1));
+        final m = _wholeRef.firstMatch(value);
+        if (m != null) return activeById.containsKey(m.group(1));
+        return false;
+      }
+      if (value is List) return value.any(scan);
+      if (value is Map) return value.values.any(scan);
+      return false;
+    }
+
+    return scan(decoded);
+  }
+
+  /// Sends one entry. Returns whether its lane may move on to the next.
+  Future<bool> _send(OutboxEntry entry, {bool mediaLane = false}) async {
     final resolved = await _resolve(entry);
     if (resolved == null) return true; // marked conflict by _resolve
-    final (endpoint, payload) = resolved;
+    final (endpoint, rawPayload) = resolved;
+    var payload = rawPayload;
+    if (payload.contains('enc:v1:')) {
+      await PiiVault.instance.ensureKey();
+      try {
+        payload = jsonEncode(PiiVault.instance.unsealAnySync(_decode(payload)));
+      } on PiiUnreadable catch (error) {
+        // Never sent with the ID numbers blank — that would wipe the real
+        // ones on the server. A person decides (doc 18, L28).
+        await store.update(entry.id, <String, Object?>{
+          'status': OutboxStatus.conflict,
+          'last_error': 'Its ID numbers (Aadhar, PAN, bank) were saved on this '
+              'Mac under a key it no longer has, so it was not sent. Open the '
+              'person, type them again and save; then discard this. ($error)',
+        });
+        _changed();
+        return true;
+      }
+    }
     await store.update(entry.id, <String, Object?>{'status': OutboxStatus.inFlight});
 
     Future<http.Response> call(String method, String path, String? body, {String? key}) async {
@@ -653,14 +1125,17 @@ class OutboxSyncEngine {
       // No body is no body: the JSON text `null` is refused by the server's
       // parser (it takes objects and arrays) — a queued DELETE was.
       if (body != null && body != 'null') request.body = body;
-      return http.Response.fromStream(await _client.send(request).timeout(_timeout));
+      // The body too: a link that dies after the headers would otherwise hold
+      // the queue until the app restarts (L22).
+      final streamed = await _client.send(request).timeout(_timeout);
+      return http.Response.fromStream(streamed).timeout(_timeout);
     }
 
     http.Response response;
     try {
       final runner = _runners[entry.operationType];
       response = runner == null
-          ? await call(entry.method, endpoint, payload, key: entry.id)
+          ? await call(entry.method, endpoint, payload, key: entry.idempotencyKey)
           : await runner(OutboxRun(
               entry: entry,
               endpoint: endpoint,
@@ -674,7 +1149,7 @@ class OutboxSyncEngine {
     } catch (error) {
       // Never reached the server, or its answer never reached us. Either way
       // the same key goes again later, and the server sorts out which.
-      await _later(entry, 'The server could not be reached.');
+      await _later(entry, 'The server could not be reached.', mediaLane: mediaLane);
       return false;
     }
 
@@ -683,9 +1158,23 @@ class OutboxSyncEngine {
     final changeId = int.tryParse(response.headers['x-paper-change-id'] ?? '');
     final code = answer is Map ? '${answer['code'] ?? ''}' : '';
     if (status >= 200 && status < 300) {
+      var storedResponse = response.body;
+      if (entry.operationType.startsWith('employees.') && answer is Map) {
+        await PiiVault.instance.ensureKey();
+        final sealedAnswer = <String, dynamic>{
+          for (final e in answer.entries)
+            '${e.key}':
+                e.value is Map
+                    ? PiiVault.instance.sealEmployeePayloadSync(
+                        (e.value as Map).cast<String, dynamic>(),
+                      )
+                    : e.value,
+        };
+        storedResponse = jsonEncode(sealedAnswer);
+      }
       await store.update(entry.id, <String, Object?>{
         'status': OutboxStatus.synced,
-        'server_response_json': response.body,
+        'server_response_json': storedResponse,
         'server_id': serverIdOf(answer),
         'change_id': changeId,
         'last_error': null,
@@ -703,14 +1192,14 @@ class OutboxSyncEngine {
       return true;
     }
     if (status == 409 && code == 'idempotency_in_progress') {
-      await _later(entry, 'The server is still applying this.');
+      await _later(entry, 'The server is still applying this.', mediaLane: mediaLane);
       return false;
     }
     if (status == 409 && code == 'api_version_ahead') {
       // Recorded by an app newer than the server (a release not deployed
       // yet, or rolled back). Not the write's fault and not a person's
       // decision: it waits, in order, for the server to be updated.
-      await _later(entry, 'Waiting for the server to be updated — this app is newer than it.');
+      await _later(entry, 'Waiting for the server to be updated — this app is newer than it.', mediaLane: mediaLane);
       return false;
     }
     if (status == 401 || status >= 500) {
@@ -724,6 +1213,7 @@ class OutboxSyncEngine {
             : answer is Map && answer['error'] is String
             ? '${answer['error']}'
             : 'The server failed ($status).',
+        mediaLane: mediaLane,
       );
       return false;
     }
@@ -738,7 +1228,7 @@ class OutboxSyncEngine {
     return true;
   }
 
-  Future<void> _later(OutboxEntry entry, String reason) async {
+  Future<void> _later(OutboxEntry entry, String reason, {bool mediaLane = false}) async {
     final attempt = entry.retryCount + 1;
     final wait = backoff(attempt);
     await store.update(entry.id, <String, Object?>{
@@ -747,7 +1237,11 @@ class OutboxSyncEngine {
       'next_attempt_at': _now().add(wait).toUtc().toIso8601String(),
       'last_error': reason,
     });
-    _scheduleRetry(wait);
+    if (mediaLane) {
+      _scheduleMediaRetry(wait);
+    } else {
+      _scheduleRetry(wait);
+    }
   }
 
   static final RegExp _ref = RegExp(r'\{ref:([^}]+)\}');
@@ -756,6 +1250,8 @@ class OutboxSyncEngine {
 
   static final RegExp _localFileRef = RegExp(r'^paper-file:(.+)$');
 
+  static final RegExp _localFileKeyRef = RegExp(r'^paper-file-key:(.+)$');
+
   /// What a record's file field (a logo, a photo) carries while its file
   /// waits in the queue: drawn from this computer's copy
   /// ([FileCache] keeps the bytes under this same text), and filled in with
@@ -763,8 +1259,13 @@ class OutboxSyncEngine {
   /// recorded first, has gone by then (GenericUploadStep).
   static String localFile(String entryId) => 'paper-file:$entryId';
 
+  /// Like [localFile], but filled in with the file's `objectKey` when the
+  /// record's save goes out (attachments, CAD drawings).
+  static String localFileKey(String entryId) => 'paper-file-key:$entryId';
+
   /// Whether [value] names a file still waiting in the queue.
-  static bool isLocalFile(String value) => value.startsWith('paper-file:');
+  static bool isLocalFile(String value) =>
+      value.startsWith('paper-file:') || value.startsWith('paper-file-key:');
 
   /// Fills in every `{ref:<entry>}` — in the endpoint, and as a whole string
   /// value anywhere in the JSON body (where it becomes the number) — with
@@ -786,24 +1287,24 @@ class OutboxSyncEngine {
       return ids[parentId] = id;
     }
 
-    // A file sent before this entry: its link, from the upload's answer.
-    Future<String?> linkOf(String parentId) async {
+    // A file sent before this entry: its link or objectKey, from the upload's answer.
+    Future<String?> linkOf(String parentId, {bool objectKey = false}) async {
       final parent = await store.entry(parentId);
       Object? answer;
       try {
         answer = parent?.serverResponseJson == null ? null : jsonDecode(parent!.serverResponseJson!);
       } catch (_) {}
-      final url = answer is Map ? answer['url'] : null;
+      final resolved = answer is Map ? answer[objectKey ? 'objectKey' : 'url'] : null;
       if (parent == null ||
           parent.status != OutboxStatus.synced ||
-          url is! String ||
-          url.isEmpty) {
+          resolved is! String ||
+          resolved.isEmpty) {
         problem ??= parent?.status == OutboxStatus.conflict
             ? 'Its file was refused by the server.'
             : 'Its file has not been stored.';
         return null;
       }
-      return url;
+      return resolved;
     }
 
     var endpoint = entry.endpoint;
@@ -813,9 +1314,13 @@ class OutboxSyncEngine {
     }
 
     var payload = entry.payloadJson;
-    if (payload.contains('{ref:') || payload.contains('paper-file:')) {
+    if (payload.contains('{ref:') ||
+        payload.contains('paper-file:') ||
+        payload.contains('paper-file-key:')) {
       Future<Object?> walk(Object? value) async {
         if (value is String) {
+          final fileKey = _localFileKeyRef.firstMatch(value);
+          if (fileKey != null) return await linkOf(fileKey.group(1)!, objectKey: true);
           final file = _localFileRef.firstMatch(value);
           if (file != null) return await linkOf(file.group(1)!);
           final m = _wholeRef.firstMatch(value);
@@ -839,10 +1344,25 @@ class OutboxSyncEngine {
   }
 
   /// Sends a refused entry again — after the worker has seen why.
-  Future<void> retry(String id) async {
+  ///
+  /// Throws [StaleOutboxRetryException] unless [force] is true when a newer
+  /// save for the same record already exists, preventing an older full-record
+  /// draft from overwriting newer changes.
+  Future<void> retry(String id, {bool force = false}) async {
+    final target = await store.entry(id);
+    if (target != null &&
+        !force &&
+        isFullReplaceOperation(target.operationType)) {
+      final newer = await store.newerSaveFor(target);
+      if (newer != null) {
+        throw StaleOutboxRetryException(entry: target, newer: newer);
+      }
+    }
     await store.update(id, <String, Object?>{
       'status': OutboxStatus.pending, 'next_attempt_at': null, 'last_error': null,
     });
+    await store.db.rawUpdate(
+        'UPDATE client_outbox SET send_round = send_round + 1 WHERE id = ?', <Object?>[id]);
     _changed();
     await drain();
   }
@@ -859,6 +1379,8 @@ class OutboxSyncEngine {
     );
     _retryTimer?.cancel();
     _retryTimer = null;
+    _mediaRetryTimer?.cancel();
+    _mediaRetryTimer = null;
     await drain();
   }
 
@@ -876,13 +1398,15 @@ class OutboxSyncEngine {
     if (!_disposed) _changes.add(null);
   }
 
-  /// A photo's bytes go out on a link that may be slow: more time than an
-  /// API call.
-  Duration get _uploadTimeout => _timeout * 3;
+  /// A photo's or CAD/PO document's bytes go out in the media lane over a
+  /// link that may drop to near zero for a moment: give it 5 min on default
+  /// settings while control writes bypass it in parallel.
+  Duration get _uploadTimeout => _timeout * 15;
 
   void dispose() {
     _disposed = true;
     _retryTimer?.cancel();
+    _mediaRetryTimer?.cancel();
     _changes.close();
   }
 
@@ -930,14 +1454,16 @@ class OutboxPreview {
     required Map<String, dynamic> this.row,
     required this.label,
     this.answerIsRecord = true,
+    this.also = const <OutboxPreview>[],
   }) : op = 'upsert';
 
   const OutboxPreview.delete({
     required this.table,
     required this.key,
     required this.label,
+    this.row,
+    this.also = const <OutboxPreview>[],
   })  : op = 'delete',
-        row = null,
         answerIsRecord = false;
 
   final String table;
@@ -952,11 +1478,26 @@ class OutboxPreview {
   /// with the plan): then the answer is never laid over [row].
   final bool answerIsRecord;
 
+  /// Other replica rows this write also changes (e.g. assigning vendors to a
+  /// vendor group updates those vendors' `vendorGroupId`, or deleting a group
+  /// removes its child groups). Kept in `preview_json` so one atomic server
+  /// write updates every affected screen row at once.
+  final List<OutboxPreview> also;
+
   Map<String, dynamic> toJson() => <String, dynamic>{
         'op': op,
         'label': label,
         if (row != null) 'row': row,
         if (!answerIsRecord) 'answer': false,
+        if (also.isNotEmpty)
+          'also': [
+            for (final sub in also)
+              <String, dynamic>{
+                'table': sub.table,
+                'key': '${sub.key}',
+                ...sub.toJson(),
+              },
+          ],
       };
 }
 

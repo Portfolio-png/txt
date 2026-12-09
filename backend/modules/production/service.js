@@ -356,7 +356,7 @@ function createProductionService({
     // An operator starting a run to build stock usually knows; before this there
     // was nowhere to write it down, so completing the run had to either guess a
     // variation or decline to mint anything.
-    { outputVariationLeafNodeId = 0, outputVariationPathLabel = '' } = {},
+    { id = null, outputVariationLeafNodeId = 0, outputVariationPathLabel = '' } = {},
   ) {
     return withSavepoint(run, 'createRunFromTemplate', async () => {
     const templateRow = await templateRowById(templateId);
@@ -365,7 +365,10 @@ function createProductionService({
     }
     const template = rowToTemplate(templateRow);
     const now = new Date().toISOString();
-    const runId = `run-${Date.now()}`;
+    const requestedId = typeof id === 'string' && /^run-[A-Za-z0-9_-]{3,80}$/.test(id.trim())
+        ? id.trim()
+        : null;
+    const runId = requestedId || `run-${Date.now()}`;
     const nodeStatuses = Object.fromEntries(
       template.nodes.map((node) => [node.id, 'pending']),
     );

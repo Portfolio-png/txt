@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
+import '../../../../core/sync/pending_overlay.dart';
 import '../../data/repositories/sub_contractor_repository.dart';
 import '../../domain/sub_contractor_definition.dart';
 import '../../domain/sub_contractor_inputs.dart';
@@ -17,9 +20,33 @@ import '../../domain/sub_contractor_inputs.dart';
 /// Two caches instead, and a write lands in both.
 class SubContractorsProvider extends ChangeNotifier {
   SubContractorsProvider({required SubContractorRepository repository})
-    : _repository = repository;
+    : _repository = repository {
+    _renumbered = PendingOverlay.instance.renumbered.listen((ids) {
+      final hasTemp =
+          _all.any((s) => s.id == ids.$1 || s.clientId == ids.$1) ||
+          _byClient.containsKey(ids.$1) ||
+          _byClient.values.any((list) => list.any((s) => s.id == ids.$1));
+      if (!hasTemp) return;
+      if (_currentClientId == ids.$1) _currentClientId = ids.$2;
+      if (_byClient.containsKey(ids.$1)) {
+        _byClient[ids.$2] = _byClient.remove(ids.$1)!;
+      }
+      if (_currentClientId != null) {
+        unawaited(loadForClient(_currentClientId!));
+      } else if (_allLoaded) {
+        unawaited(loadAll());
+      }
+    });
+  }
 
+  StreamSubscription<(int, int)>? _renumbered;
   final SubContractorRepository _repository;
+
+  @override
+  void dispose() {
+    _renumbered?.cancel();
+    super.dispose();
+  }
 
   bool _isLoading = false;
   bool get isLoading => _isLoading;

@@ -179,6 +179,7 @@ function createVendorService({ get, all, run, logChange, challans }) {
       );
       if (readParts.parts) await writeAddressParts({ run, all }, 'vendors', result.lastID, readParts.parts);
       await logChange('vendors', result.lastID, 'INSERT');
+      if (groupId != null) await logChange('vendor_groups', groupId, 'UPDATE', { force: true });
       return getVendorRowById(result.lastID);
     }
 
@@ -215,6 +216,14 @@ function createVendorService({ get, all, run, logChange, challans }) {
     );
     if (readParts.parts) await writeAddressParts({ run, all }, 'vendors', id, readParts.parts);
     await logChange('vendors', id, 'UPDATE');
+    if (groupId !== undefined && groupId !== (existing.vendor_group_id ?? null)) {
+      if (existing.vendor_group_id != null) {
+        await logChange('vendor_groups', existing.vendor_group_id, 'UPDATE', { force: true });
+      }
+      if (groupId != null) {
+        await logChange('vendor_groups', groupId, 'UPDATE', { force: true });
+      }
+    }
     return getVendorRowById(id);
   }
 
@@ -335,6 +344,9 @@ function createVendorService({ get, all, run, logChange, challans }) {
     for (const vendorId of removing) {
       await run('UPDATE vendors SET vendor_group_id = NULL, updated_at = ? WHERE id = ?', [now, vendorId]);
       await logChange('vendors', vendorId, 'UPDATE');
+    }
+    if (adding.length > 0 || removing.length > 0) {
+      await logChange('vendor_groups', groupId, 'UPDATE', { force: true });
     }
     return { group: await groupById(groupId), added: adding.length, removed: removing.length };
   }

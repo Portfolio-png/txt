@@ -8,6 +8,8 @@ import 'package:barcode_widget/barcode_widget.dart';
 import 'package:core_erp/core/widgets/material_barcode_toolkit.dart';
 import 'package:core_erp/core/services/config_service.dart';
 import 'package:core_erp/core/services/feature_flags.dart';
+import 'package:core_erp/core/sync/outbox_session.dart';
+import 'package:core_erp/core/sync/po_upload_step.dart';
 import 'package:flutter/services.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:http/http.dart' as http;
@@ -3488,6 +3490,7 @@ class _OrderEditorSheetState extends State<_OrderEditorSheet> {
       _isUploadingPoDocuments = true;
     });
     try {
+      final engine = OutboxSession.instance.engine;
       for (final document in targets) {
         if (document.documentId != null) {
           ids.add(document.documentId!);
@@ -3497,6 +3500,23 @@ class _OrderEditorSheetState extends State<_OrderEditorSheet> {
           document.status = PoUploadStatus.uploading;
           document.errorMessage = null;
         });
+        if (engine != null) {
+          final bytes = await _poCache.readBytes(document.cachedFile);
+          final queuedId = await PoUploadStep.queue(
+            engine,
+            bytes: Uint8List.fromList(bytes),
+            fileName: document.fileName,
+            contentType: document.contentType,
+            fileSha256: document.sha256,
+          );
+          setState(() {
+            document.status = PoUploadStatus.uploaded;
+            document.documentId = queuedId;
+            document.uploadedAt = DateTime.now();
+          });
+          ids.add(queuedId);
+          continue;
+        }
         final intent = await provider.createPoUploadIntent(
           PoUploadIntentInput(
             fileName: document.fileName,

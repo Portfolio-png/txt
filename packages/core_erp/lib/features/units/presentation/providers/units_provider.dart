@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../../core/services/config_service.dart';
+import '../../../../core/sync/pending_overlay.dart';
 import '../../data/repositories/unit_repository.dart';
 import '../../domain/unit_definition.dart';
 import '../../domain/starter_units.dart';
@@ -20,17 +23,31 @@ class UnitDuplicateCheck {
 
 class UnitsProvider extends ChangeNotifier {
   UnitsProvider({required UnitRepository repository})
-    : _repository = repository;
+    : _repository = repository {
+    _renumbered = PendingOverlay.instance.renumbered.listen((ids) {
+      if (_units.any((unit) => unit.id == ids.$1)) unawaited(refresh());
+    });
+  }
 
+  StreamSubscription<(int, int)>? _renumbered;
   final UnitRepository _repository;
 
   List<UnitDefinition> _units = const [];
+  List<ConversionPoint> _lastGaugePoints = const [];
   bool _isLoading = false;
   bool _isSaving = false;
+  bool _disposed = false;
   String? _errorMessage;
   String _searchQuery = '';
 
   bool _initialized = false;
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _renumbered?.cancel();
+    super.dispose();
+  }
 
   List<UnitDefinition> get units => _units;
   bool get isLoading => _isLoading;
@@ -225,17 +242,23 @@ class UnitsProvider extends ChangeNotifier {
   }
 
   Future<void> refresh() async {
+    if (_disposed) return;
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
     try {
       await _repository.init();
       // Two independent reads, started together rather than one after the
-      // other: on a slow link the second round trip was pure waiting.
+      // other: on a slow link the second round trip was pure waiting. Gauge
+      // points have no replica table, so when the line is down keep the last
+      // ones instead of failing the whole units list.
       final unitsFuture = _repository.getUnits();
-      final gaugePointsFuture = _repository.getGaugePoints();
+      final gaugePointsFuture = _repository.getGaugePoints().catchError(
+        (_) => _lastGaugePoints,
+      );
       final units = await unitsFuture;
       final gaugePoints = await gaugePointsFuture;
+      _lastGaugePoints = gaugePoints;
 
       final pointsByUnitId = <int, List<ConversionPoint>>{};
       for (final p in gaugePoints) {
@@ -291,7 +314,7 @@ class UnitsProvider extends ChangeNotifier {
       _errorMessage = error.toString();
     } finally {
       _isLoading = false;
-      notifyListeners();
+      if (!_disposed) notifyListeners();
     }
   }
 

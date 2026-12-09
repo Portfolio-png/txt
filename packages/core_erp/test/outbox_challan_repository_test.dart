@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:core_erp/core/sync/outbox.dart';
+import 'package:core_erp/core/sync/pending_overlay.dart';
 import 'package:core_erp/features/delivery_challans/data/delivery_challan_repository.dart';
 import 'package:core_erp/features/delivery_challans/data/local_first_challan_repository.dart';
 import 'package:core_erp/features/delivery_challans/domain/delivery_challan.dart';
@@ -48,6 +49,7 @@ Map<String, dynamic> _challanJson(int id, String no, String status) => <String, 
 void main() {
   late Database db;
   late OutboxSyncEngine engine;
+  late PendingOverlay overlay;
   late LocalFirstChallanRepository repository;
   late List<String> received;
   late Set<String> seenKeys;
@@ -77,11 +79,13 @@ void main() {
       return http.Response(jsonEncode(<String, dynamic>{'success': true, 'data': _challanJson(41, 'DC-0041', 'issued')}), 200);
     });
     engine = OutboxSyncEngine(store: OutboxStore(db), client: client, baseUrl: 'http://srv', now: () => clock = clock.add(const Duration(minutes: 1)));
+    overlay = PendingOverlay(store: () async => engine.store);
     repository = LocalFirstChallanRepository(
       remote: _NoList(),
       replica: () async => null,
       isHydrated: () => false,
       outbox: () => engine,
+      overlay: overlay,
     );
   });
 
@@ -114,7 +118,11 @@ void main() {
 
   test('offline, the book (mine only) still shows the pending challan when the server read fails', () async {
     final offlineList = LocalFirstChallanRepository(
-      remote: _Unreachable(), replica: () async => null, isHydrated: () => false, outbox: () => engine,
+      remote: _Unreachable(),
+      replica: () async => null,
+      isHydrated: () => false,
+      outbox: () => engine,
+      overlay: overlay,
     );
     await offlineList.createChallan(draft);
     final mine = await offlineList.getChallans(mineOnly: true);
@@ -133,6 +141,7 @@ void main() {
     await put(9, 'RC-0009', '2026-11-19', 1, 'reception');
     final offline = LocalFirstChallanRepository(
       remote: _Unreachable(), replica: () async => copy, isHydrated: () => true, outbox: () => engine,
+      overlay: overlay,
       currentUserId: () => 1,
     );
     await offline.createChallan(draft);
@@ -165,26 +174,32 @@ void main() {
     await repository.issueChallan(created.id);
 
     reachable = true;
-    await Future<void>.delayed(Duration.zero);
-    await engine.drain();
+    await engine.flushNow();
     expect(received, <String>['POST /api/challans', 'POST /api/challans/41/issue']);
     expect(seenKeys, hasLength(2), reason: 'each write its own key');
     expect(await repository.getChallans(), isEmpty, reason: 'the server\'s copy replaces the pending one');
   });
 
-  test('online: the server\'s challan comes straight back, number and all', () async {
+  test('even when reachable, create/issue finish locally via record() and send on flush (L2)', () async {
     reachable = true;
     final created = await repository.createChallan(draft);
-    expect(created.isPendingSync, isFalse);
-    expect(created.id, 41);
-    expect(created.challanNo, 'DC-0041');
+    expect(created.isPendingSync, isTrue);
+    expect(created.id, isNegative);
+    expect(received, isEmpty, reason: 'did not wait for server before returning');
+
+    await engine.flushNow();
+    expect(received, <String>['POST /api/challans']);
   });
 
-  test('a refusal while the worker is still on the form is shown there, and nothing is left queued', () async {
+  test('refused write stays in the outbox marked refused', () async {
     reachable = true;
     refuse = true;
-    await expectLater(repository.createChallan(draft), throwsA(isA<ChallanApiException>()
-        .having((e) => e.message, 'message', 'Pick a customer.')));
-    expect(await engine.store.unsettled(), isEmpty);
+    final created = await repository.createChallan(draft);
+    expect(created.isPendingSync, isTrue);
+
+    await engine.flushNow();
+    final list = await repository.getChallans();
+    expect(list.single.hasSyncConflict, isTrue);
+    expect(list.single.outboxError, 'Pick a customer.');
   });
 }

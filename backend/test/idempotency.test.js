@@ -277,3 +277,23 @@ test("the order endpoint's own COMMIT carries the key (the hook is wired, not ju
   assert.equal(answer.status, 201, answer.text);
   assert.ok(seen.includes('op-wired-00001'), `the order's transaction committed through the hook: ${seen}`);
 });
+
+test('keys outlive 24 hours so weekend-offline retries still replay instead of doubling', async () => {
+  const dir = makeTempDir('paper-idempotency-retention-');
+  const db = new sqlite3.Database(path.join(dir, 'r.db'));
+  const run = (sql, params = []) => new Promise((resolve, reject) =>
+    db.run(sql, params, function done(error) { return error ? reject(error) : resolve(this); }));
+  const get = (sql, params = []) => new Promise((resolve, reject) =>
+    db.get(sql, params, (error, row) => (error ? reject(error) : resolve(row))));
+  const idem = createIdempotency({ run, get });
+  await idem.ensureSchema();
+  const weekendAgo = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString();
+  const expired = new Date(Date.now() - 91 * 24 * 60 * 60 * 1000).toISOString();
+  await run(`INSERT INTO idempotency_log (user_id, idempotency_key, request_hash, method, path, state, response_status, created_at)
+             VALUES (1, 'op-weekend-01', 'h', 'POST', '/api/orders', 'done', 201, ?),
+                    (1, 'op-ancient-001', 'h', 'POST', '/api/orders', 'done', 201, ?)`, [weekendAgo, expired]);
+  await idem.prune();
+  assert.ok(await get("SELECT 1 FROM idempotency_log WHERE idempotency_key = 'op-weekend-01'"));
+  assert.equal(await get("SELECT 1 FROM idempotency_log WHERE idempotency_key = 'op-ancient-001'"), undefined);
+  await new Promise((resolve) => db.close(resolve));
+});

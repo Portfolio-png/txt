@@ -9,28 +9,16 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../../../app/reports/domain/reconciliation_report.dart';
 import '../../../core/sync/outbox.dart';
+import '../../../core/sync/pending_overlay.dart';
+import '../../../core/sync/queued_save.dart';
 import '../../../core/sync/replica_reader.dart';
 import '../domain/challan_template.dart';
 import '../domain/delivery_challan.dart';
 import 'delivery_challan_repository.dart';
 
-/// Serves the challan list from the local replica.
-///
-/// The list only, and that limit is the interesting part. Two things make the
-/// rest of this interface unservable locally, and both would be silent:
-///
-/// **The replica holds the SUMMARY shape.** `/api/challans` stops sending the
-/// nested `items` array — it sends `lineCount`, `totalQty` and `totalWeight`
-/// instead — so a challan read back from the replica has no lines. Answering
-/// `getChallan(id)` from it would hand the editor and the printable document an
-/// empty challan, which is exactly the regression the detail-hydration work
-/// fixed on the client side. Detail always goes to the server.
-///
-/// **Several filters cannot be answered from a mirror of the list.** `mineOnly`
-/// resolves server-side to `dc.created_by = req.user.id`, and filtering by item
-/// or variation is a line-level EXISTS over `delivery_challan_items` — rows the
-/// replica does not hold. A narrowed request goes to the server rather than
-/// being approximated.
+/// Serves the challan list from the local replica and queues challan writes
+/// via [OutboxSyncEngine.record] (Docs/architecture/18-local-first-writes.md,
+/// Bug L2).
 class LocalFirstChallanRepository implements ChallanRepository {
   LocalFirstChallanRepository({
     required ChallanRepository remote,
@@ -38,24 +26,34 @@ class LocalFirstChallanRepository implements ChallanRepository {
     required bool Function() isHydrated,
     OutboxSyncEngine? Function()? outbox,
     int? Function()? currentUserId,
+    PendingOverlay? overlay,
+    DateTime Function()? clock,
   }) : _remote = remote,
-       _reader = ReplicaReader(replica: replica, isHydrated: isHydrated),
+       _overlay = overlay ?? PendingOverlay.instance,
+       _reader = ReplicaReader(
+         replica: replica,
+         isHydrated: isHydrated,
+         overlay: overlay ?? PendingOverlay.instance,
+       ),
        _outbox = outbox ?? (() => null),
-       _currentUserId = currentUserId ?? (() => null);
+       _currentUserId = currentUserId ?? (() => null),
+       _clock = clock ?? DateTime.now;
 
   final ChallanRepository _remote;
+  final PendingOverlay _overlay;
   final ReplicaReader _reader;
 
-  /// The user's outbox (core/sync/outbox.dart). With one, creating and issuing
-  /// a challan never fails for want of a connection: the write is kept and sent
-  /// later with its own idempotency key, and the challan shows as pending.
-  /// Without one (demo, tests), both go straight to the server as before.
+  /// The user's outbox (core/sync/outbox.dart). With one, challan writes
+  /// finish on this computer at once and send in the background via [record].
+  /// Without one (demo, tests), writes go straight to the server as before.
   final OutboxSyncEngine? Function() _outbox;
   String? _outboxWarning;
 
   /// The signed-in user, so "mine only" can be answered from the replica when
   /// the server cannot be reached (B53). Null: that fallback is not offered.
   final int? Function() _currentUserId;
+  final DateTime Function() _clock;
+  static const String _table = 'local_delivery_challans';
 
   @override
   Future<List<DeliveryChallan>> getChallans({
@@ -78,36 +76,47 @@ class LocalFirstChallanRepository implements ChallanRepository {
         itemId != null ||
         variationLeafNodeId != null ||
         mineOnly;
-    // Challans the server does not have yet lead the list, so a worker sees
-    // what they made offline. Only where nothing but the type narrows it — and
-    // "mine only", since a challan waiting on this device is its user's own:
-    // the other filters are the server's to answer.
     final onlyType = status == null && search.trim().isEmpty && dateFrom == null && dateTo == null &&
         orderId == null && itemId == null && variationLeafNodeId == null;
-    final pending = onlyType ? await _pendingChallans(type) : const <DeliveryChallan>[];
-    List<DeliveryChallan> rest;
+
+    if (!narrowed) {
+      final overlayRows = await _overlay.rowsFor(_table);
+      final local = await _reader.readAll<DeliveryChallan>(
+        _table,
+        orderBy: 'date(challan_date) DESC, id DESC',
+        fromJson: DeliveryChallan.fromJson,
+        overlaySort: (a, b) {
+          final byDate = b.date.compareTo(a.date);
+          return byDate != 0 ? byDate : b.id.compareTo(a.id);
+        },
+      );
+      if (local != null) {
+        return local
+            .map((c) => _withOverlayMeta(c, overlayRows['${c.id}']))
+            .toList(growable: false);
+      }
+      final remoteList = await _remote.getChallans();
+      return _mergeWithPending(remoteList, overlayRows, type: null);
+    }
+
+    final overlayRows = onlyType ? await _overlay.rowsFor(_table) : const <String, PendingRow>{};
     try {
-      rest = await _listWithoutOutbox(
+      final rest = await _remote.getChallans(
         type: type, status: status, search: search, dateFrom: dateFrom, dateTo: dateTo,
         orderId: orderId, itemId: itemId, variationLeafNodeId: variationLeafNodeId, mineOnly: mineOnly,
-        narrowed: narrowed,
       );
+      return onlyType ? _mergeWithPending(rest, overlayRows, type: type) : rest;
     } catch (error) {
-      // Offline. The phone's copy answers what it can — every challan, or this
-      // user's (B53) — however far behind it is: the offline banner already
-      // says how old it is, and an old list beats an error. What is waiting in
-      // the outbox is shown either way; hiding it behind the error would make
-      // a challan the worker just saved look lost (B49).
       final copy = onlyType && _isUnreachable(error) ? await _fromCopy(type: type, mineOnly: mineOnly) : null;
       if (copy != null) {
-        rest = copy;
-      } else if (pending.isNotEmpty) {
-        rest = const <DeliveryChallan>[];
-      } else {
-        rethrow;
+        return _mergeWithPending(copy, overlayRows, type: type);
       }
+      final pending = onlyType ? _pendingFromOverlay(overlayRows, type: type) : const <DeliveryChallan>[];
+      if (pending.isNotEmpty) {
+        return pending;
+      }
+      rethrow;
     }
-    return pending.isEmpty ? rest : <DeliveryChallan>[...pending, ...rest];
   }
 
   static bool _isUnreachable(Object error) =>
@@ -125,22 +134,31 @@ class LocalFirstChallanRepository implements ChallanRepository {
     final db = await _reader.available();
     if (db == null) return null;
     final rows = await db.query(
-      'local_delivery_challans',
+      _table,
       columns: const <String>['raw_payload_json'],
       orderBy: 'date(challan_date) DESC, id DESC',
     );
+    final overlayRows = await _overlay.rowsFor(_table);
     final out = <DeliveryChallan>[];
     for (final row in rows) {
       try {
         final raw = jsonDecode('${row['raw_payload_json']}');
         if (raw is! Map<String, dynamic>) continue;
+        final id = raw['id'];
+        final mine = id == null ? null : overlayRows['$id'];
+        final effective = (mine != null && !mine.deleted && mine.row != null)
+            ? mine.row!
+            : raw;
+        if (mine != null && mine.deleted && mine.state != PendingState.refused) {
+          continue;
+        }
         if (mineOnly) {
-          final by = raw['created_by'] ?? raw['createdBy'];
+          final by = effective['created_by'] ?? effective['createdBy'];
           if ((by is num ? by.toInt() : int.tryParse('$by')) != me) continue;
         }
-        final challan = DeliveryChallan.fromJson(raw);
+        final challan = DeliveryChallan.fromJson(effective);
         if (type != null && challan.type != type) continue;
-        out.add(challan);
+        out.add(_withOverlayMeta(challan, mine));
       } catch (_) {
         continue; // One unreadable row does not hide the rest.
       }
@@ -148,40 +166,69 @@ class LocalFirstChallanRepository implements ChallanRepository {
     return out;
   }
 
-  Future<List<DeliveryChallan>> _listWithoutOutbox({
-    ChallanType? type,
-    DeliveryChallanStatus? status,
-    String search = '',
-    DateTime? dateFrom,
-    DateTime? dateTo,
-    int? orderId,
-    int? itemId,
-    int? variationLeafNodeId,
-    bool mineOnly = false,
-    required bool narrowed,
-  }) async {
-    if (narrowed) {
-      return _remote.getChallans(
-        type: type,
-        status: status,
-        search: search,
-        dateFrom: dateFrom,
-        dateTo: dateTo,
-        orderId: orderId,
-        itemId: itemId,
-        variationLeafNodeId: variationLeafNodeId,
-        mineOnly: mineOnly,
-      );
-    }
-
-    // `ORDER BY date(dc.date) DESC, dc.id DESC` — the id is the tiebreaker, and
-    // challans routinely share a date.
-    final local = await _reader.readAll<DeliveryChallan>(
-      'local_delivery_challans',
-      orderBy: 'date(challan_date) DESC, id DESC',
-      fromJson: DeliveryChallan.fromJson,
+  static DeliveryChallan _withOverlayMeta(DeliveryChallan challan, PendingRow? row) {
+    if (row == null) return challan;
+    final state = switch (row.state) {
+      PendingState.waiting => 'pending',
+      PendingState.refused => 'conflict',
+      PendingState.saved => null,
+    };
+    return challan.copyWith(
+      outboxId: row.entryId,
+      outboxState: state,
+      outboxError: row.error,
     );
-    return local ?? _remote.getChallans();
+  }
+
+  static List<DeliveryChallan> _pendingFromOverlay(
+    Map<String, PendingRow> overlayRows, {
+    ChallanType? type,
+  }) {
+    final out = <DeliveryChallan>[];
+    for (final row in overlayRows.values) {
+      if (row.deleted || row.row == null) continue;
+      if (row.state == PendingState.saved) continue;
+      final challan = _withOverlayMeta(DeliveryChallan.fromJson(row.row!), row);
+      if (type != null && challan.type != type) continue;
+      out.add(challan);
+    }
+    out.sort((a, b) => a.id.compareTo(b.id));
+    return out;
+  }
+
+  static List<DeliveryChallan> _mergeWithPending(
+    List<DeliveryChallan> base,
+    Map<String, PendingRow> overlayRows, {
+    ChallanType? type,
+  }) {
+    if (overlayRows.isEmpty) return base;
+    final out = <DeliveryChallan>[];
+    final seenIds = <int>{};
+    for (final challan in base) {
+      seenIds.add(challan.id);
+      final mine = overlayRows['${challan.id}'];
+      if (mine == null) {
+        out.add(challan);
+      } else if (mine.deleted && mine.state != PendingState.refused) {
+        continue;
+      } else if (!mine.deleted && mine.row != null) {
+        final next = _withOverlayMeta(DeliveryChallan.fromJson(mine.row!), mine);
+        if (type == null || next.type == type) out.add(next);
+      } else {
+        out.add(_withOverlayMeta(challan, mine));
+      }
+    }
+    final prepended = <DeliveryChallan>[];
+    for (final row in overlayRows.values) {
+      if (row.deleted || row.row == null) continue;
+      if (row.state == PendingState.saved) continue;
+      final next = _withOverlayMeta(DeliveryChallan.fromJson(row.row!), row);
+      if (seenIds.contains(next.id)) continue;
+      if (type != null && next.type != type) continue;
+      prepended.add(next);
+    }
+    prepended.sort((a, b) => a.id.compareTo(b.id));
+    return prepended.isEmpty ? out : <DeliveryChallan>[...prepended, ...out];
   }
 
   @override
@@ -200,59 +247,275 @@ class LocalFirstChallanRepository implements ChallanRepository {
   Future<List<DeliveryChallan>> getOrderChallans(int orderId) => _remote.getOrderChallans(orderId);
 
   @override
-  Future<DeliveryChallan> getChallan(int id) => _remote.getChallan(id);
+  Future<DeliveryChallan> getChallan(int id) async {
+    final key = (id < 0 ? await _overlay.serverIdOf(id) : null) ?? id;
+    if (key < 0) {
+      final mine = (await _overlay.rowsFor(_table))['$key'];
+      if (mine != null && !mine.deleted && mine.row != null) {
+        return _withOverlayMeta(DeliveryChallan.fromJson(mine.row!), mine);
+      }
+      throw const ChallanApiException('That challan is no longer waiting to be sent.');
+    }
+    return _remote.getChallan(key);
+  }
+
+  Future<Map<String, dynamic>> _wireBody(
+    QueuedSave q,
+    DeliveryChallanDraftInput input,
+  ) async {
+    final body = Map<String, dynamic>.from(input.toJson());
+    if (body['order_id'] != null) {
+      body['order_id'] = await q.ref(body['order_id']);
+    }
+    if (body['order_ids'] is List) {
+      body['order_ids'] = await q.refs(body['order_ids'] as List);
+    }
+    if (body['vendor_id'] != null) {
+      body['vendor_id'] = await q.ref(body['vendor_id']);
+    }
+    if (body['material_owner_client_id'] != null) {
+      body['material_owner_client_id'] =
+          await q.ref(body['material_owner_client_id']);
+    }
+    if (body['items'] is List) {
+      body['items'] = [
+        for (final item in body['items'] as List)
+          if (item is Map<String, dynamic>)
+            <String, dynamic>{
+              ...item,
+              if (item['order_item_id'] != null)
+                'order_item_id': await q.ref(item['order_item_id']),
+              if (item['item_id'] != null)
+                'item_id': await q.ref(item['item_id']),
+            }
+          else
+            item,
+      ];
+    }
+    return body;
+  }
+
+  Map<String, dynamic> _rowFromInput(
+    int id,
+    DeliveryChallanDraftInput input, {
+    required String status,
+    required String stamp,
+    Map<String, dynamic>? existing,
+  }) {
+    final typed = input.challanNo.trim();
+    final existingNo =
+        '${existing?['challanNo'] ?? existing?['challan_no'] ?? ''}'.trim();
+    final challanNo = typed.isNotEmpty
+        ? typed
+        : (existingNo.isNotEmpty ? existingNo : 'Pending upload');
+    final me = _currentUserId();
+    return <String, dynamic>{
+      ...?existing,
+      'id': id,
+      'type': input.type.name,
+      'purpose': input.purpose.name,
+      'internalPurpose': input.internalPurpose,
+      'internalSubtype': input.internalSubtype,
+      'orderId': input.orderId == 0 ? null : input.orderId,
+      'orderIds': input.orderIds,
+      'reportGroupCodes': input.reportGroupCodes,
+      'clientId': input.materialOwnerClientId,
+      'orderNo': input.orderNo,
+      'vendorId': input.vendorId == 0 ? null : input.vendorId,
+      'challanNo': challanNo,
+      'challan_no': challanNo,
+      'date': input.date.toIso8601String(),
+      'location': input.location,
+      'sourceReference': input.sourceReference,
+      'poNumber': input.poNumber,
+      'poDate': input.poDate?.toIso8601String(),
+      'notes': input.notes,
+      'maintainStocks': input.maintainStocks,
+      'customerName': input.customerName,
+      'customerGstin': input.customerGstin,
+      'vendorName': input.vendorName,
+      'vendorGstin': input.vendorGstin,
+      'status': status,
+      'items': input.items.map((item) => item.toJson()).toList(growable: false),
+      'itemsCount': input.items.length,
+      'lineCount': input.items.length,
+      if (me != null) 'created_by': existing?['created_by'] ?? me,
+      if (me != null) 'createdBy': existing?['createdBy'] ?? me,
+      'createdAt': existing?['createdAt'] ?? stamp,
+      'updatedAt': stamp,
+    };
+  }
 
   @override
   Future<DeliveryChallan> createChallan(DeliveryChallanDraftInput input) async {
-    final outbox = _outbox();
-    if (outbox == null) return _wrote(_remote.createChallan(input));
-    final entry = await outbox.submit(
+    final engine = _outbox();
+    if (engine == null) return _wrote(_remote.createChallan(input));
+    final q = QueuedSave(engine);
+    final stamp = _clock().toUtc().toIso8601String();
+    final labelName = input.customerName.trim().isNotEmpty
+        ? input.customerName.trim()
+        : (input.vendorName.trim().isNotEmpty
+              ? input.vendorName.trim()
+              : input.type.name);
+    final saved = await q.save(
+      table: _table,
       operationType: 'create_challan',
       method: 'POST',
       endpoint: '/api/challans',
-      body: input.toJson(),
-      preview: _previewOf(input),
+      body: await _wireBody(q, input),
+      row: (tempId) => _rowFromInput(
+        tempId,
+        input,
+        status: 'draft',
+        stamp: stamp,
+      ),
+      label: 'Create ${input.type.name} challan ($labelName)',
     );
-    return _settled(outbox, entry, issued: false);
+    return DeliveryChallan.fromJson(saved.row).copyWith(outboxState: 'pending');
   }
 
   @override
   Future<DeliveryChallan> updateChallan(
     int id,
     DeliveryChallanDraftInput input,
-  ) => _wrote(_remote.updateChallan(id, input));
+  ) async {
+    final engine = _outbox();
+    if (engine == null) return _wrote(_remote.updateChallan(id, input));
+    final q = QueuedSave(engine);
+    final key = await q.keyOf(id) ?? id;
+    final stored = await _reader.readOne<Map<String, dynamic>>(
+      _table,
+      keyColumn: 'id',
+      key: key,
+      fromJson: (json) => json,
+      evenIfBehind: true,
+    );
+    final stamp = _clock().toUtc().toIso8601String();
+    final saved = await q.save(
+      table: _table,
+      operationType: 'update_challan',
+      method: 'PUT',
+      endpoint: '/api/challans/${await engine.pathId(id)}',
+      body: await _wireBody(q, input),
+      id: key,
+      row: (_) => _rowFromInput(
+        key,
+        input,
+        status: '${stored?['status'] ?? 'draft'}',
+        stamp: stamp,
+        existing: stored,
+      ),
+      label: 'Save ${input.challanNo.trim().isEmpty ? 'challan' : input.challanNo.trim()}',
+    );
+    return DeliveryChallan.fromJson(saved.row).copyWith(outboxState: 'pending');
+  }
 
-  @override
-  Future<DeliveryChallan> issueChallan(int id) async {
-    final outbox = _outbox();
-    if (outbox == null) return _wrote(_remote.issueChallan(id));
-    // A challan still in the outbox has a negative id: its issue waits behind
-    // it and goes to whatever id the server gives it.
-    final queued = id < 0 ? await _entryForPendingId(outbox, id) : null;
-    if (id < 0 && queued == null) {
+  Future<DeliveryChallan> _queueStatusAction(
+    int id, {
+    required String action,
+    required String status,
+    required String operationType,
+    Object? body = const <String, dynamic>{},
+  }) async {
+    final engine = _outbox()!;
+    final q = QueuedSave(engine);
+    final key = await q.keyOf(id) ?? id;
+    final stored = await _reader.readOne<Map<String, dynamic>>(
+      _table,
+      keyColumn: 'id',
+      key: key,
+      fromJson: (json) => json,
+      evenIfBehind: true,
+    );
+    if (id < 0 && stored == null) {
       throw const ChallanApiException('That challan is no longer waiting to be sent.');
     }
-    final entry = await outbox.submit(
-      operationType: 'issue_challan',
+    final stamp = _clock().toUtc().toIso8601String();
+    final hasNo = stored != null &&
+        (stored.containsKey('challanNo') || stored.containsKey('challan_no'));
+    final nextRow = <String, dynamic>{
+      ...?stored,
+      'id': key,
+      if (!hasNo) 'challanNo': 'Pending upload',
+      'status': status,
+      'updatedAt': stamp,
+    };
+    final entry = await engine.record(
+      operationType: operationType,
       method: 'POST',
-      endpoint: queued == null ? '/api/challans/$id/issue' : '/api/challans/{ref:${queued.id}}/issue',
-      body: const <String, dynamic>{},
-      preview: queued?.preview ?? await _previewOfExisting(id),
+      endpoint: '/api/challans/${await engine.pathId(id)}/$action',
+      body: body,
+      preview: (_) => OutboxPreview.upsert(
+        table: _table,
+        key: key,
+        row: nextRow,
+        label: '${action[0].toUpperCase()}${action.substring(1)} challan ${nextRow['challanNo'] ?? nextRow['challan_no'] ?? key}',
+      ),
     );
-    return _settled(outbox, entry, issued: true);
+    return DeliveryChallan.fromJson(nextRow).copyWith(
+      outboxId: entry.id,
+      outboxState: 'pending',
+    );
   }
 
   @override
-  Future<DeliveryChallan> reconcileChallan(int id, ChallanReconcileInput input) => _wrote(_remote.reconcileChallan(id, input));
+  Future<DeliveryChallan> issueChallan(int id) async {
+    final engine = _outbox();
+    if (engine == null) return _wrote(_remote.issueChallan(id));
+    return _queueStatusAction(
+      id,
+      action: 'issue',
+      status: 'issued',
+      operationType: 'issue_challan',
+    );
+  }
 
   @override
-  Future<DeliveryChallan> cancelChallan(int id, {String? actionType}) => _wrote(_remote.cancelChallan(id, actionType: actionType));
+  Future<DeliveryChallan> reconcileChallan(int id, ChallanReconcileInput input) =>
+      _wrote(_remote.reconcileChallan(id, input));
+
+  @override
+  Future<DeliveryChallan> cancelChallan(int id, {String? actionType}) async {
+    final engine = _outbox();
+    if (engine == null) return _wrote(_remote.cancelChallan(id, actionType: actionType));
+    return _queueStatusAction(
+      id,
+      action: 'cancel',
+      status: 'cancelled',
+      operationType: 'cancel_challan',
+      body: actionType == null ? const <String, dynamic>{} : <String, dynamic>{'action': actionType},
+    );
+  }
 
   @override
   Future<CancelChallanOptions> getCancelOptions(int id) => _remote.getCancelOptions(id);
 
   @override
-  Future<void> deleteChallan(int id) => _wrote(_remote.deleteChallan(id));
+  Future<void> deleteChallan(int id) async {
+    final engine = _outbox();
+    if (engine == null) return _wrote(_remote.deleteChallan(id));
+    final q = QueuedSave(engine);
+    final key = await q.keyOf(id) ?? id;
+    final stored = await _reader.readOne<Map<String, dynamic>>(
+      _table,
+      keyColumn: 'id',
+      key: key,
+      fromJson: (json) => json,
+      evenIfBehind: true,
+    );
+    final name = '${stored?['challanNo'] ?? stored?['challan_no'] ?? 'challan'}';
+    await engine.record(
+      operationType: 'delete_challan',
+      method: 'DELETE',
+      endpoint: '/api/challans/${await engine.pathId(id)}',
+      body: null,
+      preview: (_) => OutboxPreview.delete(
+        table: _table,
+        key: key,
+        label: 'Delete $name',
+      ),
+    );
+  }
 
   @override
   Future<void> recordPrint(int id) => _remote.recordPrint(id);
@@ -261,7 +524,41 @@ class LocalFirstChallanRepository implements ChallanRepository {
   Future<DeliveryChallan> savePieceBarcodes(
     int challanId,
     List<Map<String, dynamic>> barcodes,
-  ) => _wrote(_remote.savePieceBarcodes(challanId, barcodes));
+  ) async {
+    final engine = _outbox();
+    if (engine == null) return _wrote(_remote.savePieceBarcodes(challanId, barcodes));
+    final q = QueuedSave(engine);
+    final key = await q.keyOf(challanId) ?? challanId;
+    final stored = await _reader.readOne<Map<String, dynamic>>(
+      _table,
+      keyColumn: 'id',
+      key: key,
+      fromJson: (json) => json,
+      evenIfBehind: true,
+    );
+    final stamp = _clock().toUtc().toIso8601String();
+    final nextRow = <String, dynamic>{
+      ...?stored,
+      'id': key,
+      'updatedAt': stamp,
+    };
+    final entry = await engine.record(
+      operationType: 'challans.pieceBarcodes',
+      method: 'POST',
+      endpoint: '/api/challans/${await engine.pathId(challanId)}/piece-barcodes',
+      body: <String, dynamic>{'barcodes': barcodes},
+      preview: (_) => OutboxPreview.upsert(
+        table: _table,
+        key: key,
+        row: nextRow,
+        label: 'Save sheet barcodes',
+      ),
+    );
+    return DeliveryChallan.fromJson(nextRow).copyWith(
+      outboxId: entry.id,
+      outboxState: 'pending',
+    );
+  }
 
   @override
   Future<Map<String, dynamic>?> lookupSheetBarcode(String code) => _remote.lookupSheetBarcode(code);
@@ -270,7 +567,50 @@ class LocalFirstChallanRepository implements ChallanRepository {
   Future<DeliveryChallan> updateChallanReportGroups(
     int id,
     List<String> reportGroupCodes,
-  ) => _wrote(_remote.updateChallanReportGroups(id, reportGroupCodes));
+  ) async {
+    final engine = _outbox();
+    if (engine == null) {
+      return _wrote(_remote.updateChallanReportGroups(id, reportGroupCodes));
+    }
+    final normalized = reportGroupCodes
+        .map((code) => code.trim().toUpperCase())
+        .where((code) => code.isNotEmpty)
+        .toSet()
+        .toList(growable: false)
+      ..sort();
+    final q = QueuedSave(engine);
+    final key = await q.keyOf(id) ?? id;
+    final stored = await _reader.readOne<Map<String, dynamic>>(
+      _table,
+      keyColumn: 'id',
+      key: key,
+      fromJson: (json) => json,
+      evenIfBehind: true,
+    );
+    final stamp = _clock().toUtc().toIso8601String();
+    final nextRow = <String, dynamic>{
+      ...?stored,
+      'id': key,
+      'reportGroupCodes': normalized,
+      'updatedAt': stamp,
+    };
+    final entry = await engine.record(
+      operationType: 'challans.reportGroups',
+      method: 'PATCH',
+      endpoint: '/api/challans/${await engine.pathId(id)}/report-groups',
+      body: <String, dynamic>{'reportGroupCodes': normalized},
+      preview: (_) => OutboxPreview.upsert(
+        table: _table,
+        key: key,
+        row: nextRow,
+        label: 'Update challan report groups',
+      ),
+    );
+    return DeliveryChallan.fromJson(nextRow).copyWith(
+      outboxId: entry.id,
+      outboxState: 'pending',
+    );
+  }
 
   @override
   Future<ReconciliationReportSnapshot> getReconciliationReport() => _remote.getReconciliationReport();
@@ -400,130 +740,4 @@ class LocalFirstChallanRepository implements ChallanRepository {
           _reader.wrote(table);
         }
       });
-
-  // --- the outbox --------------------------------------------------------------
-
-  /// The write as the server took it, or the challan as it stands until then.
-  ///
-  /// A refusal while the worker is still on the form is thrown, as it always
-  /// was, and the entry dropped: they are there to correct it. Refusals of
-  /// writes sent later stay in the outbox as conflicts for a person to settle.
-  Future<DeliveryChallan> _settled(OutboxSyncEngine outbox, OutboxEntry entry, {required bool issued}) async {
-    _reader.wrote('local_delivery_challans');
-    _reader.wrote('local_order_items');
-    _reader.wrote('local_materials');
-    _outboxWarning = null;
-    if (entry.status == OutboxStatus.synced) {
-      final answer = entry.serverResponseJson == null ? null : jsonDecode(entry.serverResponseJson!);
-      if (answer is Map) {
-        final payload = answer.cast<String, dynamic>();
-        final warnings = payload['warnings'];
-        if (warnings is List && warnings.isNotEmpty && warnings.first is String) {
-          _outboxWarning = (warnings.first as String).trim();
-        }
-        final data = payload['data'] ?? payload['challan'];
-        if (data is Map) return DeliveryChallan.fromJson(data.cast<String, dynamic>());
-      }
-      throw const ChallanApiException('The server applied this, but its answer was lost. Reload to see it.');
-    }
-    if (entry.status == OutboxStatus.conflict) {
-      await outbox.discard(entry.id);
-      throw ChallanApiException(entry.lastError ?? 'The server refused this.');
-    }
-    return _pendingChallan(entry, issued: issued);
-  }
-
-  Future<OutboxEntry?> _entryForPendingId(OutboxSyncEngine outbox, int id) async {
-    for (final entry in await outbox.store.unsettled(operationType: 'create_challan')) {
-      if (entry.seq == -id) return entry;
-    }
-    return null;
-  }
-
-  /// The challans the outbox holds, as list rows.
-  Future<List<DeliveryChallan>> _pendingChallans(ChallanType? type) async {
-    final outbox = _outbox();
-    if (outbox == null) return const <DeliveryChallan>[];
-    final entries = await outbox.store.unsettled();
-    final issuedFor = <String>{};
-    for (final entry in entries) {
-      final ref = RegExp(r'\{ref:([^}]+)\}').firstMatch(entry.endpoint);
-      if (entry.operationType == 'issue_challan' && ref != null) issuedFor.add(ref.group(1)!);
-    }
-    return entries
-        .where((entry) => entry.operationType == 'create_challan')
-        .map((entry) => _pendingChallan(entry, issued: issuedFor.contains(entry.id)))
-        .where((challan) => type == null || challan.type == type)
-        .toList(growable: false)
-        .reversed
-        .toList(growable: false);
-  }
-
-  static Map<String, dynamic> _previewOf(DeliveryChallanDraftInput input) => <String, dynamic>{
-        'type': input.type.name,
-        'purpose': input.purpose.name,
-        'challanNo': input.challanNo.trim(),
-        'date': input.date.toIso8601String(),
-        'location': input.location,
-        'customerName': input.customerName,
-        'vendorName': input.vendorName,
-        'notes': input.notes,
-        'orderIds': input.orderIds,
-        'orderId': input.orderId,
-        'itemsCount': input.items.length,
-        'maintainStocks': input.maintainStocks,
-      };
-
-  Future<Map<String, dynamic>?> _previewOfExisting(int id) async {
-    final local = await _reader.readOne<DeliveryChallan>(
-      'local_delivery_challans', keyColumn: 'id', key: id, fromJson: DeliveryChallan.fromJson,
-    );
-    if (local == null) return null;
-    return <String, dynamic>{
-      'type': local.type.name, 'purpose': local.purpose.name, 'challanNo': local.challanNo,
-      'date': local.date.toIso8601String(), 'location': local.location,
-      'customerName': local.customerName, 'vendorName': local.vendorName, 'notes': local.notes,
-      'orderIds': local.orderIds, 'orderId': local.orderId ?? 0, 'itemsCount': local.itemsCount,
-      'maintainStocks': local.maintainStocks, 'serverId': local.id,
-    };
-  }
-
-  /// A challan the server does not have yet: a negative id (the outbox entry's
-  /// place in the queue), no number until the server issues one.
-  static DeliveryChallan _pendingChallan(OutboxEntry entry, {required bool issued}) {
-    final p = entry.preview ?? const <String, dynamic>{};
-    final serverId = p['serverId'];
-    final orderIds = (p['orderIds'] as List? ?? const <dynamic>[]).whereType<num>().map((n) => n.toInt()).toList();
-    final typed = '${p['challanNo'] ?? ''}'.trim();
-    return DeliveryChallan(
-      id: serverId is num ? serverId.toInt() : -entry.seq,
-      type: challanTypeFromName('${p['type'] ?? 'delivery'}'),
-      orderId: (p['orderId'] as num?)?.toInt(),
-      orderIds: orderIds,
-      clientId: null,
-      orderNo: '',
-      orderNos: const <String>[],
-      challanNo: typed.isEmpty ? 'Pending upload' : typed,
-      date: DateTime.tryParse('${p['date'] ?? ''}') ?? entry.createdAt,
-      location: '${p['location'] ?? ''}',
-      customerName: '${p['customerName'] ?? ''}',
-      customerGstin: '',
-      vendorId: null,
-      vendorName: '${p['vendorName'] ?? ''}',
-      vendorGstin: '',
-      sourceReference: '',
-      companyProfileSnapshot: null,
-      notes: '${p['notes'] ?? ''}',
-      maintainStocks: p['maintainStocks'] == true,
-      status: issued ? DeliveryChallanStatus.issued : DeliveryChallanStatus.draft,
-      items: const [],
-      itemsCount: (p['itemsCount'] as num?)?.toInt() ?? 0,
-      assets: const [],
-      createdAt: entry.createdAt,
-      updatedAt: entry.createdAt,
-      outboxId: entry.id,
-      outboxState: entry.status == OutboxStatus.conflict ? 'conflict' : 'pending',
-      outboxError: entry.status == OutboxStatus.conflict ? entry.lastError : null,
-    );
-  }
 }

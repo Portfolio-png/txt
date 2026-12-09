@@ -17,6 +17,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:core_erp/core/database/local_database_helper.dart';
+import 'package:core_erp/core/database/pii_vault.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:core_erp/core/sync/replica_reader.dart';
 import 'package:core_erp/core/sync/replica_sync_service.dart';
 import 'package:core_erp/core/sync/outbox_session.dart';
@@ -26,6 +28,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:core_erp/core/sync/replica_session.dart';
 import 'package:core_erp/features/items/data/repositories/local_first_item_repository.dart';
 import 'package:core_erp/features/clients/data/repositories/local_first_client_repository.dart';
+import 'package:core_erp/features/clients/data/repositories/local_first_sub_contractor_repository.dart';
 import 'package:core_erp/features/departments/data/repositories/local_first_departments_repository.dart';
 import 'package:core_erp/features/groups/data/repositories/local_first_group_repository.dart';
 import 'package:core_erp/features/units/data/repositories/local_first_unit_repository.dart';
@@ -43,6 +46,7 @@ import 'package:core_erp/features/auth/presentation/screens/login_screen.dart';
 import 'package:core_erp/features/clients/presentation/providers/clients_provider.dart';
 import 'package:core_erp/features/clients/presentation/providers/sub_contractors_provider.dart';
 import 'package:core_erp/features/die_makers/data/die_maker_repository.dart';
+import 'package:core_erp/features/die_makers/data/local_first_die_maker_repository.dart';
 import 'package:core_erp/features/die_makers/presentation/providers/die_makers_provider.dart';
 import 'package:core_erp/features/items/data/sheet_property_repository.dart';
 import 'package:core_erp/features/raw_materials/data/rivet_repository.dart';
@@ -57,6 +61,7 @@ import 'package:core_erp/features/inventory/presentation/providers/inventory_pro
 import 'package:core_erp/features/action_center/data/action_center_repository.dart';
 import 'package:core_erp/features/action_center/presentation/providers/action_center_provider.dart';
 import 'features/jobs/data/jobs_repository.dart';
+import 'features/jobs/data/local_first_jobs_repository.dart';
 import 'features/jobs/presentation/providers/jobs_provider.dart';
 import 'features/jobs/presentation/screens/freelancer_portal_screen.dart';
 import 'package:core_erp/features/clients/data/repositories/api_client_repository.dart';
@@ -80,6 +85,7 @@ import 'package:core_erp/features/items/data/services/item_link_options_service.
 import 'package:core_erp/core/devtools/mark_tool.dart';
 import 'package:core_erp/features/links/data/entity_link_service.dart';
 import 'package:core_erp/features/variations/data/variation_tree_service.dart';
+import 'package:core_erp/features/process_routes/data/local_process_route_store.dart';
 import 'package:core_erp/features/process_routes/data/process_route_service.dart';
 import 'package:core_erp/features/units/data/unit_family_service.dart';
 import 'package:core_erp/features/items/presentation/providers/item_form_sections_provider.dart';
@@ -90,6 +96,7 @@ import 'package:core_erp/features/orders/presentation/providers/orders_provider.
 import 'features/production_pipelines/data/repositories/sqlite_pipeline_run_repository.dart';
 import 'features/production/data/repositories/production_repository.dart';
 import 'features/production/data/repositories/sqlite_production_repository.dart';
+import 'features/production_pipelines/data/repositories/local_first_pipeline_run_repository.dart';
 import 'features/production_pipelines/data/repositories/pipeline_run_repository.dart';
 import 'package:core_erp/features/units/data/repositories/api_unit_repository.dart';
 import 'package:core_erp/features/units/data/repositories/unit_repository.dart';
@@ -194,8 +201,21 @@ String _resolveApiBaseUrl() {
   return _localApiBaseUrl;
 }
 
+/// Where the employee ID-number key is kept (PiiVault, doc 18). The login
+/// Keychain, not the "data protection" one the plugin defaults to: that one
+/// needs a keychain-access-groups entitlement this app does not carry, and
+/// without it every read fails (-34018). integration_test/keychain_test.dart
+/// checks it in the real, sandboxed app.
+const FlutterSecureStorage paperSecureStorage = FlutterSecureStorage(
+  mOptions: MacOsOptions(usesDataProtectionKeychain: false),
+);
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  PiiVault.instance.configureKeyStore(
+    read: (key) => paperSecureStorage.read(key: key),
+    write: (key, value) => paperSecureStorage.write(key: key, value: value),
+  );
   // Every quit asks first (and only once at a time) — see QuitGuard.
   QuitGuard.install();
 
@@ -690,10 +710,7 @@ class MyApp extends StatelessWidget {
           create: (_) => SqliteProductionRepository(),
         ),
         Provider<JobsRepository>(
-          create: (context) => JobsRepository(
-            client: _authClient(context.read<AuthProvider>()),
-            baseUrl: _apiBaseUrl,
-          ),
+          create: (context) => _buildJobsRepository(context.read<AuthProvider>()),
         ),
         Provider<MachineRepository>(
           create: (context) =>
@@ -805,24 +822,34 @@ class MyApp extends StatelessWidget {
         // ordered list of stages belonging to a part, a pipeline is a node
         // graph for a production run.
         Provider<ProcessRouteService>(
-          create: (context) => ProcessRouteService(
-            client: _authClient(context.read<AuthProvider>()),
-            baseUrl: _apiBaseUrl,
-            useMockResponses: _effectiveDemoMode,
-            // A part's route opens from this computer's copy (doc 18).
-            localRoutes: (partId) async {
-              final items = context.read<ItemRepository>();
-              return items is LocalFirstItemRepository
-                  ? items.localRoutes(partId)
-                  : null;
-            },
-            // ...and is saved there, sent by the queue.
-            recordRoutes: (partId, path, body, routes) async {
-              final items = context.read<ItemRepository>();
-              return items is LocalFirstItemRepository &&
-                  await items.recordRoutes(partId, path, body, routes);
-            },
-          ),
+          create: (context) {
+            final store = LocalProcessRouteStore(
+              replica: () async => LocalDatabaseHelper.instance.database,
+              isHydrated: () => _replicaSync?.isHydrated ?? false,
+            );
+            return ProcessRouteService(
+              client: _authClient(context.read<AuthProvider>()),
+              baseUrl: _apiBaseUrl,
+              useMockResponses: _effectiveDemoMode,
+              // A part's route opens from this computer's copy (doc 18).
+              localRoutes: (partId) async {
+                final items = context.read<ItemRepository>();
+                return items is LocalFirstItemRepository
+                    ? items.localRoutes(partId)
+                    : null;
+              },
+              // ...and is saved there, sent by the queue.
+              recordRoutes: (partId, path, body, routes) async {
+                final items = context.read<ItemRepository>();
+                return items is LocalFirstItemRepository &&
+                    await items.recordRoutes(partId, path, body, routes);
+              },
+              localStages: store.stages,
+              recordStageCreate: store.createStage,
+              recordStageRetire: store.retireStage,
+              localStandingRoutes: store.standingRoutes,
+            );
+          },
         ),
         // The units master read as FAMILIES with integer ladders
         // (/api/units/families). Nothing in Dart could build a populated
@@ -916,11 +943,19 @@ class MyApp extends StatelessWidget {
         // The die maker master, behind a die's "made by". Registered above the
         // Navigator so the die sheet on a pushed route can read it.
         Provider<DieMakerRepository>(
-          create: (context) => ApiDieMakerRepository(
-            client: _authClient(context.read<AuthProvider>()),
-            baseUrl: _apiBaseUrl,
-            useMockResponses: _effectiveDemoMode,
-          ),
+          create: (context) {
+            final remote = ApiDieMakerRepository(
+              client: _authClient(context.read<AuthProvider>()),
+              baseUrl: _apiBaseUrl,
+              useMockResponses: _effectiveDemoMode,
+            );
+            if (_effectiveDemoMode) return remote;
+            return LocalFirstDieMakerRepository(
+              remote: remote,
+              replica: () async => LocalDatabaseHelper.instance.database,
+              isHydrated: () => _replicaSync?.isHydrated ?? false,
+            );
+          },
         ),
         ChangeNotifierProxyProvider<DieMakerRepository, DieMakersProvider>(
           create: (context) =>
@@ -1131,6 +1166,7 @@ class MyApp extends StatelessWidget {
       remote: remote,
       replica: () async => LocalDatabaseHelper.instance.database,
       isHydrated: () => _replicaSync?.isHydrated ?? false,
+      outbox: () => OutboxSession.instance.engine,
     );
   }
 
@@ -1190,10 +1226,16 @@ class MyApp extends StatelessWidget {
   SubContractorRepository _buildSubContractorRepository(
     AuthProvider authProvider,
   ) {
-    return ApiSubContractorRepository(
+    final remote = ApiSubContractorRepository(
       client: _authClient(authProvider),
       baseUrl: _apiBaseUrl,
       useMockResponses: _effectiveDemoMode,
+    );
+    if (_effectiveDemoMode) return remote;
+    return LocalFirstSubContractorRepository(
+      remote: remote,
+      replica: () async => LocalDatabaseHelper.instance.database,
+      isHydrated: () => _replicaSync?.isHydrated ?? false,
     );
   }
 
@@ -1247,6 +1289,7 @@ class MyApp extends StatelessWidget {
       remote: remote,
       replica: () async => LocalDatabaseHelper.instance.database,
       isHydrated: () => _replicaSync?.isHydrated ?? false,
+      outbox: () => OutboxSession.instance.engine,
     );
   }
 
@@ -1270,13 +1313,33 @@ class MyApp extends StatelessWidget {
     );
   }
 
+  JobsRepository _buildJobsRepository(AuthProvider auth) {
+    final remote = JobsRepository(
+      client: _authClient(auth),
+      baseUrl: _apiBaseUrl,
+    );
+    if (_effectiveDemoMode) return remote;
+    return LocalFirstJobsRepository(
+      remote: remote,
+      replica: () async => LocalDatabaseHelper.instance.database,
+      isHydrated: () => _replicaSync?.isHydrated ?? false,
+      outbox: () => OutboxSession.instance.engine,
+    );
+  }
+
   PipelineRunRepository _buildPipelineRunRepository(AuthProvider auth) {
     if (_effectiveDemoMode) {
       return SqlitePipelineRunRepository();
     }
-    return ApiPipelineRunRepository(
+    final remote = ApiPipelineRunRepository(
       client: _authClient(auth),
       baseUrl: _apiBaseUrl,
+    );
+    return LocalFirstPipelineRunRepository(
+      remote: remote,
+      replica: () async => LocalDatabaseHelper.instance.database,
+      isHydrated: () => _replicaSync?.isHydrated ?? false,
+      outbox: () => OutboxSession.instance.engine,
     );
   }
 
@@ -1442,6 +1505,8 @@ class _AuthGateState extends State<_AuthGate> {
     final token = auth.token;
     if (authenticated && token != null && token.isNotEmpty) {
       _refreshAfterAuthentication(token);
+    } else if (!authenticated) {
+      _lastRefreshToken = null;
     }
     return authenticated ? const AppShell() : const LoginScreen();
   }

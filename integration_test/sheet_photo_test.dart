@@ -54,9 +54,16 @@ Future<void> _openGallery(WidgetTester tester) async {
 
 Future<void> _save(WidgetTester tester) async {
   await tester.tap(_key('gallery_save'));
-  await pumpUntil(tester, find.text('Photos saved.'), reason: 'Save should upload and arrange');
+  // Saved on this computer at once; the queue sends them (doc 18).
+  await pumpUntil(
+    tester,
+    find.textContaining('Photos saved'),
+    reason: 'Save should keep the photos and close',
+  );
   await pumpUntilGone(tester, _key('part_photo_gallery'), timeout: const Duration(seconds: 10));
+  await waitForQueue(tester);
 }
+
 
 void main() {
   ensureBinding();

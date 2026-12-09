@@ -59,6 +59,19 @@ test('a write says how far the changelog got; a read does not', async (t) => {
 
   const read = await call('GET', '/api/clients');
   assert.equal(read.headers.get('x-paper-change-id'), null);
+
+  // A replay (the first answer was lost on the way) carries one too (L23).
+  const key = { 'X-Idempotency-Key': 'local-first-replay-1' };
+  const first = await call('POST', '/api/clients', { name: 'Replay Co' }, key);
+  assert.equal(first.status, 201);
+  const again = await call('POST', '/api/clients', { name: 'Replay Co' }, key);
+  assert.equal(again.headers.get('idempotent-replayed'), 'true');
+  assert.equal(again.status, 201);
+  assert.deepEqual(again.body, first.body);
+  assert.ok(
+    Number(again.headers.get('x-paper-change-id')) >= Number(first.headers.get('x-paper-change-id')),
+    `replay header was ${again.headers.get('x-paper-change-id')}`,
+  );
 });
 
 test('a queued write is recorded when it was saved, not when it arrived', async (t) => {

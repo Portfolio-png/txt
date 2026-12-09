@@ -1,10 +1,31 @@
+import 'dart:async';
+
+import 'package:core_erp/core/sync/pending_overlay.dart';
 import 'package:flutter/foundation.dart';
 import '../../data/jobs_repository.dart';
 import '../../domain/freelancer_job.dart';
 
 class JobsProvider extends ChangeNotifier {
-  JobsProvider({required this.repository});
+  JobsProvider({required this.repository}) {
+    _renumbered = PendingOverlay.instance.renumbered.listen((ids) {
+      if (_disposed) return;
+      if (ids.$1 < 0 &&
+          (_jobs.any((j) => j.id == ids.$1) ||
+              _batches.any((b) => b.id == ids.$1))) {
+        fetchJobsData();
+      }
+    });
+  }
   final JobsRepository repository;
+  StreamSubscription<(int, int)>? _renumbered;
+  bool _disposed = false;
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _renumbered?.cancel();
+    super.dispose();
+  }
 
   List<FreelancerJobBatch> _batches = [];
   List<FreelancerJob> _jobs = [];

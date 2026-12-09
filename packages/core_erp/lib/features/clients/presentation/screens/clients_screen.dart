@@ -1291,6 +1291,7 @@ class _SubContractorEditorSheetState extends State<_SubContractorEditorSheet> {
                     label: 'Sub-contractor Photo',
                     hintText: 'Paste contact photo URL…',
                     placeholderIcon: Icons.person_rounded,
+                    queued: true,
                   ),
                 ],
               ),

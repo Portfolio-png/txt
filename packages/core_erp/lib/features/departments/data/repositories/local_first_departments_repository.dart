@@ -106,6 +106,7 @@ class LocalFirstDepartmentsRepository extends DepartmentsRepository {
     final stored = engine == null ? null : await _stored(_departments, id);
     if (engine == null || stored == null) {
       GenericUploadStep.refuseWaitingFiles([photoUrl]);
+      _refuseMadeHere([id]);
       return _wrote(
         _departments,
         super.updateDepartment(id, name, description, photoUrl),
@@ -273,6 +274,7 @@ class LocalFirstDepartmentsRepository extends DepartmentsRepository {
         panPhotoUrl,
         employeePhotoUrl,
       ]);
+      _refuseMadeHere([id, departmentId]);
       return _wrote(
         _employees,
         super.updateEmployee(
@@ -344,6 +346,7 @@ class LocalFirstDepartmentsRepository extends DepartmentsRepository {
     final engine = _queue;
     final stored = engine == null ? null : await _stored(_employees, employeeId);
     if (engine == null || stored == null) {
+      _refuseMadeHere([employeeId, departmentId]);
       return _wrote(
         _employees,
         super.assignEmployeeDepartment(employeeId, departmentId),
@@ -489,6 +492,19 @@ class LocalFirstDepartmentsRepository extends DepartmentsRepository {
   }
 
   /// The record as this computer holds it, queued saves included.
+  /// A save going straight to the server may not name a department or person
+  /// only this computer has numbered: the server would store the negative id
+  /// (employees.department_id has no foreign key) and the person would belong
+  /// to nothing (L26).
+  static void _refuseMadeHere(List<int?> ids) {
+    if (ids.any((id) => id != null && id < 0)) {
+      throw StateError(
+        'Something in this save is still waiting to reach the server. '
+        'Save again once it has (the sync pill shows it).',
+      );
+    }
+  }
+
   Future<Map<String, dynamic>?> _stored(String table, int id) =>
       _reader.readOne(
         table,

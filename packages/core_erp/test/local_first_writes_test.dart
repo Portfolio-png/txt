@@ -374,4 +374,145 @@ void main() {
     await tester.pump();
     expect(find.text('Not saved'), findsOneWidget);
   });
+
+  test(
+    'after a fresh copy, writes sent before it leave the overlay — never '
+    'painted over another record with the same id',
+    () async {
+      final gamma = await createClient('Gamma');
+      await engine.drain();
+      final store = OutboxStore(outboxDb);
+      final sent = await store.awaitingReplica();
+      expect(sent, [gamma.id]);
+
+      // The server was rebuilt (a restore, an e2e run): its log restarts
+      // lower, and id 500 is someone else now. The fresh copy says so.
+      await replica.insert('local_clients', {
+        'id': 500,
+        'name': 'Other',
+        'raw_payload_json': jsonEncode({'id': 500, 'name': 'Other'}),
+      });
+      cursor = 3;
+      // Before: the queue's old answer still showed — over the real 500.
+      expect(await names(), contains('500:Gamma'));
+
+      // A write sent while the copy downloaded is not in the snapshot taken
+      // before it, so it keeps showing until the copy catches up to it.
+      final delta = await createClient('Delta');
+      await engine.drain();
+
+      await store.forgetChangeIds(sent);
+      expect(await names(), ['1:Borewell', '500:Other', '501:Delta']);
+      expect(await store.awaitingReplica(), [delta.id]);
+    },
+  );
+
+  test(
+    'clearing out sent writes keeps any a refused or waiting write still '
+    'names (L20)',
+    () async {
+      final old = await createClient('Old');
+      final parent = await createClient('Gamma');
+      await engine.record(
+        operationType: 'clients.update',
+        method: 'PATCH',
+        endpoint: '/api/nowhere/{ref:${parent.id}}', // refused: no such route
+        body: {'logo': 'paper-file:${parent.id}'},
+        preview: (_) => OutboxPreview.upsert(
+          table: 'local_clients',
+          key: parent.tempId,
+          row: {'name': 'Gamma'},
+          label: 'Client Gamma',
+        ),
+      );
+      await engine.drain();
+      final store = OutboxStore(outboxDb);
+      await store.prune(DateTime.now().add(const Duration(days: 3)));
+      expect(await store.entry(old.id), isNull); // sent, named by nothing
+      expect((await store.entry(parent.id))?.serverId, 501);
+    },
+  );
+
+  test(
+    "the server's answer still shows under a later write that waits, after "
+    'the copy has the first one',
+    () async {
+      final acme = await createClient('Acme');
+      await engine.drain();
+      server.reachable = false;
+      await engine.record(
+        operationType: 'clients.update',
+        method: 'PATCH',
+        endpoint: '/api/clients/{ref:${acme.id}}',
+        body: {'name': 'Acme Ltd'},
+        preview: (_) => OutboxPreview.upsert(
+          table: 'local_clients',
+          key: acme.tempId,
+          // Read before the server answered: no code yet.
+          row: {'id': acme.tempId, 'name': 'Acme Ltd', 'code': null},
+          label: 'Client Acme Ltd',
+        ),
+      );
+      Future<Object?> code() async =>
+          (await overlay.rowsFor('local_clients'))['500']?.row?['code'];
+      expect(await code(), 'C500');
+      // The copy has the create; the edit still waits.
+      await replica.insert('local_clients', {
+        'id': 500,
+        'name': 'Acme',
+        'raw_payload_json': jsonEncode({'id': 500, 'name': 'Acme', 'code': 'C500'}),
+      });
+      cursor = 55;
+      expect(await code(), 'C500');
+    },
+  );
+
+  test('a later save that goes through keeps a refused one marked red (L21)',
+      () async {
+    server.clients[1] = {'id': 1, 'name': 'Borewell'};
+    OutboxPreview edit(String name) => OutboxPreview.upsert(
+          table: 'local_clients',
+          key: 1,
+          row: {'id': 1, 'name': name},
+          label: 'Client $name',
+        );
+    await engine.record(
+      operationType: 'clients.archive',
+      method: 'PATCH',
+      endpoint: '/api/nowhere/1',
+      body: {},
+      preview: (_) => edit('Borewell'),
+    );
+    await engine.record(
+      operationType: 'clients.update',
+      method: 'PATCH',
+      endpoint: '/api/clients/1',
+      body: {'name': 'Borewell Pumps'},
+      preview: (_) => edit('Borewell Pumps'),
+    );
+    await engine.drain();
+    await overlay.refresh();
+    expect(overlay.stateOf('local_clients', 1), PendingState.refused);
+    expect(overlay.rowOf('local_clients', 1)?.row?['name'], 'Borewell Pumps');
+  });
+
+  test('Send again goes under a new key, so the server looks again (L24)',
+      () async {
+    server.clients[1] = {'id': 1, 'name': 'Borewell'};
+    final dup = await createClient('Borewell');
+    await engine.drain();
+    expect((await OutboxStore(outboxDb).entry(dup.id))?.status,
+        OutboxStatus.conflict);
+
+    // The other company is renamed; the person sends theirs again.
+    server.clients[1] = {'id': 1, 'name': 'Borewell Old'};
+    await engine.retry(dup.id);
+    final keys = [
+      for (final r in server.received)
+        if (r.url.path == '/api/clients') r.headers['X-Idempotency-Key'],
+    ];
+    expect(keys, [dup.id, '${dup.id}:s1']);
+    expect((await OutboxStore(outboxDb).entry(dup.id))?.status,
+        OutboxStatus.synced);
+  });
 }
