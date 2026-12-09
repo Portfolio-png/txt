@@ -287,7 +287,7 @@ class _VendorsToolbar extends StatelessWidget {
       children: [
         if (!isDesktop)
           SoftMasterSearchField(
-            hintText: 'Search vendor, contact, GST, or address',
+            hintText: 'Search vendors, contact, phone, GST, or address',
             onChanged: provider.setSearchQuery,
           ),
         SoftViewToggleButton(isGridView: isGridView, onTap: onToggleView),

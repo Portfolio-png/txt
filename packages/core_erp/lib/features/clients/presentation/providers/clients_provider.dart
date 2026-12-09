@@ -1,5 +1,6 @@
 import '../../../../core/domain/delete_all.dart';
 import '../../../../core/domain/address_parts.dart';
+import '../../../../core/domain/party_search.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:flutter/material.dart';
@@ -65,10 +66,7 @@ class ClientsProvider extends ChangeNotifier {
           if (query.isEmpty) {
             return true;
           }
-          return _normalize(client.name).contains(query) ||
-              _normalize(client.alias).contains(query) ||
-              _normalize(client.gstNumber).contains(query) ||
-              _normalize(client.address).contains(query);
+          return clientMatchesSearch(client, query);
         })
         .toList(growable: false);
   }
@@ -431,6 +429,37 @@ class ClientsProvider extends ChangeNotifier {
 
   static String _normalize(String value) {
     return value.trim().replaceAll(RegExp(r'\s+'), ' ').toLowerCase();
+  }
+
+  /// Whether [client] answers the search [query] (already normalised).
+  ///
+  /// People look a company up by whatever they remember: its name, a person
+  /// there, a phone number, the town. So every person on the company is
+  /// searched, not just the one mirrored onto the client row, and the typed
+  /// address parts too. Phone numbers and GST match with their spaces and
+  /// dashes ignored, so "98200 12345" finds "9820012345".
+  @visibleForTesting
+  static bool clientMatchesSearch(ClientDefinition client, String query) {
+    if (query.isEmpty) return true;
+    final texts = <String>[
+      client.name,
+      client.alias,
+      client.gstNumber,
+      client.address,
+      client.addressParts.oneLine,
+      client.contactName,
+      client.designation,
+      client.phone,
+      client.email,
+      for (final contact in client.contacts)
+        if (!contact.isArchived) ...[
+          contact.name,
+          contact.designation,
+          contact.phone,
+          contact.email,
+        ],
+    ];
+    return partySearchMatches(texts, query);
   }
 
   static String _normalizeGstNumber(String value) {

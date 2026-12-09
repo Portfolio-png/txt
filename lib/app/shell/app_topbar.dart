@@ -11,6 +11,7 @@ import 'package:core_erp/core/widgets/soft_primitives.dart';
 import 'package:core_erp/features/auth/domain/auth_user.dart';
 import 'package:core_erp/features/auth/presentation/providers/auth_provider.dart';
 import 'package:core_erp/features/clients/presentation/providers/clients_provider.dart';
+import 'package:core_erp/features/vendors/presentation/providers/vendors_provider.dart';
 import 'package:core_erp/features/groups/presentation/providers/groups_provider.dart';
 import 'package:core_erp/features/inventory/presentation/providers/inventory_provider.dart';
 import 'package:core_erp/features/items/presentation/providers/items_provider.dart';
@@ -91,7 +92,7 @@ ShellTopStripConfig resolveTopStrip(String selectedKey, BuildContext context) {
       final provider = context.watch<ClientsProvider>();
       return ShellTopStripConfig(
         search: ShellTopStripSearchConfig(
-          placeholder: 'Search clients, alias, GST, or address',
+          placeholder: 'Search clients, people, phone, GST, or address',
           initialValue: provider.searchQuery,
           onChanged: provider.setSearchQuery,
         ),
@@ -192,7 +193,14 @@ ShellTopStripConfig resolveTopStrip(String selectedKey, BuildContext context) {
     case 'configurator':
       return const ShellTopStripConfig(title: 'Configurator');
     case 'configurator_vendors':
-      return const ShellTopStripConfig(title: 'Vendors');
+      final provider = context.watch<VendorsProvider>();
+      return ShellTopStripConfig(
+        search: ShellTopStripSearchConfig(
+          placeholder: 'Search vendors, contact, phone, GST, or address',
+          initialValue: provider.searchQuery,
+          onChanged: provider.setSearchQuery,
+        ),
+      );
     case 'pm':
       return const ShellTopStripConfig(title: 'PM');
     default:

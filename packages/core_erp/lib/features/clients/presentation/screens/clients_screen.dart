@@ -302,7 +302,7 @@ class _ClientsToolbar extends StatelessWidget {
       children: [
         if (!isDesktop)
           SoftMasterSearchField(
-            hintText: 'Search clients, alias, GST, or address',
+            hintText: 'Search clients, people, phone, GST, or address',
             onChanged: provider.setSearchQuery,
           ),
         SoftSegmentedFilter<ClientMasterView>(

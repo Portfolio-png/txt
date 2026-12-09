@@ -2,6 +2,7 @@ import 'dart:async';
 
 import '../../../../core/domain/delete_all.dart';
 import '../../../../core/domain/address_parts.dart';
+import '../../../../core/domain/party_search.dart';
 import '../../../../core/sync/pending_overlay.dart';
 import 'package:flutter/material.dart';
 
@@ -186,13 +187,7 @@ class VendorsProvider extends ChangeNotifier {
           if (query.isEmpty) {
             return true;
           }
-          return _normalize(vendor.name).contains(query) ||
-              _normalize(vendor.alias).contains(query) ||
-              _normalize(vendor.gstNumber).contains(query) ||
-              _normalize(vendor.contactName).contains(query) ||
-              _normalize(vendor.phone).contains(query) ||
-              _normalize(vendor.email).contains(query) ||
-              _normalize(vendor.address).contains(query);
+          return vendorMatchesSearch(vendor, query);
         })
         .toList(growable: false);
   }
@@ -393,6 +388,21 @@ class VendorsProvider extends ChangeNotifier {
   }
 
   static String normalizeGstNumber(String value) => _normalizeGstNumber(value);
+
+  /// Whether [vendor] answers the search [query]: name, alias, GST, the
+  /// contact person, phone, email and the address, typed parts included.
+  @visibleForTesting
+  static bool vendorMatchesSearch(VendorDefinition vendor, String query) =>
+      partySearchMatches([
+        vendor.name,
+        vendor.alias,
+        vendor.gstNumber,
+        vendor.contactName,
+        vendor.phone,
+        vendor.email,
+        vendor.address,
+        vendor.addressParts.oneLine,
+      ], query);
 
   static String _normalize(String value) =>
       value.trim().replaceAll(RegExp(r'\s+'), ' ').toLowerCase();
