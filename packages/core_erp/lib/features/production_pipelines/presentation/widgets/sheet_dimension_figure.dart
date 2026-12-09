@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 
 import '../../domain/pen_paper_baseline.dart' show SheetCutAxis;
+import 'package:core_erp/core/theme/blueprint.dart';
 import 'package:core_erp/core/theme/soft_erp_theme.dart';
 
 /// The sheet the Master Data was measured from, drawn in cabinet oblique and
@@ -435,13 +436,23 @@ class SheetFigureBand {
 /// also has an ink boundary and a label in the panel, which the 6–8 band
 /// requires. Change a hue and re-run the validator.
 List<Color> get sheetBandPalette => <Color>[
-  SoftErpTheme.adapt(const Color(0xFF4984BF)),
-  SoftErpTheme.adapt(const Color(0xFFC7734B)),
-  SoftErpTheme.adapt(const Color(0xFFA15E9C)),
-  SoftErpTheme.adapt(const Color(0xFF2A9B7C)),
-  SoftErpTheme.adapt(const Color(0xFF6863B1)),
-  SoftErpTheme.adapt(const Color(0xFF909A45)),
+  for (final hue in _sheetBandHues) SoftErpTheme.adapt(hue),
 ];
+
+const List<Color> _sheetBandHues = <Color>[
+  Color(0xFF4984BF),
+  Color(0xFFC7734B),
+  Color(0xFFA15E9C),
+  Color(0xFF2A9B7C),
+  Color(0xFF6863B1),
+  Color(0xFF909A45),
+];
+
+/// A band's colour on the drawing itself: the palette on white paper, the
+/// same hue in coloured pencil on blueprint (dark mode).
+Color _drawnBandColour(int index) => Blueprint.on
+    ? Blueprint.pencil(_sheetBandHues[index % _sheetBandHues.length])
+    : sheetBandColour(index);
 
 /// Waste — the offcut — in warm grey, hatched on the drawing as a drawing
 /// office hatches what is not part of the job. Not a band hue and not the
@@ -500,6 +511,10 @@ class _SheetPainter extends CustomPainter {
     this.primaryIsColumns = true,
     this.cutProgress = 1,
   });
+
+  /// Drawn as a blueprint (dark mode): white lines on blue, faces and bands
+  /// see-through so the grid stays under them. Kept so a switch repaints.
+  final bool blueprint = Blueprint.on;
 
   final _SheetShape shape;
   final bool hasFace;
@@ -565,14 +580,34 @@ class _SheetPainter extends CustomPainter {
   // Drawing-office palette: hairline ink on white, the solid told apart by
   // three values of near-white rather than by colour. Colour on a drawing means
   // material, so spending it on the object itself leaves nothing to say with.
-  static Color get _ink => SoftErpTheme.adaptInk(const Color(0xFF1F2328));
-  static Color get _dimLine => SoftErpTheme.adapt(const Color(0xFF6B7280));
-  static Color get _thinLine => SoftErpTheme.adapt(const Color(0xFFAAB2BD));
-  static Color get _ghost => SoftErpTheme.adapt(const Color(0xFFC8CFD8));
-  static Color get _faceFront => SoftErpTheme.adaptFill(const Color(0xFFFCFCFD));
-  static Color get _faceTopBand => SoftErpTheme.adaptFill(const Color(0xFFEFF1F4));
-  static Color get _faceSideBand => SoftErpTheme.adaptFill(const Color(0xFFE2E6EB));
-  static Color get _trimHatch => SoftErpTheme.adapt(const Color(0xFFC9C5BD));
+  // On blueprint (dark mode) the same roles are one white at several
+  // strengths, and the faces are thin white washes the grid shows through.
+  static Color get _ink => Blueprint.on
+      ? Blueprint.line
+      : SoftErpTheme.adaptInk(const Color(0xFF1F2328));
+  static Color get _dimLine => Blueprint.on
+      ? Blueprint.white(0.85)
+      : SoftErpTheme.adapt(const Color(0xFF6B7280));
+  static Color get _thinLine => Blueprint.on
+      ? Blueprint.white(0.6)
+      : SoftErpTheme.adapt(const Color(0xFFAAB2BD));
+  static Color get _ghost => Blueprint.on
+      ? Blueprint.white(0.32)
+      : SoftErpTheme.adapt(const Color(0xFFC8CFD8));
+  static Color get _faceFront => Blueprint.on
+      ? Blueprint.white(0.06)
+      : SoftErpTheme.adaptFill(const Color(0xFFFCFCFD));
+  static Color get _faceTopBand => Blueprint.on
+      ? Blueprint.white(0.14)
+      : SoftErpTheme.adaptFill(const Color(0xFFEFF1F4));
+  static Color get _faceSideBand => Blueprint.on
+      ? Blueprint.white(0.22)
+      : SoftErpTheme.adaptFill(const Color(0xFFE2E6EB));
+  static Color get _trimHatch => Blueprint.on
+      ? Blueprint.white(0.4)
+      : SoftErpTheme.adapt(const Color(0xFFC9C5BD));
+  static Color get _offcut =>
+      Blueprint.on ? Blueprint.white(0.5) : sheetOffcutColour;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -623,20 +658,26 @@ class _SheetPainter extends CustomPainter {
       _face(
         canvas,
         <Offset>[frontTL, frontTR, backTR, backTL],
-        known ? _faceTopBand : SoftErpTheme.adaptFill(const Color(0xFFF8F9FB)),
+        known
+            ? _faceTopBand
+            : (Blueprint.on ? Blueprint.white(0.05) : SoftErpTheme.adaptFill(const Color(0xFFF8F9FB))),
         edge,
       );
       _face(
         canvas,
         <Offset>[frontTR, backTR, backBR, frontBR],
-        known ? _faceSideBand : SoftErpTheme.adaptFill(const Color(0xFFF3F5F7)),
+        known
+            ? _faceSideBand
+            : (Blueprint.on ? Blueprint.white(0.08) : SoftErpTheme.adaptFill(const Color(0xFFF3F5F7))),
         edge,
       );
     }
     _face(
       canvas,
       <Offset>[frontTL, frontTR, frontBR, frontBL],
-      known ? _faceFront : SoftErpTheme.adaptFill(const Color(0xFFFDFDFE)),
+      known
+          ? _faceFront
+          : (Blueprint.on ? Blueprint.white(0.03) : SoftErpTheme.adaptFill(const Color(0xFFFDFDFE))),
       edge,
     );
 
@@ -758,7 +799,7 @@ class _SheetPainter extends CustomPainter {
     final takenY = rowBands.isEmpty ? usableBottom : rowPlanEndInches;
     final offcut = _offcutProgress;
     if (offcut > 0) {
-      final hatch = sheetOffcutColour.withValues(alpha: offcut);
+      final hatch = _offcut.withValues(alpha: _offcut.a * offcut);
       final outline = Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 0.8
@@ -851,15 +892,41 @@ class _SheetPainter extends CustomPainter {
     bool nested = false,
   }) {
     if (acrossTo <= acrossFrom) return;
-    final colour = sheetBandColour(band.colourIndex);
+    final colour = _drawnBandColour(band.colourIndex);
     final fillProgress = _fillProgress;
     if (!_counting && fillProgress > 0) {
       // A nested strip a step stronger than the band it is cut from, so it
       // reads as on top of it; a dimmed region a step weaker.
       final strength = (nested ? 0.30 : 0.22) * (0.7 + 0.3 * emphasis);
-      final tint = Color.lerp(SoftErpTheme.cardSurface, colour, strength)!;
-      final fill = Paint()..color = tint.withValues(alpha: fillProgress);
-      _bandFill(canvas, at, band, acrossFrom, acrossTo, vertical, fill);
+      if (!blueprint) {
+        final tint = Color.lerp(SoftErpTheme.cardSurface, colour, strength)!;
+        final fill = Paint()..color = tint.withValues(alpha: fillProgress);
+        _bandFill(canvas, at, band, acrossFrom, acrossTo, vertical, fill);
+      } else {
+        // Blueprint: a colour washed over blue mixes to grey (clay over blue
+        // reads as slate), so the wash is white — neighbours a step apart —
+        // and the band's own hue is a solid tab along its leading edge and
+        // its cut lines, which is what the panel's legend matches.
+        final wash = (band.colourIndex.isEven ? 0.09 : 0.17) *
+            (nested ? 1.4 : 1.0) *
+            (0.7 + 0.3 * emphasis);
+        final fill = Paint()
+          ..color = Blueprint.white(wash * fillProgress);
+        _bandFill(canvas, at, band, acrossFrom, acrossTo, vertical, fill);
+        final tab = Paint()
+          ..color = colour.withValues(alpha: fillProgress * emphasis)
+          ..strokeWidth = 5
+          ..strokeCap = StrokeCap.butt;
+        final from = vertical
+            ? at(band.startInches, acrossFrom, 0)
+            : at(acrossFrom, band.startInches, 0);
+        final to = vertical
+            ? at(band.endInches, acrossFrom, 0)
+            : at(acrossFrom, band.endInches, 0);
+        // Inside the band, off the sheet's edge line.
+        final inward = vertical ? const Offset(0, 3) : const Offset(3, 0);
+        canvas.drawLine(from + inward, to + inward, tab);
+      }
     }
 
     // Where this band ends and the next begins: always drawn, because it is the
@@ -1322,6 +1389,7 @@ class _SheetPainter extends CustomPainter {
       !listEquals(old.rowBands, rowBands) ||
       old.hasFace != hasFace ||
       old.materialLabel != materialLabel ||
+      old.blueprint != blueprint ||
       old.cutProgress != cutProgress;
 }
 

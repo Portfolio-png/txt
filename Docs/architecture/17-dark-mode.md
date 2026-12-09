@@ -168,6 +168,22 @@ nearest token only when the light shift can't be seen (each one listed here).
     1600-px test window (only `const` keywords changed on those lines).
   - Left as is: the PM playground hero (a light gradient by design), the
     vivid "New Order" button (a mid-tone fill under white text, reads fine).
+- [x] **Blueprint drawings** (2026-12-09, owner: "for dark mode, can we have
+  this blue thing?" with a blueprint picture). The raw material planning
+  drawings — THE SHEET (`SheetDimensionFigure`) and the strip / coil / roll
+  (`BandFormAnimation`) — are a blueprint in dark mode: Prussian-blue paper
+  (`#1F62AE` → `#164C8C`), a 10-px grid with a heavier line every fifth, an
+  inset white frame, and every line, measurement and face in white at a few
+  strengths. Light mode is untouched (each helper returns the light value).
+  One helper, `core/theme/blueprint.dart`: `Blueprint.sheet` wraps a drawing's
+  panel (light: the same box, laid out exactly as the Container it replaced —
+  tested), plus `white/text/pencil` for the painters, so another drawing can
+  opt in. Bands: a colour washed over blue
+  mixes to grey (clay read as slate), so on blueprint a band's wash is white,
+  neighbours a step apart, and its hue is a solid tab along its leading edge
+  plus its cut lines — what the legend matches. Painters keep a `blueprint`
+  flag in `shouldRepaint`. Checked by rendering both modes to PNG; test
+  `test/theme/blueprint_test.dart`.
 
 ## How it went
 

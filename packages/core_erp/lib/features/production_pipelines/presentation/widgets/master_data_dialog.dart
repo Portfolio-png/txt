@@ -1,3 +1,4 @@
+import 'package:core_erp/core/theme/blueprint.dart';
 import '../../../../core/widgets/enter_chain_scope.dart';
 import '../../../../core/app_flow_hooks.dart';
 import 'dart:async' show unawaited;
@@ -1990,11 +1991,12 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
   }
 
   Widget _sheetPanel() {
-    return Container(
+    return Blueprint.sheet(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
-      decoration: BoxDecoration(
+      light: BoxDecoration(
         // White, not the section wash: the drawing is ink on paper and the
-        // hairlines only read that way against it.
+        // hairlines only read that way against it. Dark mode: a blueprint,
+        // white lines on blue over a grid (owner, 2026-12-09).
         color: SoftErpTheme.cardSurface,
         borderRadius: BorderRadius.circular(SoftErpTheme.radiusMd),
         border: Border.all(color: SoftErpTheme.border),
@@ -2002,7 +2004,12 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('THE SHEET', style: SheetStyle.eyebrow),
+          Text(
+            'THE SHEET',
+            style: Blueprint.on
+                ? SheetStyle.eyebrow.copyWith(color: Blueprint.white(0.86))
+                : SheetStyle.eyebrow,
+          ),
           const SizedBox(height: 8),
           Expanded(
             child: SheetDimensionFigure(
@@ -2036,7 +2043,7 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
           Text(
             _summaryLine(),
             style: TextStyle(
-              color: SoftErpTheme.textSecondary,
+              color: Blueprint.text(SoftErpTheme.textSecondary),
               fontSize: 13,
               fontWeight: FontWeight.w700,
             ),

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/blueprint.dart';
 import '../../../../core/theme/soft_erp_theme.dart';
 import '../../domain/raw_stock_form.dart';
 
@@ -81,9 +82,10 @@ class _BandFormAnimationState extends State<BandFormAnimation>
   @override
   Widget build(BuildContext context) {
     final noun = widget.form.label.toLowerCase();
-    return Container(
+    // White on blue in dark mode (Blueprint); ink on the card in light.
+    return Blueprint.sheet(
       padding: const EdgeInsets.fromLTRB(14, 6, 6, 10),
-      decoration: BoxDecoration(
+      light: BoxDecoration(
         color: SoftErpTheme.cardSurface,
         borderRadius: BorderRadius.circular(SoftErpTheme.radiusMd),
         border: Border.all(color: SoftErpTheme.border),
@@ -96,7 +98,7 @@ class _BandFormAnimationState extends State<BandFormAnimation>
               Text(
                 'THE ${widget.form.label.toUpperCase()}',
                 style: TextStyle(
-                  color: SoftErpTheme.textSecondary,
+                  color: Blueprint.text(SoftErpTheme.textSecondary),
                   fontSize: 13,
                   fontWeight: FontWeight.w800,
                   letterSpacing: 0.7,
@@ -107,7 +109,11 @@ class _BandFormAnimationState extends State<BandFormAnimation>
                 key: const ValueKey<String>('band-animation-replay'),
                 tooltip: 'Play it again',
                 visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.replay_rounded, size: 20),
+                icon: Icon(
+                  Icons.replay_rounded,
+                  size: 20,
+                  color: Blueprint.on ? Blueprint.white(0.86) : null,
+                ),
                 onPressed: _play,
               ),
             ],
@@ -137,7 +143,7 @@ class _BandFormAnimationState extends State<BandFormAnimation>
             Text(
               'Enter the width to size the $noun.',
               style: TextStyle(
-                color: SoftErpTheme.textSecondary,
+                color: Blueprint.text(SoftErpTheme.textSecondary),
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
               ),
@@ -175,8 +181,21 @@ class BandFormPainter extends CustomPainter {
   final String lengthLabel;
   final String pitchLabel;
 
-  static Color get _metal => SoftErpTheme.accent;
-  static Color get _face => SoftErpTheme.accent.withValues(alpha: 0.16);
+  /// Drawn as a blueprint (dark mode): the metal in white on blue. Kept so a
+  /// switch repaints.
+  final bool blueprint = Blueprint.on;
+
+  Color get _metal => blueprint ? Blueprint.line : SoftErpTheme.accent;
+  Color get _face => _metalA(0.16);
+  Color _metalA(double alpha) => _metal.withValues(alpha: alpha);
+
+  /// What hides what is behind a near face: the card, or the blue paper.
+  Color get _paper => blueprint ? Blueprint.paper : SoftErpTheme.cardSurface;
+
+  /// Behind a measurement, so a line under it does not strike it through.
+  Color get _knockout => blueprint ? Blueprint.paper : Colors.white;
+  Color get _dim => blueprint ? Blueprint.white(0.75) : SoftErpTheme.textSecondary;
+  Color get _strong => blueprint ? Blueprint.line : SoftErpTheme.textPrimary;
 
   /// Room on the left for the width, dimensioned up the side.
   static const double _gutter = 92;
@@ -280,7 +299,7 @@ class BandFormPainter extends CustomPainter {
     final a = _labelAlpha;
     if (a <= 0) return;
     final dim = Paint()
-      ..color = SoftErpTheme.textSecondary.withValues(alpha: a)
+      ..color = _dim.withValues(alpha: a)
       ..strokeWidth = 1;
     if (_hasWidth) {
       final x = band.left - 12;
@@ -358,15 +377,15 @@ class BandFormPainter extends CustomPainter {
         axisX + radius,
         full.bottom,
       );
-      canvas.drawRect(body, Paint()..color = SoftErpTheme.cardSurface);
+      canvas.drawRect(body, Paint()..color = _paper);
       canvas.drawRect(
         body,
         Paint()
           ..shader = LinearGradient(
             colors: [
-              SoftErpTheme.accent.withValues(alpha: 0.32),
-              SoftErpTheme.accent.withValues(alpha: 0.10),
-              SoftErpTheme.accent.withValues(alpha: 0.30),
+              _metalA(0.32),
+              _metalA(0.10),
+              _metalA(0.30),
             ],
           ).createShader(body),
       );
@@ -392,7 +411,7 @@ class BandFormPainter extends CustomPainter {
         width: radius * 2,
         height: capH,
       );
-      canvas.drawOval(end, Paint()..color = SoftErpTheme.cardSurface);
+      canvas.drawOval(end, Paint()..color = _paper);
       canvas.drawOval(end, Paint()..color = _face);
       // Its wraps: few and wide apart for thick stock, many and close for
       // thin.
@@ -456,7 +475,7 @@ class BandFormPainter extends CustomPainter {
       if (depth > 0.5) {
         final n = Offset(-back.dy, back.dx) / back.distance;
         final shell = Paint()
-          ..color = SoftErpTheme.accent.withValues(alpha: 0.26);
+          ..color = _metalA(0.26);
         final line = Paint()
           ..color = _metal
           ..style = PaintingStyle.stroke
@@ -472,7 +491,7 @@ class BandFormPainter extends CustomPainter {
         canvas.drawCircle(centre + back, rim, shell);
         canvas.drawCircle(centre + back, rim, line);
         canvas.drawPath(side, shell);
-        canvas.drawCircle(centre, rim, Paint()..color = SoftErpTheme.cardSurface);
+        canvas.drawCircle(centre, rim, Paint()..color = _paper);
       }
       canvas.drawCircle(centre, rim, Paint()..color = _face);
       final path = Path();
@@ -496,7 +515,7 @@ class BandFormPainter extends CustomPainter {
         centre,
         core - 2,
         Paint()
-          ..color = SoftErpTheme.textSecondary
+          ..color = _dim
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1.2,
       );
@@ -547,7 +566,7 @@ class BandFormPainter extends CustomPainter {
     double maxWidth = 260,
   }) {
     if (text.isEmpty || alpha <= 0) return;
-    final colour = muted ? SoftErpTheme.textSecondary : SoftErpTheme.textPrimary;
+    final colour = muted ? _dim : _strong;
     final painter = TextPainter(
       text: TextSpan(
         text: text,
@@ -555,7 +574,7 @@ class BandFormPainter extends CustomPainter {
           color: colour.withValues(alpha: alpha),
           fontSize: 14,
           fontWeight: muted ? FontWeight.w600 : FontWeight.w700,
-          backgroundColor: Colors.white.withValues(alpha: alpha),
+          backgroundColor: _knockout.withValues(alpha: alpha),
         ),
       ),
       textDirection: TextDirection.ltr,
@@ -573,6 +592,7 @@ class BandFormPainter extends CustomPainter {
   @override
   bool shouldRepaint(BandFormPainter old) =>
       old.t != t ||
+      old.blueprint != blueprint ||
       old.form != form ||
       old.widthMm != widthMm ||
       old.thicknessMm != thicknessMm ||
