@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:core_erp/core/media/paper_image.dart';
 import 'package:flutter/services.dart';
 
 import '../theme/soft_erp_theme.dart';
@@ -380,8 +381,8 @@ class FormPhotoTile extends StatelessWidget {
                   ? const Center(child: CircularProgressIndicator())
                   : url.isEmpty
                   ? placeholder
-                  : Image.network(
-                      url,
+                  : PaperImage(
+                      url: url,
                       fit: BoxFit.cover,
                       errorBuilder: (_, _, _) => placeholder,
                     ),

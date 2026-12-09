@@ -101,7 +101,10 @@ overlay is read from the outbox file.
 - [x] Section tree, raw plan per die, route save / declare version recorded (routes previewed by the server's own rules; "already active" refused here at once)
 - [x] Deals' people, property columns recorded — people ride inside the company's row (`local_clients`, answer is the person: `answerIsRecord: false`), the first active one mirrored as the main contact; property columns get their own replica table `local_item_sheet_properties` (`REPLICA_LISTS.item_sheet_properties`) and `LocalFirstSheetPropertyRepository` (`property_exists`, `default_property` refused here) — `local_first_sheet_saves_test.dart`
 - [x] Parties / people / groups / dies / machines created from the sheet recorded — `QueuedSave` (core/sync/queued_save.dart) is the one-record save every repository uses; a new top-level group is filed under Primary Group as the server files it; same-name company, die code and machine asset id refused here with the server's codes; the item body names them by `{ref:}` (groupId, dieIds, machineIds, deal clientId / contactIds) — `local_first_sheet_saves_test.dart`, `local_first_item_saves_test.dart`, root `local_first_die_machine_saves_test.dart`
-- [ ] Photos in the background — **not this slice**: a photo is its own click, not part of a Save, so no Save waits on it. A record still waiting for its server number draws its photo slot disabled ("Saved on this computer — add its photos once it reaches the server"); queuing the upload itself (file kept beside the outbox, intent → PUT → complete run by the queue) is next
+- [x] Photos in the background — a photo is one queue entry (`assets.upload`) whose body is the upload intent and whose bytes (photo + small copy) sit beside it in the outbox file (`client_outbox_files`, outbox v4, add-only); at send time `AssetUploadStep` runs intent → PUT to storage → complete, so the storage link is always fresh; storage refusing the bytes or an expired session goes again later, the server's own refusal (photo limit) is a person's decision; a lost answer is safe (the server finds the photo by its fingerprint). Shown at once from its bytes with the clock (slot, gallery, the sheet's photo section); the gallery's removals and order queue too, the order naming new photos by `{ref:}`; a part saved here and not numbered yet takes photos (they wait for it). Documents still go straight (not a photo) — `photo_queue_test.dart`
+- [x] Files kept on this computer — `FileCache` (core/media/file_cache.dart): memory (96 MB, LRU) + disk per workspace (1 GB, oldest-read trimmed), keyed by the asset (`asset:<id>[:thumb]`) or the link without its signature, so a fresh signed link is the same file; the same file asked twice at once is downloaded once; what is saved here goes in before it is sent, so it is never downloaded back. `PaperImage` (core/media/paper_image.dart) draws from it in the first frame and downloads only on a miss — every `Image.network` in the desktop and phone apps (35 places: parts, companies, people, departments, sets, dies, machines, groups, challans, templates) is now one. A record's photo list and the photo index are kept too (`json:` keys), so a gallery or slot opens with what was last seen and the server is checked quietly after — `local_files_test.dart`
+- [x] Documents through the queue — a company document's upload, rename and removal are queue entries (upload = `assets.upload` with `documentTitle`); the list shows the change at once (a new one marked "saved on this computer, sending…", a refused one red); the list last read opens at once next time; opening a document reads the copy saved here or opened before (images in the dialog, other files with the Mac's own app from a named file), downloading once otherwise — `local_files_test.dart`
+- [ ] Files saved with a record (`/api/upload/generic`: logos, people's photos and IDs, set photos, CAD, PO documents, template backgrounds, die photos) — each needs its record's save queued, so it moves with that module (Phases 2–4): one generic upload step + `{ref:ENTRY#objectKey}` in the record body
 - [ ] E2E on a throttled link (backend/test/benchmarks/throttle-proxy.js) — save while 0 Mbps, see it land
 
 ### Phase 2 — clients, vendors (contacts), WorkForce, units, groups
@@ -124,7 +127,9 @@ flowchart TD
   d --> e3[item / tree / raw plan / route saves recorded]
   e3 --> e4[temp id → server id followed by sheet + list]
   e4 --> e5[groups, companies, people, dies, machines, property columns recorded]
-  e5 --> f[next: photos in the queue; E2E on a throttled link]
+  e5 --> e6[photos queued: bytes in the outbox, steps run at send time]
+  e6 --> e7[files kept on this computer: FileCache + PaperImage everywhere; documents queued]
+  e7 --> f[next: E2E on a throttled link; Phase 2 with record files]
 ```
 
 ## Bugs found
@@ -143,11 +148,14 @@ flowchart TD
 | L10 | 2026-12-08 | Dies and machines answer with their id as text (`{die: {id: '503'}}`); the queue read numbers only, so a die made offline was never numbered and a part linking it waited for ever | fixed: `OutboxSyncEngine.idIn` reads text ids too (engine and overlay) |
 | L11 | 2026-12-08 | A part saved offline (negative id) opened its photo gallery and uploaded under id `-5` | fixed: photo slots and the gallery wait for the server's number (`MiniPhoto.isWaiting`) |
 | L12 | 2026-12-08 | The groups screen with covers read the server only: a group made offline showed an error and was missing | fixed: covers list + the queue's new groups; with the line down, the copy without covers |
+| L13 | 2026-12-09 | A queued DELETE with no body went out as the JSON text `null`, which the server's parser refuses — the write would have been refused | fixed: the engine sends no body for `null` |
+| L14 | 2026-12-09 | A send still out when the engine was disposed (sign-out) wrote to the closed outbox and threw | fixed: the drain stops quietly once disposed; the entry stays in flight on disk and `recover()` puts it back |
+| L15 | 2026-12-09 | The photo index save timer ran in tests with nowhere to keep it, leaving a timer pending after the widget tree went | fixed: nothing is saved when files are not kept on disk (`FileCache.onDisk`) |
+| L11 (update) | 2026-12-09 | Photo slots of a part not numbered yet were drawn disabled | superseded: with the queue they take photos, which wait for the part |
 
 ## Notes for the module phases
 
-- **Phase 1 still goes to the server for:** photo uploads only (their own click, never
-  inside a Save). Part numbers were never on the sheet's save path: the sheet derives them
+- **Phase 1 still goes to the server for:** company documents (named files, not photos). Part numbers were never on the sheet's save path: the sheet derives them
   from its own counters; only the catalog quick-entry dialog asks `nextPartIdentity`.
 - A carried server answer fills in only what a later write left as the answered write had
   it (L9); an answer's id may be text (dies, machines — L10).

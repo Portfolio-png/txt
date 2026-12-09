@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+import '../media/file_cache.dart';
 import '../services/socket_service.dart';
+import 'asset_upload_step.dart';
 import 'outbox.dart';
 import 'pending_overlay.dart';
 import 'replica_session.dart';
@@ -41,10 +43,18 @@ class OutboxSession {
     try {
       await _relay?.cancel();
       _engine?.dispose();
+      // Stored files kept on this computer, per workspace (doc 18, Files).
+      await FileCache.instance.open(namespace);
       final store = await OutboxStore.open(namespace);
       await store.prune(DateTime.now());
       _namespace = namespace;
-      _engine = OutboxSyncEngine(store: store, client: client, baseUrl: baseUrl);
+      _engine = OutboxSyncEngine(
+        store: store,
+        client: client,
+        baseUrl: baseUrl,
+        // A photo is three steps, made when it is sent (doc 18).
+        runners: const {AssetUploadStep.operationType: AssetUploadStep.run},
+      );
       _relay = _engine!.changes.listen((_) => _changes.add(null));
       SocketService.instance.streamLive.removeListener(_onLive);
       SocketService.instance.streamLive.addListener(_onLive);

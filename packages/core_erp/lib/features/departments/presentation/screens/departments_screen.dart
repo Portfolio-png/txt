@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:core_erp/core/media/paper_image.dart';
 import '../../../../core/widgets/party_import_dialog.dart';
 import '../../../../core/services/party_import_service.dart';
 import 'package:flutter/services.dart';
@@ -1379,8 +1380,8 @@ class _DeptAvatar extends StatelessWidget {
         border: Border.all(color: SoftErpTheme.border),
       ),
       child: url.isNotEmpty
-          ? Image.network(
-              url,
+          ? PaperImage(
+              url: url,
               fit: BoxFit.cover,
               errorBuilder: (_, _, _) =>
                   Icon(Icons.business, color: SoftErpTheme.textSecondary),

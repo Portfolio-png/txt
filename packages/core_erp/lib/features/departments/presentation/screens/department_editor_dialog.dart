@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:core_erp/core/media/paper_image.dart';
 import 'package:provider/provider.dart';
 import 'package:crypto/crypto.dart';
 import 'package:file_selector/file_selector.dart';
@@ -556,8 +557,8 @@ class _DepartmentImagePickerFieldState
           ),
           clipBehavior: Clip.antiAlias,
           child: url.isNotEmpty
-              ? Image.network(
-                  url,
+              ? PaperImage(
+                  url: url,
                   fit: BoxFit.cover,
                   errorBuilder: (_, _, _) =>
                       Icon(Icons.image, color: SoftErpTheme.textMuted),

@@ -1,6 +1,7 @@
 import 'package:core_erp/features/variations/data/variation_tree_service.dart';
 import 'package:core_erp/features/variations/presentation/widgets/variation_tree_editor.dart';
 import 'package:flutter/material.dart';
+import 'package:core_erp/core/media/paper_image.dart';
 import 'package:provider/provider.dart';
 import 'package:crypto/crypto.dart';
 import 'package:file_selector/file_selector.dart';
@@ -1081,8 +1082,8 @@ class _DieEditorSheetState extends State<DieEditorSheet> {
                                   ),
                                   child: ClipRRect(
                                     borderRadius: BorderRadius.circular(8),
-                                    child: Image.network(
-                                      url,
+                                    child: PaperImage(
+                                      url: url,
                                       fit: BoxFit.cover,
                                       errorBuilder: (_, _, _) => Icon(
                                         Icons.broken_image,

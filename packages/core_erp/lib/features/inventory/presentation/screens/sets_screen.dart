@@ -14,6 +14,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:core_erp/core/media/paper_image.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/navigation/app_navigation.dart';
@@ -773,8 +774,8 @@ class _SetCard extends StatelessWidget {
             Expanded(
               child: photoUrl == null || photoUrl.isEmpty
                   ? _SetCardPlaceholder(name: set.name)
-                  : Image.network(
-                      photoUrl,
+                  : PaperImage(
+                      url: photoUrl,
                       fit: BoxFit.cover,
                       errorBuilder: (context, error, stackTrace) =>
                           _SetCardPlaceholder(name: set.name),

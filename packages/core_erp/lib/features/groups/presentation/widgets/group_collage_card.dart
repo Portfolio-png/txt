@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:core_erp/core/media/paper_image.dart';
 
 import '../../../../core/theme/soft_erp_theme.dart';
 import '../../domain/group_cover.dart';
@@ -307,14 +308,13 @@ class _CoverTile extends StatelessWidget {
           : cover.name,
       waitDuration: const Duration(milliseconds: 400),
       child: cover.hasPhoto
-          ? Image.network(
-              cover.photoUrl,
+          ? PaperImage(
+              url: cover.photoUrl,
               fit: BoxFit.cover,
               // A photo that fails to load falls back to the same lettered
               // tile, so a missing file never leaves a grey hole in the grid.
               errorBuilder: (context, error, stack) => letters,
-              loadingBuilder: (context, child, progress) =>
-                  progress == null ? child : Container(color: tint),
+              placeholder: Container(color: tint),
             )
           : letters,
     );

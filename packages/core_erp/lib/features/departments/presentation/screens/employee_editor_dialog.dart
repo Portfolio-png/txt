@@ -4,6 +4,7 @@ import 'package:barcode_widget/barcode_widget.dart';
 import 'package:crypto/crypto.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'package:core_erp/core/media/paper_image.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:mime/mime.dart';
@@ -726,8 +727,8 @@ class _EmployeeEditorSheetState extends State<_EmployeeEditorSheet> {
               clipBehavior: Clip.antiAlias,
               child: url.isEmpty
                   ? Icon(Icons.person, color: SoftErpTheme.accentDarkInk, size: 27)
-                  : Image.network(
-                      url,
+                  : PaperImage(
+                      url: url,
                       fit: BoxFit.cover,
                       errorBuilder: (_, _, _) => Icon(
                         Icons.person,
@@ -1784,8 +1785,8 @@ class _EmployeeImagePickerFieldState extends State<_EmployeeImagePickerField> {
               ? Stack(
                   fit: StackFit.expand,
                   children: [
-                    Image.network(
-                      url,
+                    PaperImage(
+                      url: url,
                       fit: BoxFit.cover,
                       errorBuilder: (context, error, stackTrace) => Icon(
                         widget.placeholderIcon,

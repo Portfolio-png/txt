@@ -4,6 +4,7 @@ import 'package:core_erp/core/widgets/address_parts_fields.dart';
 import 'package:core_erp/core/domain/address_parts.dart';
 import 'package:core_erp/core/widgets/enter_chain_scope.dart';
 import 'package:flutter/material.dart';
+import 'package:core_erp/core/media/paper_image.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:crypto/crypto.dart';
@@ -1560,8 +1561,8 @@ class _VendorImagePickerFieldState extends State<_VendorImagePickerField> {
               ),
               clipBehavior: Clip.antiAlias,
               child: url.isNotEmpty
-                  ? Image.network(
-                      url,
+                  ? PaperImage(
+                      url: url,
                       fit: BoxFit.cover,
                       errorBuilder: (context, error, stackTrace) => Icon(
                         widget.placeholderIcon,

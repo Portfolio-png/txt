@@ -9,6 +9,8 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../../core/media/file_cache.dart';
+import '../../../../core/media/paper_image.dart';
 import '../../../../core/network/sitting_scope.dart';
 import '../../../../core/theme/soft_erp_theme.dart';
 import '../../../../core/sync/die_raw_plan_local_store.dart';
@@ -4483,6 +4485,16 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
     sheet.removeRow(at);
   }
 
+  /// Whether photos go out by the queue — then a part saved here and not
+  /// numbered yet can have photos too (Docs/architecture/18-local-first-writes.md).
+  bool get _photosQueue {
+    try {
+      return Provider.of<EntityPhotosProvider>(context, listen: false).queues;
+    } on ProviderNotFoundException {
+      return false;
+    }
+  }
+
   /// Whether this app keeps photos (an [EntityPhotosProvider] is provided).
   bool get _photosOn {
     try {
@@ -4510,7 +4522,7 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
       what: 'part photo',
       fallbackUrl: part?.photoUrl,
       disabledReason: 'Save the part to add its photos',
-      onOpen: id == null || id < 0
+      onOpen: id == null || (id < 0 && !_photosQueue)
           ? null
           : () => showPartPhotoGallery(context, itemId: '$id', partName: name),
     );
@@ -6164,13 +6176,17 @@ class _PartPhotosSectionState extends State<_PartPhotosSection> {
     super.dispose();
   }
 
-  void _onStoreChanged() => _reload();
+  void _onStoreChanged() {
+    // Photos saved here come and go with the queue: drawn again either way.
+    if (mounted) setState(() {});
+    _reload();
+  }
 
   /// Reads the part's photos when there is a part and its photos changed.
   void _reload() {
     final id = widget.partId;
     final store = _store;
-    if (id == null || id < 0 || store == null) return;
+    if (id == null || store == null || (id < 0 && !store.queues)) return;
     final revision = store.revisionOf(PhotoOwner.item, '$id');
     if (revision == _revision) return;
     _revision = revision;
@@ -6178,7 +6194,15 @@ class _PartPhotosSectionState extends State<_PartPhotosSection> {
   }
 
   Future<void> _load(int id) async {
-    if (_photos.isEmpty) setState(() => _loading = true);
+    // At once from what this computer last read; the server's list after.
+    if (_photos.isEmpty) {
+      final kept = await _store!.keptPartPhotos('$id');
+      if (!mounted || widget.partId != id) return;
+      setState(() {
+        if (kept != null) _photos = kept;
+        _loading = kept == null;
+      });
+    }
     try {
       final photos = await _store!.partPhotos('$id');
       // Another part was picked meanwhile: its own read answers for it.
@@ -6200,7 +6224,7 @@ class _PartPhotosSectionState extends State<_PartPhotosSection> {
 
   Future<void> _openGallery() async {
     final id = widget.partId;
-    if (id == null || id < 0) return;
+    if (id == null || (id < 0 && _store?.queues != true)) return;
     await showPartPhotoGallery(
       context,
       itemId: '$id',
@@ -6218,7 +6242,7 @@ class _PartPhotosSectionState extends State<_PartPhotosSection> {
         'Save the part to add its photos',
       );
     }
-    if (id < 0) {
+    if (id < 0 && _store?.queues != true) {
       return _note(
         Icons.cloud_upload_outlined,
         'Saved on this computer — add its photos once it reaches the server',
@@ -6227,9 +6251,22 @@ class _PartPhotosSectionState extends State<_PartPhotosSection> {
     if (_loading) {
       return const Center(child: CircularProgressIndicator());
     }
+    // What the server keeps, less removals still in the queue, then the
+    // photos saved on this computer and not sent yet (doc 18).
+    final store = _store;
+    final removing = store?.removingFrom(PhotoOwner.item, '$id') ?? const <int>{};
+    final views = <_PartView>[
+      for (final p in _photos)
+        if (!removing.contains(p.id))
+          _PartView(id: p.id, primary: p.isPrimary, url: p.viewUrl, thumbUrl: p.thumbUrl),
+      for (final q in store?.queuedFor(PhotoOwner.item, '$id') ?? const <QueuedPhoto>[])
+        _PartView(id: q.tempId, primary: false, bytes: q.bytes, queued: q),
+    ];
     final error = _error;
-    if (error != null) return _note(Icons.broken_image_outlined, error);
-    if (_photos.isEmpty) {
+    if (error != null && views.isEmpty) {
+      return _note(Icons.broken_image_outlined, error);
+    }
+    if (views.isEmpty) {
       return _note(
         Icons.add_a_photo_outlined,
         'No photos of ${widget.partName} yet',
@@ -6237,9 +6274,9 @@ class _PartPhotosSectionState extends State<_PartPhotosSection> {
       );
     }
     final shown =
-        _photos.where((p) => p.id == _shownId).firstOrNull ??
-        _photos.where((p) => p.isPrimary).firstOrNull ??
-        _photos.first;
+        views.where((p) => p.id == _shownId).firstOrNull ??
+        views.where((p) => p.primary).firstOrNull ??
+        views.first;
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         SheetStyle.cardPadding,
@@ -6259,17 +6296,7 @@ class _PartPhotosSectionState extends State<_PartPhotosSection> {
                 borderRadius: BorderRadius.circular(SoftErpTheme.radiusMd),
                 child: ColoredBox(
                   color: SoftErpTheme.sectionSurface,
-                  child: Image.network(
-                    shown.viewUrl,
-                    fit: BoxFit.contain,
-                    errorBuilder: (_, _, _) => Center(
-                      child: Icon(
-                        Icons.broken_image_outlined,
-                        size: 32,
-                        color: SoftErpTheme.textMuted,
-                      ),
-                    ),
-                  ),
+                  child: shown.image(big: true, fit: BoxFit.contain),
                 ),
               ),
             ),
@@ -6277,7 +6304,7 @@ class _PartPhotosSectionState extends State<_PartPhotosSection> {
           const SizedBox(height: 10),
           Row(
             children: [
-              for (final photo in _photos) ...[
+              for (final photo in views) ...[
                 _thumb(photo, selected: identical(photo, shown)),
                 const SizedBox(width: 8),
               ],
@@ -6287,7 +6314,7 @@ class _PartPhotosSectionState extends State<_PartPhotosSection> {
                 onPressed: _openGallery,
                 icon: const Icon(Icons.photo_library_outlined, size: 18),
                 label: Text(
-                  '${_photos.length} of $maxPartPhotos',
+                  '${views.length} of $maxPartPhotos',
                   style: const TextStyle(fontSize: 14),
                 ),
               ),
@@ -6298,9 +6325,15 @@ class _PartPhotosSectionState extends State<_PartPhotosSection> {
     );
   }
 
-  Widget _thumb(PartPhoto photo, {required bool selected}) {
+  Widget _thumb(_PartView photo, {required bool selected}) {
     return Tooltip(
-      message: photo.isPrimary ? 'The main photo' : 'Show this view',
+      message: photo.queued != null
+          ? (photo.queued!.refused == null
+                ? 'Saved on this computer. Being sent to the server in the background.'
+                : 'Not saved: ${photo.queued!.refused}. See the Action Center.')
+          : photo.primary
+          ? 'The main photo'
+          : 'Show this view',
       child: InkWell(
         key: ValueKey<String>('part_photos_thumb_${photo.id}'),
         borderRadius: BorderRadius.circular(SoftErpTheme.radiusSm),
@@ -6316,12 +6349,7 @@ class _PartPhotosSectionState extends State<_PartPhotosSection> {
               width: selected ? 2 : 1,
             ),
           ),
-          child: Image.network(
-            photo.thumbUrl,
-            fit: BoxFit.cover,
-            errorBuilder: (_, _, _) =>
-                const Icon(Icons.broken_image_outlined, size: 18),
-          ),
+          child: photo.image(big: false, fit: BoxFit.cover),
         ),
       ),
     );
@@ -6607,6 +6635,64 @@ class _RouteCard extends StatelessWidget {
         ),
         // In the sheet's save column, with Save Part and Save Die.
         ...SheetSaveRow.end(unframed: true),
+      ],
+    );
+  }
+}
+
+/// One of a part's photos as the sheet's photo section draws it: one the
+/// server keeps (by URL), or one saved on this computer and waiting for the
+/// queue (from its bytes, marked).
+class _PartView {
+  const _PartView({
+    required this.id,
+    required this.primary,
+    this.url,
+    this.thumbUrl,
+    this.bytes,
+    this.queued,
+  });
+
+  final int id;
+  final bool primary;
+  final String? url;
+  final String? thumbUrl;
+  final Uint8List? bytes;
+  final QueuedPhoto? queued;
+
+  Widget image({required bool big, required BoxFit fit}) {
+    Widget broken(BuildContext context, Object error, StackTrace? stack) => Center(
+      child: Icon(
+        Icons.broken_image_outlined,
+        size: big ? 32 : 18,
+        color: SoftErpTheme.textMuted,
+      ),
+    );
+    final bytes = this.bytes;
+    if (bytes == null) {
+      // Kept on this computer under the asset: drawn from the disk once seen.
+      return PaperImage(
+        url: (big ? url : thumbUrl) ?? url ?? '',
+        cacheKey: FileCache.assetKey(id, thumb: !big && thumbUrl != null),
+        fit: fit,
+        errorBuilder: broken,
+      );
+    }
+    final waiting = queued?.refused == null;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Image.memory(bytes, fit: fit, errorBuilder: broken),
+        Positioned(
+          right: 3,
+          top: 3,
+          child: Icon(
+            waiting ? Icons.schedule_rounded : Icons.error_rounded,
+            key: ValueKey<String>('part_photos_queued_$id'),
+            size: big ? 20 : 14,
+            color: waiting ? SoftErpTheme.textMuted : SoftErpTheme.dangerText,
+          ),
+        ),
       ],
     );
   }

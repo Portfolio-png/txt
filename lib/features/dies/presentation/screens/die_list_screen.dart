@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:core_erp/core/media/paper_image.dart';
 import 'package:core_erp/core/widgets/app_toast.dart';
 import 'package:core_erp/core/widgets/confirm_dialog.dart';
 import 'package:flutter/services.dart';
@@ -297,8 +298,8 @@ class _DieCardState extends State<_DieCard> {
                         Expanded(
                           flex: 3,
                           child: die.photoUrls.isNotEmpty
-                              ? Image.network(
-                                  die.photoUrls.first,
+                              ? PaperImage(
+                                  url: die.photoUrls.first,
                                   fit: BoxFit.cover,
                                   errorBuilder: (_, _, _) =>
                                       _buildPlaceholder(),
@@ -573,8 +574,8 @@ class _DieRow extends StatelessWidget {
                   alignment: Alignment.centerLeft,
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(8),
-                    child: Image.network(
-                      die.photoUrls.first,
+                    child: PaperImage(
+                      url: die.photoUrls.first,
                       width: 48,
                       height: 48,
                       fit: BoxFit.cover,

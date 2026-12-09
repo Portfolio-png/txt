@@ -4,6 +4,7 @@ import 'package:core_erp/core/widgets/address_parts_fields.dart';
 import 'package:core_erp/core/domain/address_parts.dart';
 import 'package:core_erp/core/widgets/enter_chain_scope.dart';
 import 'package:flutter/material.dart';
+import 'package:core_erp/core/media/paper_image.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -1896,8 +1897,8 @@ class _ClientImagePickerFieldState extends State<_ClientImagePickerField> {
               ),
               clipBehavior: Clip.antiAlias,
               child: url.isNotEmpty
-                  ? Image.network(
-                      url,
+                  ? PaperImage(
+                      url: url,
                       fit: BoxFit.cover,
                       errorBuilder: (ctx, err, e) => Icon(
                         widget.placeholderIcon,

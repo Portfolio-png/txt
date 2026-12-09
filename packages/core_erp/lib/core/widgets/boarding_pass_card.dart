@@ -1,5 +1,6 @@
 import 'package:barcode_widget/barcode_widget.dart';
 import 'package:flutter/material.dart';
+import 'package:core_erp/core/media/paper_image.dart';
 
 import '../theme/soft_erp_theme.dart';
 
@@ -239,12 +240,11 @@ class BoardingPassCard extends StatelessWidget {
     final url = (imageUrl ?? '').trim();
     Widget imageWidget;
     if (url.isNotEmpty) {
-      imageWidget = Image.network(
-        url,
+      imageWidget = PaperImage(
+        url: url,
         fit: BoxFit.cover,
         errorBuilder: (context, error, stackTrace) => _placeholder(context),
-        loadingBuilder: (context, child, progress) =>
-            progress == null ? child : _placeholder(context, shimmer: true),
+        placeholder: _placeholder(context, shimmer: true),
       );
     } else {
       imageWidget = _placeholder(context);

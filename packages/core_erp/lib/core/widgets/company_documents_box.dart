@@ -1,9 +1,13 @@
+import 'dart:typed_data';
+
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../media/file_cache.dart';
+import '../media/paper_image.dart';
 import '../services/company_documents.dart';
 import '../services/photo_requests.dart';
 import '../theme/soft_erp_theme.dart';
@@ -322,6 +326,37 @@ class CompanyDocumentsBox extends StatelessWidget {
     CompanyDocumentsProvider documents,
     CompanyDocument document,
   ) async {
+    // From this computer: one saved here, or opened here before, opens at
+    // once — line up or down; any other is downloaded once and kept
+    // (Docs/architecture/18-local-first-writes.md, Files).
+    if (FileCache.instance.onDisk || document.isWaiting) {
+      Uint8List? bytes;
+      try {
+        bytes = await documents.bytesOf(document);
+      } catch (_) {
+        bytes = null;
+      }
+      if (!context.mounted) return;
+      if (bytes == null) {
+        _say(context, 'This document is not on this computer yet, and the server cannot be reached.', error: true);
+        return;
+      }
+      final key = document.queueEntry != null
+          ? 'entry:${document.queueEntry}'
+          : FileCache.assetKey(document.id);
+      if (document.queueEntry != null) await FileCache.instance.put(key, bytes);
+      final file = await FileCache.instance.asFile(key, document.fileName);
+      if (!context.mounted) return;
+      if (document.isImage) {
+        await _showImage(context, document.title, Image.memory(bytes, fit: BoxFit.contain),
+            file == null ? null : Uri.file(file.path));
+        return;
+      }
+      if (file != null) {
+        await _launch(context, Uri.file(file.path).toString());
+        return;
+      }
+    }
     String url;
     try {
       url = await documents.repository.readUrl(document.id);
@@ -331,31 +366,41 @@ class CompanyDocumentsBox extends StatelessWidget {
     }
     if (!context.mounted) return;
     if (document.isImage) {
-      await showDialog<void>(
+      await _showImage(
+        context,
+        document.title,
+        PaperImage(
+          url: url,
+          fit: BoxFit.contain,
+          errorBuilder: (context, error, stack) => Center(
+            child: Icon(Icons.broken_image_outlined, size: 40, color: SoftErpTheme.textMuted),
+          ),
+        ),
+        Uri.parse(url),
+      );
+      return;
+    }
+    await _launch(context, url);
+  }
+
+  static Future<void> _showImage(BuildContext context, String title, Widget image, Uri? outside) =>
+      showDialog<void>(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          title: Text(document.title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+          title: Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
           contentPadding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
           content: SizedBox(
             width: 640,
             height: 520,
-            child: InteractiveViewer(
-              maxScale: 6,
-              child: Image.network(
-                url,
-                fit: BoxFit.contain,
-                errorBuilder: (context, error, stack) => Center(
-                  child: Icon(Icons.broken_image_outlined, size: 40, color: SoftErpTheme.textMuted),
-                ),
-              ),
-            ),
+            child: InteractiveViewer(maxScale: 6, child: image),
           ),
           actions: [
-            TextButton.icon(
-              onPressed: () => _launch(dialogContext, url),
-              icon: const Icon(Icons.open_in_new_rounded),
-              label: const Text('Open outside', style: TextStyle(fontSize: 14)),
-            ),
+            if (outside != null)
+              TextButton.icon(
+                onPressed: () => _launch(dialogContext, outside.toString()),
+                icon: const Icon(Icons.open_in_new_rounded),
+                label: const Text('Open outside', style: TextStyle(fontSize: 14)),
+              ),
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(),
               child: const Text('Close', style: TextStyle(fontSize: 14)),
@@ -363,10 +408,6 @@ class CompanyDocumentsBox extends StatelessWidget {
           ],
         ),
       );
-      return;
-    }
-    await _launch(context, url);
-  }
 
   /// In the PC's own viewer; when there is none, the link is copied instead.
   static Future<void> _launch(BuildContext context, String url) async {
@@ -463,8 +504,11 @@ class _DocumentRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final meta =
-        '${document.kindLabel} · ${formatDocumentSize(document.sizeBytes)} · ${partStamp(document.uploadedAt)}';
+    final meta = document.refused != null
+        ? 'Not saved on the server: ${document.refused}'
+        : document.isWaiting
+            ? '${document.kindLabel} · ${formatDocumentSize(document.sizeBytes)} · saved on this computer, sending…'
+            : '${document.kindLabel} · ${formatDocumentSize(document.sizeBytes)} · ${partStamp(document.uploadedAt)}';
     final thumb = Container(
       width: compact ? 30 : 44,
       height: compact ? 30 : 44,
@@ -475,9 +519,11 @@ class _DocumentRow extends StatelessWidget {
         borderRadius: BorderRadius.circular(SoftErpTheme.radiusXs),
         border: Border.all(color: SoftErpTheme.border),
       ),
-      child: !compact && document.isImage && (document.readUrl ?? '').isNotEmpty
-          ? Image.network(
-              document.readUrl!,
+      child: !compact && document.isImage && !document.isWaiting
+          // Kept on this computer under the asset: drawn from the disk once seen.
+          ? PaperImage(
+              url: document.readUrl ?? '',
+              cacheKey: FileCache.assetKey(document.id),
               width: 44,
               height: 44,
               fit: BoxFit.cover,
@@ -496,7 +542,10 @@ class _DocumentRow extends StatelessWidget {
       meta,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: TextStyle(fontSize: 13, color: SoftErpTheme.textSecondary),
+      style: TextStyle(
+        fontSize: 13,
+        color: document.refused != null ? SoftErpTheme.dangerText : SoftErpTheme.textSecondary,
+      ),
     );
     return InkWell(
       onTap: onOpen,

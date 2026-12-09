@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:core_erp/core/media/paper_image.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/services/entity_photos.dart';
@@ -271,8 +272,8 @@ class _ContractorViewState extends State<_ContractorView> {
           border: Border.all(color: SoftErpTheme.border),
         ),
         child: photo.startsWith('http')
-            ? Image.network(
-                photo,
+            ? PaperImage(
+                url: photo,
                 fit: BoxFit.cover,
                 errorBuilder: (context, error, stack) =>
                     Icon(Icons.handyman_outlined, color: SoftErpTheme.textSecondary),

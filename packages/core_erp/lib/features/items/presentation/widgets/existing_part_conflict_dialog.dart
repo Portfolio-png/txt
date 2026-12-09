@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:core_erp/core/media/paper_image.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/theme/soft_erp_theme.dart';
@@ -351,8 +352,8 @@ class ExistingPartConflictDialog extends StatelessWidget {
                                     borderRadius: BorderRadius.circular(10),
                                   ),
                                   child: (part?.photoUrl.isNotEmpty ?? false)
-                                      ? Image.network(
-                                          part!.photoUrl,
+                                      ? PaperImage(
+                                          url: part!.photoUrl,
                                           fit: BoxFit.cover,
                                           errorBuilder:
                                               (

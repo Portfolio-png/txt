@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:core_erp/core/media/paper_image.dart';
 
 import '../theme/soft_erp_theme.dart';
 import 'page_container.dart';
@@ -676,8 +677,8 @@ class _SoftEntityCardState extends State<SoftEntityCard> {
                         fit: StackFit.expand,
                         children: [
                           if (hasPhoto)
-                            Image.network(
-                              photoUrl,
+                            PaperImage(
+                              url: photoUrl,
                               fit: BoxFit.cover,
                               errorBuilder: (context, error, stackTrace) =>
                                   _fallback(),

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:crypto/crypto.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'package:core_erp/core/media/paper_image.dart';
 import 'package:http/http.dart' as http;
 import 'package:mime/mime.dart';
 import 'package:flutter/scheduler.dart';
@@ -2177,8 +2178,8 @@ class _SetPhotoField extends StatelessWidget {
                               ),
                             )
                           : hasPhoto
-                          ? Image.network(
-                              photoUrl,
+                          ? PaperImage(
+                              url: photoUrl,
                               fit: BoxFit.cover,
                               errorBuilder: (context, error, stackTrace) =>
                                   Center(
@@ -2616,8 +2617,8 @@ class _SetSelectionTile extends StatelessWidget {
           if (imageUrl.isEmpty)
             placeholder
           else
-            Image.network(
-              imageUrl,
+            PaperImage(
+              url: imageUrl,
               fit: BoxFit.cover,
               errorBuilder: (context, error, stackTrace) => placeholder,
             ),

@@ -5,6 +5,7 @@ import 'package:core_erp/core/widgets/force_capacity_field.dart'
     show formatCapacityFromKgf;
 import 'package:barcode_widget/barcode_widget.dart';
 import 'package:flutter/material.dart';
+import 'package:core_erp/core/media/paper_image.dart';
 import 'package:core_erp/core/widgets/app_toast.dart';
 import 'package:core_erp/core/widgets/confirm_dialog.dart';
 import 'package:flutter/services.dart';
@@ -508,8 +509,8 @@ class _MachineCardState extends State<_MachineCard> {
                         Expanded(
                           flex: 3,
                           child: machine.primaryPhotoUrl.isNotEmpty
-                              ? Image.network(
-                                  machine.primaryPhotoUrl,
+                              ? PaperImage(
+                                  url: machine.primaryPhotoUrl,
                                   fit: BoxFit.cover,
                                   errorBuilder: (_, _, _) =>
                                       _buildPlaceholder(),
@@ -1370,8 +1371,8 @@ class _MachineRow extends StatelessWidget {
                   alignment: Alignment.centerLeft,
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(8),
-                    child: Image.network(
-                      machine.primaryPhotoUrl,
+                    child: PaperImage(
+                      url: machine.primaryPhotoUrl,
                       width: 48,
                       height: 48,
                       fit: BoxFit.cover,

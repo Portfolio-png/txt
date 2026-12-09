@@ -1,5 +1,6 @@
 import 'package:barcode_widget/barcode_widget.dart';
 import 'package:flutter/material.dart';
+import 'package:core_erp/core/media/paper_image.dart';
 
 import '../../../../core/theme/soft_erp_theme.dart';
 import '../../../../core/widgets/app_button.dart';
@@ -449,8 +450,8 @@ class EmployeeViewDialog extends StatelessWidget {
           ),
           clipBehavior: Clip.antiAlias,
           child: url.isNotEmpty
-              ? Image.network(
-                  url,
+              ? PaperImage(
+                  url: url,
                   fit: BoxFit.cover,
                   errorBuilder: (context, error, stackTrace) => Icon(
                     fallbackIcon,

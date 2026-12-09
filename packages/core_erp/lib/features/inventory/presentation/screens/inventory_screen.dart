@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:core_erp/core/media/paper_image.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
@@ -5030,8 +5031,8 @@ class _Thumb extends StatelessWidget {
       borderRadius: BorderRadius.circular(10),
       child: (url == null || url!.isEmpty)
           ? placeholder
-          : Image.network(
-              url!,
+          : PaperImage(
+              url: url!,
               fit: BoxFit.cover,
               errorBuilder: (_, _, _) => placeholder,
             ),

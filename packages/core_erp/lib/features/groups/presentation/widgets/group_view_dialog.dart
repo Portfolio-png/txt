@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:core_erp/core/media/paper_image.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/theme/soft_erp_theme.dart';
@@ -862,8 +863,8 @@ class _Thumb extends StatelessWidget {
     if (!item.hasPhoto) return letters;
     return ClipRRect(
       borderRadius: BorderRadius.circular(9),
-      child: Image.network(
-        item.photoUrl,
+      child: PaperImage(
+        url: item.photoUrl,
         width: 34,
         height: 34,
         fit: BoxFit.cover,

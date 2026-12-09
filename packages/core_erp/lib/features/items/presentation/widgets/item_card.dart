@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:core_erp/core/media/paper_image.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/theme/soft_erp_theme.dart';
@@ -202,8 +203,8 @@ class _ItemCardPreview extends StatelessWidget {
     if (readUrl.isNotEmpty) {
       return ClipRRect(
         borderRadius: BorderRadius.circular(18),
-        child: Image.network(
-          readUrl,
+        child: PaperImage(
+          url: readUrl,
           fit: BoxFit.cover,
           errorBuilder: (context, error, stackTrace) =>
               _ItemCardPlaceholder(item: item, isScrap: isScrap),

@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../core/media/file_cache.dart';
+import '../../../../core/media/paper_image.dart';
 import '../../../../core/services/entity_photos.dart';
 import '../../../../core/services/photo_requests.dart';
 import '../../../../core/theme/soft_erp_theme.dart';
@@ -145,15 +147,55 @@ class _PartPhotoGalleryState extends State<PartPhotoGallery> {
     unawaited(_load(first: false));
   }
 
+  /// The photos saved on this computer and not sent yet (doc 18).
+  List<QueuedGalleryPhoto> _queued() => [
+    for (final q in _store.queuedFor(widget.owner, widget.itemId))
+      QueuedGalleryPhoto(q),
+  ];
+
   Future<void> _load({required bool first}) async {
+    // Opened at once from what this computer last read; the server's list
+    // follows and is folded in (doc 18, Files).
+    if (first && _photos.isEmpty) {
+      final kept = await _store.keptPartPhotos(widget.itemId, owner: widget.owner);
+      if (!mounted) return;
+      if (kept != null) {
+        final removing = _store.removingFrom(widget.owner, widget.itemId);
+        setState(() {
+          _loading = false;
+          _photos = [
+            for (final photo in kept)
+              if (!removing.contains(photo.id)) StoredGalleryPhoto(photo),
+            ..._queued(),
+          ];
+          _main =
+              _photos.whereType<StoredGalleryPhoto>().where((p) => p.photo.isPrimary).firstOrNull ??
+              _photos.firstOrNull;
+          _openedMain = _idOf(_main);
+          _shown =
+              _photos.whereType<StoredGalleryPhoto>().where((p) => p.photo.id == widget.openOn).firstOrNull ??
+              _main;
+        });
+        first = false; // the server's answer is folded in, not laid over
+      }
+    }
     try {
-      final fresh = await _store.partPhotos(widget.itemId, owner: widget.owner);
+      // A removal still in the queue: the server keeps the photo until it is
+      // sent, so it does not come back here.
+      final removing = _store.removingFrom(widget.owner, widget.itemId);
+      final fresh = [
+        for (final photo in await _store.partPhotos(widget.itemId, owner: widget.owner))
+          if (!removing.contains(photo.id)) photo,
+      ];
       if (!mounted) return;
       setState(() {
         _loading = false;
         _error = null;
         if (first) {
-          _photos = [for (final photo in fresh) StoredGalleryPhoto(photo)];
+          _photos = [
+            for (final photo in fresh) StoredGalleryPhoto(photo),
+            ..._queued(),
+          ];
           _main =
               _photos
                   .whereType<StoredGalleryPhoto>()
@@ -176,6 +218,12 @@ class _PartPhotoGalleryState extends State<PartPhotoGallery> {
       setState(() {
         _loading = false;
         _error = '$error';
+        // The ones saved on this computer still show, line up or down.
+        if (first && _photos.isEmpty) {
+          _photos = [..._queued()];
+          _main = _photos.firstOrNull;
+          _shown = _main;
+        }
       });
     }
   }
@@ -189,9 +237,19 @@ class _PartPhotoGalleryState extends State<PartPhotoGallery> {
     final mainUntouched =
         _main is! StagedGalleryPhoto && _idOf(_main) == _openedMain;
     final freshIds = {for (final photo in fresh) photo.id};
+    final stillQueued = {for (final q in _queued()) q.photo.entryId};
+    // A photo saved here that the queue has since sent: it is the server's
+    // now, and joins below as one it keeps (not as one from the phone).
+    final sent = _photos
+        .whereType<QueuedGalleryPhoto>()
+        .any((p) => !stillQueued.contains(p.photo.entryId));
     final kept = <GalleryPhoto>[
       for (final photo in _photos)
-        if (photo is! StoredGalleryPhoto || freshIds.contains(photo.photo.id))
+        if (switch (photo) {
+          StoredGalleryPhoto(:final photo) => freshIds.contains(photo.id),
+          QueuedGalleryPhoto(:final photo) => stillQueued.contains(photo.entryId),
+          StagedGalleryPhoto() => true,
+        })
           photo,
     ];
     final known = {
@@ -201,7 +259,7 @@ class _PartPhotoGalleryState extends State<PartPhotoGallery> {
     };
     for (final photo in fresh) {
       if (known.contains(photo.id)) continue;
-      kept.add(StoredGalleryPhoto(photo, fromPhone: true));
+      kept.add(StoredGalleryPhoto(photo, fromPhone: !sent));
     }
     _photos = kept;
     final serverMain = fresh.where((p) => p.isPrimary).firstOrNull?.id;
@@ -225,8 +283,11 @@ class _PartPhotoGalleryState extends State<PartPhotoGallery> {
     if (!_photos.contains(_shown)) _shown = _main;
   }
 
-  static int? _idOf(GalleryPhoto? photo) =>
-      photo is StoredGalleryPhoto ? photo.photo.id : null;
+  static int? _idOf(GalleryPhoto? photo) => switch (photo) {
+    StoredGalleryPhoto(:final photo) => photo.id,
+    QueuedGalleryPhoto(:final photo) => photo.tempId,
+    _ => null,
+  };
 
   bool get _changed =>
       _removed.isNotEmpty ||
@@ -246,7 +307,9 @@ class _PartPhotoGalleryState extends State<PartPhotoGallery> {
   void _remove(GalleryPhoto photo) => setState(() {
     final at = _photos.indexOf(photo);
     _photos = [..._photos]..remove(photo);
-    if (photo is StoredGalleryPhoto) _removed.add(photo.photo.id);
+    if (_idOf(photo) case final id? when photo is! StagedGalleryPhoto) {
+      _removed.add(id);
+    }
     if (identical(_main, photo)) _main = _photos.firstOrNull;
     if (identical(_shown, photo)) {
       _shown = _photos.isEmpty
@@ -361,7 +424,13 @@ class _PartPhotoGalleryState extends State<PartPhotoGallery> {
     );
     if (!mounted) return;
     if (error == null) {
-      showAppToast(context, 'Photos saved.', kind: AppToastKind.success);
+      showAppToast(
+        context,
+        _store.queues
+            ? 'Photos saved on this computer. They are sent to the server in the background.'
+            : 'Photos saved.',
+        kind: AppToastKind.success,
+      );
       Navigator.of(context).pop(true);
       return;
     }
@@ -975,20 +1044,45 @@ class _PartPhotoGalleryState extends State<PartPhotoGallery> {
         fit: fit,
         errorBuilder: broken,
       ),
-      StoredGalleryPhoto(:final photo) => Image.network(
-        big ? photo.viewUrl : photo.thumbUrl,
+      // Saved on this computer: its small copy, marked, until it is sent.
+      QueuedGalleryPhoto(:final photo) => Stack(
+        fit: StackFit.expand,
+        children: [
+          Image.memory(photo.bytes, fit: fit, errorBuilder: broken),
+          Positioned(
+            right: 4,
+            top: 4,
+            child: Tooltip(
+              message: photo.refused == null
+                  ? 'Saved on this computer. Being sent to the server in the background.'
+                  : 'Not saved: ${photo.refused}. See the Action Center.',
+              child: Icon(
+                photo.refused == null ? Icons.schedule_rounded : Icons.error_rounded,
+                key: ValueKey<String>('gallery-queued-${photo.entryId}'),
+                size: 18,
+                color: photo.refused == null
+                    ? SoftErpTheme.textMuted
+                    : SoftErpTheme.dangerText,
+              ),
+            ),
+          ),
+        ],
+      ),
+      // Kept on this computer under the asset: drawn from the disk once seen.
+      StoredGalleryPhoto(:final photo) => PaperImage(
+        url: big ? photo.viewUrl : photo.thumbUrl,
+        cacheKey: FileCache.assetKey(photo.id, thumb: !big),
         fit: fit,
         errorBuilder: broken,
-        // The thumbnail, already fetched for the slot, stands in while the
+        // The thumbnail, already kept for the slot, stands in while the
         // photo arrives.
-        frameBuilder: big
-            ? (context, child, frame, sync) => frame == null && !sync
-                  ? Image.network(
-                      photo.thumbUrl,
-                      fit: fit,
-                      errorBuilder: broken,
-                    )
-                  : child
+        placeholder: big
+            ? PaperImage(
+                url: photo.thumbUrl,
+                cacheKey: FileCache.assetKey(photo.id, thumb: true),
+                fit: fit,
+                errorBuilder: broken,
+              )
             : null,
       ),
     };

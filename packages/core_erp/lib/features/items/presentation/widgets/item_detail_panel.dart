@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:core_erp/core/widgets/app_toast.dart';
 
 import 'package:flutter/material.dart';
+import 'package:core_erp/core/media/paper_image.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -652,8 +653,8 @@ class _ItemImagePreview extends StatelessWidget {
     if (readUrl.isNotEmpty) {
       return ClipRRect(
         borderRadius: BorderRadius.circular(13),
-        child: Image.network(
-          readUrl,
+        child: PaperImage(
+          url: readUrl,
           fit: BoxFit.cover,
           errorBuilder: (context, error, stackTrace) =>
               _placeholderContent(code),

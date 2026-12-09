@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:core_erp/core/media/paper_image.dart';
 import 'package:flutter/services.dart';
 import 'package:core_erp/core/theme/soft_erp_theme.dart';
 import 'package:provider/provider.dart';
@@ -211,19 +212,16 @@ class ProductionScreen extends StatelessWidget {
           children: [
             Hero(
               tag: tag,
-              child: Image.network(
-                url,
+              child: PaperImage(
+                url: url,
                 height: height,
                 width: double.infinity,
                 fit: fit,
-                loadingBuilder: (context, child, progress) {
-                  if (progress == null) return child;
-                  return Container(
-                    height: height,
-                    color: Colors.grey.shade100,
-                    child: const Center(child: CircularProgressIndicator(strokeWidth: 2)),
-                  );
-                },
+                placeholder: Container(
+                  height: height,
+                  color: Colors.grey.shade100,
+                  child: const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                ),
                 errorBuilder: (context, error, stackTrace) =>
                     _buildPlaceholder('Error loading image', height: height, radius: radius),
               ),
@@ -655,7 +653,7 @@ class _ImageViewer extends StatelessWidget {
                 child: Center(
                   child: Hero(
                     tag: heroTag,
-                    child: Image.network(url, fit: BoxFit.contain),
+                    child: PaperImage(url: url, fit: BoxFit.contain),
                   ),
                 ),
               ),

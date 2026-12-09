@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:core_erp/core/media/paper_image.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/app_flow_hooks.dart';
@@ -358,8 +359,8 @@ class _SetAvatar extends StatelessWidget {
               size: 20,
               color: SoftErpTheme.accentDeeper,
             )
-          : Image.network(
-              photoUrl,
+          : PaperImage(
+              url: photoUrl,
               fit: BoxFit.cover,
               errorBuilder: (_, _, _) => Icon(
                 Icons.widgets_outlined,

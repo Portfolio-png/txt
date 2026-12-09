@@ -6,6 +6,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:core_erp/core/media/paper_image.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
@@ -1870,8 +1871,8 @@ class _ChallanPhotoThumb extends StatelessWidget {
           color: SoftErpTheme.shellSurface,
           child: url == null
               ? _placeholder()
-              : Image.network(
-                  url,
+              : PaperImage(
+                  url: url,
                   fit: BoxFit.cover,
                   errorBuilder: (_, _, _) => _placeholder(),
                 ),
@@ -1905,8 +1906,8 @@ class _ChallanPhotoThumb extends StatelessWidget {
             Positioned.fill(
               child: InteractiveViewer(
                 child: Center(
-                  child: Image.network(
-                    url,
+                  child: PaperImage(
+                    url: url,
                     fit: BoxFit.contain,
                     errorBuilder: (_, _, _) => const Padding(
                       padding: EdgeInsets.all(40),

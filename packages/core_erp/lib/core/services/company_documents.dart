@@ -5,6 +5,9 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+import '../media/file_cache.dart';
+import '../sync/outbox.dart';
+import '../sync/outbox_session.dart';
 import 'entity_photos.dart';
 import 'socket_service.dart';
 
@@ -23,6 +26,8 @@ class CompanyDocument {
     required this.sizeBytes,
     required this.uploadedAt,
     this.readUrl,
+    this.queueEntry,
+    this.refused,
   });
 
   factory CompanyDocument.fromJson(Map<String, dynamic> json) => CompanyDocument(
@@ -48,6 +53,25 @@ class CompanyDocument {
   /// mints a fresh one to open it.
   final String? readUrl;
 
+  /// Saved on this computer and waiting in the queue: the queue entry that
+  /// carries it (Docs/architecture/18-local-first-writes.md). Its [id] is
+  /// the temporary one until the server numbers it.
+  final String? queueEntry;
+
+  /// Why the server refused it, when it did.
+  final String? refused;
+
+  bool get isWaiting => queueEntry != null;
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'documentTitle': title,
+    'fileName': fileName,
+    'contentType': contentType,
+    'sizeBytes': sizeBytes,
+    'uploadedAt': uploadedAt.toUtc().toIso8601String(),
+  };
+
   bool get isImage => contentType.startsWith('image/');
   bool get isPdf => contentType == 'application/pdf';
 
@@ -70,6 +94,8 @@ class CompanyDocument {
     sizeBytes: sizeBytes,
     uploadedAt: uploadedAt,
     readUrl: readUrl,
+    queueEntry: queueEntry,
+    refused: refused,
   );
 }
 
@@ -104,17 +130,24 @@ class CompanyDocumentRepository {
     http.Client? client,
     http.Client? uploadClient,
     this.useMockResponses = false,
+    OutboxSyncEngine? Function()? outbox,
   }) : _client = client ?? http.Client(),
        _store = EntityPhotoRepository(
          baseUrl: baseUrl,
          client: client,
          uploadClient: uploadClient,
+         outbox: outbox,
        );
 
   final String baseUrl;
   final bool useMockResponses;
   final http.Client _client;
   final EntityPhotoRepository _store;
+
+  /// The asset store documents go through — and its queue, when there is
+  /// one (demo mode has none).
+  EntityPhotoRepository get assets => _store;
+  bool get queues => !useMockResponses && _store.queue != null;
 
   final Map<String, List<CompanyDocument>> _mock = {};
   int _mockIds = 1;
@@ -238,12 +271,57 @@ class CompanyDocumentsProvider extends ChangeNotifier {
   CompanyDocumentsProvider({
     required CompanyDocumentRepository repository,
     bool listen = true,
+    Stream<void>? queueChanges,
   }) : _repository = repository,
        _listening = listen {
     if (listen) {
       SocketService.instance.on('asset_changed', _onAssetChanged);
       SocketService.instance.on('realtime:reconnected', _onReconnected);
     }
+    final changes = queueChanges ?? (listen ? OutboxSession.instance.changes : null);
+    _queueSub = changes?.listen((_) => unawaited(reloadQueued()));
+    if (changes != null) unawaited(reloadQueued());
+  }
+
+  StreamSubscription<void>? _queueSub;
+
+  // ── Saved on this computer, waiting for the queue (doc 18) ──
+
+  List<QueuedPhoto> _queued = const [];
+
+  /// Renames and removals recorded here and not sent yet, by queue entry.
+  final Map<String, ({String key, int id, String? title})> _changes = {};
+
+  /// Re-reads the queue; a company whose document writes left it is read
+  /// again from the server.
+  Future<void> reloadQueued() async {
+    if (!_repository.queues) return;
+    final List<QueuedPhoto> now;
+    try {
+      now = await _repository.assets.queuedPhotos(documents: true);
+    } catch (_) {
+      return;
+    }
+    if (_disposed) return;
+    final engine = _repository.assets.queue;
+    final unsettled = engine == null
+        ? <String>{}
+        : {for (final e in await engine.store.unsettled()) e.id};
+    final touched = <String>{
+      for (final q in _queued)
+        if (!now.any((n) => n.entryId == q.entryId)) _key(q.owner, q.id),
+    };
+    for (final entry in _changes.entries.toList()) {
+      if (unsettled.contains(entry.key)) continue;
+      _changes.remove(entry.key);
+      touched.add(entry.value.key);
+    }
+    _queued = now;
+    for (final key in touched) {
+      final cut = key.indexOf(':');
+      unawaited(refresh(key.substring(0, cut), key.substring(cut + 1)));
+    }
+    notifyListeners();
   }
 
   final CompanyDocumentRepository _repository;
@@ -258,9 +336,35 @@ class CompanyDocumentsProvider extends ChangeNotifier {
 
   static String _key(String owner, String id) => '$owner:$id';
 
-  /// Null until read.
-  List<CompanyDocument>? documentsOf(String owner, String id) =>
-      _documents[_key(owner, id)];
+  /// Null until read. Documents saved on this computer and not sent yet come
+  /// first, marked; renames and removals waiting in the queue are shown done.
+  List<CompanyDocument>? documentsOf(String owner, String id) {
+    final key = _key(owner, id);
+    final read = _documents[key];
+    final waiting = [
+      for (final q in _queued.reversed)
+        if (q.owner == owner && q.id == id)
+          CompanyDocument(
+            id: q.tempId,
+            title: q.documentTitle ?? '',
+            fileName: q.fileName ?? '',
+            contentType: q.contentType ?? '',
+            sizeBytes: q.sizeBytes ?? 0,
+            uploadedAt: q.createdAt?.toLocal() ?? DateTime.now(),
+            queueEntry: q.entryId,
+            refused: q.refused,
+          ),
+    ];
+    if (read == null && waiting.isEmpty) return null;
+    final changes = [for (final c in _changes.values) if (c.key == key) c];
+    final removed = {for (final c in changes) if (c.title == null) c.id};
+    final titles = {for (final c in changes) if (c.title != null) c.id: c.title!};
+    return [
+      for (final d in [...waiting, ...?read])
+        if (!removed.contains(d.id))
+          titles[d.id] == null ? d : d.renamed(titles[d.id]!),
+    ];
+  }
 
   /// Why the last read failed, if it did.
   String? errorOf(String owner, String id) => _errors[_key(owner, id)];
@@ -273,7 +377,18 @@ class CompanyDocumentsProvider extends ChangeNotifier {
   void request(String owner, String id) {
     final key = _key(owner, id);
     if (_documents.containsKey(key) || _loading.contains(key)) return;
-    scheduleMicrotask(() => refresh(owner, id));
+    scheduleMicrotask(() async {
+      // At once from what this computer last read; the server after.
+      final kept = await FileCache.instance.readJson('documents:$key');
+      if (!_disposed && kept is List && !_documents.containsKey(key)) {
+        _documents[key] = [
+          for (final row in kept)
+            if (row is Map<String, dynamic>) CompanyDocument.fromJson(row),
+        ];
+        notifyListeners();
+      }
+      await refresh(owner, id);
+    });
   }
 
   Future<void> refresh(String owner, String id) async {
@@ -285,6 +400,10 @@ class CompanyDocumentsProvider extends ChangeNotifier {
       if (_disposed) return;
       _documents[key] = documents;
       _errors.remove(key);
+      unawaited(FileCache.instance.putJson(
+        'documents:$key',
+        [for (final d in documents) d.toJson()],
+      ));
     } catch (error) {
       if (_disposed) return;
       _errors[key] = '$error';
@@ -312,6 +431,19 @@ class CompanyDocumentsProvider extends ChangeNotifier {
   /// Files [file] under [title]. Answers why not, or null when it landed.
   Future<String?> upload(String owner, String id, XFile file, String title) =>
       _change(owner, id, () async {
+        // Saved on this computer and listed at once; the queue sends it.
+        if (_repository.queues) {
+          final waiting = await _repository.assets.queueUpload(
+            owner,
+            id,
+            file,
+            documentTitle: title,
+          );
+          if (waiting != null) {
+            await reloadQueued();
+            return;
+          }
+        }
         final document = await _repository.upload(owner, id, file, title);
         final key = _key(owner, id);
         final current = _documents[key] ?? const [];
@@ -339,6 +471,13 @@ class CompanyDocumentsProvider extends ChangeNotifier {
 
   Future<String?> rename(String owner, String id, CompanyDocument document, String title) =>
       _change(owner, id, () async {
+        if (_repository.queues) {
+          final entry = await _repository.assets.queueRename(owner, id, document.id, title);
+          if (entry != null) {
+            _changes[entry] = (key: _key(owner, id), id: document.id, title: title);
+            return;
+          }
+        }
         final next = await _repository.rename(document.id, title);
         final key = _key(owner, id);
         _documents[key] = [
@@ -349,6 +488,13 @@ class CompanyDocumentsProvider extends ChangeNotifier {
 
   Future<String?> remove(String owner, String id, CompanyDocument document) =>
       _change(owner, id, () async {
+        if (_repository.queues) {
+          final entry = await _repository.assets.queueRemove(owner, id, document.id);
+          if (entry != null) {
+            _changes[entry] = (key: _key(owner, id), id: document.id, title: null);
+            return;
+          }
+        }
         await _repository.remove(document.id);
         final key = _key(owner, id);
         _documents[key] = [
@@ -372,9 +518,23 @@ class CompanyDocumentsProvider extends ChangeNotifier {
     }
   }
 
+  /// [document]'s bytes, from this computer when kept here (one saved here
+  /// and not sent, or one opened before) — else downloaded once and kept.
+  /// Null when it cannot be had (offline, never opened here).
+  Future<Uint8List?> bytesOf(CompanyDocument document) async {
+    final entry = document.queueEntry;
+    if (entry != null) return _repository.assets.queuedFile(entry);
+    final key = FileCache.assetKey(document.id);
+    final kept = await FileCache.instance.read(key);
+    if (kept != null) return kept;
+    final url = await _repository.readUrl(document.id);
+    return FileCache.instance.fetch(key, url);
+  }
+
   @override
   void dispose() {
     _disposed = true;
+    _queueSub?.cancel();
     if (_listening) {
       SocketService.instance.off('asset_changed', _onAssetChanged);
       SocketService.instance.off('realtime:reconnected', _onReconnected);

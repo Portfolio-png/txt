@@ -6,6 +6,7 @@ import 'package:crypto/crypto.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:core_erp/core/media/paper_image.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
@@ -821,7 +822,7 @@ class _TemplateMappingScreenState extends State<TemplateMappingScreen> {
       return Image.memory(_localBackgroundBytes!, fit: BoxFit.fill);
     }
     if (_backgroundImageUrl != null && _backgroundImageUrl!.isNotEmpty) {
-      return Image.network(_backgroundImageUrl!, fit: BoxFit.fill);
+      return PaperImage(url: _backgroundImageUrl!, fit: BoxFit.fill);
     }
     return Center(
       child: Text(
@@ -2942,7 +2943,7 @@ class _MappedCanvasElement extends StatelessWidget {
                     ? (localImageBytes != null
                           ? Image.memory(localImageBytes!, fit: BoxFit.contain)
                           : (imageUrl != null && imageUrl!.isNotEmpty
-                                ? Image.network(imageUrl!, fit: BoxFit.contain)
+                                ? PaperImage(url: imageUrl!, fit: BoxFit.contain)
                                 : Center(
                                     child: Text(
                                       label,
@@ -3460,7 +3461,7 @@ class _UploadedScanTile extends StatelessWidget {
                           Icons.description_outlined,
                           color: SoftErpTheme.textSecondary,
                         )
-                      : Image.network(scan.imageUrl!, fit: BoxFit.cover),
+                      : PaperImage(url: scan.imageUrl!, fit: BoxFit.cover),
                 ),
               ),
               const SizedBox(width: 10),

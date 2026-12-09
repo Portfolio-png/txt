@@ -156,11 +156,23 @@ class OutboxStore {
     ''',
     'CREATE INDEX IF NOT EXISTS idx_outbox_status ON client_outbox(status, seq)',
     'CREATE INDEX IF NOT EXISTS idx_outbox_preview ON client_outbox(preview_table, seq)',
+    _filesTable,
   ];
+
+  /// The bytes a write carries that are not JSON — a photo and its small
+  /// copy — kept with it until it is sent, so they survive a restart.
+  static const String _filesTable = '''
+    CREATE TABLE IF NOT EXISTS client_outbox_files (
+      entry_id TEXT NOT NULL,
+      name TEXT NOT NULL,
+      bytes BLOB NOT NULL,
+      PRIMARY KEY (entry_id, name)
+    )
+    ''';
 
   /// The outbox file's format. A new install gets [schemaStatements] as they
   /// stand; an older file is brought up by [upgrades], step by step.
-  static const int schemaVersion = 3;
+  static const int schemaVersion = 4;
 
   /// What turns a file at version N-1 into version N.
   ///
@@ -180,6 +192,8 @@ class OutboxStore {
       'ALTER TABLE client_outbox ADD COLUMN change_id INTEGER',
       'CREATE INDEX IF NOT EXISTS idx_outbox_preview ON client_outbox(preview_table, seq)',
     ],
+    // Photos in the queue (doc 18): their bytes beside their write.
+    4: <String>[_filesTable],
   };
 
   static final List<RegExp> _additive = <RegExp>[
@@ -318,6 +332,35 @@ class OutboxStore {
     int apiVersion = kPaperApiVersion,
     String? previewTable,
     String? previewKey,
+    Map<String, Uint8List> files = const {},
+  }) async {
+    await db.transaction((txn) async {
+      await _insert(txn, id: id, operationType: operationType, method: method,
+          endpoint: endpoint, payloadJson: payloadJson, previewJson: previewJson,
+          now: now, apiVersion: apiVersion, previewTable: previewTable, previewKey: previewKey);
+      for (final file in files.entries) {
+        await txn.insert('client_outbox_files', <String, Object?>{
+          'entry_id': id,
+          'name': file.key,
+          'bytes': file.value,
+        });
+      }
+    });
+    return (await entry(id))!;
+  }
+
+  static Future<void> _insert(
+    DatabaseExecutor db, {
+    required String id,
+    required String operationType,
+    required String method,
+    required String endpoint,
+    required String payloadJson,
+    required String? previewJson,
+    required DateTime now,
+    required int apiVersion,
+    required String? previewTable,
+    required String? previewKey,
   }) async {
     await db.insert('client_outbox', <String, Object?>{
       'api_version': apiVersion,
@@ -332,8 +375,21 @@ class OutboxStore {
       'status': OutboxStatus.pending,
       'created_at': now.toUtc().toIso8601String(),
     });
-    return (await entry(id))!;
   }
+
+  /// The bytes [entryId] carries under [name], or null.
+  Future<Uint8List?> file(String entryId, String name) async {
+    final rows = await db.query('client_outbox_files',
+        columns: const <String>['bytes'],
+        where: 'entry_id = ? AND name = ?', whereArgs: <Object?>[entryId, name], limit: 1);
+    if (rows.isEmpty) return null;
+    final bytes = rows.first['bytes'];
+    return bytes is Uint8List ? bytes : (bytes is List<int> ? Uint8List.fromList(bytes) : null);
+  }
+
+  /// Bytes nothing will send any more: their write was sent or given up.
+  Future<void> dropSentFiles() => db.delete('client_outbox_files',
+      where: "entry_id NOT IN (SELECT id FROM client_outbox WHERE status != 'synced')");
 
   Future<OutboxEntry?> entry(String id) async {
     final rows = await db.query('client_outbox', where: 'id = ?', whereArgs: <Object?>[id], limit: 1);
@@ -387,14 +443,20 @@ class OutboxStore {
   Future<void> update(String id, Map<String, Object?> values) =>
       db.update('client_outbox', values, where: 'id = ?', whereArgs: <Object?>[id]);
 
-  Future<void> delete(String id) => db.delete('client_outbox', where: 'id = ?', whereArgs: <Object?>[id]);
+  Future<void> delete(String id) async {
+    await db.delete('client_outbox', where: 'id = ?', whereArgs: <Object?>[id]);
+    await db.delete('client_outbox_files', where: 'entry_id = ?', whereArgs: <Object?>[id]);
+  }
 
   /// Synced entries are kept a day for their answers, then dropped — but
   /// never one older than a write still unsent, which may name it by
   /// `{ref:}` (a Mac offline for more than a day).
-  Future<void> prune(DateTime now) => db.delete('client_outbox',
-      where: "status = ? AND created_at < ? AND seq < COALESCE((SELECT MIN(seq) FROM client_outbox WHERE status != 'synced'), 9223372036854775807)",
-      whereArgs: <Object?>[OutboxStatus.synced, now.subtract(const Duration(days: 1)).toUtc().toIso8601String()]);
+  Future<void> prune(DateTime now) async {
+    await db.delete('client_outbox',
+        where: "status = ? AND created_at < ? AND seq < COALESCE((SELECT MIN(seq) FROM client_outbox WHERE status != 'synced'), 9223372036854775807)",
+        whereArgs: <Object?>[OutboxStatus.synced, now.subtract(const Duration(days: 1)).toUtc().toIso8601String()]);
+    await dropSentFiles();
+  }
 }
 
 /// Sends the outbox, oldest first, one at a time.
@@ -405,13 +467,26 @@ class OutboxSyncEngine {
     required String baseUrl,
     DateTime Function()? now,
     Duration requestTimeout = const Duration(seconds: 20),
+    Map<String, OutboxRunner> runners = const {},
+    http.Client? uploadClient,
   })  : _client = client,
         _baseUrl = baseUrl.replaceFirst(RegExp(r'/$'), ''),
         _now = now ?? DateTime.now,
-        _timeout = requestTimeout;
+        _timeout = requestTimeout,
+        _runners = runners,
+        _uploadClient = uploadClient ?? http.Client();
 
   final OutboxStore store;
   final http.Client _client;
+
+  /// Writes of these kinds are more than one request (a photo: intent, its
+  /// bytes to storage, complete); the runner makes them at send time and
+  /// answers with the last.
+  final Map<String, OutboxRunner> _runners;
+
+  /// For a runner's requests that leave the Paper server — a presigned
+  /// storage URL, where a sign-in header would break the signature.
+  final http.Client _uploadClient;
   final String _baseUrl;
   final DateTime Function() _now;
   final Duration _timeout;
@@ -475,6 +550,7 @@ class OutboxSyncEngine {
     required Object? body,
     OutboxPreview Function(int tempId)? preview,
     String? id,
+    Map<String, Uint8List> files = const {},
   }) async {
     var entry = await store.add(
       id: id ?? newId(),
@@ -483,6 +559,7 @@ class OutboxSyncEngine {
       endpoint: endpoint,
       payloadJson: jsonEncode(body),
       now: _now(),
+      files: files,
     );
     final shown = preview?.call(entry.tempId);
     if (shown != null) {
@@ -537,7 +614,15 @@ class OutboxSyncEngine {
           _scheduleRetry(due.difference(_now()));
           break;
         }
-        final carryOn = await _send(head);
+        final bool carryOn;
+        try {
+          carryOn = await _send(head);
+        } catch (_) {
+          // Signed out while it was out: the store may be closed under it.
+          // The entry is still in flight on disk; recover() puts it back.
+          if (_disposed) break;
+          rethrow;
+        }
         _changed();
         if (!carryOn) break;
       }
@@ -557,17 +642,35 @@ class OutboxSyncEngine {
     final (endpoint, payload) = resolved;
     await store.update(entry.id, <String, Object?>{'status': OutboxStatus.inFlight});
 
-    http.Response response;
-    try {
-      final request = http.Request(entry.method, Uri.parse('$_baseUrl$endpoint'))
+    Future<http.Response> call(String method, String path, String? body, {String? key}) async {
+      final request = http.Request(method, Uri.parse('$_baseUrl$path'))
         ..headers['Content-Type'] = 'application/json'
-        ..headers['X-Idempotency-Key'] = entry.id
         // The shape it was recorded in; the server converts an older one.
         ..headers[kApiVersionHeader] = '${entry.apiVersion}'
         // When it was saved, not when it arrived (backend occurredAtOf).
-        ..headers['X-Paper-Occurred-At'] = entry.createdAt.toUtc().toIso8601String()
-        ..body = payload;
-      response = await http.Response.fromStream(await _client.send(request).timeout(_timeout));
+        ..headers['X-Paper-Occurred-At'] = entry.createdAt.toUtc().toIso8601String();
+      if (key != null) request.headers['X-Idempotency-Key'] = key;
+      // No body is no body: the JSON text `null` is refused by the server's
+      // parser (it takes objects and arrays) — a queued DELETE was.
+      if (body != null && body != 'null') request.body = body;
+      return http.Response.fromStream(await _client.send(request).timeout(_timeout));
+    }
+
+    http.Response response;
+    try {
+      final runner = _runners[entry.operationType];
+      response = runner == null
+          ? await call(entry.method, endpoint, payload, key: entry.id)
+          : await runner(OutboxRun(
+              entry: entry,
+              endpoint: endpoint,
+              body: _decode(payload),
+              file: (name) => store.file(entry.id, name),
+              send: (method, path, body, {key}) =>
+                  call(method, path, body == null ? null : jsonEncode(body), key: key),
+              upload: (url, headers, bytes) =>
+                  _uploadClient.put(url, headers: headers, body: bytes).timeout(_uploadTimeout),
+            ));
     } catch (error) {
       // Never reached the server, or its answer never reached us. Either way
       // the same key goes again later, and the server sorts out which.
@@ -587,6 +690,7 @@ class OutboxSyncEngine {
         'change_id': changeId,
         'last_error': null,
       });
+      if (_runners.containsKey(entry.operationType)) await store.dropSentFiles();
       return true;
     }
     if (status == 409 && code == 'idempotency_already_applied') {
@@ -612,7 +716,15 @@ class OutboxSyncEngine {
     if (status == 401 || status >= 500) {
       // A server failure, or a session to renew: not this write's fault, and
       // nothing behind it should overtake it.
-      await _later(entry, status == 401 ? 'Signed out; waiting for a sign-in.' : 'The server failed ($status).');
+      await _later(
+        entry,
+        status == 401
+            ? 'Signed out; waiting for a sign-in.'
+            // A runner's step says why it goes again (storage refused the bytes).
+            : answer is Map && answer['error'] is String
+            ? '${answer['error']}'
+            : 'The server failed ($status).',
+      );
       return false;
     }
     // Refused: insufficient stock, a rule broken, a key reused, an outcome the
@@ -730,6 +842,10 @@ class OutboxSyncEngine {
     if (!_disposed) _changes.add(null);
   }
 
+  /// A photo's bytes go out on a link that may be slow: more time than an
+  /// API call.
+  Duration get _uploadTimeout => _timeout * 3;
+
   void dispose() {
     _disposed = true;
     _retryTimer?.cancel();
@@ -808,4 +924,42 @@ class OutboxPreview {
         if (row != null) 'row': row,
         if (!answerIsRecord) 'answer': false,
       };
+}
+
+/// Makes one write that is more than one request, when it is sent: a photo
+/// (intent → its bytes to storage → complete). Answers with the response the
+/// queue judges the write by — 2xx done, 5xx / 401 later, other refusals a
+/// person's decision; a step that only failed on the way (storage did not
+/// take the bytes) answers 503 so the whole write goes again later. Throws
+/// when the server could not be reached.
+typedef OutboxRunner = Future<http.Response> Function(OutboxRun run);
+
+/// What a runner has to work with.
+class OutboxRun {
+  const OutboxRun({
+    required this.entry,
+    required this.endpoint,
+    required this.body,
+    required this.file,
+    required this.send,
+    required this.upload,
+  });
+
+  final OutboxEntry entry;
+
+  /// The entry's endpoint and body with every `{ref:}` filled in.
+  final String endpoint;
+  final Object? body;
+
+  /// The bytes the entry carries under a name (`photo`, `thumb`).
+  final Future<Uint8List?> Function(String name) file;
+
+  /// A request to the Paper server, signed in. [key]: an `X-Idempotency-Key`
+  /// for the step that commits, so a lost answer is answered again rather
+  /// than applied twice — one per attempt at that step, built from the
+  /// entry's id.
+  final Future<http.Response> Function(String method, String path, Object? body, {String? key}) send;
+
+  /// A PUT of [bytes] to a presigned URL outside the Paper server.
+  final Future<http.Response> Function(Uri url, Map<String, String> headers, Uint8List bytes) upload;
 }

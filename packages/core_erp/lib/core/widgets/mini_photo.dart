@@ -1,8 +1,11 @@
+import 'dart:typed_data';
 import 'dart:math' as math;
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../media/file_cache.dart';
+import '../media/paper_image.dart';
 import '../services/entity_photos.dart';
 import '../services/photo_requests.dart';
 import '../theme/soft_erp_theme.dart';
@@ -140,7 +143,9 @@ class MiniPhoto extends StatelessWidget {
     // Saved on this computer but not numbered by the server yet (a negative
     // id, Docs/architecture/18-local-first-writes.md): a photo is stored
     // under the server's number, so it waits for that.
-    final waiting = isWaiting(id);
+    // With the queue, a photo of a record saved here waits for it in the
+    // queue too; without it there is nowhere to send one yet.
+    final waiting = isWaiting(id) && !photos.queues;
     if (id == null || waiting) {
       return Tooltip(
         message: waiting
@@ -157,15 +162,24 @@ class MiniPhoto extends StatelessWidget {
 
     photos.request(owner, id);
     final photo = photos.photoOf(owner, id);
+    // Saved on this computer, waiting for the queue: shown from its bytes.
+    final queued = photos.queuedPhotoOf(owner, id);
     // A slot loads the small copy; the full photo is for the big view — and
     // for a slot drawn big, where the small copy would show its pixels.
-    final url =
-        (math.max(size, _height) > 120 ? photo?.url : photo?.smallUrl) ??
+    final big = math.max(size, _height) > 120;
+    final Object? url =
+        queued?.bytes ??
+        (big ? photo?.url : photo?.smallUrl) ??
         _fallback;
+    // Kept on this computer under the asset, not the link (a new link on
+    // every read): drawn from the disk at once once seen.
+    final cacheKey = queued != null || photo == null
+        ? null
+        : FileCache.assetKey(photo.assetId, thumb: !big && photo.thumbUrl != null);
     final busy = photos.isBusy(owner, id);
     final requests = _requestsOf(context);
     final onPhone = requests?.pendingFor(owner, id) != null;
-    final count = photo?.count ?? 0;
+    final count = (photo?.count ?? 0) + photos.queuedFor(owner, id).length;
     final onOpen = this.onOpen;
     if (onOpen != null) {
       return Tooltip(
@@ -192,7 +206,7 @@ class MiniPhoto extends StatelessWidget {
                     ? _waiting()
                     : url == null
                     ? _empty(SoftErpTheme.accent)
-                    : _image(url, size, height: _height, fit: fit),
+                    : _marked(queued, _image(url, size, height: _height, fit: fit, cacheKey: cacheKey)),
               ),
               // How many views there are, when there is more than the one shown.
               if (count > 1)
@@ -262,7 +276,16 @@ class MiniPhoto extends StatelessWidget {
             : url == null
             ? () => _choose(context, requests, upload, sendToPhone)
             // The full photo for the large view, not the slot's small copy.
-            : () => _open(context, photos, requests, id, photo?.url ?? url, upload, sendToPhone),
+            : () => _open(
+                context,
+                photos,
+                requests,
+                id,
+                queued?.bytes ?? photo?.url ?? url,
+                upload,
+                sendToPhone,
+                cacheKey: photo == null || queued != null ? null : FileCache.assetKey(photo.assetId),
+              ),
         child: _frame(
           child: busy
               ? const SizedBox(
@@ -274,7 +297,7 @@ class MiniPhoto extends StatelessWidget {
               ? _waiting()
               : url == null
               ? _empty(SoftErpTheme.accent)
-              : _image(url, size, height: _height, fit: fit),
+              : _marked(queued, _image(url, size, height: _height, fit: fit, cacheKey: cacheKey)),
         ),
       ),
     );
@@ -390,28 +413,68 @@ class MiniPhoto extends StatelessWidget {
     child: child,
   );
 
+  /// A photo still in this computer's queue: its clock (or red "Not
+  /// saved") in the corner, as a row's.
+  static Widget _marked(QueuedPhoto? queued, Widget image) {
+    if (queued == null) return image;
+    return Stack(
+      fit: StackFit.passthrough,
+      children: [
+        image,
+        Positioned(
+          right: 1,
+          top: 1,
+          child: Container(
+            key: ValueKey<String>('photo-queued-${queued.entryId}'),
+            decoration: BoxDecoration(
+              color: SoftErpTheme.cardSurface.withValues(alpha: 0.85),
+              shape: BoxShape.circle,
+            ),
+            padding: const EdgeInsets.all(1),
+            child: Tooltip(
+              message: queued.refused == null
+                  ? 'Saved on this computer. Being sent to the server in the background.'
+                  : 'Not saved: ${queued.refused}. See the Action Center.',
+              child: Icon(
+                queued.refused == null ? Icons.schedule_rounded : Icons.error_rounded,
+                size: 14,
+                color: queued.refused == null
+                    ? SoftErpTheme.textMuted
+                    : SoftErpTheme.dangerText,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// [source]: a URL, or the bytes of a photo still on this computer.
+  /// A URL is drawn from this computer when kept here ([cacheKey], else the
+  /// link without its signature) and downloaded once otherwise.
   static Widget _image(
-    String url,
+    Object source,
     double size, {
     double? height,
     BoxFit fit = BoxFit.cover,
+    String? cacheKey,
   }) {
-    final box = math.max(size, height ?? size);
-    return Image.network(
-      url,
+    // A link that no longer works is an empty slot, not a red box.
+    Widget broken(BuildContext context, Object error, StackTrace? stack) => Icon(
+      Icons.broken_image_outlined,
+      size: size < 60 ? 18 : 40,
+      color: SoftErpTheme.textMuted,
+    );
+    if (source is Uint8List) {
+      return PaperImage.memory(source, width: size, height: height ?? size, fit: fit, errorBuilder: broken);
+    }
+    return PaperImage(
+      url: '$source',
+      cacheKey: cacheKey,
       width: size,
       height: height ?? size,
       fit: fit,
-      // Decoded at about the size it is drawn (twice, for a sharp screen),
-      // not at the camera's full resolution: a phone photo is tens of MB
-      // decoded, for a 36px slot. The other side keeps its proportion.
-      cacheWidth: box.isFinite && box > 0 ? (box * 2).round() : null,
-      // A link that no longer works is an empty slot, not a red box.
-      errorBuilder: (context, error, stack) => Icon(
-        Icons.broken_image_outlined,
-        size: size < 60 ? 18 : 40,
-        color: SoftErpTheme.textMuted,
-      ),
+      errorBuilder: broken,
     );
   }
 
@@ -420,11 +483,13 @@ class MiniPhoto extends StatelessWidget {
     EntityPhotosProvider photos,
     PhotoRequestsProvider? requests,
     String id,
-    String url,
+    Object url,
     Future<void> Function() upload,
-    Future<void> Function() sendToPhone,
-  ) async {
-    final hasStored = photos.photoOf(owner, id) != null;
+    Future<void> Function() sendToPhone, {
+    String? cacheKey,
+  }) async {
+    final hasStored =
+        photos.photoOf(owner, id) != null || photos.queuedPhotoOf(owner, id) != null;
     final choice = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -432,7 +497,7 @@ class MiniPhoto extends StatelessWidget {
         content: SizedBox(
           width: 420,
           height: 420,
-          child: _image(url, 420, fit: BoxFit.contain),
+          child: _image(url, 420, fit: BoxFit.contain, cacheKey: cacheKey),
         ),
         actions: [
           if (hasStored)

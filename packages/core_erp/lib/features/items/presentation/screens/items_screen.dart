@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
+import 'package:core_erp/core/media/paper_image.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../../../core/navigation/app_navigation.dart';
@@ -9231,8 +9232,8 @@ class _ItemPhotoPickerFieldState extends State<_ItemPhotoPickerField> {
           ),
           clipBehavior: Clip.antiAlias,
           child: url.isNotEmpty
-              ? Image.network(
-                  url,
+              ? PaperImage(
+                  url: url,
                   fit: BoxFit.cover,
                   errorBuilder: (ctx, err, e) => Icon(
                     Icons.inventory_2_outlined,
