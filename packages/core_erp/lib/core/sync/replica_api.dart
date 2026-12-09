@@ -38,6 +38,7 @@ class ReplicaApi {
     'units': '/api/units',
     'groups': '/api/groups',
     'departments': '/api/departments',
+    'employees': '/api/employees',
     'item_sheet_properties': '/api/item-sheet-properties',
     'pipeline_templates': '/api/production/pipeline-templates',
     'pipeline_runs': '/runs',

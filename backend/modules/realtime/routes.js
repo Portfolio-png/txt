@@ -31,6 +31,9 @@ const REPLICA_LISTS = Object.freeze({
   units: '/api/units',
   groups: '/api/groups',
   departments: '/api/departments',
+  // WorkForce saves on this computer (doc 18, Phase 2): the people open
+  // and change from the copy.
+  employees: '/api/employees',
   // The item sheet's "+" columns: the sheet opens with them from the copy.
   item_sheet_properties: '/api/item-sheet-properties',
   pipeline_templates: '/api/production/pipeline-templates',

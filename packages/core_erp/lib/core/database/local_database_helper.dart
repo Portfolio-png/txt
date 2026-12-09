@@ -421,6 +421,14 @@ class LocalDatabaseHelper {
       raw_payload_json TEXT NOT NULL
     )
     ''',
+    // WorkForce's people (doc 18, Phase 2): opened and saved from here.
+    '''
+    CREATE TABLE IF NOT EXISTS local_employees (
+      id INTEGER PRIMARY KEY,
+      name TEXT NOT NULL DEFAULT '',
+      raw_payload_json TEXT NOT NULL
+    )
+    ''',
     // The item sheet's "+" columns (061): the sheet opens with them from
     // here, and adds to them here (doc 18).
     '''

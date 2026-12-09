@@ -151,7 +151,7 @@ void main() {
         'local_items', 'local_item_variation_nodes', 'local_groups',
         'local_order_items', 'local_delivery_challans', 'local_delivery_challan_items',
         'local_materials', 'local_clients', 'local_vendors', 'local_machines',
-        'local_dies', 'local_units', 'local_departments',
+        'local_dies', 'local_units', 'local_departments', 'local_employees',
         'local_pipeline_templates', 'local_pipeline_runs',
       ]) {
         expect(names, contains(required));

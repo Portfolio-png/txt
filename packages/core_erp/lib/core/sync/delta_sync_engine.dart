@@ -642,6 +642,10 @@ class DeltaSyncEngine {
       'id': _int(p, <String>['id']),
       'name': _str(p, <String>['name']),
     },
+    'local_employees': (p) => <String, Object?>{
+      'id': _int(p, <String>['id']),
+      'name': _str(p, <String>['name']),
+    },
     'local_item_sheet_properties': (p) => <String, Object?>{
       'id': _int(p, <String>['id']),
       'name': _str(p, <String>['name']),

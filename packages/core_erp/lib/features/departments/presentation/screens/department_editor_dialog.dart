@@ -502,6 +502,23 @@ class _DepartmentImagePickerFieldState
           lookupMimeType(file.name, headerBytes: bytes.take(24).toList()) ??
           _contentTypeFromExtension(file.name);
 
+      // Departments save by the queue: the picture goes with the save.
+      final local = await service.queueUpload(
+        bytes: bytes,
+        fileName: file.name,
+        contentType: contentType,
+        label: 'Department picture',
+      );
+      if (local != null) {
+        widget.controller.text = local;
+        showAppSnack(
+          const SnackBar(
+            content: Text('Picture saved on this computer — it goes to the server with the save.'),
+          ),
+        );
+        return;
+      }
+
       final intent = await service.createUploadIntent(
         GenericAssetUploadIntentInput(
           fileName: file.name,

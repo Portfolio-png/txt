@@ -112,7 +112,9 @@ overlay is read from the outbox file.
 - [x] Vendors: create, edit, remove queued (`LocalFirstVendorRepository`, bodies shared with the API repository: `ApiVendorRepository.createBody/updateBody`); same duplicate rule here; vendor groups stay online (not replicated) and refuse a vendor not numbered yet, saying so
 - [x] Files saved in a record — a logo or photo picked in the client or vendor editor is its own queue entry (`uploads.generic`, `GenericUploadStep`: `/api/upload/generic` → PUT → `{url}`); the field carries `paper-file:<entry>` meanwhile, drawn from `FileCache`, and the engine fills in the upload's link when the record's save goes out (a refused file refuses the save, saying why). Sub-contractors' photo still uploads straight (their saves are not queued)
 - [x] A removal the server refuses keeps the record listed (the server still has it) and red in the Action Center — `ReplicaReader` (L16)
-- [ ] Sub-contractors (no replica table yet), vendor groups, WorkForce, units, groups' own screen
+- [x] WorkForce: the people join the replica (`REPLICA_LISTS.employees` → `local_employees`, list refetch; their triggers were already there from 058, now also in `TRIGGER_LOGGED_TABLES` so the trash no longer logs them twice). `LocalFirstDepartmentsRepository`: departments made / renamed / removed and people added / edited / moved / removed are queue entries (`DepartmentsRepository.employeeBody` shared); a department made here can take people at once (`{ref:}`); name required and dates (YYYY-MM-DD, leaving not before joining) checked here; a login (an account) stays online and waits for a person not numbered yet, saying so. Department and people pictures (photo, Aadhar, PAN) queue with the save — `local_first_workforce_saves_test.dart`
+- [x] A save that cannot use the copy (not ready yet) goes straight, but never with a picture still waiting here (`GenericUploadStep.refuseWaitingFiles`); a save's starting row is read even while the copy catches up (`ReplicaReader.readOne(evenIfBehind:)`) so that is rare
+- [ ] Sub-contractors (no replica table yet), vendor groups, units, groups' own screen
 ### Phase 3 — machines, dies, die makers, process routes
 ### Phase 4 — stock, orders, challans (switch to record), production, jobs
 
@@ -135,7 +137,8 @@ flowchart TD
   e5 --> e6[photos queued: bytes in the outbox, steps run at send time]
   e6 --> e7[files kept on this computer: FileCache + PaperImage everywhere; documents queued]
   e7 --> e8[Phase 2: clients + vendors queued, record files via paper-file]
-  e8 --> f[next: WorkForce, sub-contractors, units; E2E on a throttled link]
+  e8 --> e9[WorkForce queued: employees in the replica]
+  e9 --> f[next: sub-contractors, units, groups; Phase 3; E2E on a throttled link]
 ```
 
 ## Bugs found
@@ -158,6 +161,8 @@ flowchart TD
 | L14 | 2026-12-09 | A send still out when the engine was disposed (sign-out) wrote to the closed outbox and threw | fixed: the drain stops quietly once disposed; the entry stays in flight on disk and `recover()` puts it back |
 | L15 | 2026-12-09 | The photo index save timer ran in tests with nowhere to keep it, leaving a timer pending after the widget tree went | fixed: nothing is saved when files are not kept on disk (`FileCache.onDisk`) |
 | L16 | 2026-12-09 | A queued removal the server refused (still in use) hid the record for good — the server still had it, and only Discard in the Action Center brought it back | fixed: `ReplicaReader` lists a refused removal's record from the copy, marked refused |
+| L17 | 2026-12-09 | An edit made while the copy was catching up (a live change not applied yet) skipped the queue and went straight — with a picture picked here, the server would have stored its placeholder text | fixed: the save's starting row is read anyway; a straight save carrying a waiting picture is refused, saying why |
+| L18 | 2026-12-09 | Employees had changelog triggers (058) but were not in `TRIGGER_LOGGED_TABLES`: a trash restore or delete logged each twice | fixed |
 | L11 (update) | 2026-12-09 | Photo slots of a part not numbered yet were drawn disabled | superseded: with the queue they take photos, which wait for the part |
 
 ## Notes for the module phases

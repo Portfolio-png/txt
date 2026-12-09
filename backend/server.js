@@ -548,6 +548,9 @@ const TRIGGER_LOGGED_TABLES = new Set([
   'die_makers', 'process_stages', 'party_contacts', 'item_deal_contacts',
   // 061: the item sheet's property columns.
   'item_sheet_properties',
+  // 058 gave employees triggers too (live WorkForce); the trash's restore
+  // and delete logged them a second time.
+  'employees',
 ]);
 
 /// The highest changelog row already pushed to connected clients.

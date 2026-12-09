@@ -135,11 +135,16 @@ class ReplicaReader {
   ///
   /// A miss is not proof of absence: the replica may not have caught up with a
   /// record created moments ago.
+  ///
+  /// [evenIfBehind]: answer from the copy even while it is catching up with
+  /// a change — for a save's starting row, which the server's answer
+  /// replaces anyway, not for showing.
   Future<T?> readOne<T>(
     String table, {
     required String keyColumn,
     required Object key,
     required T? Function(Map<String, dynamic>) fromJson,
+    bool evenIfBehind = false,
   }) async {
     // A record created here, asked for by its temporary id after the server
     // numbered it: the queue and the replica both know it by the server's.
@@ -151,7 +156,7 @@ class ReplicaReader {
       // Saved here: the queue's copy is the truth for now, even offline.
       return mine.deleted ? null : _fromRow(mine.row, fromJson);
     }
-    if (_freshness.isBehind(table)) return null;
+    if (!evenIfBehind && _freshness.isBehind(table)) return null;
     final db = await available();
     if (db == null) return null;
     final rows = await db.query(

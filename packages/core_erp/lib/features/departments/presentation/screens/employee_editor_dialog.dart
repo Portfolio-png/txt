@@ -1633,6 +1633,25 @@ class _EmployeeImagePickerFieldState extends State<_EmployeeImagePickerField> {
           lookupMimeType(file.name, headerBytes: bytes.take(24).toList()) ??
           _contentTypeFromExtension(file.name);
 
+      // People save by the queue: the picture goes with the save.
+      final local = await service.queueUpload(
+        bytes: bytes,
+        fileName: file.name,
+        contentType: contentType,
+        label: widget.label,
+      );
+      if (local != null) {
+        widget.controller.text = local;
+        if (mounted) {
+          showAppSnack(
+            const SnackBar(
+              content: Text('Picture saved on this computer — it goes to the server with the save.'),
+            ),
+          );
+        }
+        return;
+      }
+
       final intent = await service.createUploadIntent(
         GenericAssetUploadIntentInput(
           fileName: file.name,
@@ -1650,7 +1669,7 @@ class _EmployeeImagePickerFieldState extends State<_EmployeeImagePickerField> {
         );
         if (response.statusCode < 200 || response.statusCode >= 300) {
           throw Exception(
-            'Image upload failed with status \${response.statusCode}.',
+            'Image upload failed with status ${response.statusCode}.',
           );
         }
       }
@@ -1673,7 +1692,7 @@ class _EmployeeImagePickerFieldState extends State<_EmployeeImagePickerField> {
       }
     } catch (error) {
       if (mounted) {
-        showAppSnack(SnackBar(content: Text('Image upload failed: \$error')));
+        showAppSnack(SnackBar(content: Text('Image upload failed: $error')));
       }
     } finally {
       if (mounted) {

@@ -2,6 +2,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../../../../core/domain/address_parts.dart';
 import '../../../../core/domain/delete_all.dart';
+import '../../../../core/sync/generic_upload_step.dart';
 import '../../../../core/sync/outbox.dart';
 import '../../../../core/sync/outbox_session.dart';
 import '../../../../core/sync/queued_save.dart';
@@ -153,6 +154,7 @@ class LocalFirstVendorRepository
     final engine = _outbox();
     final stored = engine == null ? null : await _stored(input.id);
     if (engine == null || stored == null) {
+      GenericUploadStep.refuseWaitingFiles([input.logoUrl, input.photoUrl]);
       return _wrote(_remote.updateVendor(input));
     }
     final name = input.name.trim();
@@ -208,6 +210,7 @@ class LocalFirstVendorRepository
     keyColumn: 'id',
     key: id,
     fromJson: (json) => json,
+    evenIfBehind: true,
   );
 
   @override

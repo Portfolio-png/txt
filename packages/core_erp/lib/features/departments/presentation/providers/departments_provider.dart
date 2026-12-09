@@ -27,13 +27,17 @@ class DepartmentsProvider extends ChangeNotifier {
       SocketService.instance.on(kEmployeesEvent, _onRemoteChange);
     }
     _replicaSub = replicaChanges?.listen((tables) {
-      if (tables.contains(kDepartmentsReplicaTable)) _onRemoteChange(null);
+      if (tables.contains(kDepartmentsReplicaTable) ||
+          tables.contains(kEmployeesReplicaTable)) {
+        _onRemoteChange(null);
+      }
     });
   }
 
   static const String kDepartmentsEvent = 'departments_changed';
   static const String kEmployeesEvent = 'employees_changed';
   static const String kDepartmentsReplicaTable = 'local_departments';
+  static const String kEmployeesReplicaTable = 'local_employees';
 
   final bool _followServer;
   StreamSubscription<Set<String>>? _replicaSub;

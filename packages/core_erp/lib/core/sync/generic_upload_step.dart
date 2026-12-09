@@ -58,6 +58,18 @@ abstract final class GenericUploadStep {
     return local;
   }
 
+  /// For a save that goes straight to the server (the copy not ready): a
+  /// file still waiting here would reach it as its placeholder text, so the
+  /// save is refused instead, saying why.
+  static void refuseWaitingFiles(Iterable<String?> fields) {
+    if (fields.any((f) => f != null && OutboxSyncEngine.isLocalFile(f))) {
+      throw StateError(
+        'A picture picked here is still being saved on this computer — '
+        'save again in a moment.',
+      );
+    }
+  }
+
   static Future<http.Response> run(OutboxRun run) async {
     final body = run.body;
     if (body is! Map) return _refused('This upload has no details.');

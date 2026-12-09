@@ -145,6 +145,45 @@ class DepartmentsRepository {
     }
   }
 
+  /// What POST and PATCH /api/employees take — the queue records the same.
+  /// A null [email] or [dateOfBirth] is left out (an update keeps it).
+  static Map<String, dynamic> employeeBody({
+    required int? departmentId,
+    required String name,
+    required String role,
+    required String phone,
+    required String aadharNumber,
+    required String aadharPhotoUrl,
+    required String panNumber,
+    required String panPhotoUrl,
+    required String address,
+    required String employeePhotoUrl,
+    required String employmentType,
+    required String barcodeId,
+    String? email,
+    String? dateOfBirth,
+    EmployeeAddress? addressParts,
+    EmployeeExtras? extras,
+  }) => {
+    'departmentId': departmentId,
+    'name': name,
+    'role': role,
+    'phone': phone,
+    'aadharNumber': aadharNumber,
+    'aadharPhotoUrl': aadharPhotoUrl,
+    'panNumber': panNumber,
+    'panPhotoUrl': panPhotoUrl,
+    'address': address,
+    // The parts; the server writes `address` from them.
+    if (addressParts != null) 'addressParts': addressParts.toJson(),
+    'employeePhotoUrl': employeePhotoUrl,
+    'employmentType': employmentType,
+    'barcodeId': barcodeId,
+    if (email != null) 'email': email,
+    if (dateOfBirth != null) 'dateOfBirth': dateOfBirth,
+    if (extras != null) ...extras.toJson(),
+  };
+
   Future<List<EmployeeDefinition>> getEmployees() async {
     if (useMockResponses) {
       await Future<void>.delayed(const Duration(milliseconds: 300));
@@ -214,25 +253,24 @@ class DepartmentsRepository {
     final response = await _client.post(
       uri,
       headers: const {'Content-Type': 'application/json'},
-      body: jsonEncode({
-        'departmentId': departmentId,
-        'name': name,
-        'role': role,
-        'phone': phone,
-        'aadharNumber': aadharNumber,
-        'aadharPhotoUrl': aadharPhotoUrl,
-        'panNumber': panNumber,
-        'panPhotoUrl': panPhotoUrl,
-        'address': address,
-        // The parts; the server writes `address` from them.
-        if (addressParts != null) 'addressParts': addressParts.toJson(),
-        'employeePhotoUrl': employeePhotoUrl,
-        'employmentType': employmentType,
-        'barcodeId': barcodeId,
-        'email': email,
-        'dateOfBirth': dateOfBirth,
-        if (extras != null) ...extras.toJson(),
-      }),
+      body: jsonEncode(employeeBody(
+        departmentId: departmentId,
+        name: name,
+        role: role,
+        phone: phone,
+        aadharNumber: aadharNumber,
+        aadharPhotoUrl: aadharPhotoUrl,
+        panNumber: panNumber,
+        panPhotoUrl: panPhotoUrl,
+        address: address,
+        employeePhotoUrl: employeePhotoUrl,
+        employmentType: employmentType,
+        barcodeId: barcodeId,
+        email: email,
+        dateOfBirth: dateOfBirth,
+        addressParts: addressParts,
+        extras: extras,
+      )),
     );
     final payload = _decodeJsonObject(response.body);
     if (response.statusCode < 200 ||
@@ -296,25 +334,24 @@ class DepartmentsRepository {
     final response = await _client.patch(
       uri,
       headers: const {'Content-Type': 'application/json'},
-      body: jsonEncode({
-        'departmentId': departmentId,
-        'name': name,
-        'role': role,
-        'phone': phone,
-        'aadharNumber': aadharNumber,
-        'aadharPhotoUrl': aadharPhotoUrl,
-        'panNumber': panNumber,
-        'panPhotoUrl': panPhotoUrl,
-        'address': address,
-        // The parts; the server writes `address` from them.
-        if (addressParts != null) 'addressParts': addressParts.toJson(),
-        'employeePhotoUrl': employeePhotoUrl,
-        'employmentType': employmentType,
-        'barcodeId': barcodeId,
-        if (email != null) 'email': email,
-        if (dateOfBirth != null) 'dateOfBirth': dateOfBirth,
-        if (extras != null) ...extras.toJson(),
-      }),
+      body: jsonEncode(employeeBody(
+        departmentId: departmentId,
+        name: name,
+        role: role,
+        phone: phone,
+        aadharNumber: aadharNumber,
+        aadharPhotoUrl: aadharPhotoUrl,
+        panNumber: panNumber,
+        panPhotoUrl: panPhotoUrl,
+        address: address,
+        employeePhotoUrl: employeePhotoUrl,
+        employmentType: employmentType,
+        barcodeId: barcodeId,
+        email: email,
+        dateOfBirth: dateOfBirth,
+        addressParts: addressParts,
+        extras: extras,
+      )),
     );
     final payload = _decodeJsonObject(response.body);
     if (response.statusCode < 200 ||
