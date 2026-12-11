@@ -3889,7 +3889,8 @@
         "challans",
         "items",
         "orders",
-        "quotes"
+        "quotes",
+        "work_orders"
       ]
     },
     {
@@ -6450,7 +6451,8 @@
       },
       "output": null,
       "usedBy": [
-        "quotes"
+        "quotes",
+        "work_orders"
       ]
     },
     {
@@ -6837,7 +6839,8 @@
       "output": null,
       "usedBy": [
         "challans",
-        "quotes"
+        "quotes",
+        "work_orders"
       ]
     },
     {
@@ -9895,7 +9898,8 @@
       },
       "output": null,
       "usedBy": [
-        "quotes"
+        "quotes",
+        "work_orders"
       ]
     },
     {
@@ -13004,6 +13008,18 @@
             "notes": {
               "type": "string"
             },
+            "programFileKey": {
+              "type": "string"
+            },
+            "programFileName": {
+              "type": "string"
+            },
+            "poNumber": {
+              "type": "string"
+            },
+            "poDate": {
+              "type": "string"
+            },
             "createdAt": {
               "type": "string"
             },
@@ -13105,6 +13121,18 @@
               "type": "string"
             },
             "notes": {
+              "type": "string"
+            },
+            "programFileKey": {
+              "type": "string"
+            },
+            "programFileName": {
+              "type": "string"
+            },
+            "poNumber": {
+              "type": "string"
+            },
+            "poDate": {
               "type": "string"
             },
             "createdAt": {
@@ -13218,6 +13246,18 @@
                 "type": "string"
               },
               "notes": {
+                "type": "string"
+              },
+              "programFileKey": {
+                "type": "string"
+              },
+              "programFileName": {
+                "type": "string"
+              },
+              "poNumber": {
+                "type": "string"
+              },
+              "poDate": {
                 "type": "string"
               },
               "createdAt": {
@@ -13356,6 +13396,18 @@
             "notes": {
               "type": "string"
             },
+            "programFileKey": {
+              "type": "string"
+            },
+            "programFileName": {
+              "type": "string"
+            },
+            "poNumber": {
+              "type": "string"
+            },
+            "poDate": {
+              "type": "string"
+            },
             "createdAt": {
               "type": "string"
             },
@@ -13470,11 +13522,239 @@
             "notes": {
               "type": "string"
             },
+            "programFileKey": {
+              "type": "string"
+            },
+            "programFileName": {
+              "type": "string"
+            },
+            "poNumber": {
+              "type": "string"
+            },
+            "poDate": {
+              "type": "string"
+            },
             "createdAt": {
               "type": "string"
             },
             "updatedAt": {
               "type": "string"
+            }
+          }
+        }
+      },
+      "usedBy": []
+    },
+    {
+      "name": "work_orders.intake",
+      "module": "work_orders",
+      "permission": "orders.create",
+      "internal": false,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "Take in an order straight from a customer's files: for each part its record, order line and job.",
+      "input": {
+        "data": {
+          "type": "object"
+        }
+      },
+      "output": {
+        "workOrder": {
+          "type": "object",
+          "fields": {
+            "id": {
+              "type": "integer"
+            },
+            "woNo": {
+              "type": "string"
+            },
+            "orderItemId": {
+              "type": "integer"
+            },
+            "orderNo": {
+              "type": "string"
+            },
+            "quoteId": {
+              "type": "integer"
+            },
+            "quoteLineId": {
+              "type": "integer"
+            },
+            "itemId": {
+              "type": "integer"
+            },
+            "itemName": {
+              "type": "string"
+            },
+            "cadFileKey": {
+              "type": "string"
+            },
+            "cadFileName": {
+              "type": "string"
+            },
+            "clientId": {
+              "type": "integer"
+            },
+            "clientName": {
+              "type": "string"
+            },
+            "machineId": {
+              "type": "integer"
+            },
+            "machineName": {
+              "type": "string"
+            },
+            "stepSeq": {
+              "type": "integer"
+            },
+            "stageName": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string"
+            },
+            "targetQty": {
+              "type": "integer"
+            },
+            "completedQty": {
+              "type": "integer"
+            },
+            "scrapQty": {
+              "type": "integer"
+            },
+            "dispatchedQty": {
+              "type": "integer"
+            },
+            "priority": {
+              "type": "integer"
+            },
+            "challanId": {
+              "type": "integer"
+            },
+            "challanNo": {
+              "type": "string"
+            },
+            "notes": {
+              "type": "string"
+            },
+            "programFileKey": {
+              "type": "string"
+            },
+            "programFileName": {
+              "type": "string"
+            },
+            "poNumber": {
+              "type": "string"
+            },
+            "poDate": {
+              "type": "string"
+            },
+            "createdAt": {
+              "type": "string"
+            },
+            "updatedAt": {
+              "type": "string"
+            }
+          }
+        },
+        "workOrders": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "fields": {
+              "id": {
+                "type": "integer"
+              },
+              "woNo": {
+                "type": "string"
+              },
+              "orderItemId": {
+                "type": "integer"
+              },
+              "orderNo": {
+                "type": "string"
+              },
+              "quoteId": {
+                "type": "integer"
+              },
+              "quoteLineId": {
+                "type": "integer"
+              },
+              "itemId": {
+                "type": "integer"
+              },
+              "itemName": {
+                "type": "string"
+              },
+              "cadFileKey": {
+                "type": "string"
+              },
+              "cadFileName": {
+                "type": "string"
+              },
+              "clientId": {
+                "type": "integer"
+              },
+              "clientName": {
+                "type": "string"
+              },
+              "machineId": {
+                "type": "integer"
+              },
+              "machineName": {
+                "type": "string"
+              },
+              "stepSeq": {
+                "type": "integer"
+              },
+              "stageName": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              },
+              "targetQty": {
+                "type": "integer"
+              },
+              "completedQty": {
+                "type": "integer"
+              },
+              "scrapQty": {
+                "type": "integer"
+              },
+              "dispatchedQty": {
+                "type": "integer"
+              },
+              "priority": {
+                "type": "integer"
+              },
+              "challanId": {
+                "type": "integer"
+              },
+              "challanNo": {
+                "type": "string"
+              },
+              "notes": {
+                "type": "string"
+              },
+              "programFileKey": {
+                "type": "string"
+              },
+              "programFileName": {
+                "type": "string"
+              },
+              "poNumber": {
+                "type": "string"
+              },
+              "poDate": {
+                "type": "string"
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "updatedAt": {
+                "type": "string"
+              }
             }
           }
         }
@@ -13582,6 +13862,18 @@
                 "type": "string"
               },
               "notes": {
+                "type": "string"
+              },
+              "programFileKey": {
+                "type": "string"
+              },
+              "programFileName": {
+                "type": "string"
+              },
+              "poNumber": {
+                "type": "string"
+              },
+              "poDate": {
                 "type": "string"
               },
               "createdAt": {
@@ -13706,6 +13998,138 @@
               "type": "string"
             },
             "notes": {
+              "type": "string"
+            },
+            "programFileKey": {
+              "type": "string"
+            },
+            "programFileName": {
+              "type": "string"
+            },
+            "poNumber": {
+              "type": "string"
+            },
+            "poDate": {
+              "type": "string"
+            },
+            "createdAt": {
+              "type": "string"
+            },
+            "updatedAt": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "usedBy": []
+    },
+    {
+      "name": "work_orders.updateDetails",
+      "module": "work_orders",
+      "permission": "orders.update",
+      "internal": false,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "Attach or replace the CNC program, or correct the PO, on a work order.",
+      "input": {
+        "id": {
+          "type": "integer",
+          "required": true,
+          "gt": 0
+        },
+        "data": {
+          "type": "object"
+        }
+      },
+      "output": {
+        "workOrder": {
+          "type": "object",
+          "fields": {
+            "id": {
+              "type": "integer"
+            },
+            "woNo": {
+              "type": "string"
+            },
+            "orderItemId": {
+              "type": "integer"
+            },
+            "orderNo": {
+              "type": "string"
+            },
+            "quoteId": {
+              "type": "integer"
+            },
+            "quoteLineId": {
+              "type": "integer"
+            },
+            "itemId": {
+              "type": "integer"
+            },
+            "itemName": {
+              "type": "string"
+            },
+            "cadFileKey": {
+              "type": "string"
+            },
+            "cadFileName": {
+              "type": "string"
+            },
+            "clientId": {
+              "type": "integer"
+            },
+            "clientName": {
+              "type": "string"
+            },
+            "machineId": {
+              "type": "integer"
+            },
+            "machineName": {
+              "type": "string"
+            },
+            "stepSeq": {
+              "type": "integer"
+            },
+            "stageName": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string"
+            },
+            "targetQty": {
+              "type": "integer"
+            },
+            "completedQty": {
+              "type": "integer"
+            },
+            "scrapQty": {
+              "type": "integer"
+            },
+            "dispatchedQty": {
+              "type": "integer"
+            },
+            "priority": {
+              "type": "integer"
+            },
+            "challanId": {
+              "type": "integer"
+            },
+            "challanNo": {
+              "type": "string"
+            },
+            "notes": {
+              "type": "string"
+            },
+            "programFileKey": {
+              "type": "string"
+            },
+            "programFileName": {
+              "type": "string"
+            },
+            "poNumber": {
+              "type": "string"
+            },
+            "poDate": {
               "type": "string"
             },
             "createdAt": {
@@ -13972,9 +14396,13 @@
     ],
     "work_orders": [
       "challans.create",
+      "clients.rows.get",
+      "items.create",
       "items.get",
+      "items.groups.ensureReconcilePrimary",
       "machines.get",
       "orders.get",
+      "orders.save",
       "process_routes.routes.list"
     ]
   }

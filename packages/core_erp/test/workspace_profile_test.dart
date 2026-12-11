@@ -366,4 +366,13 @@ void main() {
       expect(asked, 1);
     });
   });
+  test('only a workspace that says so takes its orders in from a file', () {
+    expect(WorkspaceProfile.manufacturing.ordersFromFile, isFalse);
+    expect(WorkspaceProfile.cnc.ordersFromFile, isTrue);
+    expect(
+      WorkspaceProfile.allOptInNavKeys,
+      isNot(contains('order_intake')),
+      reason: 'it is New Order on the Orders screen, not a screen',
+    );
+  });
 }

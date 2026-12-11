@@ -26,6 +26,9 @@ class ConfigService {
   /// The screen a signed-in person lands on.
   String get landingKey => _workspace?.landingKey ?? 'inventory';
 
+  /// Whether "New Order" starts from a customer's file in this workspace.
+  bool get ordersFromFile => _workspace?.ordersFromFile ?? false;
+
   // In offline dev mode, overlay dev_config.dart live on every read so hot
   // reload shows edits. Otherwise (backend dev + release) return config as-is.
   Map<String, dynamic> get config => useDevConfig

@@ -44,6 +44,9 @@ import 'package:core_erp/features/quotes/domain/quote_models.dart';
 import 'package:core_erp/features/quotes/presentation/screens/quotes_screen.dart';
 import 'package:core_erp/features/work_orders/presentation/providers/work_orders_provider.dart';
 import 'package:core_erp/features/work_orders/presentation/screens/work_orders_screen.dart';
+import 'package:core_erp/features/work_orders/presentation/widgets/cnc_order_part_panel.dart';
+import 'package:core_erp/features/work_orders/domain/work_order_models.dart';
+import 'package:core_erp/features/quotes/presentation/providers/quotes_provider.dart';
 import '../../features/jobs/presentation/screens/jobs_screen.dart';
 import '../../features/jobs/presentation/widgets/freelancer_barcode_listener.dart';
 import '../../features/pm/presentation/screens/pm_screen.dart';
@@ -142,9 +145,8 @@ class _AppShellState extends State<AppShell> {
         // Only the one flag: watching the whole provider rebuilt the shell,
         // the Scaffold and the sidebar on every notify — including each
         // keystroke typed into the top-strip search.
-        final isSidebarVisible = showcaseContext.select<NavigationProvider, bool>(
-          (nav) => nav.isSidebarVisible,
-        );
+        final isSidebarVisible = showcaseContext
+            .select<NavigationProvider, bool>((nav) => nav.isSidebarVisible);
 
         return LayoutBuilder(
           builder: (context, constraints) {
@@ -568,7 +570,11 @@ class _PaperShortcutManagerState extends State<PaperShortcutManager> {
   }
 
   Future<void> _handleCreateOrder(BuildContext context) {
-    return _runModalShortcut(() => OrdersScreen.openEditor(context));
+    return _runModalShortcut(
+      () => ConfigService.instance.ordersFromFile
+          ? openOrderFromFile(context)
+          : OrdersScreen.openEditor(context),
+    );
   }
 
   Future<void> _handleCreateDeliveryChallan(BuildContext context) {
@@ -744,7 +750,8 @@ void _registerAppFlowHooks() {
         // Die.name is derived from producedPartNumbers on the way back, so a
         // die with nothing there reads as blank throughout the master. This is
         // naming, not a second link — which part a die makes is item_dies.
-        name: existing?.name ??
+        name:
+            existing?.name ??
             (draft.partCode.isEmpty ? draft.toolCode : draft.partCode),
         toolCode: draft.toolCode,
         // Carried, not defaulted: a die corrected from the wizard must not
@@ -912,7 +919,8 @@ void _registerAppFlowHooks() {
         airDelivery: existing?.airDelivery ?? '',
         tankCapacity: existing?.tankCapacity ?? '',
         noiseLevel: existing?.noiseLevel ?? '',
-        customProperties: existing?.customProperties ?? const <CustomProperty>[],
+        customProperties:
+            existing?.customProperties ?? const <CustomProperty>[],
         capabilities: existing?.capabilities ?? const <MachineCapability>[],
         status: existing?.status ?? MachineStatus.active,
         createdAt: existing?.createdAt ?? now,
@@ -1176,18 +1184,29 @@ class _ShellContentSwitcher extends StatelessWidget {
                       machines: context
                           .watch<MachinesProvider>()
                           .machines
-                          .where((m) => m.status != MachineStatus.decommissioned)
+                          .where(
+                            (m) => m.status != MachineStatus.decommissioned,
+                          )
                           .map((m) {
                             final parsedId = int.tryParse(m.id.trim());
                             if (parsedId == null) return null;
-                            return QuoteMachineOption(id: parsedId, name: m.name);
+                            return QuoteMachineOption(
+                              id: parsedId,
+                              name: m.name,
+                            );
                           })
                           .whereType<QuoteMachineOption>()
                           .toList(growable: false),
                       onOrderCreated: () {
-                        unawaited(outerContext.read<OrdersProvider>().refresh());
+                        unawaited(
+                          outerContext.read<OrdersProvider>().refresh(),
+                        );
                         unawaited(outerContext.read<ItemsProvider>().refresh());
-                        unawaited(outerContext.read<WorkOrdersProvider>().loadWorkOrders());
+                        unawaited(
+                          outerContext
+                              .read<WorkOrdersProvider>()
+                              .loadWorkOrders(),
+                        );
                       },
                       openOrdersNavigation: () =>
                           outerContext.read<AppNavigation>().select('orders'),
@@ -1196,22 +1215,37 @@ class _ShellContentSwitcher extends StatelessWidget {
                       machines: context
                           .watch<MachinesProvider>()
                           .machines
-                          .where((m) => m.status != MachineStatus.decommissioned)
+                          .where(
+                            (m) => m.status != MachineStatus.decommissioned,
+                          )
                           .map((m) {
                             final parsedId = int.tryParse(m.id.trim());
                             if (parsedId == null) return null;
-                            return QuoteMachineOption(id: parsedId, name: m.name);
+                            return QuoteMachineOption(
+                              id: parsedId,
+                              name: m.name,
+                            );
                           })
                           .whereType<QuoteMachineOption>()
                           .toList(growable: false),
                       onDispatched: () {
-                        unawaited(outerContext.read<ChallanProvider>().initialize());
-                        unawaited(outerContext.read<OrdersProvider>().refresh());
+                        unawaited(
+                          outerContext.read<ChallanProvider>().initialize(),
+                        );
+                        unawaited(
+                          outerContext.read<OrdersProvider>().refresh(),
+                        );
                       },
-                      openChallansNavigation: () =>
-                          outerContext.read<AppNavigation>().select('delivery_challans'),
+                      openChallansNavigation: () => outerContext
+                          .read<AppNavigation>()
+                          .select('delivery_challans'),
                     ),
                     'orders' => OrdersScreen(
+                      // A workspace that takes orders in from a customer's
+                      // file opens that in place of the order editor.
+                      onNewOrder: ConfigService.instance.ordersFromFile
+                          ? openOrderFromFile
+                          : null,
                       onGoToProduction: (screenContext, orderGroup, [preselectedItem]) async {
                         final stableContext = outerContext;
                         final created = await showStartProductionDialog(
@@ -1440,4 +1474,42 @@ class _FloatingSidebarHandle extends StatelessWidget {
       ),
     );
   }
+}
+
+/// "New Order" where an order starts from a customer's files (owner,
+/// 2026-12-12): the normal order form, whose part is the 3D files, the CNC
+/// program, the pieces and the machine in place of lines from the items
+/// master.
+Future<void> openOrderFromFile(BuildContext context) async {
+  final quotes = context.read<QuotesProvider>();
+  final orders = context.read<OrdersProvider>();
+  final machines = context
+      .read<MachinesProvider>()
+      .machines
+      .where((m) => m.status != MachineStatus.decommissioned)
+      .map((m) {
+        final parsedId = int.tryParse(m.id.trim());
+        if (parsedId == null) return null;
+        final make = m.machineMake.trim();
+        return OrderMachine(
+          id: parsedId,
+          name: m.name,
+          kind: [
+            if (m.assetId.trim().isNotEmpty) m.assetId.trim(),
+            if (make.isNotEmpty) make,
+          ].join(' · '),
+          statusLabel: m.status == MachineStatus.maintenance
+              ? 'Under maintenance'
+              : 'Active',
+          takesWork: m.status == MachineStatus.active,
+        );
+      })
+      .whereType<OrderMachine>()
+      .toList(growable: false);
+  await OrdersScreen.openEditor(
+    context,
+    null,
+    CncOrderSetup(machines: machines, uploadFile: quotes.uploadCadFile),
+  );
+  await orders.refresh();
 }

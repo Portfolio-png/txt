@@ -57,6 +57,18 @@ function registerWorkOrdersRoutes({
     ),
   );
 
+  app.post(
+    '/api/work-orders/intake',
+    requirePermission('orders.create'),
+    send('work_orders.intake', (req) => ({ data: req.body || {} }), { status: 201 }),
+  );
+
+  app.patch(
+    '/api/work-orders/:id/details',
+    requirePermission('orders.update'),
+    send('work_orders.updateDetails', (req) => ({ id: req.params.id, data: req.body || {} })),
+  );
+
   app.patch(
     '/api/work-orders/:id/machine',
     requirePermission('orders.update'),

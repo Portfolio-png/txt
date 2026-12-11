@@ -245,7 +245,12 @@ void main() {
         },
       );
       expect(after, containsAll(<String>['quotes', 'work_orders', 'orders', 'delivery_challans', 'action_center', 'configurator_items', 'configurator_groups']));
-      expect(after.intersection(<String>{'inventory', 'production', 'insights', 'jobs', 'pm', 'configurator_sets', 'configurator_dies'}), isEmpty);
+      expect(after.intersection(<String>{'inventory', 'production', 'insights', 'jobs', 'configurator_sets', 'configurator_dies'}), isEmpty);
+      // The PM tab shows other ways to lay a CNC order out (owner,
+      // 2026-12-12: "make a PM tab for this as well"). Taking an order in
+      // is New Order on the Orders screen, not a screen of its own.
+      expect(after, contains('pm'));
+      expect(after, isNot(contains('order_intake')));
       expect(shell.navigation.selectedKey, 'quotes', reason: 'moved off Inventory');
 
       // And back: nothing was removed, only not drawn.

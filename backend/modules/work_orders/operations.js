@@ -34,6 +34,10 @@ const workOrderStepShape = F.obj({
   challanId: F.int,
   challanNo: F.text,
   notes: F.text,
+  programFileKey: F.text,
+  programFileName: F.text,
+  poNumber: F.text,
+  poDate: F.text,
   createdAt: F.text,
   updatedAt: F.text,
 });
@@ -97,6 +101,35 @@ function workOrdersOperations({ get, all, run, desk }) {
             actorUserId: ctx?.user?.id,
           });
           return { ok: true, status: 201, workOrders };
+        }),
+    },
+
+    'work_orders.intake': {
+      permission: 'orders.create',
+      summary: 'Take in an order straight from a customer\'s files: for each part its record, order line and job.',
+      input: { fields: { data: F.none } },
+      output: F.obj({ workOrder: workOrderStepShape, workOrders: F.list(workOrderStepShape) }),
+      run: (input, ctx) =>
+        refusing(async () => {
+          const workOrders = await service.intakeOrder(input.data || {}, {
+            actorUserId: ctx?.user?.id,
+          });
+          // workOrder: the first part's, as the one-part form of this call answered.
+          return { ok: true, status: 201, workOrder: workOrders[0], workOrders };
+        }),
+    },
+
+    'work_orders.updateDetails': {
+      permission: 'orders.update',
+      summary: 'Attach or replace the CNC program, or correct the PO, on a work order.',
+      input: { fields: { id: F.id, data: F.none } },
+      output: F.obj({ workOrder: workOrderStepShape }),
+      run: (input, ctx) =>
+        refusing(async () => {
+          const workOrder = await service.updateDetails(input.id, input.data || {}, {
+            actorUserId: ctx?.user?.id,
+          });
+          return { ok: true, workOrder };
         }),
     },
 

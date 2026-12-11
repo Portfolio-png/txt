@@ -60,10 +60,27 @@ function rowToWorkOrderDto(row) {
     challanId: row.challan_id != null ? Number(row.challan_id) : null,
     challanNo: row.challan_no || '',
     notes: row.notes || '',
+    programFileKey: row.program_file_key || '',
+    programFileName: row.program_file_name || '',
+    poNumber: row.po_number || '',
+    poDate: row.po_date || null,
     createdBy: row.created_by != null ? Number(row.created_by) : null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
+}
+
+/// A calendar date as the customer's PO carries it: YYYY-MM-DD, a real day.
+/// Null for none; a refusal for anything else, so a typo is not stored.
+function normalizePoDate(value) {
+  if (value === null || value === undefined || String(value).trim() === '') return null;
+  const text = String(value).trim().slice(0, 10);
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+  const day = m ? new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))) : null;
+  if (!day || day.toISOString().slice(0, 10) !== text) {
+    throw refusal(400, 'po_date_invalid', 'The PO date is not a date: give it as year-month-day.');
+  }
+  return text;
 }
 
 function rowToLogDto(row) {
@@ -206,8 +223,10 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
         item_id, item_name, cad_file_key, cad_file_name,
         client_id, client_name, machine_id, machine_name,
         step_seq, stage_name, status, target_qty, completed_qty, scrap_qty, dispatched_qty,
-        priority, scheduled_start, notes, created_by, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'queued', ?, 0, 0, 0, ?, ?, ?, ?, ?, ?)`,
+        priority, scheduled_start, notes,
+        program_file_key, program_file_name, po_number, po_date,
+        created_by, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'queued', ?, 0, 0, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         woNo,
         orderItemId,
@@ -228,6 +247,10 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
         parseIntSafe(body.priority, 0),
         body.scheduledStart || null,
         String(body.notes || ''),
+        String(body.programFileKey || ''),
+        String(body.programFileName || ''),
+        String(body.poNumber || '').trim(),
+        normalizePoDate(body.poDate),
         actorUserId ?? null,
         stamp,
         stamp,
@@ -242,6 +265,185 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
       stamp,
     });
     return getWorkOrder(createdId);
+  }
+
+  /// An order taken in straight from a customer's file (owner, 2026-12-12:
+  /// "for our orders we don't need an item ... we'll collect them as unique").
+  ///
+  /// Nobody makes a part first. The part record, the order line and the job
+  /// are made here in one go, each order's part its own record — so the
+  /// challan, the order book and every report read the same shapes they read
+  /// for any other order, and the screen never shows an item master.
+  /// One part of an order taken in from files, read and checked: its 3D
+  /// file, its program, its name, its pieces and its machine.
+  async function readIntakePart(raw, index, many) {
+    const where = many ? `Part ${index + 1}: ` : '';
+    const quantity = parseIntSafe(raw.quantity);
+    if (!quantity || quantity < 1 || String(raw.quantity).trim() !== String(quantity)) {
+      throw refusal(400, 'quantity_invalid', `${where}the number of pieces is a whole number, 1 or more.`);
+    }
+    const cadFileKey = String(raw.cadFileKey || '').trim();
+    const cadFileName = String(raw.cadFileName || '').trim();
+    const programFileKey = String(raw.programFileKey || '').trim();
+    const programFileName = String(raw.programFileName || '').trim();
+    const partName =
+      String(raw.partName || '').trim() ||
+      cadFileName.replace(/\.[^.]+$/, '').trim() ||
+      programFileName.replace(/\.[^.]+$/, '').trim() ||
+      'CNC part';
+    const machineId = parseIntSafe(raw.machineId);
+    let machineName = '';
+    if (machineId) {
+      // The desk throws for a machine that is not there; said as this
+      // order's refusal, not as another module's 404.
+      const mRes = await desk.ask('machines.get', { id: machineId }).catch(() => null);
+      if (!mRes?.ok || !mRes.machine) {
+        throw refusal(400, 'machine_invalid', `${where}that machine is not available.`);
+      }
+      machineName = String(mRes.machine.name || '');
+    }
+    return {
+      quantity, cadFileKey, cadFileName, programFileKey, programFileName,
+      partName, machineId, machineName,
+    };
+  }
+
+  /// An order taken in straight from a customer's files (owner, 2026-12-12):
+  /// one order, and for each part — each 3D file is its own part, with its
+  /// own program, pieces and machine — its own part record, order line and
+  /// job. Every part is checked before anything is made. A body with no
+  /// `parts` is one part, from its top-level fields.
+  async function intakeOrder(body, { actorUserId = null } = {}) {
+    const clientId = parseIntSafe(body.clientId);
+    if (!clientId || clientId <= 0) {
+      throw refusal(400, 'client_required', 'Choose the client this order is for.');
+    }
+    const clientRes = await desk.ask('clients.rows.get', { id: clientId });
+    const client = clientRes?.row;
+    if (!client || client.is_archived) {
+      throw refusal(400, 'client_invalid', 'That client is not available.');
+    }
+    const rawParts = Array.isArray(body.parts) && body.parts.length > 0 ? body.parts : [body];
+    if (rawParts.length > 50) {
+      throw refusal(400, 'too_many_parts', 'An order holds at most 50 parts.');
+    }
+    const parts = [];
+    for (let i = 0; i < rawParts.length; i += 1) {
+      parts.push(await readIntakePart(rawParts[i] || {}, i, rawParts.length > 1));
+    }
+    const poDate = normalizePoDate(body.poDate);
+    const poNumber = String(body.poNumber || '').trim();
+    const typedOrderNo = String(body.orderNo || '').trim();
+    const status = body.status === 'draft' ? 'draft' : 'notStarted';
+    const poDocumentIds = Array.isArray(body.poDocumentIds)
+      ? body.poDocumentIds.map((id) => parseIntSafe(id)).filter((id) => id && id > 0)
+      : [];
+
+    const groupRes = await desk.ask('items.groups.ensureReconcilePrimary', {});
+    const group = groupRes.value || groupRes.group;
+    if (!group?.id || !group?.unit_id) {
+      throw refusal(500, 'primary_group_missing', 'Could not find where to file the order\'s parts.');
+    }
+
+    let orderNo = typedOrderNo;
+    const made = [];
+    for (let i = 0; i < parts.length; i += 1) {
+      const part = parts[i];
+      if (!orderNo) orderNo = `ORD-${(await nextWoNo()).slice(3)}`;
+      const recordName = `${part.partName} (${orderNo})`;
+      const itemRes = await desk.ask('items.create', {
+        query: {},
+        data: {
+          name: recordName,
+          displayName: recordName,
+          quantity: 0,
+          groupId: group.id,
+          unitId: group.unit_id,
+          cadFileKey: part.cadFileKey,
+          cadFileName: part.cadFileName,
+        },
+      });
+      if (!itemRes.ok || !itemRes.item?.id) {
+        throw refusal(itemRes.status || 400, 'order_part_failed', itemRes.error || 'Could not record the order\'s part.');
+      }
+      const orderRes = await desk.ask('orders.save', {
+        orderNo,
+        clientId,
+        poNumber: poNumber || orderNo,
+        itemId: itemRes.item.id,
+        itemName: part.partName,
+        quantity: part.quantity,
+        unitId: group.unit_id,
+        unitPrice: 0,
+        status,
+        startDate: body.startDate || null,
+        endDate: body.endDate || null,
+        // The PO documents belong to the order: linked once, with its first line.
+        poDocumentIds: i === 0 ? poDocumentIds : [],
+      });
+      if (!orderRes.ok || !orderRes.order?.id) {
+        throw refusal(orderRes.status || 400, 'order_create_failed', orderRes.error || 'Could not create the order.');
+      }
+      made.push(
+        await createWorkOrder(
+          {
+            orderItemId: orderRes.order.id,
+            orderNo,
+            itemId: itemRes.item.id,
+            itemName: part.partName,
+            cadFileKey: part.cadFileKey,
+            cadFileName: part.cadFileName,
+            clientId,
+            clientName: String(client.name || ''),
+            machineId: part.machineId,
+            machineName: part.machineName,
+            targetQty: part.quantity,
+            notes: body.notes,
+            programFileKey: part.programFileKey,
+            programFileName: part.programFileName,
+            poNumber,
+            poDate,
+          },
+          { actorUserId },
+        ),
+      );
+    }
+    return made;
+  }
+
+  /// The CNC program or the PO, added or put right after the order was
+  /// taken in — the program is often written once the job is accepted.
+  async function updateDetails(id, body, { actorUserId = null } = {}) {
+    const woId = parseIntSafe(id);
+    const row = await get('SELECT * FROM work_orders WHERE id = ?', [woId]);
+    if (!row) throw refusal(404, 'work_order_not_found', 'Work order not found.');
+    if (row.status === 'dispatched' || row.status === 'cancelled') {
+      throw refusal(409, 'work_order_locked', `A ${row.status} work order cannot be changed.`);
+    }
+    const has = (key) => Object.prototype.hasOwnProperty.call(body || {}, key) && body[key] !== undefined;
+    const next = {
+      program_file_key: has('programFileKey') ? String(body.programFileKey || '').trim() : row.program_file_key,
+      program_file_name: has('programFileName') ? String(body.programFileName || '').trim() : row.program_file_name,
+      po_number: has('poNumber') ? String(body.poNumber || '').trim() : row.po_number,
+      po_date: has('poDate') ? normalizePoDate(body.poDate) : row.po_date,
+    };
+    const stamp = now();
+    await run(
+      `UPDATE work_orders
+       SET program_file_key = ?, program_file_name = ?, po_number = ?, po_date = ?, updated_at = ?
+       WHERE id = ?`,
+      [next.program_file_key, next.program_file_name, next.po_number, next.po_date, stamp, woId],
+    );
+    if (next.program_file_key !== (row.program_file_key || '')) {
+      await appendLog(woId, {
+        eventType: next.program_file_key ? 'program_attached' : 'program_removed',
+        note: next.program_file_name,
+        payload: { programFileName: next.program_file_name },
+        actorUserId,
+        stamp,
+      });
+    }
+    return getWorkOrder(woId);
   }
 
   async function createFromOrder({ orderItemId, quoteId = null, quoteLineId = null }, { actorUserId = null } = {}) {
@@ -507,6 +709,8 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
     getWorkOrder,
     createWorkOrder,
     createFromOrder,
+    intakeOrder,
+    updateDetails,
     assignMachine,
     recordProgress,
     dispatchWorkOrder,

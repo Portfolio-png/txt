@@ -11469,7 +11469,11 @@ desk.register('work_orders', {
   }),
   uses: [
     'orders.get',
+    'orders.save',
     'items.get',
+    'items.create',
+    'items.groups.ensureReconcilePrimary',
+    'clients.rows.get',
     'process_routes.routes.list',
     'machines.get',
     'challans.create',

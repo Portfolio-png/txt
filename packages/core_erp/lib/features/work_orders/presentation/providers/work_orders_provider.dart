@@ -58,6 +58,70 @@ class WorkOrdersProvider extends ChangeNotifier {
     }
   }
 
+  /// Takes an order in from a customer's file. Null when it was refused or
+  /// the server could not be reached; [errorMessage] says which.
+  Future<WorkOrderRecord?> intakeOrder(WorkOrderIntake intake) async {
+    _isSaving = true;
+    _errorMessage = null;
+    notifyListeners();
+    try {
+      final created = await _repository.intakeOrder(intake);
+      _workOrders = <WorkOrderRecord>[
+        created,
+        ..._workOrders.where((w) => w.id != created.id),
+      ];
+      // An order of several parts made a job for each; the answer names the
+      // first, so the list is read again for the rest.
+      if (intake.parts.length > 1) unawaited(loadWorkOrders());
+      return created;
+    } catch (error) {
+      _errorMessage = _said(error);
+      return null;
+    } finally {
+      _isSaving = false;
+      notifyListeners();
+    }
+  }
+
+  Future<WorkOrderRecord?> updateDetails(
+    int id, {
+    String? programFileKey,
+    String? programFileName,
+    String? poNumber,
+    String? poDate,
+  }) async {
+    _isSaving = true;
+    _errorMessage = null;
+    notifyListeners();
+    try {
+      final updated = await _repository.updateDetails(
+        id,
+        programFileKey: programFileKey,
+        programFileName: programFileName,
+        poNumber: poNumber,
+        poDate: poDate,
+      );
+      _workOrders = _workOrders
+          .map((w) => w.id == updated.id ? updated : w)
+          .toList(growable: false);
+      return updated;
+    } catch (error) {
+      _errorMessage = _said(error);
+      return null;
+    } finally {
+      _isSaving = false;
+      notifyListeners();
+    }
+  }
+
+  /// An error as a sentence: a refusal's own words, or that the server could
+  /// not be reached.
+  static String _said(Object error) {
+    if (error is StateError) return error.message;
+    return 'The server could not be reached. Check the connection and try '
+        'again.';
+  }
+
   Future<WorkOrderRecord?> assignMachine(
     int id, {
     int? machineId,

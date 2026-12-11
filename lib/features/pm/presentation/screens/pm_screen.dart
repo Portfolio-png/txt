@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../widgets/pm_hero.dart';
+import '../widgets/pm_cnc_order_layouts_section.dart';
+import 'package:core_erp/core/services/config_service.dart';
 import '../widgets/pm_segmented_control_section.dart';
 import '../widgets/pm_sandbox_section.dart';
 import '../widgets/pm_ux_exploration.dart';
@@ -66,6 +68,12 @@ class _PMScreenState extends State<PMScreen> {
           children: [
             const PMHero(),
             const SizedBox(height: 24),
+            // Only where the workspace has Order Intake (doc 19): other ways
+            // to show its orders, on sample data.
+            if (ConfigService.instance.ordersFromFile) ...[
+              const PMCncOrderLayoutsSection(),
+              const SizedBox(height: 24),
+            ],
             _buildItemMasterNavBanner(context),
             const SizedBox(height: 24),
             const PMGroupItemCascadeSection(),

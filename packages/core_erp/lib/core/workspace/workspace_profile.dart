@@ -16,6 +16,7 @@ class WorkspaceProfile {
     this.optInNavKeys = const <String>{},
     this.modules = const <String, bool>{},
     this.replicaTables = const <String>{},
+    this.ordersFromFile = false,
   });
 
   /// The name the server stores: `manufacturing`, `cnc`.
@@ -41,7 +42,10 @@ class WorkspaceProfile {
   final Set<String> optInNavKeys;
 
   /// Every opt-in destination known across workspace profiles.
-  static const Set<String> allOptInNavKeys = <String>{'quotes', 'work_orders'};
+  static const Set<String> allOptInNavKeys = <String>{
+    'quotes',
+    'work_orders',
+  };
 
   /// Module switches this type sets over the built-in ones. Empty: the
   /// built-in ones stand.
@@ -56,6 +60,11 @@ class WorkspaceProfile {
   /// workspace keeps (server names). A table listed for one type is never
   /// asked for, created or refilled by an app in another.
   final Set<String> replicaTables;
+
+  /// Whether an order here starts from a customer's file — its 3D model and
+  /// the machine's program — with no part made in a master first. "New
+  /// Order" then opens that in place of the order editor.
+  final bool ordersFromFile;
 
   bool hides(String navKey) => hiddenNavKeys.contains(navKey);
 
@@ -83,6 +92,7 @@ class WorkspaceProfile {
         'machines, hand them over. Stock, pipelines and dies are hidden.',
     landingKey: 'quotes',
     optInNavKeys: <String>{'quotes', 'work_orders'},
+    ordersFromFile: true,
     replicaTables: <String>{'quotes', 'work_orders'},
     hiddenNavKeys: <String>{
       'inventory',
@@ -92,7 +102,6 @@ class WorkspaceProfile {
       'telemetry',
       'insights',
       'jobs',
-      'pm',
       'configurator_dies',
       'configurator_sets',
       'configurator_rivets',

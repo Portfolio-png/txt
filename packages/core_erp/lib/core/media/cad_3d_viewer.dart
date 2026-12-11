@@ -45,6 +45,7 @@ class Cad3dViewer extends StatefulWidget {
     required this.model,
     this.height = 260,
     this.showHeader = true,
+    this.showFooter = true,
     this.allowFullScreen = true,
   }) : _view = null,
        _filling = false;
@@ -53,6 +54,7 @@ class Cad3dViewer extends StatefulWidget {
   const Cad3dViewer._window({required this.model, required _CadView view})
     : height = 0,
       showHeader = true,
+      showFooter = true,
       allowFullScreen = false,
       _view = view,
       _filling = true;
@@ -62,6 +64,9 @@ class Cad3dViewer extends StatefulWidget {
   /// Height of the drawing itself; the header and the summary add to it.
   final double height;
   final bool showHeader;
+
+  /// The size and hint line under the drawing; off for a thumbnail.
+  final bool showFooter;
 
   /// Whether the header offers to open the part over the whole window.
   final bool allowFullScreen;
@@ -199,8 +204,10 @@ class _Cad3dViewerState extends State<Cad3dViewer> {
                   Expanded(child: drawing)
                 else
                   SizedBox(height: widget.height, child: drawing),
-                const SizedBox(height: 8),
-                _footer(model, model.bounds),
+                if (widget.showFooter) ...[
+                  const SizedBox(height: 8),
+                  _footer(model, model.bounds),
+                ],
               ],
             ),
           ),

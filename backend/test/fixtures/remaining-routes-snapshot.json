@@ -713,6 +713,15 @@
   },
   "error": "Authentication required."
  },
+ "anonymous PATCH /api/work-orders/:id/details": {
+  "status": 401,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Authentication required."
+ },
  "anonymous PATCH /api/work-orders/:id/machine": {
   "status": 401,
   "type": "application/json",
@@ -1058,6 +1067,15 @@
   "error": "Authentication required."
  },
  "anonymous POST /api/work-orders/from-order": {
+  "status": 401,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Authentication required."
+ },
+ "anonymous POST /api/work-orders/intake": {
   "status": 401,
   "type": "application/json",
   "shape": {
@@ -2095,6 +2113,16 @@
   },
   "error": "User not found."
  },
+ "owner PATCH /api/work-orders/:id/details": {
+  "status": 404,
+  "type": "application/json",
+  "shape": {
+   "code": "string",
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Work order not found."
+ },
  "owner PATCH /api/work-orders/:id/machine": {
   "status": 404,
   "type": "application/json",
@@ -2482,6 +2510,16 @@
    "success": "boolean"
   },
   "error": "orderItemId is required"
+ },
+ "owner POST /api/work-orders/intake": {
+  "status": 400,
+  "type": "application/json",
+  "shape": {
+   "code": "string",
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Choose the client this order is for."
  },
  "owner DELETE /api/action-center/import-problems": {
   "status": 200,

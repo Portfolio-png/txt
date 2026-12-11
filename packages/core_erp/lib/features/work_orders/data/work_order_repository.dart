@@ -22,6 +22,20 @@ abstract class WorkOrderRepository {
 
   Future<List<WorkOrderRecord>> createFromOrder(int orderItemId);
 
+  /// Takes an order in from a customer's file: the server makes its part
+  /// record, order line and job together.
+  Future<WorkOrderRecord> intakeOrder(WorkOrderIntake intake);
+
+  /// Attaches or replaces the CNC program, or corrects the PO. A field left
+  /// null is kept as it is.
+  Future<WorkOrderRecord> updateDetails(
+    int id, {
+    String? programFileKey,
+    String? programFileName,
+    String? poNumber,
+    String? poDate,
+  });
+
   Future<WorkOrderRecord> assignMachine(
     int id, {
     int? machineId,
@@ -173,6 +187,89 @@ class ApiWorkOrderRepository implements WorkOrderRepository {
         .whereType<Map>()
         .map((e) => WorkOrderRecord.fromJson(e.cast<String, dynamic>()))
         .toList(growable: false);
+  }
+
+  @override
+  Future<WorkOrderRecord> intakeOrder(WorkOrderIntake intake) async {
+    if (useMockResponses) {
+      final id = _mockOrders.length + 1;
+      final no = id.toString().padLeft(4, '0');
+      final now = DateTime.now().toUtc().toIso8601String();
+      final name = intake.partName.trim().isNotEmpty
+          ? intake.partName.trim()
+          : intake.cadFileName.replaceFirst(RegExp(r'\.[^.]+$'), '');
+      final made = WorkOrderRecord(
+        id: id,
+        woNo: 'WO-DEMO-$no',
+        orderItemId: 9000 + id,
+        orderNo: 'ORD-DEMO-$no',
+        itemId: 9000 + id,
+        itemName: name.isEmpty ? 'CNC part' : name,
+        cadFileKey: intake.cadFileKey,
+        cadFileName: intake.cadFileName,
+        clientId: intake.clientId,
+        machineId: intake.machineId,
+        targetQty: intake.quantity,
+        programFileKey: intake.programFileKey,
+        programFileName: intake.programFileName,
+        poNumber: intake.poNumber,
+        poDate: intake.poDate,
+        createdAt: now,
+        updatedAt: now,
+      );
+      _mockOrders.insert(0, made);
+      return made;
+    }
+    final res = await _client.post(
+      Uri.parse('$_root/api/work-orders/intake'),
+      headers: const {'Content-Type': 'application/json'},
+      body: jsonEncode(intake.toJson()),
+    );
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw StateError(_extractError(res, 'The order was not taken in'));
+    }
+    final map = _decodeJson(res.body);
+    return WorkOrderRecord.fromJson(
+      (map['workOrder'] as Map).cast<String, dynamic>(),
+    );
+  }
+
+  @override
+  Future<WorkOrderRecord> updateDetails(
+    int id, {
+    String? programFileKey,
+    String? programFileName,
+    String? poNumber,
+    String? poDate,
+  }) async {
+    if (useMockResponses) {
+      final idx = _mockOrders.indexWhere((w) => w.id == id);
+      if (idx < 0) throw StateError('Work order not found');
+      return _mockOrders[idx] = _mockOrders[idx].copyWith(
+        programFileKey: programFileKey,
+        programFileName: programFileName,
+        poNumber: poNumber,
+        poDate: poDate,
+        updatedAt: DateTime.now().toUtc().toIso8601String(),
+      );
+    }
+    final res = await _client.patch(
+      Uri.parse('$_root/api/work-orders/$id/details'),
+      headers: const {'Content-Type': 'application/json'},
+      body: jsonEncode(<String, dynamic>{
+        'programFileKey': ?programFileKey,
+        'programFileName': ?programFileName,
+        'poNumber': ?poNumber,
+        'poDate': ?poDate,
+      }),
+    );
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw StateError(_extractError(res, 'The order was not updated'));
+    }
+    final map = _decodeJson(res.body);
+    return WorkOrderRecord.fromJson(
+      (map['workOrder'] as Map).cast<String, dynamic>(),
+    );
   }
 
   @override
@@ -415,6 +512,34 @@ class LocalFirstWorkOrderRepository implements WorkOrderRepository {
     final created = await _remote.createFromOrder(orderItemId);
     _reader.wrote(_table);
     return created;
+  }
+
+  // Taking an order in makes a part, an order line and a job together, with
+  // numbers only the server gives: it needs the server (as createFromOrder).
+  @override
+  Future<WorkOrderRecord> intakeOrder(WorkOrderIntake intake) async {
+    final created = await _remote.intakeOrder(intake);
+    _reader.wrote(_table);
+    return created;
+  }
+
+  @override
+  Future<WorkOrderRecord> updateDetails(
+    int id, {
+    String? programFileKey,
+    String? programFileName,
+    String? poNumber,
+    String? poDate,
+  }) async {
+    final updated = await _remote.updateDetails(
+      id,
+      programFileKey: programFileKey,
+      programFileName: programFileName,
+      poNumber: poNumber,
+      poDate: poDate,
+    );
+    _reader.wrote(_table);
+    return updated;
   }
 
   @override

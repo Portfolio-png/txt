@@ -81,6 +81,10 @@ class WorkOrderRecord {
     this.challanId,
     this.challanNo = '',
     this.notes = '',
+    this.programFileKey = '',
+    this.programFileName = '',
+    this.poNumber = '',
+    this.poDate,
     this.createdAt = '',
     this.updatedAt = '',
     this.logs = const <WorkOrderLog>[],
@@ -111,6 +115,14 @@ class WorkOrderRecord {
   final int? challanId;
   final String challanNo;
   final String notes;
+
+  /// The CNC program the machine runs for this job (G-code), as stored.
+  final String programFileKey;
+  final String programFileName;
+
+  /// The customer's purchase order: its number, and its date as YYYY-MM-DD.
+  final String poNumber;
+  final String? poDate;
   final String createdAt;
   final String updatedAt;
   final List<WorkOrderLog> logs;
@@ -131,6 +143,10 @@ class WorkOrderRecord {
     int? challanId,
     String? challanNo,
     String? updatedAt,
+    String? programFileKey,
+    String? programFileName,
+    String? poNumber,
+    String? poDate,
   }) => WorkOrderRecord(
     id: id,
     woNo: woNo,
@@ -157,6 +173,10 @@ class WorkOrderRecord {
     challanId: challanId ?? this.challanId,
     challanNo: challanNo ?? this.challanNo,
     notes: notes,
+    programFileKey: programFileKey ?? this.programFileKey,
+    programFileName: programFileName ?? this.programFileName,
+    poNumber: poNumber ?? this.poNumber,
+    poDate: poDate ?? this.poDate,
     createdAt: createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
     logs: logs,
@@ -188,6 +208,10 @@ class WorkOrderRecord {
     'challanId': challanId,
     'challanNo': challanNo,
     'notes': notes,
+    'programFileKey': programFileKey,
+    'programFileName': programFileName,
+    'poNumber': poNumber,
+    'poDate': poDate,
     'createdAt': createdAt,
     'updatedAt': updatedAt,
   };
@@ -220,6 +244,15 @@ class WorkOrderRecord {
       challanId: _int(json['challanId'] ?? json['challan_id']),
       challanNo: '${json['challanNo'] ?? json['challan_no'] ?? ''}',
       notes: '${json['notes'] ?? ''}',
+      programFileKey:
+          '${json['programFileKey'] ?? json['program_file_key'] ?? ''}',
+      programFileName:
+          '${json['programFileName'] ?? json['program_file_name'] ?? ''}',
+      poNumber: '${json['poNumber'] ?? json['po_number'] ?? ''}',
+      poDate: () {
+        final raw = '${json['poDate'] ?? json['po_date'] ?? ''}'.trim();
+        return raw.isEmpty ? null : raw;
+      }(),
       createdAt: '${json['createdAt'] ?? json['created_at'] ?? ''}',
       updatedAt: '${json['updatedAt'] ?? json['updated_at'] ?? ''}',
       logs: rawLogs is List
@@ -230,6 +263,140 @@ class WorkOrderRecord {
           : const <WorkOrderLog>[],
     );
   }
+}
+
+/// A machine as the order screen lists it: what it is, and whether it can
+/// be given work now.
+@immutable
+class OrderMachine {
+  const OrderMachine({
+    required this.id,
+    required this.name,
+    this.kind = '',
+    this.statusLabel = 'Active',
+    this.takesWork = true,
+  });
+
+  final int id;
+  final String name;
+
+  /// "VMC", "CNC lathe" — the machine's type as its master names it.
+  final String kind;
+
+  /// "Active", "Under maintenance".
+  final String statusLabel;
+
+  /// False for a machine that is down: listed, and not offered.
+  final bool takesWork;
+}
+
+/// An order taken in straight from a customer's file: what the four columns
+/// of the order screen hold when "Send to machine" is pressed. No part is
+/// made first — the server makes the order's own part record with it.
+@immutable
+/// One part of an order taken in from files: each 3D file the customer sent
+/// is its own part, with its own program, pieces and machine.
+@immutable
+class WorkOrderIntakePart {
+  const WorkOrderIntakePart({
+    required this.quantity,
+    this.partName = '',
+    this.cadFileKey = '',
+    this.cadFileName = '',
+    this.programFileKey = '',
+    this.programFileName = '',
+    this.machineId,
+  });
+
+  /// Pieces: a count, always whole.
+  final int quantity;
+  final String partName;
+  final String cadFileKey;
+  final String cadFileName;
+  final String programFileKey;
+  final String programFileName;
+  final int? machineId;
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'quantity': quantity,
+    if (partName.trim().isNotEmpty) 'partName': partName.trim(),
+    if (cadFileKey.isNotEmpty) 'cadFileKey': cadFileKey,
+    if (cadFileName.isNotEmpty) 'cadFileName': cadFileName,
+    if (programFileKey.isNotEmpty) 'programFileKey': programFileKey,
+    if (programFileName.isNotEmpty) 'programFileName': programFileName,
+    if (machineId != null) 'machineId': machineId,
+  };
+}
+
+class WorkOrderIntake {
+  const WorkOrderIntake({
+    required this.clientId,
+    required this.quantity,
+    this.partName = '',
+    this.poNumber = '',
+    this.poDate,
+    this.cadFileKey = '',
+    this.cadFileName = '',
+    this.programFileKey = '',
+    this.programFileName = '',
+    this.machineId,
+    this.parts = const <WorkOrderIntakePart>[],
+    this.orderNo = '',
+    this.draft = false,
+    this.startDate,
+    this.endDate,
+    this.poDocumentIds = const <int>[],
+  });
+
+  /// The order's parts, each its own line and job. When not empty they are
+  /// sent in place of the single part's fields ([quantity], [cadFileKey] …).
+  final List<WorkOrderIntakePart> parts;
+
+  /// The order form's own order code; the server numbers it when blank.
+  final String orderNo;
+
+  /// Saved as a draft order rather than one not yet started.
+  final bool draft;
+
+  /// YYYY-MM-DD.
+  final String? startDate;
+  final String? endDate;
+  final List<int> poDocumentIds;
+
+  final int clientId;
+
+  /// Pieces: a count, always whole.
+  final int quantity;
+  final String partName;
+  final String poNumber;
+
+  /// YYYY-MM-DD.
+  final String? poDate;
+  final String cadFileKey;
+  final String cadFileName;
+  final String programFileKey;
+  final String programFileName;
+  final int? machineId;
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'clientId': clientId,
+    'quantity': quantity,
+    if (partName.trim().isNotEmpty) 'partName': partName.trim(),
+    if (poNumber.trim().isNotEmpty) 'poNumber': poNumber.trim(),
+    if (poDate != null) 'poDate': poDate,
+    if (cadFileKey.isNotEmpty) 'cadFileKey': cadFileKey,
+    if (cadFileName.isNotEmpty) 'cadFileName': cadFileName,
+    if (programFileKey.isNotEmpty) 'programFileKey': programFileKey,
+    if (programFileName.isNotEmpty) 'programFileName': programFileName,
+    if (machineId != null) 'machineId': machineId,
+    if (parts.isNotEmpty)
+      'parts': parts.map((p) => p.toJson()).toList(growable: false),
+    if (orderNo.trim().isNotEmpty) 'orderNo': orderNo.trim(),
+    if (draft) 'status': 'draft',
+    if (startDate != null) 'startDate': startDate,
+    if (endDate != null) 'endDate': endDate,
+    if (poDocumentIds.isNotEmpty) 'poDocumentIds': poDocumentIds,
+  };
 }
 
 @immutable

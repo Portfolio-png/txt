@@ -172,3 +172,159 @@ test('Work Orders: auto-created from Quote conversion, machine queue, piece prog
     await ctx.close();
   }
 });
+
+// Owner, 2026-12-12: "for our orders we don't need an item ... we'll collect
+// them as unique". An order is taken in from the customer's file, the CNC
+// program, the client, pieces and PO; nobody makes a part first.
+test('Work Orders: an order is taken in from a file with no part made first', async () => {
+  const ctx = await boot({ workspaceMode: 'cnc' });
+  try {
+    const cRes = await ctx.call('POST', '/api/clients', { name: 'Precision Auto' });
+    const clientId = cRes.body.client?.id || cRes.body.id;
+    const mRes = await ctx.call('POST', '/api/machines', {
+      name: 'HAAS VF-2',
+      assetId: 'CNC-VF2',
+      status: 'active',
+    });
+    const machineId = mRes.body.machine?.id || mRes.body.id;
+
+    const refused = [
+      [{ quantity: 200 }, 'client_required'],
+      [{ clientId, quantity: 0 }, 'quantity_invalid'],
+      [{ clientId, quantity: '12.5' }, 'quantity_invalid'],
+      [{ clientId, quantity: 200, poDate: '2026-02-31' }, 'po_date_invalid'],
+      [{ clientId, quantity: 200, machineId: 999999 }, 'machine_invalid'],
+    ];
+    for (const [body, code] of refused) {
+      const res = await ctx.call('POST', '/api/work-orders/intake', body);
+      assert.equal(res.status, 400, JSON.stringify(res.body));
+      assert.equal(res.body.code, code);
+    }
+    const none = await ctx.call('GET', '/api/work-orders');
+    assert.equal(none.body.workOrders.length, 0, 'a refused order leaves nothing behind');
+
+    const body = {
+      clientId,
+      quantity: 200,
+      poNumber: 'PO-7781',
+      poDate: '2026-12-10',
+      cadFileKey: 'generic/test/bracket.step',
+      cadFileName: 'bracket.step',
+      programFileKey: 'generic/test/bracket.nc',
+      programFileName: 'bracket.nc',
+      machineId,
+    };
+    const first = await ctx.call('POST', '/api/work-orders/intake', body);
+    assert.ok(first.status === 200 || first.status === 201, JSON.stringify(first.body));
+    const wo = first.body.workOrder;
+    assert.equal(wo.itemName, 'bracket', 'named after the file');
+    assert.equal(wo.targetQty, 200);
+    assert.equal(wo.clientName, 'Precision Auto');
+    assert.equal(wo.machineName, 'HAAS VF-2');
+    assert.equal(wo.poNumber, 'PO-7781');
+    assert.equal(wo.poDate, '2026-12-10');
+    assert.equal(wo.programFileName, 'bracket.nc');
+    assert.equal(wo.cadFileName, 'bracket.step');
+    assert.ok(wo.itemId > 0 && wo.orderItemId > 0, 'the part and the order line were made for it');
+    assert.match(wo.orderNo, /^ORD-\d{4}-\d{4}$/);
+
+    // The same file again is another order with its own part record.
+    const second = await ctx.call('POST', '/api/work-orders/intake', { ...body, quantity: 500, machineId: undefined });
+    assert.ok(second.status === 200 || second.status === 201, JSON.stringify(second.body));
+    assert.notEqual(second.body.workOrder.itemId, wo.itemId);
+    assert.notEqual(second.body.workOrder.orderNo, wo.orderNo);
+    assert.equal(second.body.workOrder.machineId, null, 'no machine yet is allowed');
+
+    // The order book reads it like any other order.
+    const orders = await ctx.call('GET', `/api/orders`);
+    const line = (orders.body.orders || orders.body).find((o) => o.id === wo.orderItemId);
+    assert.ok(line, 'the order line is in the order book');
+    assert.equal(Number(line.quantity), 200);
+
+    // The program is often written later: attached, replaced, and logged.
+    const later = await ctx.call('PATCH', `/api/work-orders/${second.body.workOrder.id}/details`, {
+      programFileKey: 'generic/test/bracket-v2.nc',
+      programFileName: 'bracket-v2.nc',
+    });
+    assert.equal(later.status, 200, JSON.stringify(later.body));
+    assert.equal(later.body.workOrder.programFileName, 'bracket-v2.nc');
+    assert.equal(later.body.workOrder.poNumber, 'PO-7781', 'what was not sent is kept');
+    assert.ok(later.body.workOrder.logs.some((l) => l.eventType === 'program_attached'));
+
+    // It dispatches against its own order line, as a converted quote's does.
+    const done = await ctx.call('PATCH', `/api/work-orders/${wo.id}/progress`, { completedQty: 200, status: 'done' });
+    assert.equal(done.status, 200, JSON.stringify(done.body));
+    const out = await ctx.call('POST', `/api/work-orders/${wo.id}/dispatch`, { quantity: 200 });
+    assert.equal(out.status, 200, JSON.stringify(out.body));
+    assert.ok(out.body.challanId > 0);
+
+    // From the order form: one order, its own code and dates, as a draft,
+    // and each 3D file its own part with its own program, pieces and machine.
+    const badPart = await ctx.call('POST', '/api/work-orders/intake', {
+      clientId,
+      parts: [
+        { cadFileKey: 'generic/test/a.step', cadFileName: 'a.step', quantity: 5 },
+        { cadFileKey: 'generic/test/b.step', cadFileName: 'b.step', quantity: 0 },
+      ],
+    });
+    assert.equal(badPart.status, 400);
+    assert.equal(badPart.body.code, 'quantity_invalid');
+    assert.match(badPart.body.error, /^Part 2:/, 'says which part');
+    const before = await ctx.call('GET', '/api/work-orders');
+    const countBefore = before.body.workOrders.length;
+
+    const form = await ctx.call('POST', '/api/work-orders/intake', {
+      clientId,
+      orderNo: 'CNC-0042',
+      status: 'draft',
+      startDate: '2026-12-12',
+      endDate: '2026-12-20',
+      poNumber: 'PO-9001',
+      parts: [
+        {
+          cadFileKey: 'generic/test/housing.step',
+          cadFileName: 'housing.step',
+          programFileKey: 'generic/test/housing.nc',
+          programFileName: 'housing.nc',
+          quantity: 200,
+          machineId,
+        },
+        {
+          cadFileKey: 'generic/test/lid.stl',
+          cadFileName: 'lid.stl',
+          programFileKey: 'generic/test/lid.nc',
+          programFileName: 'lid.nc',
+          quantity: 500,
+        },
+      ],
+    });
+    assert.ok(form.status === 200 || form.status === 201, JSON.stringify(form.body));
+    const [housing, lid] = form.body.workOrders;
+    assert.equal(form.body.workOrders.length, 2);
+    assert.equal(form.body.workOrder.id, housing.id, 'the first part answers as workOrder');
+    assert.equal(housing.orderNo, 'CNC-0042');
+    assert.equal(lid.orderNo, 'CNC-0042', 'one order');
+    assert.equal(housing.itemName, 'housing');
+    assert.equal(lid.itemName, 'lid');
+    assert.equal(housing.programFileName, 'housing.nc');
+    assert.equal(lid.programFileName, 'lid.nc');
+    assert.equal(housing.targetQty, 200);
+    assert.equal(lid.targetQty, 500);
+    assert.equal(housing.machineName, 'HAAS VF-2');
+    assert.equal(lid.machineId, null);
+    assert.notEqual(housing.itemId, lid.itemId);
+    assert.notEqual(housing.orderItemId, lid.orderItemId, 'a line each');
+    const after = await ctx.call('GET', '/api/work-orders');
+    assert.equal(after.body.workOrders.length, countBefore + 2, 'the refused order left nothing');
+    const book = await ctx.call('GET', `/api/orders`);
+    const lines = (book.body.orders || book.body).filter((o) => o.orderNo === 'CNC-0042');
+    assert.deepEqual(lines.map((l) => Number(l.quantity)).sort((x, y) => x - y), [200, 500]);
+    for (const line of lines) {
+      assert.equal(line.status, 'draft');
+      assert.equal(String(line.startDate).slice(0, 10), '2026-12-12');
+      assert.equal(String(line.endDate).slice(0, 10), '2026-12-20');
+    }
+  } finally {
+    await ctx.close();
+  }
+});

@@ -7,7 +7,9 @@
 // change their existing schema stamps.
 // ---------------------------------------------------------------------------
 
-async function createSchema({ run }) {
+const { ensureColumnExists } = require('../../kernel/schema-kit');
+
+async function createSchema({ run, all }) {
   await run(`
     CREATE TABLE IF NOT EXISTS work_orders (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -38,11 +40,27 @@ async function createSchema({ run }) {
       challan_id INTEGER,
       challan_no TEXT NOT NULL DEFAULT '',
       notes TEXT NOT NULL DEFAULT '',
+      program_file_key TEXT NOT NULL DEFAULT '',
+      program_file_name TEXT NOT NULL DEFAULT '',
+      po_number TEXT NOT NULL DEFAULT '',
+      po_date TEXT,
       created_by INTEGER,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     )
   `);
+
+  // The CNC program the machine runs, and the customer's purchase order: an
+  // order taken in straight from a file carries them on its job (2026-12-12).
+  // Added in place for a database made before them.
+  for (const [column, definition] of [
+    ['program_file_key', "TEXT NOT NULL DEFAULT ''"],
+    ['program_file_name', "TEXT NOT NULL DEFAULT ''"],
+    ['po_number', "TEXT NOT NULL DEFAULT ''"],
+    ['po_date', 'TEXT'],
+  ]) {
+    await ensureColumnExists({ run, all }, 'work_orders', column, definition);
+  }
 
   await run(`CREATE INDEX IF NOT EXISTS idx_work_orders_status ON work_orders (status)`);
   await run(`CREATE INDEX IF NOT EXISTS idx_work_orders_machine ON work_orders (machine_id)`);
