@@ -174,8 +174,16 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
   /// a panel opened before the read lands started empty and kept that empty
   /// copy (owner, 2026-12-04: Express edit on #298 did not show the plan
   /// saved for its die).
-  bool get _rawEditing =>
-      _livePart != null && _rawDieId != null && _diePlans != null;
+  ///
+  /// A part still being typed has no saved plans to read: a die from the
+  /// master held on its row is typed for straight away, and what is typed is
+  /// held for that (row, die) until the part is saved.
+  bool get _rawEditing {
+    final dieId = _rawDieId;
+    if (dieId == null) return false;
+    if (_livePart != null) return _diePlans != null;
+    return _heldExistingDieIds[_cursorRowKey]?.contains(dieId) ?? false;
+  }
 
   /// The read of the part's die plans failed; why, for the panel's lock.
   String? _diePlansError;
@@ -203,6 +211,10 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
   /// so moving to another part does not carry edit mode across to it.
   bool _rawSaving = false;
   int? _rawPartId;
+
+  /// The row the panel was last drawn for, while its part is not saved —
+  /// two unsaved rows are two parts, each with its own raw material.
+  Object? _rawRowKey;
 
   /// Which die's raw plan the panel shows — null for the part's own. Every
   /// die a part is made on has its own raw material data (owner,
@@ -271,6 +283,48 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
   /// saved.
   final Map<Object, List<DieSheetDraft>> _heldDies = Map.identity();
   final Map<Object, List<MachineSheetDraft>> _heldMachines = Map.identity();
+
+  /// Dies ALREADY in the master picked on a row before its part exists, by
+  /// die id. Linked to that row's part once it does — the die is shared, the
+  /// raw material typed for it on this row is this part's alone.
+  final Map<Object, List<int>> _heldExistingDieIds = Map.identity();
+
+  /// Whether [rowKey] holds dies or machines for a part not saved yet.
+  bool _rowHolds(Object rowKey) =>
+      (_heldDies[rowKey]?.isNotEmpty ?? false) ||
+      (_heldMachines[rowKey]?.isNotEmpty ?? false) ||
+      (_heldExistingDieIds[rowKey]?.isNotEmpty ?? false);
+
+  /// Every die the parts on this computer are made on, once each, by code —
+  /// what "Use a die already made" offers.
+  List<ItemDieLink> get _masterDies {
+    final byId = <String, ItemDieLink>{};
+    for (final item in context.read<ItemsProvider>().items) {
+      for (final die in item.dies) {
+        if (int.tryParse(die.id.trim()) != null) byId[die.id] = die;
+      }
+    }
+    return byId.values.toList()..sort(
+      (a, b) => a.toolCode.toLowerCase().compareTo(b.toolCode.toLowerCase()),
+    );
+  }
+
+  /// The cursor row's held dies from the master, as the master has them.
+  List<ItemDieLink> get _stagedExistingDies {
+    final ids = _heldExistingDieIds[_cursorRowKey];
+    if (ids == null || ids.isEmpty) return const <ItemDieLink>[];
+    final master = {
+      for (final die in _masterDies) int.parse(die.id.trim()): die,
+    };
+    return [
+      for (final id in ids)
+        if (master[id] != null) master[id]!,
+    ];
+  }
+
+  /// Who the raw material on screen belongs to: the saved part, or — until
+  /// it is saved — its row.
+  Object get _rawOwnerNow => _livePart?.id ?? _cursorRowKey;
 
   Object get _cursorRowKey => _controller.groupItemController.draft.rowKey;
 
@@ -436,9 +490,7 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
     _controller.addListener(_onControllerChanged);
     // A row holding dies or machines for its part is never dropped on the
     // controller's own say-so (picking an existing part's name on it).
-    _controller.rowHoldsWork = (rowKey) =>
-        (_heldDies[rowKey]?.isNotEmpty ?? false) ||
-        (_heldMachines[rowKey]?.isNotEmpty ?? false);
+    _controller.rowHoldsWork = _rowHolds;
     // A saved part's Alloy or Thickness changed makes it a different part:
     // asked, never saved over the old one silently.
     _controller.confirmIdentityChange = _askIdentityChange;
@@ -826,16 +878,20 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
       return;
     }
     final sheet = _controller.groupItemController;
-    final keys = {..._heldDies.keys, ..._heldMachines.keys}.toList();
+    final keys = {
+      ..._heldDies.keys,
+      ..._heldMachines.keys,
+      ..._heldExistingDieIds.keys,
+    }.toList();
     for (final key in keys) {
       if (!mounted) return;
-      final dies = _heldDies[key] ?? const <DieSheetDraft>[];
-      final machines = _heldMachines[key] ?? const <MachineSheetDraft>[];
-      if (dies.isEmpty && machines.isEmpty) continue;
+      if (!_rowHolds(key)) continue;
       final at = sheet.indexOfRowKey(key);
       if (at < 0) {
         _heldDies.remove(key);
         _heldMachines.remove(key);
+        _heldExistingDieIds.remove(key);
+        _rawDrafts.removeWhere((owner, _) => identical(owner.$1, key));
         continue;
       }
       final id = sheet.draftAt(at).entityId;
@@ -852,8 +908,19 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
     final partName = part.displayName.trim().isEmpty
         ? part.name
         : part.displayName;
+    // Raw material being typed for this row right now is held with the rest.
+    _holdLiveRawOf(rowKey);
     final held = _heldDies[rowKey] ?? <DieSheetDraft>[];
     final dieIds = <String>[for (final d in part.dies) d.id];
+    // Dies from the master picked on this row: linked, never made again.
+    // Added to the part's own — the link is a full replace on THIS part only,
+    // so the part the die was made for keeps its link and its raw material.
+    final existing = List<int>.from(
+      _heldExistingDieIds[rowKey] ?? const <int>[],
+    );
+    for (final id in existing) {
+      if (!dieIds.contains('$id')) dieIds.add('$id');
+    }
     final diesMade = <DieSheetDraft>[];
     for (final draft in List<DieSheetDraft>.from(held)) {
       if (!mounted) return;
@@ -916,7 +983,7 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
     // A held die leaves the list only once it is ON the part. It used to
     // leave as soon as it was made, so a failed link left a die in the master
     // that no part had, with nothing held to warn about and nothing said.
-    if (diesMade.isNotEmpty) {
+    if (diesMade.isNotEmpty || existing.isNotEmpty) {
       final error = await _setDiesOn(part.id, dieIds);
       if (!mounted) return;
       if (error == null) {
@@ -925,7 +992,19 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
             held.remove(draft);
             _madeDies.remove(draft);
           }
+          _heldExistingDieIds[rowKey]?.removeWhere(existing.contains);
         });
+        // What was typed for each of those dies on this row is this part's
+        // raw material for it — written now that there is a part.
+        await _flushHeldRawOnto(part, rowKey, existing);
+        if (!mounted) return;
+      } else if (diesMade.isEmpty) {
+        _toast(
+          '${existing.length == 1 ? 'The die picked from the master was' : '${existing.length} dies picked from the master were'} '
+          'not attached to $partName — Save part again to attach '
+          '${existing.length == 1 ? 'it' : 'them'}. ($error)',
+          isError: true,
+        );
       } else {
         _toast(
           '${diesMade.length == 1 ? 'Die ${diesMade.single.toolCode} was' : '${diesMade.length} dies were'} '
@@ -952,6 +1031,54 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
           '${machinesMade.length == 1 ? 'it' : 'them'}. ($error)',
           isError: true,
         );
+      }
+    }
+  }
+
+  /// The raw material on screen, if it is being typed for [rowKey]'s part
+  /// before that part exists: held for its (row, die), as a die tab left is.
+  void _holdLiveRawOf(Object rowKey) {
+    final dieId = _rawDieId;
+    final read = _rawDraft;
+    if (_rawPartId != null || !identical(_rawRowKey, rowKey)) return;
+    if (dieId == null || read == null || !_rawDirty) return;
+    _rawDrafts[(rowKey, dieId)] = read();
+  }
+
+  /// Writes the raw material held for (row, die) as [part]'s plan for that
+  /// die. One that does not save stays held, now for the part, and is tried
+  /// again by its own Save or by Save and close.
+  Future<void> _flushHeldRawOnto(
+    ItemDefinition part,
+    Object rowKey,
+    List<int> dieIds,
+  ) async {
+    final items = context.read<ItemsProvider>();
+    for (final dieId in dieIds) {
+      final draft = _rawDrafts.remove((rowKey, dieId));
+      if (draft == null) continue;
+      // No form picked: nothing was recorded on it.
+      if (!draft.formChosen) continue;
+      final plan = await items.saveDieRawPlan(part.id, dieId, draft);
+      if (!mounted) return;
+      if (plan == null) {
+        setState(() => _rawDrafts[(part.id, dieId)] = draft);
+        _toast(
+          'The raw material typed for ${_rawDieCode(dieId)} did not save: '
+          '${items.errorMessage ?? 'open the die\'s tab and save it again'}.',
+          isError: true,
+        );
+        continue;
+      }
+      if (_rawPartId != part.id) continue;
+      if (_diePlans != null) {
+        setState(() {
+          _diePlans = {...?_diePlans, dieId: plan};
+          _rawEpoch++;
+        });
+      } else {
+        // Still being read: read again, so the answer has this plan in it.
+        unawaited(_loadDiePlans(part.id));
       }
     }
   }
@@ -985,7 +1112,8 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
   List<String> _unsavedWork() => [
     if (_controller.hasUnsavedWork) 'rows or edits to parts',
     if (_heldDies.values.any((held) => held.isNotEmpty) ||
-        _heldMachines.values.any((held) => held.isNotEmpty))
+        _heldMachines.values.any((held) => held.isNotEmpty) ||
+        _heldExistingDieIds.values.any((held) => held.isNotEmpty))
       'dies or machines waiting for their part',
     if (_treeDirty && _livePart != null) 'the section layout',
     if ((_rawEditing && _rawDirty) || _rawDrafts.isNotEmpty) 'raw sheets',
@@ -1050,6 +1178,8 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
     );
     if (!mounted || choice == null || choice == 'stay') return false;
     if (choice == 'save') {
+      // Raw material typed for a part not saved yet goes with its row.
+      _holdLiveRawOf(_cursorRowKey);
       await _handleSave();
       if (!mounted) return false;
       // The part's Save does not write the raw sheet or the route — each has
@@ -1398,15 +1528,23 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
 
   Widget _rawSheetPanel() {
     final part = _livePart;
-    if (part?.id != _rawPartId) {
+    final rowKey = part == null ? _cursorRowKey : null;
+    if (part?.id != _rawPartId || !identical(rowKey, _rawRowKey)) {
       // The cursor moved to another part with this one's raw sheet edited and
       // not saved. The panel is about to be rebuilt for the new part, which
       // threw the edits away; they are written to the part they were made on,
       // the way a part line saves when it is left.
       final leftId = _rawPartId;
+      final leftRow = _rawRowKey;
       final leftDie = _rawDieId;
       final read = _rawDraft;
-      if (_rawEditing && _rawDirty && leftId != null && read != null) {
+      if (leftId == null) {
+        // Left a part still being typed: there is no part to write to, so
+        // what was typed for its die is held for that (row, die).
+        if (leftRow != null && leftDie != null && _rawDirty && read != null) {
+          _rawDrafts[(leftRow, leftDie)] = read();
+        }
+      } else if (_rawEditing && _rawDirty && read != null) {
         final draft = read();
         // Written now, so no longer held.
         if (leftDie != null) _rawDrafts.remove((leftId, leftDie));
@@ -1416,6 +1554,7 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
       }
       _rawFromDraft = false;
       _rawPartId = part?.id;
+      _rawRowKey = rowKey;
       // Another part: its own plan first, and its dies' plans read afresh.
       _rawDieId = null;
       _diePlans = null;
@@ -1447,7 +1586,9 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
         ? part?.penPaperBaseline ?? PenPaperBaseline.blank()
         // What was typed for this die and not saved, if anything; else its
         // plan. A die with no plan yet starts empty — and asks for its form.
-        : (part == null ? null : _rawDrafts[(part.id, dieId)]) ??
+        // By (part, die) — or (row, die) until the part is saved — so the
+        // same die on two parts never shows one part's material on the other.
+        : _rawDrafts[(part?.id ?? _cursorRowKey, dieId)] ??
               _diePlans?[dieId] ??
               // Until the server answers: this computer's copy, as a view.
               (_diePlans == null ? _diePlansCached?.plans[dieId] : null) ??
@@ -1459,7 +1600,7 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
       baseline: baseline,
       embedded: true,
       showHeader: false,
-      readOnly: part == null || !_rawEditing,
+      readOnly: !_rawEditing,
       // The saved part's own name: the Output row of Material data and the
       // review are about the part, not whichever row the cursor is on.
       itemName: part == null
@@ -1705,10 +1846,12 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
                   key: const ValueKey<String>('raw_step'),
                   // Only a saved part's open die has a raw sheet to type
                   // into; with no die it is view only and Tab passes it by.
-                  flow: part == null || _rawDieId == null ? null : _flow,
+                  flow: _rawDieId == null || (part == null && !_rawEditing)
+                      ? null
+                      : _flow,
                   id: _rawStep,
                   actions: _rawStepActions(),
-                  child: part == null
+                  child: part == null && !_rawEditing
                       // Drawn so the shape of the step is visible, but not
                       // usable until there is a part to store it on.
                       ? IgnorePointer(
@@ -1803,6 +1946,8 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
     save: () async {
       final read = _rawDraft;
       if (read == null) return true;
+      // No part yet: held with the row, which is all a save can do.
+      if (_livePart == null) return _holdRawForRow(read());
       await _saveRawSheet(read());
       return mounted && !_rawDirty;
     },
@@ -1925,9 +2070,38 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
     );
   }
 
+  /// "Save" on a part still being typed: there is nothing to write to yet,
+  /// so the plan is held for (row, die) and written when the part is saved.
+  bool _holdRawForRow(PenPaperBaseline baseline) {
+    final dieId = _rawDieId;
+    if (dieId == null || !_rawEditing) return false;
+    if (!baseline.formChosen) {
+      _toast(
+        'Pick the raw material\'s form — Sheet, Strip, Coil or Roll — first.',
+        isError: true,
+      );
+      return false;
+    }
+    setState(() {
+      _rawDrafts[(_cursorRowKey, dieId)] = baseline;
+      _rawFromDraft = true;
+      _rawDirty = true;
+      // The panel reopens on what is held, so the two cannot differ.
+      _rawEpoch++;
+    });
+    _toast(
+      'Raw material for ${_rawDieCode(dieId)} is held — it is saved with '
+      'the part.',
+    );
+    return true;
+  }
+
   Future<void> _saveRawSheet(PenPaperBaseline baseline) async {
     final opened = _livePart;
-    if (opened == null) return;
+    if (opened == null) {
+      _holdRawForRow(baseline);
+      return;
+    }
     if (_rawSaving) return;
     // The panel's Save is off until a form is picked; the keyboard's Save
     // comes here too, and is held the same way (owner, 2026-11-25).
@@ -3258,6 +3432,10 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
     for (final die in _livePart?.dies ?? const <ItemDieLink>[]) {
       if (int.tryParse(die.id.trim()) == dieId) return die;
     }
+    // Held from the master for the row's part, linked when it is saved.
+    for (final die in _stagedExistingDies) {
+      if (int.tryParse(die.id.trim()) == dieId) return die;
+    }
     return null;
   }
 
@@ -3511,23 +3689,23 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
   /// [picked]: the user chose the tab, so the cursor goes into the raw
   /// material, on its first form (Sheet).
   void _followDie(int? dieId, {required bool picked}) {
-    final part = _livePart;
+    // The part, or its row until it is saved: the same die open on another
+    // part is another (owner, die), with its own raw material.
+    final owner = _rawOwnerNow;
     if (dieId == _rawDieId) {
       if (picked && dieId != null) _focusRaw();
       return;
     }
     final leftDie = _rawDieId;
     final read = _rawDraft;
-    if (part != null && leftDie != null) {
+    if (leftDie != null) {
       if (_rawEditing && _rawDirty && read != null) {
-        _rawDrafts[(part.id, leftDie)] = read();
+        _rawDrafts[(owner, leftDie)] = read();
       } else {
-        _rawDrafts.remove((part.id, leftDie));
+        _rawDrafts.remove((owner, leftDie));
       }
     }
-    final held = part != null && dieId != null
-        ? _rawDrafts.containsKey((part.id, dieId))
-        : false;
+    final held = dieId != null && _rawDrafts.containsKey((owner, dieId));
     setState(() {
       _rawDieId = dieId;
       _rawFromDraft = held;
@@ -3556,9 +3734,10 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
   }
 
   /// Raw material typed for a die and not saved, held while another die's tab
-  /// is open — by (part, die). Saved only by its own Save (or Save and
-  /// close), never by moving between dies.
-  final Map<(int, int), PenPaperBaseline> _rawDrafts = {};
+  /// is open — by (part, die), or (row, die) while the part is still being
+  /// typed. Saved only by its own Save (or Save and close), never by moving
+  /// between dies; a row's are written when its part is saved.
+  final Map<(Object, int), PenPaperBaseline> _rawDrafts = {};
 
   /// The panel on screen opened from a held draft: unsaved from the start,
   /// whatever the panel itself thinks.
@@ -3566,19 +3745,17 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
 
   /// The held draft of the die on screen is gone: saved, or thrown away.
   void _dropRawDraft() {
-    final part = _livePart;
     final dieId = _rawDieId;
-    if (part != null && dieId != null) _rawDrafts.remove((part.id, dieId));
+    if (dieId != null) _rawDrafts.remove((_rawOwnerNow, dieId));
     _rawFromDraft = false;
   }
 
   /// The dies of the open part with raw material held unsaved, for their tabs.
   Set<int> get _dieIdsWithHeldRaw {
-    final part = _livePart;
-    if (part == null) return const <int>{};
+    final owner = _rawOwnerNow;
     return {
       for (final key in _rawDrafts.keys)
-        if (key.$1 == part.id) key.$2,
+        if (key.$1 == owner) key.$2,
       if (_rawDieId != null && _rawEditing && _rawDirty) _rawDieId!,
     };
   }
@@ -3587,9 +3764,12 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
   Future<void> _saveHeldRawDrafts() async {
     final items = context.read<ItemsProvider>();
     for (final entry in _rawDrafts.entries.toList()) {
+      // A row's are written with its part (_flushHeldRawOnto), not here.
+      final partId = entry.key.$1;
+      if (partId is! int) continue;
       if (!entry.value.formChosen) continue;
       final plan = await items.saveDieRawPlan(
-        entry.key.$1,
+        partId,
         entry.key.$2,
         entry.value,
       );
@@ -3759,6 +3939,24 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
       partLabel: _partLabelNow,
       busy: _controller.isSavingNow,
       staged: _stagedDies,
+      // Dies made for other parts, to make this one on too.
+      existingDies: _masterDies,
+      stagedExisting: _stagedExistingDies,
+      onStageExisting: (die) {
+        final id = int.tryParse(die.id.trim());
+        if (id == null) return;
+        final held = _heldExistingDieIds.putIfAbsent(_cursorRowKey, () => []);
+        if (!held.contains(id)) setState(() => held.add(id));
+      },
+      onUnstageExisting: (dieId) {
+        final id = int.tryParse(dieId.trim());
+        final key = _cursorRowKey;
+        setState(() {
+          _heldExistingDieIds[key]?.remove(id);
+          // What was typed for it on this row goes with it.
+          if (id != null) _rawDrafts.remove((key, id));
+        });
+      },
       onStage: (draft) => setState(() => _stagedDies.add(draft)),
       onUnstage: (index) => setState(() => _stagedDies.removeAt(index)),
       onDiesChanged: _setDies,
@@ -4233,8 +4431,7 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
       final untouched =
           sheet.isRowLocked(at) &&
           !row.isDirtySinceSave &&
-          (_heldDies[key]?.isEmpty ?? true) &&
-          (_heldMachines[key]?.isEmpty ?? true);
+          !_rowHolds(key);
       _openedByVersions.remove(key);
       if (untouched) sheet.removeRow(at);
     }
@@ -4411,9 +4608,7 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
       isDirty: () {
         final i = at();
         if (i < 0 || sheet.isRowLocked(i)) return false;
-        final held =
-            (_heldDies[rowKey]?.isNotEmpty ?? false) ||
-            (_heldMachines[rowKey]?.isNotEmpty ?? false);
+        final held = _rowHolds(rowKey);
         return !saved() && (!sheet.isRowBlank(i) || held);
       },
       blockedReason: () {
@@ -4457,7 +4652,9 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
     if (row < 0 || row >= sheet.rowCount) return;
     final draft = sheet.draftAt(row);
     final key = draft.rowKey;
-    final dies = _heldDies[key]?.length ?? 0;
+    final dies =
+        (_heldDies[key]?.length ?? 0) +
+        (_heldExistingDieIds[key]?.length ?? 0);
     final machines = _heldMachines[key]?.length ?? 0;
     final typed = !sheet.isRowBlank(row);
     if (typed || dies > 0 || machines > 0) {
@@ -4489,6 +4686,9 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
       for (final die in _heldDies.remove(key) ?? const <DieSheetDraft>[]) {
         _madeDies.remove(die);
       }
+      // Dies from the master are only let go of; they stay in the master.
+      _heldExistingDieIds.remove(key);
+      _rawDrafts.removeWhere((owner, _) => identical(owner.$1, key));
       for (final machine
           in _heldMachines.remove(key) ?? const <MachineSheetDraft>[]) {
         _madeMachines.remove(machine);

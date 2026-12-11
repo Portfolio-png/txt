@@ -19,6 +19,7 @@ import '../../../../sheet/widgets/tucked_save_row.dart';
 import '../../../../core/widgets/length_unit_field.dart';
 import '../../../../core/widgets/fit_to_text.dart';
 import '../../../../core/widgets/pick_or_type_field.dart';
+import '../../../../core/widgets/searchable_select.dart';
 import '../../../die_makers/presentation/providers/die_makers_provider.dart';
 import '../../../die_makers/presentation/widgets/die_maker_picker_field.dart';
 import '../../../dies/domain/die_code.dart';
@@ -68,7 +69,27 @@ class PartDieSection extends StatefulWidget {
     this.onOpenDie,
     this.onlyDieId,
     this.unsavedDieIds = const <int>{},
+    this.existingDies,
+    this.stagedExisting = const <ItemDieLink>[],
+    this.onStageExisting,
+    this.onUnstageExisting,
   });
+
+  /// Dies already in the master — made for other parts — that this part can
+  /// be made on too. Null (the quick-entry dialog) draws no picker. A die is
+  /// one tool on a rack and many parts can share it; what each part is cut
+  /// from on it (the raw material) is kept per part, never shared.
+  final List<ItemDieLink>? existingDies;
+
+  /// Dies from the master picked for a part that does not exist yet: held,
+  /// and put on the part when it is saved. Shown as saved dies' tabs are.
+  final List<ItemDieLink> stagedExisting;
+
+  /// Holds a die from the master for the part still being typed.
+  final ValueChanged<ItemDieLink>? onStageExisting;
+
+  /// Drops a held die from the master, by its id. The die itself is untouched.
+  final ValueChanged<String>? onUnstageExisting;
 
   /// Dies whose raw material the host holds unsaved — their tabs say "Not
   /// saved yet" too.
@@ -319,6 +340,12 @@ class _PartDieSectionState extends State<PartDieSection> {
       return;
     }
     _forgetCaughtUp();
+    // The open die was one held from the master and is held no longer.
+    final open = _editingDieId;
+    if (open != null && !_dies.any((die) => die.id == open)) {
+      _stashes.remove(open);
+      _resetSheet();
+    }
     final waiting = _openWhenListed;
     if (waiting != null &&
         _editingDieId == null &&
@@ -373,11 +400,29 @@ class _PartDieSectionState extends State<PartDieSection> {
     });
   }
 
+  /// The part's dies as stored, then the dies from the master held for it
+  /// (a part still being typed has only those).
+  List<ItemDieLink> get _stored {
+    final own = widget.part?.dies ?? const <ItemDieLink>[];
+    if (widget.stagedExisting.isEmpty) return own;
+    final ids = {for (final die in own) die.id};
+    return [
+      ...own,
+      for (final die in widget.stagedExisting)
+        if (ids.add(die.id)) die,
+    ];
+  }
+
   List<ItemDieLink> get _dies {
-    final stored = widget.part?.dies ?? const <ItemDieLink>[];
+    final stored = _stored;
     if (_corrected.isEmpty) return stored;
     return [for (final die in stored) _corrected[die.id] ?? die];
   }
+
+  /// Picked from the master for a part not saved yet — held, not linked.
+  bool _isHeldExisting(String dieId) =>
+      widget.stagedExisting.any((die) => die.id == dieId) &&
+      !(widget.part?.dies.any((die) => die.id == dieId) ?? false);
 
   /// Dies corrected here that the part's own read has not caught up with.
   ///
@@ -388,9 +433,7 @@ class _PartDieSectionState extends State<PartDieSection> {
   final Map<String, ItemDieLink> _corrected = {};
 
   void _rememberCorrection(String id, DieSheetDraft sent) {
-    final before = (widget.part?.dies ?? const <ItemDieLink>[])
-        .where((die) => die.id == id)
-        .firstOrNull;
+    final before = _stored.where((die) => die.id == id).firstOrNull;
     _corrected[id] = ItemDieLink(
       id: id,
       toolCode: sent.toolCode,
@@ -413,9 +456,7 @@ class _PartDieSectionState extends State<PartDieSection> {
   /// Drops corrections the part now reads back itself.
   void _forgetCaughtUp() {
     if (_corrected.isEmpty) return;
-    final stored = {
-      for (final die in widget.part?.dies ?? const <ItemDieLink>[]) die.id: die,
-    };
+    final stored = {for (final die in _stored) die.id: die};
     _corrected.removeWhere((id, mine) {
       final fresh = stored[id];
       return fresh == null ||
@@ -806,7 +847,9 @@ class _PartDieSectionState extends State<PartDieSection> {
     if (hook == null || _saving) return;
     // No part yet: hold it. Writing one would mean creating the part behind
     // the user's back, which is how a half-typed name becomes a real part.
-    if (part == null) {
+    // (A die from the master open on a part not saved yet is corrected in the
+    // master like any other; only a NEW die is held.)
+    if (part == null && _editingDieId == null) {
       _stageDie();
       return;
     }
@@ -854,8 +897,10 @@ class _PartDieSectionState extends State<PartDieSection> {
         numberOfCavities: SheetEngine.parseWhole(_cavityController.text),
         storeArea: _storeAreaController.text.trim(),
         rackNo: _rackController.text.trim(),
-        partCode: part.partCode,
-        partName: part.displayName.trim().isEmpty
+        partCode: part?.partCode ?? widget.partCode,
+        partName: part == null
+            ? widget.partLabel
+            : part.displayName.trim().isEmpty
             ? part.name
             : part.displayName,
       );
@@ -947,8 +992,136 @@ class _PartDieSectionState extends State<PartDieSection> {
     if (notice != null) setState(() => _notice = notice);
   }
 
+  /// The picker's field is rebuilt after each pick, so it is empty again.
+  int _existingPicks = 0;
+
+  /// Puts a die that already exists in the master on this part as well.
+  ///
+  /// Only the link is made. The die's raw material for THIS part starts
+  /// blank: a plan is kept per (part, die), so the part the die was made for
+  /// keeps its own, untouched.
+  Future<void> _useExisting(ItemDieLink die) async {
+    if (_saving) return;
+    final code = die.toolCode.trim().isEmpty ? 'The die' : 'Die ${die.toolCode}';
+    setState(() => _existingPicks += 1);
+    if (widget.part == null) {
+      final stage = widget.onStageExisting;
+      if (stage == null) return;
+      stage(die);
+      _openWhenListed = die.id;
+      setState(() {
+        _error = null;
+        _notice =
+            '$code goes on the part when it is saved. Its raw material for '
+            'this part starts blank.';
+      });
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+      _notice = null;
+    });
+    final error = await widget.onDiesChanged(<String>[
+      ..._dies.map((row) => row.id),
+      if (!_dies.any((row) => row.id == die.id)) die.id,
+    ]);
+    if (!mounted) return;
+    setState(() {
+      _saving = false;
+      if (error != null) {
+        _error = '$code is not on this part — $error.';
+      } else {
+        _notice =
+            '$code is on this part too. Its raw material for this part '
+            'starts blank; the other part keeps its own.';
+      }
+    });
+    if (error == null && widget.onOpenDie != null) {
+      _keepOpen(die.id, notice: _notice);
+    }
+  }
+
+  /// "Use a die already made": the master's dies not on this part.
+  Widget _existingPicker(bool enabled) {
+    final onPart = {for (final die in _dies) die.id};
+    final choices = [
+      for (final die in widget.existingDies ?? const <ItemDieLink>[])
+        if (!onPart.contains(die.id)) die,
+    ];
+    final usable = enabled && choices.isNotEmpty;
+    final field = SearchableSelectField<String>(
+      key: ValueKey<String>('die_existing_picker_$_existingPicks'),
+      tapTargetKey: const ValueKey<String>('die_existing_picker'),
+      fieldEnabled: usable,
+      dialogTitle: 'Use a die already made',
+      searchHintText: 'Search dies by code, type or maker',
+      emptyText: 'No die matches',
+      decoration: InputDecoration(
+        isDense: true,
+        hintText: choices.isEmpty
+            ? 'No other die in the master yet'
+            : 'Pick a die made for another part',
+        hintStyle: TextStyle(fontSize: 14, color: SoftErpTheme.textSecondary),
+        border: const OutlineInputBorder(),
+      ),
+      options: [
+        for (final die in choices)
+          SearchableSelectOption<String>(
+            value: die.id,
+            label: die.toolCode.trim().isEmpty
+                ? 'Die ${die.id}'
+                : die.toolCode.trim(),
+            subtitle: [
+              DieTypeChoice.fromStored(die.dieType, die.dieTypeLabel)?.label,
+              if (die.madeBy.trim().isNotEmpty) 'by ${die.madeBy.trim()}',
+              if (die.rackNo.trim().isNotEmpty) 'rack ${die.rackNo.trim()}',
+            ].whereType<String>().join(' · '),
+            searchText:
+                '${die.toolCode} ${die.dieTypeLabel} ${die.dieType} '
+                '${die.madeBy} ${die.rackNo}',
+          ),
+      ],
+      onChanged: (id) {
+        final die = choices.where((row) => row.id == id).firstOrNull;
+        if (die != null) unawaited(_useExisting(die));
+      },
+    );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: SheetStep.noTab(
+        SheetStyle.labelled(
+          label: 'Use a die already made',
+          child: Tooltip(
+            message: choices.isEmpty
+                ? 'Every die in the master is already on this part, or '
+                      'there is none yet'
+                : 'The die is shared; its raw material is kept per part',
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 360),
+              child: field,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _unlink(ItemDieLink die) async {
     if (_saving) return;
+    // Held from the master for a part not saved yet: nothing was linked.
+    if (_isHeldExisting(die.id)) {
+      widget.onUnstageExisting?.call(die.id);
+      setState(() {
+        _stashes.remove(die.id);
+        if (_editingDieId == die.id) _resetSheet();
+        _error = null;
+        _notice =
+            '${die.toolCode} is no longer held for this part. It is still in '
+            'the dies master.';
+      });
+      return;
+    }
     setState(() {
       _saving = true;
       _error = null;
@@ -1031,6 +1204,11 @@ class _PartDieSectionState extends State<PartDieSection> {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  // A new die's tab: make one, or use one made already.
+                  if (widget.existingDies != null &&
+                      _editingDieId == null &&
+                      _editingStagedIndex == null)
+                    _existingPicker(enabled),
                   _formStep(
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,

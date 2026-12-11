@@ -6572,6 +6572,189 @@ void main() {
       expect(find.byKey(const ValueKey('version_take_properties')), findsNothing);
     });
   });
+
+  // A die made for one part, picked on another (2026-12-11). The die is one
+  // tool and both parts are on it; what each is cut from on it is its own.
+  group('a die already made, used on another part', () {
+    const d1 = ItemDieLink(id: '31', toolCode: 'D1', dieType: 'cutting');
+    final planA = PenPaperBaseline.blank().copyWith(
+      formChosen: true,
+      sheetWidthInches: 48,
+    );
+
+    Future<void> settle(WidgetTester tester) async {
+      for (var i = 0; i < 6; i += 1) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    }
+
+    Future<void> pickExisting(WidgetTester tester, String code) async {
+      final picker = find.byKey(const ValueKey('die_existing_picker'));
+      await tester.ensureVisible(picker);
+      await tester.pump();
+      await tester.tap(picker);
+      await settle(tester);
+      await tester.runAsync(() async {
+        await tester.tap(find.text(code).last);
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      });
+      await settle(tester);
+    }
+
+    MasterDataPanel raw(WidgetTester tester) =>
+        tester.widget<MasterDataPanel>(find.byType(MasterDataPanel));
+
+    testWidgets(
+      'a saved part: the die is linked beside the first part\'s, its raw '
+      'material starts blank and saves for this part alone',
+      (tester) async {
+        final a = _item(id: 500, name: 'Patti', groupId: 11, dies: const [d1]);
+        final b = _item(id: 501, name: 'Lid', groupId: 11, partCode: 'SADL49');
+        final repo = _SharedDieRepository([a, b], {'31': d1})
+          ..diePlans[500] = {31: planA};
+        await _pumpScreen(
+          tester,
+          initialItems: [b],
+          repository: repo,
+          size: const Size(1700, 3200),
+        );
+        PartDieSection dies() =>
+            tester.widget<PartDieSection>(find.byType(PartDieSection));
+        expect(dies().part?.id, 501);
+        expect(
+          dies().existingDies?.map((die) => die.toolCode),
+          ['D1'],
+          reason: 'the die made for Patti is offered',
+        );
+
+        await pickExisting(tester, 'D1');
+        expect(repo.updated.single.id, 501, reason: 'only this part is written');
+        expect(repo.updated.single.dieIds, ['31']);
+        expect(
+          repo.stored.firstWhere((i) => i.id == 500).dies.single.id,
+          '31',
+          reason: 'Patti is still on the die',
+        );
+
+        // The die's tab opened by itself, and the raw material is this
+        // part's for it: blank, not Patti's 48 inch sheet.
+        expect(_rawTitle(tester), 'Raw material · D1');
+        expect(raw(tester).readOnly, isFalse);
+        expect(raw(tester).baseline.sheetWidthInches, 0);
+        expect(raw(tester).baseline.formChosen, isFalse);
+
+        final planB = raw(tester).baseline.copyWith(
+          formChosen: true,
+          sheetWidthInches: 36,
+        );
+        await tester.runAsync(() async {
+          raw(tester).onSave(planB);
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+        });
+        await tester.pump();
+        expect(repo.savedDiePlans.single.$1, 501);
+        expect(repo.savedDiePlans.single.$2, 31);
+        expect(repo.savedDiePlans.single.$3.sheetWidthInches, 36);
+        expect(
+          repo.diePlans[500]![31]!.sheetWidthInches,
+          48,
+          reason: 'Patti\'s raw material for the same die is untouched',
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'a part still being typed: the die and its raw material are held on '
+      'the row, and written for the new part when it is saved',
+      (tester) async {
+        final a = _item(id: 500, name: 'Patti', groupId: 11, dies: const [d1]);
+        final repo = _SharedDieRepository([a], {'31': d1})
+          ..diePlans[500] = {31: planA};
+        await _pumpScreen(
+          tester,
+          repository: repo,
+          size: const Size(1700, 3200),
+        );
+        final sheet = tester
+            .widget<PartRowsForm>(find.byType(PartRowsForm))
+            .sheet;
+        final def = sheet.sheetDef;
+        final group = def.groupColumn!;
+        final trunk = sheet.options.firstWhere((o) => o.columnId == group.id);
+        sheet.updateValue(
+          group.id,
+          CellValue(
+            columnId: group.id,
+            optionId: trunk.id,
+            optionLabel: trunk.label,
+          ),
+        );
+        final type = def.columns.firstWhere((c) => c.parentId == group.id);
+        final kind = sheet.options.firstWhere(
+          (o) => o.columnId == type.id && o.parentOptionId == trunk.id,
+        );
+        sheet.updateValue(
+          type.id,
+          CellValue(
+            columnId: type.id,
+            optionId: kind.id,
+            optionLabel: kind.label,
+          ),
+        );
+        final name = def.itemColumn!;
+        sheet.updateValue(
+          name.id,
+          CellValue(columnId: name.id, optionLabel: 'Lid', isNew: true),
+        );
+        await tester.pump();
+        PartDieSection dies() =>
+            tester.widget<PartDieSection>(find.byType(PartDieSection));
+        expect(dies().part, isNull, reason: 'not saved yet');
+
+        await pickExisting(tester, 'D1');
+        expect(dies().stagedExisting.single.id, '31');
+        expect(repo.updated, isEmpty, reason: 'nothing is linked yet');
+        expect(repo.created, isEmpty);
+
+        // Its tab is open and its raw material can be typed before the part
+        // exists — blank, not Patti's.
+        expect(_rawTitle(tester), 'Raw material · D1');
+        expect(raw(tester).readOnly, isFalse);
+        expect(raw(tester).baseline.sheetWidthInches, 0);
+        final planB = raw(tester).baseline.copyWith(
+          formChosen: true,
+          sheetWidthInches: 36,
+        );
+        raw(tester).onSave(planB);
+        await tester.pump();
+        expect(repo.savedDiePlans, isEmpty, reason: 'held: there is no part');
+        expect(raw(tester).baseline.sheetWidthInches, 36, reason: 'kept');
+
+        await tester.runAsync(() async {
+          await tester.tap(find.byKey(const ValueKey('row_save_0')));
+          await Future<void>.delayed(const Duration(milliseconds: 150));
+        });
+        await tester.pump();
+        await tester.pump();
+
+        expect(repo.created, hasLength(1), reason: 'the part saved');
+        final made = repo.stored.last.id;
+        expect(repo.updated.single.id, made);
+        expect(repo.updated.single.dieIds, ['31'], reason: 'linked, not made');
+        expect(repo.savedDiePlans.single.$1, made);
+        expect(repo.savedDiePlans.single.$2, 31);
+        expect(repo.savedDiePlans.single.$3.sheetWidthInches, 36);
+        expect(dies().stagedExisting, isEmpty, reason: 'no longer held');
+        expect(
+          repo.stored.firstWhere((i) => i.id == 500).dies.single.id,
+          '31',
+        );
+        expect(repo.diePlans[500]![31]!.sheetWidthInches, 48);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  });
 }
 
 /// A part's gallery, as the server would answer it.
@@ -6585,4 +6768,29 @@ class _GalleryRepository extends EntityPhotoRepository {
     String itemId, {
     String owner = PhotoOwner.item,
   }) async => photos;
+}
+
+/// Applies a part's die list as the server does — a whole replace of THAT
+/// part's links, from the dies master — so a part re-read lists its dies.
+class _SharedDieRepository extends _FakeItemRepository {
+  _SharedDieRepository(super.stored, this.master);
+
+  final Map<String, ItemDieLink> master;
+
+  @override
+  Future<ItemDefinition> updateItem(UpdateItemInput input) async {
+    updated.add(input);
+    final at = stored.indexWhere((i) => i.id == input.id);
+    final current = stored[at];
+    return stored[at] = _item(
+      id: current.id,
+      name: current.name,
+      groupId: current.groupId,
+      partCode: current.partCode,
+      dies: [
+        for (final id in input.dieIds)
+          if (master[id] != null) master[id]!,
+      ],
+    );
+  }
 }
