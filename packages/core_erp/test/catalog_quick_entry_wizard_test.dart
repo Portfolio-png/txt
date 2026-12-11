@@ -1247,6 +1247,36 @@ void main() {
     expect(_textIn(tester, 'item-part-code'), 'ATP50');
   });
 
+  // Owner, 2026-12-11: a Part No holds letters (7B) here too.
+  testWidgets('a Part No with letters goes into the code and is sent as '
+      'number and letters', (tester) async {
+    final harness = await _pumpWizard(tester);
+
+    await _selectRow(tester, 'Ash Trays');
+    await _type(tester, 'item', 'Patti');
+    await _type(tester, 'item-part-no', '7b');
+    expect(_textIn(tester, 'item-part-code'), 'ATP7B');
+
+    await _tick(tester, 'item');
+    final input = harness.itemRepo.created.single;
+    expect(input.partNo, 7);
+    expect(input.partNoSuffix, 'B');
+    expect(input.partCode, 'ATP7B');
+  });
+
+  testWidgets('a Part No that is not a number with letters is refused by '
+      'name, and nothing is created', (tester) async {
+    final harness = await _pumpWizard(tester);
+
+    await _selectRow(tester, 'Ash Trays');
+    await _type(tester, 'item', 'Patti');
+    await _type(tester, 'item-part-no', 'B7');
+    await _tick(tester, 'item');
+
+    expect(harness.itemRepo.created, isEmpty);
+    expect(find.textContaining('7 or 7B'), findsOneWidget);
+  });
+
   testWidgets('editing the code pins it against a later name change', (
     tester,
   ) async {
