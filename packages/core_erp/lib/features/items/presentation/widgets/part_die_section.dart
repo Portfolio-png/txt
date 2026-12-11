@@ -101,9 +101,9 @@ class PartDieSection extends StatefulWidget {
   /// itself (a part with one die, owner 2026-12-04).
   final void Function(int? dieId, {required bool picked})? onOpenDie;
 
-  /// While set, only this saved die's tab is drawn — the raw material is
-  /// being typed for it, and the other tabs wait (owner, 2026-12-04: "only
-  /// show that die's tab").
+  /// The saved die whose raw material is being typed. Every die keeps its
+  /// tab (hiding the others made them come and go at each click on a part
+  /// with two dies, 2026-12-11); adding or taking off a die waits.
   final String? onlyDieId;
 
   /// The keyboard's order of the screen's steps; the die form is one.
@@ -1535,46 +1535,33 @@ class _PartDieSectionState extends State<PartDieSection> {
       }
     }
 
-    // Raw material being typed for one die: its tab alone. The others come
-    // back once the cursor leaves the raw material.
+    // Raw material being typed for one die. Every die keeps its tab — a part
+    // on two dies lost the other die's tab at each click, and it came back
+    // only once the cursor left the raw material (owner, 2026-12-11: "a
+    // glitch with the die"). Another die's tab is one click away; adding a
+    // die or taking one off waits until the raw material is left.
     final only = widget.onlyDieId;
-    final onlyAt = only == null
-        ? -1
-        : _dies.indexWhere((d) => d.id == only);
-    if (onlyAt >= 0) {
-      const why = 'Typing this die\'s raw material — click outside it to see '
-          'every die';
-      final tab = tabs[staged.length + onlyAt];
-      return ColouredTabs(
-        strip: TabList(
-          tabs: [
-            TabSpec(
-              key: tab.key,
-              title: tab.title,
-              code: tab.code,
-              saved: tab.saved,
-              closeWhy: why,
-              closeTip: tab.closeTip,
-              keyName: tab.keyName,
-            ),
-          ],
-          selected: 0,
-          onSelect: (_) {},
-        ),
-        colors: _tabColors,
-        noun: 'die',
-        plural: 'dies',
-        keyPrefix: 'die',
-        addWhy: why,
-        onAdd: () {},
-        onClose: (_) async {},
-        child: _tabBody(form, actions),
-      );
-    }
+    final typingRaw = only != null && _dies.any((d) => d.id == only);
+    const rawWhy =
+        'Typing this die\'s raw material — click outside it first';
+    final shown = !typingRaw
+        ? tabs
+        : [
+            for (final tab in tabs)
+              TabSpec(
+                key: tab.key,
+                title: tab.title,
+                code: tab.code,
+                saved: tab.saved,
+                closeWhy: rawWhy,
+                closeTip: tab.closeTip,
+                keyName: tab.keyName,
+              ),
+          ];
 
     return ColouredTabs(
       strip: TabList(
-        tabs: tabs,
+        tabs: shown,
         selected: selected,
         onSelect: (i) {
           if (!enabled) return;
@@ -1587,11 +1574,16 @@ class _PartDieSectionState extends State<PartDieSection> {
       noun: 'die',
       plural: 'dies',
       keyPrefix: 'die',
-      addWhy: !enabled ? busy : (blank ? 'The new die is open below' : null),
+      addWhy: !enabled
+          ? busy
+          : typingRaw
+          ? rawWhy
+          : (blank ? 'The new die is open below' : null),
       onAdd: () => _switchTab(
         () => setState(() => _resetSheet(keepRepeating: false)),
       ),
       onClose: (i) async {
+        if (typingRaw) return;
         if (i < staged.length) {
           widget.onUnstage(i);
         } else if (i < staged.length + _dies.length) {
