@@ -1760,17 +1760,34 @@ void main() {
         expect(panel().baseline.materialGrade, 'D-NEW');
         expect(panel().readOnly, isFalse);
         expect(_rawTitle(tester), 'Raw material · NEW');
-        expect(
-          _dieTab('OLD'),
-          findsNothing,
-          reason: 'while its raw material is typed, only that die\'s tab',
-        );
+        // The other die keeps its tab while this one's raw material is
+        // typed: on a part with two dies it used to vanish at each click
+        // and come back when the cursor left (owner, 2026-12-11).
+        expect(_dieTab('OLD'), findsOneWidget);
         expect(_sectionFolded(tester, 'machine_master'), isTrue);
         expect(_sectionFolded(tester, 'die_master'), isFalse);
 
+        // Straight to the other die, the cursor still in the raw material:
+        // one click, and the other masters stay folded through it.
+        await tester.ensureVisible(_dieTab('OLD'));
+        await tester.pump();
+        await tester.tap(_dieTab('OLD'));
+        for (var i = 0; i < 6; i += 1) {
+          await tester.pump(const Duration(milliseconds: 16));
+          expect(_dieTab('NEW'), findsOneWidget);
+          expect(
+            _sectionFolded(tester, 'machine_master'),
+            isTrue,
+            reason: 'no unfold and fold between two dies (frame $i)',
+          );
+        }
+        expect(_rawTitle(tester), 'Raw material · OLD');
+        await _pickRawDie(tester, 'NEW');
+        expect(_rawTitle(tester), 'Raw material · NEW');
+
         // The OLD die has no plan yet: a blank one, asking for its form.
         await _pickRawDie(tester, 'OLD');
-        expect(_dieTab('NEW'), findsNothing);
+        expect(_dieTab('NEW'), findsOneWidget);
         expect(panel().baseline.materialGrade, '');
         expect(panel().baseline.formChosen, isFalse);
         await _pickSheetForm(tester);
@@ -6572,6 +6589,7 @@ void main() {
       expect(find.byKey(const ValueKey('version_take_properties')), findsNothing);
     });
   });
+
 
   // A die made for one part, picked on another (2026-12-11). The die is one
   // tool and both parts are on it; what each is cut from on it is its own.
