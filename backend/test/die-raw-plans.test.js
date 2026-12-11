@@ -134,3 +134,68 @@ test('Master Data reads the plan of the die the active route names', async (t) =
   assert.equal(asked.body.dieSource, 'asked');
   assert.equal(asked.body.baseline.inputKg, 300);
 });
+
+// One die, two parts (2026-12-11): a die made for one part is picked on
+// another. The die is shared; what each part is cut from on it is not.
+test('two parts on one die keep their links and their own raw plans', async (t) => {
+  const ctx = await boot();
+  t.after(() => new Promise((resolve) => ctx.server.close(resolve)));
+  const sample = (await api(ctx, 'GET', '/api/items')).body.items[0];
+  const die = (await api(ctx, 'POST', '/api/dies', { toolCode: 'SHARED-1', status: 'active', ownership: 'inHouse' })).body.die;
+  const dieId = Number(die.id);
+  const base = { groupId: sample.groupId, unitId: sample.unitId };
+
+  // Part A is made with the die, and its raw material is typed.
+  const a = (await api(ctx, 'POST', '/api/items', { ...base, name: 'Shared A', displayName: 'Shared A', dieIds: [String(dieId)] })).body.item;
+  const planA = { lastForm: 'sheet', formChosen: true, sheetWidthInches: 48 };
+  assert.equal((await api(ctx, 'PUT', `/api/items/${a.id}/die-raw-plans/${dieId}`, { baseline: planA })).status, 200);
+
+  // Part B is made without it, then the SAME die is put on it — the way the
+  // sheet does it: the part's own die list, replaced whole.
+  const made = await api(ctx, 'POST', '/api/items', { ...base, name: 'Shared B', displayName: 'Shared B' });
+  assert.equal(made.status, 201, JSON.stringify(made.body));
+  const b = made.body.item;
+  const linked = await api(ctx, 'PATCH', `/api/items/${b.id}`, { ...base, name: 'Shared B', displayName: 'Shared B', dieIds: [String(dieId)] });
+  assert.equal(linked.status, 200, JSON.stringify(linked.body));
+
+  // Both parts are on the die; B's link did not take A's.
+  const links = await ctx.backend.all('SELECT item_id FROM item_dies WHERE die_id = ? ORDER BY item_id', [dieId]);
+  assert.deepEqual(links.map((row) => row.item_id), [a.id, b.id].sort((x, y) => x - y));
+  for (const part of [a, b]) {
+    const read = (await api(ctx, 'GET', `/api/items/${part.id}`)).body.item;
+    assert.deepEqual(read.dies.map((d) => Number(d.id)), [dieId], `part ${part.id} lost the die`);
+  }
+
+  // B starts with no raw material for the die: A's is not B's.
+  assert.deepEqual((await api(ctx, 'GET', `/api/items/${b.id}/die-raw-plans`)).body.plans, []);
+  assert.deepEqual((await api(ctx, 'GET', `/api/items/${b.id}`)).body.item.dieRawPlans, []);
+
+  // B's own is typed. Each part reads back only its own, from every door.
+  const planB = { lastForm: 'strip', formChosen: true, forms: { strip: { widthNm: 120000000 } } };
+  const saved = await api(ctx, 'PUT', `/api/items/${b.id}/die-raw-plans/${dieId}`, { baseline: planB });
+  assert.equal(saved.status, 200, JSON.stringify(saved.body));
+  assert.equal(saved.body.plan.itemId, b.id);
+  const expected = [[a, planA], [b, planB]];
+  for (const [part, plan] of expected) {
+    const listed = (await api(ctx, 'GET', `/api/items/${part.id}/die-raw-plans`)).body.plans;
+    assert.deepEqual(listed.map((p) => [p.itemId, p.dieId, p.baseline]), [[part.id, dieId, plan]]);
+    const one = (await api(ctx, 'GET', `/api/items/${part.id}`)).body.item.dieRawPlans;
+    assert.deepEqual(one.map((p) => [p.itemId, p.dieId, p.baseline]), [[part.id, dieId, plan]]);
+  }
+  const full = (await api(ctx, 'GET', '/api/items?full=1')).body.items;
+  for (const [part, plan] of expected) {
+    const inList = full.find((item) => item.id === part.id);
+    assert.deepEqual(inList.dieRawPlans.map((p) => [p.itemId, p.dieId, p.baseline]), [[part.id, dieId, plan]]);
+  }
+  const rows = await ctx.backend.all('SELECT item_id, baseline_json FROM item_die_raw_plans WHERE die_id = ? ORDER BY item_id', [dieId]);
+  assert.equal(rows.length, 2);
+
+  // The die comes off B: A keeps its link and its plan.
+  const off = await api(ctx, 'PATCH', `/api/items/${b.id}`, { ...base, name: 'Shared B', displayName: 'Shared B', dieIds: [] });
+  assert.equal(off.status, 200, JSON.stringify(off.body));
+  assert.deepEqual((await api(ctx, 'GET', `/api/items/${a.id}`)).body.item.dies.map((d) => Number(d.id)), [dieId]);
+  assert.deepEqual(
+    (await api(ctx, 'GET', `/api/items/${a.id}/die-raw-plans`)).body.plans.map((p) => p.baseline),
+    [planA],
+  );
+});
