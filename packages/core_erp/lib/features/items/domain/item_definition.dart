@@ -139,6 +139,7 @@ class ItemDefinition {
     required this.alias,
     this.shortCode = '',
     this.partNo,
+    this.partNoSuffix = '',
     this.partCode = '',
     required this.displayName,
     required this.quantity,
@@ -187,6 +188,13 @@ class ItemDefinition {
   /// follow the item if either changes later. Never show it on its own — "48"
   /// says nothing without "of Dolly" — only inside [partCode].
   final int? partNo;
+
+  /// The letters after the number: 7B is [partNo] 7 with 'B' here. Empty
+  /// for a plain number.
+  final String partNoSuffix;
+
+  /// The Part No as it is written: '7B', '48', or '' when there is none.
+  String get partNoLabel => partNo == null ? '' : '$partNo$partNoSuffix';
   final String partCode;
   final String displayName;
   final double quantity;
@@ -295,6 +303,7 @@ class ItemDefinition {
       alias: alias,
       shortCode: shortCode,
       partNo: partNo,
+      partNoSuffix: partNoSuffix,
       partCode: partCode,
       displayName: displayName ?? this.displayName,
       quantity: quantity,

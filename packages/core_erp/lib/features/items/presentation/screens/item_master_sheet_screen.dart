@@ -36,6 +36,7 @@ import '../../domain/sheet_property.dart';
 import '../providers/sheet_properties_provider.dart';
 import '../../domain/developed_for.dart';
 import '../../domain/item_definition.dart';
+import '../../domain/part_code.dart';
 import '../../domain/part_name.dart';
 import '../../domain/part_versions.dart';
 import '../providers/items_provider.dart';
@@ -1608,6 +1609,7 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
           : partNameWithNo(
               part.displayName.trim().isEmpty ? part.name : part.displayName,
               part.partNo,
+              part.partNoSuffix,
             ),
       partNo: part?.partNo ?? _currentPartNoNow,
       // A new version is a new route id, so a baseline recorded on the old
@@ -1741,6 +1743,7 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
                 ? part.name
                 : part.displayName.trim(),
             part.partNo,
+            part.partNoSuffix,
           );
     return Container(
       key: const ValueKey<String>('raw_panel'),
@@ -3887,6 +3890,19 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
     );
   }
 
+  /// The letters typed after the open line's number: the B of 7B.
+  String get _currentPartNoSuffixNow {
+    final sheet = _controller.groupItemController.sheetDef;
+    final seqCol =
+        sheet.columnBoundTo(SheetBindsTo.partNo) ??
+        sheet.columns.where((c) => c.kind == ColumnKind.seq).firstOrNull;
+    if (seqCol == null) return '';
+    return parsePartNo(
+          _controller.groupItemController.draft.get(seqCol.id)?.textValue,
+        )?.suffix ??
+        '';
+  }
+
   int? get _currentPartNoNow {
     final sheet = _controller.groupItemController.sheetDef;
     final seqCol =
@@ -3904,7 +3920,7 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
     final value = draft.get(column.id);
     final name = value?.optionLabel ?? value?.textValue;
     if (name == null || name.trim().isEmpty) return 'this part';
-    return partNameWithNo(name, _currentPartNoNow);
+    return partNameWithNo(name, _currentPartNoNow, _currentPartNoSuffixNow);
   }
 
   /// The floor's die sheet, as it already exists.
@@ -4234,6 +4250,15 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
     return (cell?.optionLabel ?? cell?.textValue ?? '').trim();
   }
 
+  String _partNoSuffixOf(SheetDraft draft) {
+    final column = _controller.groupItemController.sheetDef.columnBoundTo(
+      SheetBindsTo.partNo,
+    );
+    return column == null
+        ? ''
+        : parsePartNo(draft.get(column.id)?.textValue)?.suffix ?? '';
+  }
+
   int? _partNoOf(SheetDraft draft) {
     final column = _controller.groupItemController.sheetDef.columnBoundTo(
       SheetBindsTo.partNo,
@@ -4280,6 +4305,7 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
             itemId: part.id,
             rowKey: row?.rowKey,
             partNo: part.partNo,
+            partNoSuffix: part.partNoSuffix,
             code: part.partCode,
             isThisLine: at >= 0 && at == sheet.row,
             isChanging: row != null && row.isDirtySinceSave,
@@ -4292,6 +4318,7 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
           PartVersionEntry(
             rowKey: sheet.draftAt(i).rowKey,
             partNo: _partNoOf(sheet.draftAt(i)),
+            partNoSuffix: _partNoSuffixOf(sheet.draftAt(i)),
             code: _codeOf(sheet.draftAt(i)),
             isThisLine: i == sheet.row,
             isSaved: false,
@@ -4302,6 +4329,9 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
     entries.sort((a, b) {
       final byNo = (a.partNo ?? 1 << 30).compareTo(b.partNo ?? 1 << 30);
       if (byNo != 0) return byNo;
+      // 7, then 7A, then 7B.
+      final byLetters = a.partNoSuffix.compareTo(b.partNoSuffix);
+      if (byLetters != 0) return byLetters;
       if (a.isSaved != b.isSaved) return a.isSaved ? -1 : 1;
       return 0;
     });
@@ -4372,6 +4402,7 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
           ? PartVersionEntry(
               itemId: newest.id,
               partNo: newest.partNo,
+              partNoSuffix: newest.partNoSuffix,
               code: newest.partCode,
             )
           : null,
@@ -4467,7 +4498,8 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
     }
     final no = _partNoOf(sheet.draft);
     _toast(
-      'New version of ${_nameOf(copy)}${no == null ? '' : ': No. $no'}. '
+      'New version of ${_nameOf(copy)}'
+      '${no == null ? '' : ': No. $no${_partNoSuffixOf(sheet.draft)}'}. '
       'Change what is different, then save.',
     );
   }
@@ -5346,7 +5378,7 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
     final value = draft.get(column.id);
     final name = value?.optionLabel ?? value?.textValue ?? '';
     if (name.isEmpty) return '';
-    return partNameWithNo(name, _currentPartNoNow);
+    return partNameWithNo(name, _currentPartNoNow, _currentPartNoSuffixNow);
   }
 
   /// The stored deal behind company tab [deal], by its company, or null.

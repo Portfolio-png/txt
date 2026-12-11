@@ -73,6 +73,7 @@ class ItemRecordPreview {
       blankHeightMm: input.blankHeightMm,
       penPaperBaseline: input.penPaperBaseline,
       partNo: input.partNo,
+      partNoSuffix: input.partNoSuffix,
       partCode: input.partCode,
       identitySpecified: true,
       stamp: stamp,
@@ -115,6 +116,7 @@ class ItemRecordPreview {
     blankHeightMm: input.blankHeightMm,
     penPaperBaseline: input.penPaperBaseline,
     partNo: input.partNo,
+    partNoSuffix: input.partNoSuffix,
     partCode: input.partCode,
     identitySpecified: input.partIdentitySpecified,
     stamp: now.toUtc().toIso8601String(),
@@ -187,6 +189,7 @@ class ItemRecordPreview {
     required double blankHeightMm,
     required PenPaperBaseline? penPaperBaseline,
     required int? partNo,
+    required String? partNoSuffix,
     required String? partCode,
     required bool identitySpecified,
     required String stamp,
@@ -247,7 +250,16 @@ class ItemRecordPreview {
     if (penPaperBaseline != null) {
       row['penPaperBaseline'] = penPaperBaseline.toJson();
     }
+    final hadNo = row['partNo'];
     if (identitySpecified || partNo != null) row['partNo'] = partNo;
+    // As the server does it: letters said are kept; not said, they go when
+    // the number changes or is cleared.
+    if (identitySpecified || partNoSuffix != null) {
+      row['partNoSuffix'] = partNoSuffix ?? '';
+    } else if (partNo != null && partNo != hadNo) {
+      row['partNoSuffix'] = '';
+    }
+    if (row['partNo'] == null) row['partNoSuffix'] = '';
     if (identitySpecified || partCode != null) row['partCode'] = partCode ?? '';
     if (developedFor != null) {
       final full = _developed(developedFor, baseDeveloped);
@@ -260,9 +272,7 @@ class ItemRecordPreview {
         for (final deal in deals)
           _developed(
             deal,
-            baseDeals
-                .where((d) => d['clientId'] == deal.clientId)
-                .firstOrNull,
+            baseDeals.where((d) => d['clientId'] == deal.clientId).firstOrNull,
           ),
       ];
     }

@@ -32,6 +32,20 @@ String partCodeInitials(String? value) {
   return buffer.toString();
 }
 
+/// A Part No as it is typed: a whole number above zero, then up to three
+/// letters — 7, 48, 7B. The number stays a number (so "the next one" and the
+/// order of versions still count); the letters sit beside it, upper-cased.
+/// Null for anything else. Twin of the check in backend/modules/items/save.js.
+({int no, String suffix})? parsePartNo(String? text) {
+  final match = RegExp(
+    r'^(\d+)([A-Za-z]{0,3})$',
+  ).firstMatch((text ?? '').replaceAll(RegExp(r'[,\s]'), ''));
+  if (match == null) return null;
+  final no = int.tryParse(match.group(1)!);
+  if (no == null || no < 1) return null;
+  return (no: no, suffix: match.group(2)!.toUpperCase());
+}
+
 /// The code for a part, or `''` when there is nothing to build one from.
 ///
 /// A missing segment is simply absent — null and `''` mean the same thing, and
@@ -43,6 +57,7 @@ String buildPartCode({
   String? setName,
   String? itemName,
   int? partNo,
+  String partNoSuffix = '',
 }) {
   final letters =
       partCodeInitials(groupName) +
@@ -52,7 +67,7 @@ String buildPartCode({
       ? letters
       : letters.substring(0, kMaxPartCodeLetters);
   if (capped.isEmpty) return '';
-  return '$capped${partNo ?? ''}';
+  return '$capped${partNo == null ? '' : '$partNo$partNoSuffix'}';
 }
 
 /// The code for a *variant* of a part — "the brass 22-gauge forty-eighth Dolly
@@ -74,6 +89,7 @@ String buildVariantPartCode({
   String? itemName,
   List<String> valueCodes = const [],
   int? partNo,
+  String partNoSuffix = '',
 }) {
   final letters =
       partCodeInitials(groupName) +
@@ -89,7 +105,7 @@ String buildVariantPartCode({
       )
       .where((code) => code.isNotEmpty)
       .join();
-  return '$capped$values${partNo ?? ''}';
+  return '$capped$values${partNo == null ? '' : '$partNo$partNoSuffix'}';
 }
 
 /// The variant code for a part that already HAS a code — `SADP48` plus
@@ -120,7 +136,8 @@ String variantCodeFromPartCode(
   if (values.isEmpty) return base;
   // The number is the trailing digit run, and it stays last so a variant code
   // reads the same way round as the part code it came from.
-  final match = RegExp(r'^(.*?)(\d*)$').firstMatch(base)!;
+  // With its letters: the 7B of SADP7B.
+  final match = RegExp(r'^(.*?)(\d+[A-Z]{0,3}|)$').firstMatch(base)!;
   final trunk = match.group(1)!;
   final number = match.group(2)!;
   if (trunk.isEmpty) return base;

@@ -14,6 +14,7 @@ import '../../groups/domain/group_definition.dart';
 import '../../groups/presentation/providers/groups_provider.dart';
 import '../domain/developed_for.dart';
 import '../domain/item_definition.dart';
+import '../domain/part_code.dart';
 import '../domain/sheet_property.dart';
 import '../domain/item_inputs.dart';
 import '../domain/swg_gauge_table.dart';
@@ -187,6 +188,7 @@ class ItemSheetBinding extends SheetBinding<ItemDefinition> {
               // Only what was typed. With neither the server stamps both; with
               // a code alone it keeps the code and stamps the number.
               partNo: identity?.no,
+              partNoSuffix: identity?.suffix,
               partCode: identity?.code,
             ),
           )
@@ -385,7 +387,7 @@ class ItemSheetBinding extends SheetBinding<ItemDefinition> {
     required int groupId,
     required int unitId,
     required SheetDraft row,
-    required ({int? no, String? code, bool both})? identity,
+    required ({int? no, String? suffix, String? code, bool both})? identity,
   }) {
     final tree = _variationTree(row);
     final deal = _developedFor(existing: existing);
@@ -436,6 +438,7 @@ class ItemSheetBinding extends SheetBinding<ItemDefinition> {
       blankWidthMm: existing.blankWidthMm,
       blankHeightMm: existing.blankHeightMm,
       partNo: identity?.no,
+      partNoSuffix: identity?.suffix,
       partCode: identity?.code,
       partIdentitySpecified: identity?.both ?? false,
       developedFor: deal ?? existing.developedFor,
@@ -923,7 +926,7 @@ class ItemSheetBinding extends SheetBinding<ItemDefinition> {
   /// a cleared cell is sent cleared. `both` asks for the explicit form, where
   /// a null number and an empty code are written — needed to clear a number,
   /// so the stored code goes with it untouched.
-  ({int? no, String? code, bool both})? _partIdentity(
+  ({int? no, String? suffix, String? code, bool both})? _partIdentity(
     SheetDraft row,
     ItemDefinition? existing,
   ) {
@@ -948,6 +951,11 @@ class ItemSheetBinding extends SheetBinding<ItemDefinition> {
     if (!noTyped && !codeTyped) return null;
 
     final no = noTyped ? noCell?.intValue : null;
+    // The letters typed after it (7B). Said whenever the number is: a
+    // plain 7 typed over 7B means the letters are gone.
+    final suffix = no == null
+        ? null
+        : (parsePartNo(noCell?.textValue)?.suffix ?? '');
     final code = codeTyped ? (codeCell?.textValue ?? '').trim() : null;
     if (existing == null) {
       // A create. A code is sent with or without its number — the server
@@ -957,15 +965,23 @@ class ItemSheetBinding extends SheetBinding<ItemDefinition> {
       // is the shop's, kept as typed, even one another part already has.
       final sayCode = (code ?? '').isEmpty ? null : code;
       if (sayCode == null && no == null) return null;
-      return (no: no, code: sayCode, both: false);
+      return (no: no, suffix: suffix, code: sayCode, both: false);
     }
-    if (noTyped && codeTyped) return (no: no, code: code, both: true);
-    if (codeTyped) return (no: null, code: code, both: false);
-    // The number alone. A cleared one can only be written in the explicit
-    // form, which carries the code — the stored one, unchanged.
-    return no == null
-        ? (no: null, code: existing.partCode, both: true)
-        : (no: no, code: null, both: false);
+    if (noTyped && codeTyped) {
+      return (no: no, suffix: suffix, code: code, both: true);
+    }
+    if (codeTyped) return (no: null, suffix: null, code: code, both: false);
+    // The number alone. The sheet has already made the code follow it
+    // (SheetController.updateTextValue), so the code on the row goes with
+    // it: sent alone, the server kept the old code beside the new number.
+    // A code the sheet left alone is the stored one, unchanged.
+    final shown = (codeCell?.textValue ?? '').trim();
+    return (
+      no: no,
+      suffix: suffix,
+      code: shown.isEmpty ? existing.partCode : shown,
+      both: true,
+    );
   }
 
   /// The group this row's part belongs to: the Type when there is one, else the
@@ -1318,7 +1334,8 @@ class ItemSheetBinding extends SheetBinding<ItemDefinition> {
           CellValue(
             columnId: column.id,
             intValue: item.partNo,
-            textValue: item.partNo?.toString(),
+            // As written, letters and all: 7B.
+            textValue: item.partNo == null ? null : item.partNoLabel,
             // The stored stamp, not a preview — so derive leaves it alone and
             // re-saving does not offer the server a different one.
             mode: ValueMode.ok,

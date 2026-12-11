@@ -33,6 +33,18 @@ abstract final class SheetEngine {
 
   /// A whole number as typed — commas and spaces allowed, a sign kept, a
   /// decimal point refused (null) rather than silently dropped.
+  /// A running number as it is written on the row: '7', or '7B' when letters
+  /// were typed after it. '' when the cell holds no usable number.
+  static String seqLabel(CellValue? value) {
+    if (value == null) return '';
+    final typed = parsePartNo(value.textValue);
+    if (typed != null) return '${typed.no}${typed.suffix}';
+    // Text that is not a number (mid-typing, "7B2") is no label at all — it
+    // must not fall back to a number the cell no longer shows.
+    if ((value.textValue ?? '').trim().isNotEmpty) return '';
+    return value.intValue == null ? '' : '${value.intValue}';
+  }
+
   static int? parseWhole(String? text) {
     final cleaned = (text ?? '').replaceAll(RegExp(r'[,\s]'), '');
     if (cleaned.isEmpty) return null;
@@ -137,9 +149,14 @@ abstract final class SheetEngine {
   /// `identityValue` in backend/modules/items/part-identity.js — keep them
   /// alike, or the sheet and the server disagree on what is a duplicate.
   static String identityValue(String? raw) {
-    final text = (raw ?? '').trim().replaceAll(RegExp(r'\s+'), ' ').toLowerCase();
+    final text = (raw ?? '')
+        .trim()
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .toLowerCase();
     if (RegExp(r'^\d+(\.\d+)?$').hasMatch(text)) {
-      final trimmed = text.contains('.') ? text.replaceFirst(RegExp(r'\.?0+$'), '') : text;
+      final trimmed = text.contains('.')
+          ? text.replaceFirst(RegExp(r'\.?0+$'), '')
+          : text;
       return trimmed.isEmpty ? '0' : trimmed;
     }
     return text;
@@ -175,7 +192,8 @@ abstract final class SheetEngine {
     if (col == null) return null;
     final value = draft.get(col.id);
     if (value == null || value.isEmpty) return null;
-    if (!existingPaths.contains(identityKeyOf(sheet, draft, col.id))) return null;
+    if (!existingPaths.contains(identityKeyOf(sheet, draft, col.id)))
+      return null;
     final itemLabel = value.optionLabel ?? value.textValue ?? '';
     final path = groupPathString(sheet, draft, col.id);
     final identity = [
@@ -188,7 +206,11 @@ abstract final class SheetEngine {
         : 'Another $itemLabel with ${identity.join(', ')} already exists under $path.';
   }
 
-  static String identityKeyOf(SheetDef sheet, SheetDraft draft, int nameColumnId) {
+  static String identityKeyOf(
+    SheetDef sheet,
+    SheetDraft draft,
+    int nameColumnId,
+  ) {
     final path = groupPathString(sheet, draft, nameColumnId);
     final name = cellLabel(draft, nameColumnId);
     final full = path.isNotEmpty ? '$path › $name' : name;
@@ -237,6 +259,8 @@ abstract final class SheetEngine {
     if (draft.entityId != null) return;
 
     int? currentSeq;
+    // The letters typed after the number (7B): they go into the code too.
+    var seqSuffix = '';
 
     for (final col in sheet.columns) {
       final cellVal = draft.get(col.id);
@@ -257,6 +281,7 @@ abstract final class SheetEngine {
           );
         } else if (cellVal?.intValue != null) {
           currentSeq = cellVal!.intValue;
+          seqSuffix = parsePartNo(cellVal.textValue)?.suffix ?? '';
         }
       }
 
@@ -309,7 +334,7 @@ abstract final class SheetEngine {
           // code "1" and offered it as one. A code needs a path to come from.
           final fullCode = prefix.isEmpty
               ? ''
-              : '$prefix$values${currentSeq ?? ''}';
+              : '$prefix$values${currentSeq == null ? '' : '$currentSeq$seqSuffix'}';
 
           draft.set(
             col.id,
@@ -513,6 +538,23 @@ abstract final class SheetEngine {
           );
           continue;
         }
+      }
+
+      // A running number is a whole number above zero, with up to three
+      // letters after it (7B). Anything else used to pass here and save as
+      // no number at all.
+      if (col.kind == ColumnKind.seq &&
+          val.mode == ValueMode.edit &&
+          (val.textValue ?? '').trim().isNotEmpty &&
+          parsePartNo(val.textValue) == null) {
+        errors[col.id] = ValidationError(
+          columnId: col.id,
+          code: 'not_number',
+          message:
+              '${col.label} is a number, then up to three letters if it '
+              'has them: 7 or 7B.',
+        );
+        continue;
       }
 
       // Number check

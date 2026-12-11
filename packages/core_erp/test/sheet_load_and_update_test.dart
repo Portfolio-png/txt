@@ -40,7 +40,6 @@ class _FakeGroupRepository implements GroupRepository {
 }
 
 class _FakeItemRepository implements ItemRepository {
-
   // Whole-item saves and the editor read the part fresh from the server
   // (B42). Here the server is this fake's own list.
   @override
@@ -50,6 +49,7 @@ class _FakeItemRepository implements ItemRepository {
     }
     return null;
   }
+
   _FakeItemRepository(this.stored);
 
   final List<ItemDefinition> stored;
@@ -159,11 +159,11 @@ GroupDefinition _group({
 }
 
 SheetDef _itemSheet() => SheetDef(
-      id: 1,
-      key: 'item',
-      title: 'Item Master 1',
-      columns: itemSheetColumns,
-    );
+  id: 1,
+  key: 'item',
+  title: 'Item Master 1',
+  columns: itemSheetColumns,
+);
 
 void main() {
   group('the production sheet declares its bindings', () {
@@ -186,7 +186,8 @@ void main() {
       expect(
         bound.where(SheetBindsTo.isVariation).length,
         2,
-        reason: 'Alloy and Thickness are the recipe columns the sheet ships '
+        reason:
+            'Alloy and Thickness are the recipe columns the sheet ships '
             'with; the + adds more',
       );
       expect(
@@ -239,11 +240,15 @@ void main() {
         title: 'Party',
         columns: partySheetColumns,
       );
-      expect(sheet.columnBoundTo(SheetBindsTo.developedForQuotation), isNotNull);
+      expect(
+        sheet.columnBoundTo(SheetBindsTo.developedForQuotation),
+        isNotNull,
+      );
       expect(
         sheet.columnBoundTo(SheetBindsTo.developedForCost),
         isNull,
-        reason: 'the cost column was removed from this sheet; the field and '
+        reason:
+            'the cost column was removed from this sheet; the field and '
             'its binding stay, so a null cost must keep reading as "not '
             'known" rather than as zero',
       );
@@ -259,10 +264,10 @@ void main() {
     });
 
     test('variationColumns are the recipe, in sheet order', () {
-      expect(
-        _itemSheet().variationColumns.map((c) => c.label),
-        ['Alloy', 'Thickness'],
-      );
+      expect(_itemSheet().variationColumns.map((c) => c.label), [
+        'Alloy',
+        'Thickness',
+      ]);
     });
   });
 
@@ -286,16 +291,24 @@ void main() {
       );
       addTearDown(controller.dispose);
 
-      final row = SheetDraft(sheetKey: 'item', entityId: 500, values: {
-        1: const CellValue(columnId: 1, optionId: 10, optionLabel: 'Switch Action'),
-        2: const CellValue(columnId: 2, optionId: 11, optionLabel: 'Dolly'),
-        3: const CellValue(columnId: 3, optionId: 12, optionLabel: 'Patti'),
-        5: const CellValue(
-          columnId: 5,
-          textValue: 'SADP48',
-          mode: ValueMode.edit,
-        ),
-      });
+      final row = SheetDraft(
+        sheetKey: 'item',
+        entityId: 500,
+        values: {
+          1: const CellValue(
+            columnId: 1,
+            optionId: 10,
+            optionLabel: 'Switch Action',
+          ),
+          2: const CellValue(columnId: 2, optionId: 11, optionLabel: 'Dolly'),
+          3: const CellValue(columnId: 3, optionId: 12, optionLabel: 'Patti'),
+          5: const CellValue(
+            columnId: 5,
+            textValue: 'SADP48',
+            mode: ValueMode.edit,
+          ),
+        },
+      );
 
       controller.replaceRows([row.clone()]);
       // A duplicate name is no longer an error (2026-11-25), only told; the
@@ -323,9 +336,7 @@ void main() {
     test('loadRecords keeps the row’s record id', () {
       final controller = SheetController(sheetDef: _itemSheet());
       addTearDown(controller.dispose);
-      controller.loadRecords([
-        SheetDraft(sheetKey: 'item', entityId: 77),
-      ]);
+      controller.loadRecords([SheetDraft(sheetKey: 'item', entityId: 77)]);
       expect(controller.draft.entityId, 77);
     });
 
@@ -368,18 +379,21 @@ void main() {
         options: const [
           ColumnOption(id: 10, columnId: 1, label: 'Primary Group'),
         ],
-        initialDraft: SheetDraft(sheetKey: 'item', values: {
-          1: const CellValue(
-            columnId: 1,
-            optionId: 10,
-            optionLabel: 'Primary Group',
-          ),
-          3: const CellValue(
-            columnId: 3,
-            optionLabel: 'E2E Sheet Part',
-            isNew: true,
-          ),
-        }),
+        initialDraft: SheetDraft(
+          sheetKey: 'item',
+          values: {
+            1: const CellValue(
+              columnId: 1,
+              optionId: 10,
+              optionLabel: 'Primary Group',
+            ),
+            3: const CellValue(
+              columnId: 3,
+              optionLabel: 'E2E Sheet Part',
+              isNew: true,
+            ),
+          },
+        ),
       );
       addTearDown(controller.dispose);
 
@@ -387,7 +401,11 @@ void main() {
       final date = sheet.columnBoundTo(SheetBindsTo.createdDate)!;
       final time = sheet.columnBoundTo(SheetBindsTo.createdTime)!;
 
-      expect(controller.draft.get(date.id), isNull, reason: 'nothing stamped yet');
+      expect(
+        controller.draft.get(date.id),
+        isNull,
+        reason: 'nothing stamped yet',
+      );
       expect(controller.validateAll(), isTrue);
       expect(controller.errors[date.id], isNull);
       expect(controller.errors[time.id], isNull);
@@ -401,18 +419,21 @@ void main() {
         options: const [
           ColumnOption(id: 10, columnId: 1, label: 'Primary Group'),
         ],
-        initialDraft: SheetDraft(sheetKey: 'item', values: {
-          1: const CellValue(
-            columnId: 1,
-            optionId: 10,
-            optionLabel: 'Primary Group',
-          ),
-          3: const CellValue(
-            columnId: 3,
-            optionLabel: 'E2E Sheet Part',
-            isNew: true,
-          ),
-        }),
+        initialDraft: SheetDraft(
+          sheetKey: 'item',
+          values: {
+            1: const CellValue(
+              columnId: 1,
+              optionId: 10,
+              optionLabel: 'Primary Group',
+            ),
+            3: const CellValue(
+              columnId: 3,
+              optionLabel: 'E2E Sheet Part',
+              isNew: true,
+            ),
+          },
+        ),
       );
       addTearDown(controller.dispose);
 
@@ -427,14 +448,17 @@ void main() {
           ColumnOption(id: 10, columnId: 1, label: 'Switch Action'),
           ColumnOption(id: 11, columnId: 2, parentOptionId: 10, label: 'Dolly'),
         ],
-        initialDraft: SheetDraft(sheetKey: 'item', values: {
-          1: const CellValue(
-            columnId: 1,
-            optionId: 10,
-            optionLabel: 'Switch Action',
-          ),
-          3: const CellValue(columnId: 3, optionLabel: 'Patti', isNew: true),
-        }),
+        initialDraft: SheetDraft(
+          sheetKey: 'item',
+          values: {
+            1: const CellValue(
+              columnId: 1,
+              optionId: 10,
+              optionLabel: 'Switch Action',
+            ),
+            3: const CellValue(columnId: 3, optionLabel: 'Patti', isNew: true),
+          },
+        ),
       );
       addTearDown(controller.dispose);
 
@@ -487,14 +511,17 @@ void main() {
         options: const [
           ColumnOption(id: 10, columnId: 1, label: 'Primary Group'),
         ],
-        initialDraft: SheetDraft(sheetKey: 'item', values: {
-          1: const CellValue(
-            columnId: 1,
-            optionId: 10,
-            optionLabel: 'Primary Group',
-          ),
-          3: const CellValue(columnId: 3, optionLabel: 'Patti', isNew: true),
-        }),
+        initialDraft: SheetDraft(
+          sheetKey: 'item',
+          values: {
+            1: const CellValue(
+              columnId: 1,
+              optionId: 10,
+              optionLabel: 'Primary Group',
+            ),
+            3: const CellValue(columnId: 3, optionLabel: 'Patti', isNew: true),
+          },
+        ),
       );
       addTearDown(controller.dispose);
 
@@ -529,20 +556,23 @@ void main() {
         itemSheet: _itemSheet(),
       );
 
-      final row = SheetDraft(sheetKey: 'item', values: {
-        1: const CellValue(
-          columnId: 1,
-          optionId: 10,
-          optionLabel: 'Primary Group',
-        ),
-        3: const CellValue(columnId: 3, optionLabel: 'Patti', isNew: true),
-        4: const CellValue(columnId: 4, intValue: 48, mode: ValueMode.edit),
-        5: const CellValue(
-          columnId: 5,
-          textValue: 'SADP48',
-          mode: ValueMode.edit,
-        ),
-      });
+      final row = SheetDraft(
+        sheetKey: 'item',
+        values: {
+          1: const CellValue(
+            columnId: 1,
+            optionId: 10,
+            optionLabel: 'Primary Group',
+          ),
+          3: const CellValue(columnId: 3, optionLabel: 'Patti', isNew: true),
+          4: const CellValue(columnId: 4, intValue: 48, mode: ValueMode.edit),
+          5: const CellValue(
+            columnId: 5,
+            textValue: 'SADP48',
+            mode: ValueMode.edit,
+          ),
+        },
+      );
 
       await binding.saveRow(row);
       expect(repo.created.single.partCode, 'SADP48');
@@ -560,22 +590,36 @@ void main() {
           ColumnOption(id: 10, columnId: 1, label: 'Primary Group'),
         ],
         initialDrafts: [
-          SheetDraft(sheetKey: 'item', values: {
-            1: const CellValue(
-              columnId: 1,
-              optionId: 10,
-              optionLabel: 'Primary Group',
-            ),
-            3: const CellValue(columnId: 3, optionLabel: 'Patti', isNew: true),
-          }),
-          SheetDraft(sheetKey: 'item', values: {
-            1: const CellValue(
-              columnId: 1,
-              optionId: 10,
-              optionLabel: 'Primary Group',
-            ),
-            3: const CellValue(columnId: 3, optionLabel: 'Plate', isNew: true),
-          }),
+          SheetDraft(
+            sheetKey: 'item',
+            values: {
+              1: const CellValue(
+                columnId: 1,
+                optionId: 10,
+                optionLabel: 'Primary Group',
+              ),
+              3: const CellValue(
+                columnId: 3,
+                optionLabel: 'Patti',
+                isNew: true,
+              ),
+            },
+          ),
+          SheetDraft(
+            sheetKey: 'item',
+            values: {
+              1: const CellValue(
+                columnId: 1,
+                optionId: 10,
+                optionLabel: 'Primary Group',
+              ),
+              3: const CellValue(
+                columnId: 3,
+                optionLabel: 'Plate',
+                isNew: true,
+              ),
+            },
+          ),
         ],
       );
       addTearDown(controller.dispose);
@@ -585,8 +629,11 @@ void main() {
         controller.draftAt(1).get(5)?.textValue,
         reason: 'the previews really are identical',
       );
-      expect(controller.validateAll(), isTrue,
-          reason: 'but a preview is not a claim, so neither row is refused');
+      expect(
+        controller.validateAll(),
+        isTrue,
+        reason: 'but a preview is not a claim, so neither row is refused',
+      );
     });
   });
 
@@ -600,7 +647,9 @@ void main() {
     }) async {
       final groupsProvider = GroupsProvider(
         repository: _FakeGroupRepository(
-          groups == null ? [_group(id: 10, name: 'Primary Group')] : [...groups],
+          groups == null
+              ? [_group(id: 10, name: 'Primary Group')]
+              : [...groups],
         ),
       );
       await groupsProvider.refresh();
@@ -646,23 +695,135 @@ void main() {
       );
     }
 
-    test('a committed row carries its id, and a second commit updates', () async {
+    test(
+      'a committed row carries its id, and a second commit updates',
+      () async {
+        final c = await sheetWith();
+        fill(c, 0, name: 'Patti');
+
+        expect(await c.commitRow(0), isTrue);
+        expect(repo.created, hasLength(1));
+        final id = c.groupItemController.draftAt(0).entityId;
+        expect(id, isNotNull);
+
+        // Editing a committed row and committing again must UPDATE, not file a
+        // second part.
+        fill(c, 0, name: 'Patti Mk2');
+        expect(await c.commitRow(0), isTrue);
+        expect(repo.created, hasLength(1), reason: 'still only one create');
+        expect(repo.updated, hasLength(1));
+        expect(repo.updated.single.id, id);
+      },
+    );
+
+    // Owner, 2026-12-11: a Part No typed on a saved part did not show in its
+    // code — the number changed and the code kept the old one.
+    test('a Part No typed on a saved part shows in its code, and both are '
+        'saved', () async {
       final c = await sheetWith();
       fill(c, 0, name: 'Patti');
+      final sheet = c.groupItemController;
+      final noColumn = sheet.sheetDef.columnBoundTo(SheetBindsTo.partNo)!.id;
+      final codeColumn = sheet.sheetDef
+          .columnBoundTo(SheetBindsTo.partCode)!
+          .id;
+      // Saved as the fifth Patti, PGP5.
+      sheet.updateTextValue(noColumn, '5', row: 0);
+      sheet.updateTextValue(codeColumn, 'PGP5', row: 0);
+      expect(await c.commitRow(0), isTrue);
+      expect(sheet.draftAt(0).get(codeColumn)!.mode, ValueMode.ok);
+      const trunk = 'PGP';
+
+      // Typed a key at a time, as a person does.
+      sheet.updateTextValue(noColumn, '', row: 0);
+      expect(sheet.draftAt(0).get(codeColumn)!.textValue, trunk);
+      sheet.updateTextValue(noColumn, '7', row: 0);
+      sheet.updateTextValue(noColumn, '72', row: 0);
+      expect(sheet.draftAt(0).get(codeColumn)!.textValue, '${trunk}72');
+      expect(sheet.errorsForRow(0)[noColumn], isNull);
 
       expect(await c.commitRow(0), isTrue);
-      expect(repo.created, hasLength(1));
-      final id = c.groupItemController.draftAt(0).entityId;
-      expect(id, isNotNull);
-
-      // Editing a committed row and committing again must UPDATE, not file a
-      // second part.
-      fill(c, 0, name: 'Patti Mk2');
-      expect(await c.commitRow(0), isTrue);
-      expect(repo.created, hasLength(1), reason: 'still only one create');
-      expect(repo.updated, hasLength(1));
-      expect(repo.updated.single.id, id);
+      final sent = repo.updated.single;
+      expect(sent.partNo, 72);
+      expect(sent.partCode, '${trunk}72');
+      expect(sent.partIdentitySpecified, isTrue);
     });
+
+    // Owner, 2026-12-11: "part no should hold letters like 7B".
+    test('a Part No holds letters: 7B shows in the code and is saved as '
+        'number 7 with the letters B', () async {
+      final c = await sheetWith();
+      fill(c, 0, name: 'Patti');
+      final sheet = c.groupItemController;
+      final noColumn = sheet.sheetDef.columnBoundTo(SheetBindsTo.partNo)!.id;
+      final codeColumn = sheet.sheetDef
+          .columnBoundTo(SheetBindsTo.partCode)!
+          .id;
+
+      // A new part: the derived code ends in what was typed.
+      sheet.updateTextValue(noColumn, '7b', row: 0);
+      expect(sheet.errorsForRow(0)[noColumn], isNull);
+      expect(sheet.draftAt(0).get(noColumn)!.intValue, 7);
+      expect(sheet.draftAt(0).get(codeColumn)!.textValue, endsWith('7B'));
+      expect(await c.commitRow(0), isTrue);
+      expect(repo.created.single.partNo, 7);
+      expect(repo.created.single.partNoSuffix, 'B');
+
+      // Saved as PGP7B; relettered to 7C a key at a time, the code follows.
+      sheet.updateTextValue(codeColumn, 'PGP7B', row: 0);
+      expect(await c.commitRow(0), isTrue);
+      sheet.updateTextValue(noColumn, '7', row: 0);
+      expect(sheet.draftAt(0).get(codeColumn)!.textValue, 'PGP7');
+      sheet.updateTextValue(noColumn, '7C', row: 0);
+      expect(sheet.draftAt(0).get(codeColumn)!.textValue, 'PGP7C');
+      expect(await c.commitRow(0), isTrue);
+      final sent = repo.updated.last;
+      expect(sent.partNo, 7);
+      expect(sent.partNoSuffix, 'C');
+      expect(sent.partCode, 'PGP7C');
+      expect(sent.partIdentitySpecified, isTrue);
+
+      // A plain number typed over it says the letters are gone.
+      sheet.updateTextValue(noColumn, '8', row: 0);
+      expect(await c.commitRow(0), isTrue);
+      expect(repo.updated.last.partNo, 8);
+      expect(repo.updated.last.partNoSuffix, '');
+      expect(repo.updated.last.partCode, 'PGP8');
+    });
+
+    test('a Part No that is not a number with letters is refused by name, '
+        'not saved as no number', () async {
+      final c = await sheetWith();
+      fill(c, 0, name: 'Patti');
+      expect(await c.commitRow(0), isTrue);
+      final sheet = c.groupItemController;
+      final noColumn = sheet.sheetDef.columnBoundTo(SheetBindsTo.partNo)!.id;
+      for (final bad in ['B7', '7B2', '7ABCD', '0', '7-B']) {
+        sheet.updateTextValue(noColumn, bad, row: 0);
+        final error = sheet.errorsForRow(0)[noColumn];
+        expect(error?.code, 'not_number', reason: bad);
+        expect(error?.message, contains('7B'));
+        expect(await c.commitRow(0), isFalse, reason: bad);
+      }
+      expect(repo.updated, isEmpty);
+    });
+
+    test(
+      'a code of the shop’s own is left alone when the Part No changes',
+      () async {
+        final c = await sheetWith();
+        fill(c, 0, name: 'Patti');
+        expect(await c.commitRow(0), isTrue);
+        final sheet = c.groupItemController;
+        final noColumn = sheet.sheetDef.columnBoundTo(SheetBindsTo.partNo)!.id;
+        final codeColumn = sheet.sheetDef
+            .columnBoundTo(SheetBindsTo.partCode)!
+            .id;
+        sheet.updateTextValue(codeColumn, 'OLD-DRAWING-A', row: 0);
+        sheet.updateTextValue(noColumn, '9', row: 0);
+        expect(sheet.draftAt(0).get(codeColumn)!.textValue, 'OLD-DRAWING-A');
+      },
+    );
 
     // --- picking an existing name -------------------------------------------
     //
@@ -680,48 +841,61 @@ void main() {
         .where((o) => o.columnId == nameColumn(c))
         .toList();
 
-    test('picking an existing name names a new part; the saved one is not loaded', () async {
-      final patti = _item(id: 500, name: 'Patti', groupId: 10);
-      final c = await sheetWith(stored: [patti]);
-      final sheet = c.groupItemController;
-      fill(c, 0, name: 'typed first'); // the group the pick sits under
+    test(
+      'picking an existing name names a new part; the saved one is not loaded',
+      () async {
+        final patti = _item(id: 500, name: 'Patti', groupId: 10);
+        final c = await sheetWith(stored: [patti]);
+        final sheet = c.groupItemController;
+        fill(c, 0, name: 'typed first'); // the group the pick sits under
 
-      sheet.setOption(nameColumn(c), nameOptions(c).single, row: 0);
-      expect(sheet.draftAt(0).entityId, isNull, reason: 'a new part');
-      expect(SheetEngine.cellLabel(sheet.draftAt(0), nameColumn(c)), 'Patti');
-      expect(c.savedItemId, isNull);
+        sheet.setOption(nameColumn(c), nameOptions(c).single, row: 0);
+        expect(sheet.draftAt(0).entityId, isNull, reason: 'a new part');
+        expect(SheetEngine.cellLabel(sheet.draftAt(0), nameColumn(c)), 'Patti');
+        expect(c.savedItemId, isNull);
 
-      expect(await c.commitRow(0), isTrue, reason: c.statusBarMessage);
-      expect(repo.created.single.name, 'Patti');
-      expect(repo.updated, isEmpty, reason: 'the Patti on file is untouched');
-    });
+        expect(await c.commitRow(0), isTrue, reason: c.statusBarMessage);
+        expect(repo.created.single.name, 'Patti');
+        expect(repo.updated, isEmpty, reason: 'the Patti on file is untouched');
+      },
+    );
 
-    test('a name already on another row is picked on this one; nothing moves', () async {
-      final patti = _item(id: 500, name: 'Patti', groupId: 10);
-      final c = await sheetWith(stored: [patti]);
-      final sheet = c.groupItemController;
-      c.loadItems(<ItemDefinition>[patti]);
-      sheet.addRow();
-      expect(sheet.row, 1);
+    test(
+      'a name already on another row is picked on this one; nothing moves',
+      () async {
+        final patti = _item(id: 500, name: 'Patti', groupId: 10);
+        final c = await sheetWith(stored: [patti]);
+        final sheet = c.groupItemController;
+        c.loadItems(<ItemDefinition>[patti]);
+        sheet.addRow();
+        expect(sheet.row, 1);
 
-      sheet.setOption(nameColumn(c), nameOptions(c).single, row: 1);
-      expect(sheet.row, 1);
-      expect(sheet.rowCount, 2);
-      expect(sheet.draftAt(1).entityId, isNull);
-    });
+        sheet.setOption(nameColumn(c), nameOptions(c).single, row: 1);
+        expect(sheet.row, 1);
+        expect(sheet.rowCount, 2);
+        expect(sheet.draftAt(1).entityId, isNull);
+      },
+    );
 
-    test('two parts with one name are offered once, as Type lists a Type once', () async {
-      final c = await sheetWith(
-        stored: [
-          _item(id: 500, name: 'Patti', groupId: 10, partCode: 'SADP48'),
-          _item(id: 501, name: 'Patti', groupId: 10, partCode: 'SADP49'),
-          _item(id: 502, name: 'patti ', groupId: 10, partCode: 'SADP50'),
-        ],
-      );
-      final offered = nameOptions(c);
-      expect(offered.map((o) => o.label), ['Patti']);
-      expect(offered.single.detail, isEmpty, reason: 'no saved part under it');
-    });
+    test(
+      'two parts with one name are offered once, as Type lists a Type once',
+      () async {
+        final c = await sheetWith(
+          stored: [
+            _item(id: 500, name: 'Patti', groupId: 10, partCode: 'SADP48'),
+            _item(id: 501, name: 'Patti', groupId: 10, partCode: 'SADP49'),
+            _item(id: 502, name: 'patti ', groupId: 10, partCode: 'SADP50'),
+          ],
+        );
+        final offered = nameOptions(c);
+        expect(offered.map((o) => o.label), ['Patti']);
+        expect(
+          offered.single.detail,
+          isEmpty,
+          reason: 'no saved part under it',
+        );
+      },
+    );
 
     test('a blank row is not a failure and is not written', () async {
       final c = await sheetWith();
@@ -795,8 +969,12 @@ void main() {
         expect(message, contains(problem));
       }
       // Every problem names its field.
-      expect(message, contains(
-          '${sheet.columnBoundTo(SheetBindsTo.group)!.label} is required.'));
+      expect(
+        message,
+        contains(
+          '${sheet.columnBoundTo(SheetBindsTo.group)!.label} is required.',
+        ),
+      );
       expect(message, isNot(contains('need attention')));
     });
 
@@ -823,7 +1001,8 @@ void main() {
       expect(
         repo.updated,
         isEmpty,
-        reason: 'row 0 was untouched since it saved, so it is not rewritten '
+        reason:
+            'row 0 was untouched since it saved, so it is not rewritten '
             'either — an update is a full replace and costs information',
       );
     });
@@ -836,15 +1015,18 @@ void main() {
       c.groupItemController.addRow();
       fill(c, 1, name: 'Dabbi');
 
-      final codeColumn =
-          c.groupItemController.sheetDef.columnBoundTo(SheetBindsTo.partCode)!;
+      final codeColumn = c.groupItemController.sheetDef.columnBoundTo(
+        SheetBindsTo.partCode,
+      )!;
       expect(await c.commitRow(0), isTrue);
-      final savedCode =
-          c.groupItemController.draftAt(0).get(codeColumn.id)?.textValue;
+      final savedCode = c.groupItemController
+          .draftAt(0)
+          .get(codeColumn.id)
+          ?.textValue;
 
-      c.groupItemController.applyReferenceData(const SheetReferenceData(
-        counters: {'Primary Group': 500},
-      ));
+      c.groupItemController.applyReferenceData(
+        const SheetReferenceData(counters: {'Primary Group': 500}),
+      );
 
       expect(
         c.groupItemController.draftAt(0).get(codeColumn.id)?.textValue,
@@ -876,10 +1058,12 @@ void main() {
       final groupColumn = _itemSheet().columnBoundTo(SheetBindsTo.group)!;
       await controller.loadReferenceData();
       expect(
-        controller.groupItemController.options
-            .where((o) => o.columnId == groupColumn.id),
+        controller.groupItemController.options.where(
+          (o) => o.columnId == groupColumn.id,
+        ),
         isEmpty,
-        reason: 'no groups had loaded yet (the gauge column still offers the '
+        reason:
+            'no groups had loaded yet (the gauge column still offers the '
             'SWG table, which comes from a constant)',
       );
 
@@ -889,8 +1073,9 @@ void main() {
       await controller.loadReferenceData();
 
       expect(
-        controller.groupItemController.options
-            .where((o) => o.label == 'Primary Group'),
+        controller.groupItemController.options.where(
+          (o) => o.label == 'Primary Group',
+        ),
         hasLength(1),
         reason: 'a second load should pick the groups up',
       );
@@ -916,8 +1101,10 @@ void main() {
 
       // A part name typed into the picker, not yet saved.
       final nameColumn = _itemSheet().columnBoundTo(SheetBindsTo.name)!;
-      controller.groupItemController
-          .addNewOption(nameColumn.id, 'E2E Sheet Part');
+      controller.groupItemController.addNewOption(
+        nameColumn.id,
+        'E2E Sheet Part',
+      );
       expect(
         controller.groupItemController.draft.get(nameColumn.id)?.optionLabel,
         'E2E Sheet Part',
@@ -928,8 +1115,9 @@ void main() {
       await controller.loadReferenceData();
 
       expect(
-        controller.groupItemController.options
-            .where((o) => o.label == 'E2E Sheet Part'),
+        controller.groupItemController.options.where(
+          (o) => o.label == 'E2E Sheet Part',
+        ),
         hasLength(1),
         reason: 'unsaved work is not the server’s list to replace',
       );
@@ -963,14 +1151,17 @@ void main() {
       );
     }
 
-    SheetDraft row({int? entityId, String name = 'Patti'}) =>
-        SheetDraft(sheetKey: 'item', entityId: entityId, values: {
-          1: const CellValue(columnId: 1, optionLabel: 'Switch Action'),
-          2: const CellValue(columnId: 2, optionLabel: 'Dolly'),
-          3: CellValue(columnId: 3, optionLabel: name),
-          4: const CellValue(columnId: 4, intValue: 48),
-          5: const CellValue(columnId: 5, textValue: 'SADP48'),
-        });
+    SheetDraft row({int? entityId, String name = 'Patti'}) => SheetDraft(
+      sheetKey: 'item',
+      entityId: entityId,
+      values: {
+        1: const CellValue(columnId: 1, optionLabel: 'Switch Action'),
+        2: const CellValue(columnId: 2, optionLabel: 'Dolly'),
+        3: CellValue(columnId: 3, optionLabel: name),
+        4: const CellValue(columnId: 4, intValue: 48),
+        5: const CellValue(columnId: 5, textValue: 'SADP48'),
+      },
+    );
 
     test('a row with no record id creates', () async {
       final binding = await bindingFor([]);
@@ -996,36 +1187,39 @@ void main() {
       expect(repo.updated.single.name, 'Patti Mk2');
     });
 
-    test('an update carries forward everything the sheet does not own', () async {
-      // `UpdateItemInput` is a full replace: a field it does not carry takes
-      // its default. An update built from the sheet alone wipes the part's
-      // photo, CAD file, attachments and pipeline.
-      final existing = _item(
-        id: 500,
-        name: 'Patti',
-        groupId: 11,
-        photoUrl: 'https://cdn/patti.png',
-        cadFileKey: 'cad/patti.step',
-        defaultPipelineId: 'pipe-7',
-        attachments: const [
-          ItemAttachmentDefinition(
-            label: 'Drawing',
-            objectKey: 'att/patti.pdf',
-            fileName: 'patti.pdf',
-          ),
-        ],
-      );
-      final binding = await bindingFor([existing]);
+    test(
+      'an update carries forward everything the sheet does not own',
+      () async {
+        // `UpdateItemInput` is a full replace: a field it does not carry takes
+        // its default. An update built from the sheet alone wipes the part's
+        // photo, CAD file, attachments and pipeline.
+        final existing = _item(
+          id: 500,
+          name: 'Patti',
+          groupId: 11,
+          photoUrl: 'https://cdn/patti.png',
+          cadFileKey: 'cad/patti.step',
+          defaultPipelineId: 'pipe-7',
+          attachments: const [
+            ItemAttachmentDefinition(
+              label: 'Drawing',
+              objectKey: 'att/patti.pdf',
+              fileName: 'patti.pdf',
+            ),
+          ],
+        );
+        final binding = await bindingFor([existing]);
 
-      await binding.save([row(entityId: 500)]);
-      final update = repo.updated.single;
+        await binding.save([row(entityId: 500)]);
+        final update = repo.updated.single;
 
-      expect(update.photoUrl, 'https://cdn/patti.png');
-      expect(update.cadFileKey, 'cad/patti.step');
-      expect(update.defaultPipelineId, 'pipe-7');
-      expect(update.attachments, hasLength(1));
-      expect(update.attachments.single.objectKey, 'att/patti.pdf');
-    });
+        expect(update.photoUrl, 'https://cdn/patti.png');
+        expect(update.cadFileKey, 'cad/patti.step');
+        expect(update.defaultPipelineId, 'pipe-7');
+        expect(update.attachments, hasLength(1));
+        expect(update.attachments.single.objectKey, 'att/patti.pdf');
+      },
+    );
 
     test('an update with both identity keys declares them', () async {
       // `partIdentitySpecified` exists on update and not on create. False with
@@ -1041,11 +1235,7 @@ void main() {
       );
       typed.set(
         5,
-        const CellValue(
-          columnId: 5,
-          textValue: 'SADP48',
-          mode: ValueMode.edit,
-        ),
+        const CellValue(columnId: 5, textValue: 'SADP48', mode: ValueMode.edit),
       );
       await binding.save([typed]);
       expect(repo.updated.single.partIdentitySpecified, isTrue);
@@ -1057,36 +1247,54 @@ void main() {
         _item(id: 500, name: 'Patti', groupId: 11),
       ]);
       final typed = row(entityId: 500)
-        ..set(5, const CellValue(columnId: 5, textValue: 'PT-9', mode: ValueMode.edit));
+        ..set(
+          5,
+          const CellValue(columnId: 5, textValue: 'PT-9', mode: ValueMode.edit),
+        );
       await binding.save([typed]);
       final update = repo.updated.single;
-      expect(update.partCode, 'PT-9', reason: 'a code without a number was dropped');
-      expect(update.partNo, isNull, reason: 'the number is not sent, so it is kept');
+      expect(
+        update.partCode,
+        'PT-9',
+        reason: 'a code without a number was dropped',
+      );
+      expect(
+        update.partNo,
+        isNull,
+        reason: 'the number is not sent, so it is kept',
+      );
       expect(update.partIdentitySpecified, isFalse);
     });
 
-    test('clearing the number on a saved part clears it and keeps the code', () async {
-      final binding = await bindingFor([
-        _item(id: 500, name: 'Patti', groupId: 11, partCode: 'SADP48'),
-      ]);
-      final cleared = row(entityId: 500)
-        ..set(4, const CellValue(columnId: 4, mode: ValueMode.edit));
-      await binding.save([cleared]);
-      final update = repo.updated.single;
-      expect(update.partIdentitySpecified, isTrue);
-      expect(update.partNo, isNull);
-      expect(update.partCode, 'SADP48');
-    });
+    test(
+      'clearing the number on a saved part clears it and keeps the code',
+      () async {
+        final binding = await bindingFor([
+          _item(id: 500, name: 'Patti', groupId: 11, partCode: 'SADP48'),
+        ]);
+        final cleared = row(entityId: 500)
+          ..set(4, const CellValue(columnId: 4, mode: ValueMode.edit));
+        await binding.save([cleared]);
+        final update = repo.updated.single;
+        expect(update.partIdentitySpecified, isTrue);
+        expect(update.partNo, isNull);
+        expect(update.partCode, 'SADP48');
+      },
+    );
 
     test('an update with no typed identity leaves the stamp alone', () async {
       final binding = await bindingFor([
         _item(id: 500, name: 'Patti', groupId: 11),
       ]);
-      final bare = SheetDraft(sheetKey: 'item', entityId: 500, values: {
-        1: const CellValue(columnId: 1, optionLabel: 'Switch Action'),
-        2: const CellValue(columnId: 2, optionLabel: 'Dolly'),
-        3: const CellValue(columnId: 3, optionLabel: 'Patti'),
-      });
+      final bare = SheetDraft(
+        sheetKey: 'item',
+        entityId: 500,
+        values: {
+          1: const CellValue(columnId: 1, optionLabel: 'Switch Action'),
+          2: const CellValue(columnId: 2, optionLabel: 'Dolly'),
+          3: const CellValue(columnId: 3, optionLabel: 'Patti'),
+        },
+      );
       await binding.save([bare]);
       expect(
         repo.updated.single.partIdentitySpecified,
@@ -1095,72 +1303,79 @@ void main() {
       );
     });
 
-    test('an empty recipe keeps the variation tree rather than clearing it', () async {
-      final existing = _item(
-        id: 500,
-        name: 'Patti',
-        groupId: 11,
-        variationTree: [
+    test(
+      'an empty recipe keeps the variation tree rather than clearing it',
+      () async {
+        final existing = _item(
+          id: 500,
+          name: 'Patti',
+          groupId: 11,
+          variationTree: [
+            ItemVariationNodeDefinition(
+              id: 1,
+              itemId: 500,
+              parentNodeId: null,
+              kind: ItemVariationNodeKind.property,
+              name: 'Thickness',
+              displayName: 'Thickness',
+              inputType: 'Gauge',
+              position: 0,
+              children: const [],
+              isArchived: false,
+              createdAt: DateTime(2026),
+              updatedAt: DateTime(2026),
+            ),
+          ],
+        );
+        final binding = await bindingFor([existing]);
+        await binding.save([row(entityId: 500)]);
+
+        final tree = repo.updated.single.variationTree;
+        expect(tree, hasLength(1));
+        expect(tree.single.name, 'Thickness');
+        expect(
+          tree.single.inputType,
+          'Gauge',
+          reason:
+              'ItemsProvider’s own converter drops inputType, so a Gauge '
+              'property would come back as Text',
+        );
+      },
+    );
+
+    ItemVariationNodeDefinition property(
+      int id,
+      String name,
+      List<String> values,
+    ) => ItemVariationNodeDefinition(
+      id: id,
+      itemId: 500,
+      parentNodeId: null,
+      kind: ItemVariationNodeKind.property,
+      name: name,
+      displayName: name,
+      inputType: name == 'Thickness' ? 'Gauge' : 'Material',
+      position: 0,
+      children: [
+        for (final (i, value) in values.indexed)
           ItemVariationNodeDefinition(
-            id: 1,
+            id: id * 10 + i,
             itemId: 500,
-            parentNodeId: null,
-            kind: ItemVariationNodeKind.property,
-            name: 'Thickness',
-            displayName: 'Thickness',
-            inputType: 'Gauge',
-            position: 0,
+            parentNodeId: id,
+            kind: ItemVariationNodeKind.value,
+            name: value,
+            displayName: value,
+            position: i,
             children: const [],
             isArchived: false,
             createdAt: DateTime(2026),
             updatedAt: DateTime(2026),
           ),
-        ],
-      );
-      final binding = await bindingFor([existing]);
-      await binding.save([row(entityId: 500)]);
-
-      final tree = repo.updated.single.variationTree;
-      expect(tree, hasLength(1));
-      expect(tree.single.name, 'Thickness');
-      expect(
-        tree.single.inputType,
-        'Gauge',
-        reason: 'ItemsProvider’s own converter drops inputType, so a Gauge '
-            'property would come back as Text',
-      );
-    });
-
-    ItemVariationNodeDefinition property(int id, String name, List<String> values) =>
-        ItemVariationNodeDefinition(
-          id: id,
-          itemId: 500,
-          parentNodeId: null,
-          kind: ItemVariationNodeKind.property,
-          name: name,
-          displayName: name,
-          inputType: name == 'Thickness' ? 'Gauge' : 'Material',
-          position: 0,
-          children: [
-            for (final (i, value) in values.indexed)
-              ItemVariationNodeDefinition(
-                id: id * 10 + i,
-                itemId: 500,
-                parentNodeId: id,
-                kind: ItemVariationNodeKind.value,
-                name: value,
-                displayName: value,
-                position: i,
-                children: const [],
-                isArchived: false,
-                createdAt: DateTime(2026),
-                updatedAt: DateTime(2026),
-              ),
-          ],
-          isArchived: false,
-          createdAt: DateTime(2026),
-          updatedAt: DateTime(2026),
-        );
+      ],
+      isArchived: false,
+      createdAt: DateTime(2026),
+      updatedAt: DateTime(2026),
+    );
 
     test('every property cleared on a saved part comes off it', () async {
       final existing = _item(
@@ -1179,35 +1394,44 @@ void main() {
         ..set(7, const CellValue(columnId: 7));
       await binding.save([cleared]);
 
-      expect(repo.updated.single.variationTree, isEmpty,
-          reason: 'clearing every property used to keep them all');
-    });
-
-    test('a property the row never loaded is kept; one cleared is not', () async {
-      final existing = _item(
-        id: 500,
-        name: 'Patti',
-        groupId: 11,
-        variationTree: [
-          property(1, 'Alloy', ['MS']),
-          property(2, 'Thickness', ['23 Gauge']),
-        ],
+      expect(
+        repo.updated.single.variationTree,
+        isEmpty,
+        reason: 'clearing every property used to keep them all',
       );
-      final binding = await bindingFor([existing]);
-      final onlyAlloyCleared = row(entityId: 500)..set(6, const CellValue(columnId: 6));
-      await binding.save([onlyAlloyCleared]);
-
-      final tree = repo.updated.single.variationTree;
-      expect(tree.map((node) => node.name), ['Thickness']);
-      expect(tree.single.children.single.name, '23 Gauge');
     });
+
+    test(
+      'a property the row never loaded is kept; one cleared is not',
+      () async {
+        final existing = _item(
+          id: 500,
+          name: 'Patti',
+          groupId: 11,
+          variationTree: [
+            property(1, 'Alloy', ['MS']),
+            property(2, 'Thickness', ['23 Gauge']),
+          ],
+        );
+        final binding = await bindingFor([existing]);
+        final onlyAlloyCleared = row(entityId: 500)
+          ..set(6, const CellValue(columnId: 6));
+        await binding.save([onlyAlloyCleared]);
+
+        final tree = repo.updated.single.variationTree;
+        expect(tree.map((node) => node.name), ['Thickness']);
+        expect(tree.single.children.single.name, '23 Gauge');
+      },
+    );
 
     test('picking one of a part\'s other values makes it the first', () async {
       final existing = _item(
         id: 500,
         name: 'Patti',
         groupId: 11,
-        variationTree: [property(1, 'Alloy', ['MS', 'SS', 'Brass'])],
+        variationTree: [
+          property(1, 'Alloy', ['MS', 'SS', 'Brass']),
+        ],
       );
       final binding = await bindingFor([existing]);
       final picked = row(entityId: 500)
@@ -1215,8 +1439,11 @@ void main() {
       await binding.save([picked]);
 
       final alloy = repo.updated.single.variationTree.single;
-      expect(alloy.children.map((child) => child.name), ['SS', 'MS', 'Brass'],
-          reason: 'the pick was dropped and MS still read back');
+      expect(
+        alloy.children.map((child) => child.name),
+        ['SS', 'MS', 'Brass'],
+        reason: 'the pick was dropped and MS still read back',
+      );
       expect(alloy.children.first.id, 11, reason: 'ids are kept');
     });
 

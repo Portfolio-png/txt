@@ -7,6 +7,7 @@ import '../../../../core/theme/soft_erp_theme.dart';
 class PartVersionEntry {
   const PartVersionEntry({
     required this.partNo,
+    this.partNoSuffix = '',
     this.itemId,
     this.rowKey,
     this.code = '',
@@ -22,6 +23,9 @@ class PartVersionEntry {
   final Object? rowKey;
   final int? partNo;
 
+  /// The letters after it: the B of 7B.
+  final String partNoSuffix;
+
   /// Its Part Code — what tells two of one number apart.
   final String code;
 
@@ -32,7 +36,7 @@ class PartVersionEntry {
   /// A saved part whose line holds changes not saved yet.
   final bool isChanging;
 
-  String get label => partNo == null ? 'No number' : 'No. $partNo';
+  String get label => partNo == null ? 'No number' : 'No. $partNo$partNoSuffix';
 }
 
 /// The versions of the open part — the saved parts with its Group, Type and
@@ -82,6 +86,7 @@ class PartVersionBar extends StatelessWidget {
     final shared = entries.any(
       (e) =>
           e.partNo == entry.partNo &&
+          e.partNoSuffix == entry.partNoSuffix &&
           !(e.rowKey != null && e.rowKey == entry.rowKey) &&
           !(e.itemId != null && e.itemId == entry.itemId),
     );

@@ -6370,6 +6370,10 @@
               "nullable": true,
               "min": 1
             },
+            "partNoSuffix": {
+              "type": "string",
+              "nullable": true
+            },
             "partCode": {
               "type": "string",
               "nullable": true
@@ -8488,6 +8492,10 @@
               "type": "integer",
               "nullable": true,
               "min": 1
+            },
+            "partNoSuffix": {
+              "type": "string",
+              "nullable": true
             },
             "partCode": {
               "type": "string",

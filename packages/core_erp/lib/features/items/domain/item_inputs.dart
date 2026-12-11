@@ -82,6 +82,7 @@ class CreateItemInput {
     this.blankWidthMm = 0,
     this.blankHeightMm = 0,
     this.partNo,
+    this.partNoSuffix,
     this.partCode,
     this.developedFor,
     this.deals,
@@ -117,6 +118,10 @@ class CreateItemInput {
   /// every preserving save: a non-null default would ship on each of them and
   /// wipe the identity the first time anyone edited a variation.
   final int? partNo;
+
+  /// The letters after the number (7B → 'B'). Null says nothing about
+  /// them: the server keeps them unless the number itself changes.
+  final String? partNoSuffix;
   final String? partCode;
 
   /// Who this part was developed for, when, and what was quoted.
@@ -161,6 +166,7 @@ class UpdateItemInput {
     this.blankWidthMm = 0,
     this.blankHeightMm = 0,
     this.partNo,
+    this.partNoSuffix,
     this.partCode,
     this.partIdentitySpecified = false,
     this.developedFor,
@@ -198,6 +204,10 @@ class UpdateItemInput {
   /// every preserving save: a non-null default would ship on each of them and
   /// wipe the identity the first time anyone edited a variation.
   final int? partNo;
+
+  /// The letters after the number (7B → 'B'). Null says nothing about
+  /// them: the server keeps them unless the number itself changes.
+  final String? partNoSuffix;
   final String? partCode;
 
   /// True when this save speaks about the part's identity at all, in which case

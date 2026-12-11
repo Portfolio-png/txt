@@ -880,3 +880,70 @@ test('a variant code is the trunk, the value codes, then the number', () => {
     assert.notEqual(code, part, 'a variant and its part must not share a code');
   }
 });
+
+// Owner, 2026-12-11: die generations are labelled 7A, 7B on the floor, so a
+// Part No holds letters. The number stays a number (part_no 7); the letters
+// sit beside it (part_no_suffix 'B').
+test('a part number holds letters: 7B is number 7 with the letters B', async () => {
+  const ctx = await boot('paper-part-suffix-', 'suffix-owner@paper.local');
+  try {
+    const sample = (await fetch(`${ctx.baseUrl}/api/items`, { headers: ctx.headers })
+      .then((r) => r.json())).items[0];
+    const save = (method, url, body) => fetch(`${ctx.baseUrl}${url}`, {
+      method, headers: ctx.headers, body: JSON.stringify(body),
+    });
+    const base = {
+      name: 'Suffix Patti', displayName: 'Suffix Patti',
+      groupId: sample.groupId, unitId: sample.unitId,
+    };
+
+    // A number and letters with no code: the code is built from both.
+    const created = await save('POST', '/api/items', { ...base, partNo: 7, partNoSuffix: 'b' });
+    assert.equal(created.status, 201, await created.clone().text());
+    const item = (await created.json()).item;
+    assert.equal(item.partNo, 7);
+    assert.equal(item.partNoSuffix, 'B', 'upper-cased');
+    assert.match(item.partCode, /7B$/);
+
+    // A save that says nothing keeps them; so does one repeating the number.
+    for (const body of [base, { ...base, partNo: 7 }]) {
+      const kept = await save('PATCH', `/api/items/${item.id}`, body);
+      assert.equal(kept.status, 200, await kept.clone().text());
+      assert.equal((await kept.json()).item.partNoSuffix, 'B');
+    }
+
+    // The letters alone can change.
+    const relettered = await save('PATCH', `/api/items/${item.id}`, { ...base, partNoSuffix: 'C' });
+    assert.equal((await relettered.json()).item.partNoSuffix, 'C');
+
+    // A new number from a caller that knows nothing of letters drops them.
+    const renumbered = await save('PATCH', `/api/items/${item.id}`, { ...base, partNo: 8 });
+    const after = (await renumbered.json()).item;
+    assert.equal(after.partNo, 8);
+    assert.equal(after.partNoSuffix, '');
+
+    // Not letters, or too many: refused by name.
+    for (const bad of ['B2', 'ABCD', '-']) {
+      const refused = await save('PATCH', `/api/items/${item.id}`, { ...base, partNoSuffix: bad });
+      assert.equal(refused.status, 400, bad);
+      assert.match((await refused.json()).error || '', /letters/i);
+    }
+
+    // The list read carries them.
+    const listed = await fetch(`${ctx.baseUrl}/api/items`, { headers: ctx.headers }).then((r) => r.json());
+    assert.equal(listed.items.find((row) => row.id === item.id).partNoSuffix, '');
+  } finally {
+    await closeServer(ctx.server);
+    await ctx.backend.closeDb();
+  }
+});
+
+test('a variant code keeps a lettered number last', () => {
+  const { variantCodeFromPartCode, buildPartCode: build } = require('../modules/items/part-identity');
+  assert.equal(variantCodeFromPartCode('SADP7B', ['B', '22']), 'SADPB227B');
+  assert.equal(variantCodeFromPartCode('SADP48', ['B', '22']), 'SADPB2248');
+  assert.equal(
+    build({ groupName: 'Switch Action', setName: 'Dolly', itemName: 'Patti', partNo: 7, partNoSuffix: 'b' }),
+    'SADP7B',
+  );
+});
