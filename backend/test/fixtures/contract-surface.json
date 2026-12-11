@@ -3625,7 +3625,9 @@
           }
         }
       },
-      "usedBy": []
+      "usedBy": [
+        "search"
+      ]
     },
     {
       "name": "clients.portal.addToCart",
@@ -4247,7 +4249,9 @@
           }
         }
       },
-      "usedBy": []
+      "usedBy": [
+        "search"
+      ]
     },
     {
       "name": "dies.makers.create",
@@ -9125,7 +9129,9 @@
           }
         }
       },
-      "usedBy": []
+      "usedBy": [
+        "search"
+      ]
     },
     {
       "name": "machines.rows.all",
@@ -9985,7 +9991,9 @@
           }
         }
       },
-      "usedBy": []
+      "usedBy": [
+        "search"
+      ]
     },
     {
       "name": "people.departments.update",
@@ -10173,7 +10181,9 @@
           }
         }
       },
-      "usedBy": []
+      "usedBy": [
+        "search"
+      ]
     },
     {
       "name": "people.employees.unlinkLogin",
@@ -12737,7 +12747,9 @@
           }
         }
       },
-      "usedBy": []
+      "usedBy": [
+        "search"
+      ]
     },
     {
       "name": "vendors.purchaseHistory",
@@ -13727,10 +13739,16 @@
     ],
     "search": [
       "challans.pieceBarcodes.lookup",
+      "clients.list",
+      "dies.list",
       "inventory.materials.search",
       "items.describe",
       "items.search.configurations",
-      "items.search.hits"
+      "items.search.hits",
+      "machines.list",
+      "people.departments.list",
+      "people.employees.list",
+      "vendors.list"
     ],
     "accounts": [
       "action_center.users.forget",

@@ -313,7 +313,15 @@ class _AppShellState extends State<AppShell> {
                 ),
               ),
             );
-            return Stack(children: [shell, const GlobalSearchOverlay()]);
+            return Stack(
+              children: [
+                shell,
+                // A found record opens in its own master screen.
+                GlobalSearchOverlay(
+                  onOpenRecord: (record) => openLookupRecord(context, record),
+                ),
+              ],
+            );
           },
         );
       },

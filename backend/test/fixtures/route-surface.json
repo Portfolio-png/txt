@@ -178,6 +178,7 @@
   "GET /api/replica/bootstrap",
   "GET /api/scan/:code",
   "GET /api/search",
+  "GET /api/search/everything",
   "GET /api/search/history",
   "GET /api/sub-contractors",
   "GET /api/system/api-versions",

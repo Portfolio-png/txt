@@ -216,7 +216,11 @@ desk.register('vendors', {
 // group with what hangs off it.
 desk.register('people', { uses: ['accounts.users.get', 'accounts.users.byIds', 'accounts.users.setMobilePin'] });
 desk.register('search', {
-  uses: ['items.describe', 'items.search.hits', 'items.search.configurations', 'inventory.materials.search', 'challans.pieceBarcodes.lookup'],
+  uses: [
+    'items.describe', 'items.search.hits', 'items.search.configurations', 'inventory.materials.search', 'challans.pieceBarcodes.lookup',
+    // The lookup searches every master, each asked of its own module.
+    'clients.list', 'vendors.list', 'people.departments.list', 'people.employees.list', 'machines.list', 'dies.list',
+  ],
 });
 // The kernel's own services publish what modules need of their tables, and
 // ask the modules that name a user to forget one being deleted.
@@ -7566,7 +7570,7 @@ async function photoRequestDetails(entityType, entityId, documentTitle = null) {
     }
     add('Group', path.join(' › '));
     add('Part code', row.part_code);
-    add('Part no', row.part_no);
+    add('Part no', row.part_no == null ? null : `${row.part_no}${row.part_no_suffix || ''}`);
     return { kind: 'Part', title: row.display_name || row.name, lines };
   }
   if (entityType === 'client') {
@@ -11838,6 +11842,7 @@ registerSearchRoutes(searchRouter, {
   all,
   get,
   desk: desk.as('search'),
+  hasPermission,
   itemsPorts: itemsClient(desk.as('search')),
   requirePermission,
   resolveBarcode,

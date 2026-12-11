@@ -3,6 +3,11 @@ import '../../domain/search_result.dart';
 
 abstract class SearchRepository {
   Future<List<SearchResult>> search(String query);
+
+  /// Every master in one search — clients, vendors, departments, employees,
+  /// machines, dies and parts — each hit carrying its profile, and only the
+  /// masters the user may read.
+  Future<List<SearchResult>> searchEverything(String query) async => const [];
   Future<Map<String, dynamic>?> lookupBarcode(String code);
 
   /// Resolves any barcode in the system to what it names, with its chain of
