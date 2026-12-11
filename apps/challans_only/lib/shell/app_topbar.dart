@@ -176,7 +176,7 @@ class AppTopBar extends StatelessWidget {
             onChanged: _noopSearch,
           )
         : ShellTopStripSearchConfig(
-            placeholder: 'Search',
+            placeholder: config.search!.placeholder,
             initialValue: config.search!.initialValue,
             onChanged: config.search!.onChanged,
             layoutMode: ShellTopStripSearchLayoutMode.centered,
@@ -330,12 +330,42 @@ class _ShellTopStripSearchFieldState extends State<ShellTopStripSearchField> {
       key: const ValueKey<String>('shell_top_strip_search_field'),
       focusNode: _focusNode,
       controller: _controller,
-      readOnly: true,
-      onTap: () {
-        context.read<SearchProvider>().toggleOverlay();
-      },
+      // Typed into: it searches the screen it sits over. It used to be read
+      // only and open the lookup on a click, so Clients and Vendors — any
+      // master — could not be searched with the mouse at all (owner,
+      // 2026-12-11: "no search happening for client and vendors screen,
+      // click doesn't work"). The lookup is the button at its end, and ⌘K.
+      onChanged: widget.search.onChanged,
+      style: const TextStyle(fontSize: 15),
       decoration: InputDecoration(
-        hintText: 'Search inventory, materials... (Cmd+K)',
+        hintText: widget.search.placeholder,
+        hintStyle: TextStyle(fontSize: 15, color: SoftErpTheme.textSecondary),
+        suffixIcon: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (_controller.text.isNotEmpty)
+              IconButton(
+                key: const ValueKey<String>('shell_top_strip_search_clear'),
+                tooltip: 'Clear the search',
+                icon: const Icon(Icons.close_rounded, size: 18),
+                onPressed: () {
+                  _controller.clear();
+                  widget.search.onChanged('');
+                },
+              ),
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: IconButton(
+                key: const ValueKey<String>('shell_top_strip_lookup'),
+                tooltip: 'Look up anything — clients, vendors, people, '
+                    'machines, dies, parts (Cmd+K)',
+                icon: const Icon(Icons.travel_explore_rounded, size: 20),
+                onPressed: () =>
+                    context.read<SearchProvider>().toggleOverlay(),
+              ),
+            ),
+          ],
+        ),
         prefixIcon: Icon(
           Icons.search_rounded,
           size: 18,

@@ -21,6 +21,71 @@ class SearchProvider extends ChangeNotifier {
   List<SearchResult> get results => _results;
   List<String> get history => _history;
 
+  String _everythingQuery = '';
+  List<SearchResult> _everything = const [];
+  bool _everythingLoading = false;
+  String? _everythingError;
+
+  /// What "search everything" was last asked, and what it found.
+  String get everythingQuery => _everythingQuery;
+  List<SearchResult> get everything => _everything;
+  bool get everythingLoading => _everythingLoading;
+
+  /// Why the last search found nothing, when that was a failure.
+  String? get everythingError => _everythingError;
+
+  /// One record with its profile, found by searching its name; null when the
+  /// search fails or no longer lists it. Leaves the typed search alone.
+  Future<SearchResult?> findRecord(String type, String id, String name) async {
+    try {
+      for (final hit in await _repository.searchEverything(name)) {
+        if (hit.type == type && hit.id == id) return hit;
+      }
+    } catch (_) {
+      // Falls through: the caller shows what it already knows.
+    }
+    return null;
+  }
+
+  /// Searches every master. An answer to an older query is dropped: typing
+  /// "rame" then "ramesh" must not end on what "rame" found.
+  Future<void> searchEverything(String query) async {
+    _everythingQuery = query;
+    if (query.trim().isEmpty) {
+      _everything = const [];
+      _everythingLoading = false;
+      _everythingError = null;
+      notifyListeners();
+      return;
+    }
+    _everythingLoading = true;
+    notifyListeners();
+    try {
+      final found = await _repository.searchEverything(query);
+      if (_everythingQuery != query) return;
+      _everything = found;
+      _everythingError = null;
+    } catch (error) {
+      if (_everythingQuery != query) return;
+      _everything = const [];
+      _everythingError =
+          'The search did not go through. Check the '
+          'connection and try again.';
+    } finally {
+      if (_everythingQuery == query) {
+        _everythingLoading = false;
+        notifyListeners();
+      }
+    }
+  }
+
+  void _clearEverything() {
+    _everythingQuery = '';
+    _everything = const [];
+    _everythingLoading = false;
+    _everythingError = null;
+  }
+
   bool _barcodeFocusRequested = false;
 
   /// Whether the overlay should open with the barcode field ready rather than
@@ -59,6 +124,7 @@ class SearchProvider extends ChangeNotifier {
     if (!_isOverlayVisible) {
       _query = '';
       _results = const [];
+      _clearEverything();
       _barcodeFocusRequested = false;
     }
     notifyListeners();
@@ -69,6 +135,7 @@ class SearchProvider extends ChangeNotifier {
       _isOverlayVisible = false;
       _query = '';
       _results = const [];
+      _clearEverything();
       _barcodeFocusRequested = false;
       notifyListeners();
     }

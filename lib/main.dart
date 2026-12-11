@@ -121,6 +121,7 @@ import 'features/production/providers/batch_flow_provider.dart';
 import 'features/production_pipelines/domain/node_run_status.dart';
 import 'package:core_erp/features/search/data/repositories/search_repository.dart';
 import 'package:core_erp/features/search/data/repositories/api_search_repository.dart';
+import 'package:core_erp/features/search/data/repositories/local_first_search_repository.dart';
 import 'package:core_erp/features/search/presentation/providers/search_provider.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 import 'core/services/auto_updater_service.dart';
@@ -1396,7 +1397,18 @@ class MyApp extends StatelessWidget {
   }
 
   SearchRepository _buildSearchRepository(AuthProvider auth) {
-    return ApiSearchRepository(client: _authClient(auth), baseUrl: _apiBaseUrl);
+    final remote = ApiSearchRepository(
+      client: _authClient(auth),
+      baseUrl: _apiBaseUrl,
+    );
+    if (_effectiveDemoMode) return remote;
+    // The lookup answers from this computer's copy: with no connection, and
+    // for records saved here that the server does not have yet.
+    return LocalFirstSearchRepository(
+      remote: remote,
+      replica: () async => LocalDatabaseHelper.instance.database,
+      isHydrated: () => _replicaSync?.isHydrated ?? false,
+    );
   }
 }
 

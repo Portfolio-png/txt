@@ -326,6 +326,15 @@
   },
   "error": "Authentication required."
  },
+ "anonymous GET /api/search/everything": {
+  "status": 401,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Authentication required."
+ },
  "anonymous GET /api/search/history": {
   "status": 401,
   "type": "application/json",
@@ -1450,6 +1459,14 @@
   "error": "Nothing here carries that code."
  },
  "owner GET /api/search": {
+  "status": 200,
+  "type": "application/json",
+  "shape": {
+   "results": [],
+   "success": "boolean"
+  }
+ },
+ "owner GET /api/search/everything": {
   "status": 200,
   "type": "application/json",
   "shape": {

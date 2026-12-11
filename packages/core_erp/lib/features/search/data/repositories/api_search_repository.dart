@@ -33,6 +33,25 @@ class ApiSearchRepository implements SearchRepository {
   }
 
   @override
+  Future<List<SearchResult>> searchEverything(String query) async {
+    if (query.trim().isEmpty) return const [];
+    final uri = Uri.parse(
+      '$baseUrl/api/search/everything?q=${Uri.encodeQueryComponent(query)}',
+    );
+    final response = await _client.get(uri);
+    final payload = jsonDecode(response.body) as Map<String, dynamic>;
+    if (response.statusCode >= 200 &&
+        response.statusCode < 300 &&
+        payload['success'] == true) {
+      final results = payload['results'] as List? ?? [];
+      return results
+          .map((e) => SearchResult.fromJson(e as Map<String, dynamic>))
+          .toList();
+    }
+    throw Exception(payload['error'] ?? 'Failed to search');
+  }
+
+  @override
   Future<Map<String, dynamic>?> lookupBarcode(String code) async {
     final uri = Uri.parse(
       '$baseUrl/api/barcode/lookup?code=${Uri.encodeQueryComponent(code)}',
