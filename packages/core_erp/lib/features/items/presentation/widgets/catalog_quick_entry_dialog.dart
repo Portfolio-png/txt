@@ -318,7 +318,8 @@ class _CatalogQuickEntryDialogState extends State<CatalogQuickEntryDialog> {
       groupName: group?.name,
       setName: pending?.name ?? set?.name,
       itemName: _itemNameController.text.trim(),
-      partNo: int.tryParse(_partNoController.text.trim()),
+      partNo: parsePartNo(_partNoController.text)?.no,
+      partNoSuffix: parsePartNo(_partNoController.text)?.suffix ?? '',
     );
   }
 
@@ -577,7 +578,19 @@ class _CatalogQuickEntryDialogState extends State<CatalogQuickEntryDialog> {
       _error = null;
       _notice = null;
     });
-    final typedPartNo = int.tryParse(_partNoController.text.trim());
+    // A number, then up to three letters if it has them: 7 or 7B. Anything
+    // else is said, not saved as a part with no number.
+    final typedNo = parsePartNo(_partNoController.text);
+    if (_partNoController.text.trim().isNotEmpty && typedNo == null) {
+      setState(() {
+        _busy = false;
+        _error =
+            'Part No is a number, then up to three letters if it has them: '
+            '7 or 7B.';
+      });
+      return;
+    }
+    final typedPartNo = typedNo?.no;
     final typedPartCode = _partCodeController.text.trim();
     final created = await items.createItem(
       CreateItemInput(
@@ -588,6 +601,7 @@ class _CatalogQuickEntryDialogState extends State<CatalogQuickEntryDialog> {
         groupId: groupId,
         unitId: unitId,
         partNo: typedPartNo,
+        partNoSuffix: typedNo?.suffix,
         // Empty is a real answer — a part may have no code — so it is sent as
         // '' rather than omitted, which would mean "say nothing".
         partCode: typedPartCode,
@@ -703,6 +717,7 @@ class _CatalogQuickEntryDialogState extends State<CatalogQuickEntryDialog> {
           partName: partNameWithNo(
             part.displayName.trim().isEmpty ? part.name : part.displayName,
             part.partNo,
+            part.partNoSuffix,
           ),
         ),
       );
@@ -836,7 +851,7 @@ class _CatalogQuickEntryDialogState extends State<CatalogQuickEntryDialog> {
               ? 'Created "${item.displayName}" in the group, but "${pending.name}" '
                     'could not be created: ${inventory.errorMessage ?? _kConcurrentWrite} '
                     'Tap the item in the list to try again — its part no '
-                    '${item.partNo ?? '-'} stays reserved for "${pending.name}" '
+                    '${item.partNo == null ? '-' : item.partNoLabel} stays reserved for "${pending.name}" '
                     'until you do.'
               : (inventory.errorMessage ?? _kConcurrentWrite);
         });
@@ -1707,6 +1722,7 @@ class _CatalogQuickEntryDialogState extends State<CatalogQuickEntryDialog> {
             label: partNameWithNo(
               item.displayName.trim().isEmpty ? item.name : item.displayName,
               item.partNo,
+              item.partNoSuffix,
             ),
             subtitle: subtitleFor(item),
             searchText:
@@ -1925,7 +1941,7 @@ class _CatalogQuickEntryDialogState extends State<CatalogQuickEntryDialog> {
     final canFile = set != null && !alreadyIn && canFileAtLeafZero(part);
 
     return <Widget>[
-      _PartFactRow(label: 'Part No.', value: part.partNo?.toString() ?? '—'),
+      _PartFactRow(label: 'Part No.', value: part.partNo == null ? '—' : part.partNoLabel),
       _PartFactRow(
         label: 'Part Code',
         value: part.partCode.trim().isEmpty ? '—' : part.partCode,
@@ -2033,7 +2049,6 @@ class _PartIdentityFields extends StatelessWidget {
                 controller: partNoController,
                 focusNode: partNoFocus,
                 label: 'Part No',
-                keyboardType: TextInputType.number,
                 onChanged: onPartNoChanged,
               ),
             ),
