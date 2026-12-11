@@ -656,7 +656,7 @@ class _ItemReportViewState extends State<ItemReportView> {
 int? _rawPieces(PenPaperBaseline? raw) {
   if (raw == null) return null;
   if (raw.pieceCount > 0) return raw.pieceCount;
-  final row = raw.isGranular ? null : raw.stageReconciliations.firstOrNull;
+  final row = raw.chosenReconciliation;
   if (row != null && row.piecesOut > 0) return row.piecesOut;
   return null;
 }
@@ -1890,9 +1890,7 @@ class _RawSheetCard extends StatelessWidget {
         ),
       );
     }
-    final row = baseline.isGranular
-        ? null
-        : baseline.stageReconciliations.firstOrNull;
+    final row = baseline.chosenReconciliation;
     final sections = rawSheetReviewSections(
       baseline: baseline,
       partName: partName,

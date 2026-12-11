@@ -1206,13 +1206,33 @@ class PenPaperBaseline {
   final List<PenPaperStageReconciliation> stageReconciliations;
   final String notes;
 
-  /// Overall pipeline input kg (input to Stage 1 or whole pipeline).
-  double get totalInputKg => stageReconciliations.isNotEmpty
+  /// Material in and out for [form]. Each form keeps its own (owner,
+  /// 2026-12-11: "material in/out will also be different" for a coil and a
+  /// sheet): the sheet's is the record's first row, a strip, coil or roll
+  /// keeps its own on its plan. Null when that form has none.
+  PenPaperStageReconciliation? reconciliationOf(RawForm form) => form.isBand
+      ? forms[form]?.reconciliation
+      : stageReconciliations.firstOrNull;
+
+  /// Material in and out of the form this record is for; null when it is
+  /// recorded stage by stage, which has no single row.
+  PenPaperStageReconciliation? get chosenReconciliation =>
+      isGranular ? null : reconciliationOf(_recordedForm);
+
+  RawForm get _recordedForm => formChosen ? lastForm : RawForm.sheet;
+
+  /// Overall pipeline input kg (input to Stage 1 or whole pipeline) — of the
+  /// form the record is for.
+  double get totalInputKg => !isGranular && _recordedForm.isBand
+      ? (chosenReconciliation?.inputKg ?? 0.0)
+      : stageReconciliations.isNotEmpty
       ? stageReconciliations.first.inputKg
       : 0.0;
 
   /// Overall pipeline final output kg (good output of final stage or whole pipeline).
-  double get totalFinalOutputKg => stageReconciliations.isNotEmpty
+  double get totalFinalOutputKg => !isGranular && _recordedForm.isBand
+      ? (chosenReconciliation?.outputKg ?? 0.0)
+      : stageReconciliations.isNotEmpty
       ? stageReconciliations.last.outputKg
       : 0.0;
 
@@ -1402,6 +1422,8 @@ class PenPaperBaseline {
         },
       'lastForm': lastForm.name,
       'formChosen': formChosen,
+      // Each form's material in and out is its own (see fromJson).
+      'inOutPerForm': true,
     };
   }
 
@@ -1424,28 +1446,37 @@ class PenPaperBaseline {
         : json.containsKey('lastForm');
     var materialFromPlan = json['materialFromPlan'] as bool? ?? false;
 
-    // Material in and out is one record for every form. A plan saved while
-    // each strip, coil and roll kept its own: the figures typed on one (the
-    // form last open first) become the record — when the sheet's has none
-    // that were typed (figures the cut plan filled in are not typed). Only
-    // that form's copy is cleared; any other figures stay where they were,
-    // never thrown away.
     final isGranular = json['isGranular'] as bool? ?? false;
-    final RawForm? from = (lastForm.isBand && _hasFigures(forms[lastForm]?.reconciliation))
-        ? lastForm
-        : forms.entries
-            .where((entry) => _hasFigures(entry.value.reconciliation))
-            .map((entry) => entry.key)
-            .firstOrNull;
-    final sheetTyped = stages.isNotEmpty && _hasFigures(stages.first) && !materialFromPlan;
-    if (from != null && !isGranular && !sheetTyped) {
-      final plan = forms[from]!;
-      stages = [plan.reconciliation, ...stages.skip(1)];
-      materialFromPlan = false;
+
+    // Material in and out is each form's own: the sheet's is the first row
+    // here, a strip, coil or roll keeps its own on its plan. Between
+    // 2026-11-04 and 2026-12-11 it was ONE record for every form, kept in the
+    // sheet's row. A plan saved then for a strip, coil or roll, with nothing
+    // planned on the sheet, typed those figures for that form: they are
+    // moved to it. With a sheet planned too there is no telling whose they
+    // were, and they stay the sheet's. Once only — a plan saved since says
+    // `inOutPerForm`.
+    final bandPlan = forms[lastForm];
+    final sheetPlanned =
+        ((json['sheetWidthInches'] as num?)?.toDouble() ?? 0) > 0 ||
+        ((json['sheetHeightInches'] as num?)?.toDouble() ?? 0) > 0 ||
+        (json['bands'] is List && (json['bands'] as List).isNotEmpty);
+    if (json['inOutPerForm'] != true &&
+        lastForm.isBand &&
+        formChosen &&
+        !isGranular &&
+        !materialFromPlan &&
+        !sheetPlanned &&
+        stages.isNotEmpty &&
+        _hasFigures(stages.first) &&
+        !_hasFigures(bandPlan?.reconciliation)) {
       forms = {
         ...forms,
-        from: plan.copyWith(reconciliation: PenPaperStageReconciliation.empty),
+        lastForm: (bandPlan ?? RawStockForm.empty).copyWith(
+          reconciliation: stages.first,
+        ),
       };
+      stages = [PenPaperStageReconciliation.empty, ...stages.skip(1)];
     }
 
     return PenPaperBaseline(

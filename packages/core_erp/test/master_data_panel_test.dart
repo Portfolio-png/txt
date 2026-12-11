@@ -520,12 +520,19 @@ void main() {
   test('a coil\'s record is about the coil: no sheet, no zeros', () {
     // User, 2026-11-24: weights typed for a coil showed a SHEET heading, a
     // CUT PLAN saying nothing was planned and "In 0 × sheet".
-    final coil = PenPaperBaseline.createDefault()
+    final coil = PenPaperBaseline.blank()
         .copyWith(
           materialName: 'Aluminium',
           lastForm: RawForm.coil,
-          stageReconciliations: [
-            const PenPaperStageReconciliation(
+          formChosen: true,
+        )
+        .withForm(
+          RawForm.coil,
+          const RawStockForm(
+            widthNm: 45800000,
+            grade: '3rd',
+            // The coil's own material in and out (2026-12-11).
+            reconciliation: PenPaperStageReconciliation(
               stageId: 'whole_pipeline',
               stageName: 'Raw material',
               inputKg: 100,
@@ -534,11 +541,7 @@ void main() {
               rejectionKg: 3,
               weightLossKg: 2,
             ),
-          ],
-        )
-        .withForm(
-          RawForm.coil,
-          const RawStockForm(widthNm: 45800000, grade: '3rd'),
+          ),
         );
     final sections = rawSheetReviewSections(
       baseline: coil,
@@ -1426,16 +1429,31 @@ void main() {
       expect(find.text('Second grade'), findsOneWidget);
     });
 
-    testWidgets('material in and out is one record for every form', (
-      tester,
-    ) async {
+    // Owner, 2026-12-11: "while entering different raw material data for coil
+    // or sheet … material in/out will also be different, don't count same
+    // material data". Supersedes 2026-11-04's one record for every form.
+    testWidgets('material in and out is each form\'s own', (tester) async {
       PenPaperBaseline? saved;
       await mount(tester, onSave: (b) => saved = b);
-      await tester.tap(find.byKey(const ValueKey<String>('raw-form-coil')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Material data'));
-      await tester.pumpAndSettle();
 
+      Future<void> openMaterial(String form) async {
+        await tester.tap(find.byKey(ValueKey<String>('raw-form-$form')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Material data'));
+        await tester.pumpAndSettle();
+      }
+
+      double shownWeightIn() {
+        final field = tester.widget<TextField>(
+          find.descendant(
+            of: find.byKey(const ValueKey<String>('material-input-kg')),
+            matching: find.byType(TextField),
+          ),
+        );
+        return double.tryParse(field.controller!.text) ?? 0;
+      }
+
+      await openMaterial('coil');
       expect(find.text('coils'), findsOneWidget);
       expect(find.text('Stage by Stage'), findsNothing);
       await tester.enterText(
@@ -1444,138 +1462,162 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // The same figures on the sheet's Material data, and on the roll's.
-      for (final form in ['sheet', 'roll']) {
-        await tester.tap(find.byKey(ValueKey<String>('raw-form-$form')));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Material data'));
-        await tester.pumpAndSettle();
-        final field = tester.widget<TextField>(
-          find.descendant(
-            of: find.byKey(const ValueKey<String>('material-input-kg')),
-            matching: find.byType(TextField),
-          ),
-        );
-        expect(
-          double.parse(field.controller!.text),
-          120,
-          reason: '$form shows it too',
-        );
-      }
+      // Not the roll's: its own is still empty, and takes its own figure.
+      await openMaterial('roll');
+      expect(shownWeightIn(), 0, reason: 'the coil\'s 120 is not the roll\'s');
+      await tester.enterText(
+        find.byKey(const ValueKey<String>('material-input-kg')),
+        '45',
+      );
+      await tester.pumpAndSettle();
 
-      // Reviewed once, under Material in and out, not per form.
+      // Back on the coil, its own figure is still there.
+      await openMaterial('coil');
+      expect(shownWeightIn(), 120);
+
       await tester.tap(find.byKey(const ValueKey<String>('master-data-next')));
       await tester.pumpAndSettle();
-      expect(find.text('MATERIAL IN AND OUT'), findsOneWidget);
-      expect(
-        find.text('120.0 kg'),
-        findsWidgets,
-        reason: 'weight in (and the scrap that balances it)',
-      );
-
       await tester.tap(find.text('Save Raw Sheet'));
       await tester.pump();
-      expect(saved!.stageReconciliations.first.inputKg, 120);
+      expect(saved!.formOf(RawForm.coil).reconciliation.inputKg, 120);
+      expect(saved!.formOf(RawForm.roll).reconciliation.inputKg, 45);
       expect(
-        saved!.formOf(RawForm.coil).reconciliation.inputKg,
+        saved!.stageReconciliations.firstOrNull?.inputKg ?? 0,
         0,
-        reason: 'no second copy on the coil',
+        reason: 'nothing typed for the sheet',
+      );
+      expect(saved!.toJson()['inOutPerForm'], isTrue);
+      expect(saved!.totalInputKg, 120, reason: 'the form the record is for');
+    });
+
+    test('the review gives each form its own in and out', () {
+      PenPaperStageReconciliation row(double kg) => PenPaperStageReconciliation(
+        stageId: 'raw',
+        stageName: 'Raw',
+        inputKg: kg,
+        outputKg: kg - 1,
+      );
+      final plan = PenPaperBaseline.blank()
+          .copyWith(lastForm: RawForm.coil, formChosen: true)
+          .withForm(
+            RawForm.coil,
+            RawStockForm(widthNm: 10 * 1000000, reconciliation: row(40)),
+          )
+          .withForm(
+            RawForm.roll,
+            RawStockForm(widthNm: 12 * 1000000, reconciliation: row(23)),
+          );
+      final sections = rawSheetReviewSections(
+        baseline: plan,
+        partName: 'Patti',
+        sheetLabel: '',
+      );
+      final byTitle = {for (final s in sections) s.title: s.rows};
+      expect(byTitle['Coil in and out'], contains(('Weight in', '40.0 kg')));
+      expect(byTitle['Roll in and out'], contains(('Weight in', '23.0 kg')));
+      expect(byTitle.containsKey('Material in and out'), isFalse);
+
+      // One form's figures need no name on them.
+      final one = rawSheetReviewSections(
+        baseline: plan.withForm(RawForm.roll, RawStockForm.empty),
+        partName: 'Patti',
+        sheetLabel: '',
+      );
+      expect(
+        one.map((s) => s.title),
+        contains('Material in and out'),
       );
     });
 
-    test(
-      'a plan saved with its figures on a roll reads them as the one record',
-      () {
-        final legacy = PenPaperBaseline.fromJson({
-          'stageReconciliations': [PenPaperStageReconciliation.empty.toJson()],
-          'materialFromPlan': true,
-          'lastForm': 'roll',
-          'forms': {
-            'roll': const RawStockForm(
-              widthNm: 23 * 1000000,
-              reconciliation: PenPaperStageReconciliation(
-                stageId: 'raw',
-                stageName: 'Raw',
-                inputKg: 23,
-                outputKg: 22,
-                scrapKg: 1,
-                recordScrap: true,
-              ),
-            ).toJson(),
-          },
-        });
-        expect(legacy.stageReconciliations.first.inputKg, 23);
-        expect(legacy.stageReconciliations.first.outputKg, 22);
-        expect(
-          legacy.materialFromPlan,
-          isFalse,
-          reason: 'typed figures are not refilled',
-        );
-        expect(legacy.formOf(RawForm.roll).reconciliation.inputKg, 0);
-        expect(legacy.formOf(RawForm.roll).widthNm, 23 * 1000000);
-      },
-    );
-
-    group('an older plan\'s band figures are never thrown away', () {
+    group('a plan saved while material in and out was one record', () {
       const typed = PenPaperStageReconciliation(
         stageId: 'raw',
         stageName: 'Raw',
         inputKg: 50,
         outputKg: 48,
       );
-      Map<String, dynamic> band(double kg) =>
+      Map<String, dynamic> band([double? kg]) =>
           const RawStockForm(widthNm: 10 * 1000000)
               .copyWith(
-                reconciliation: PenPaperStageReconciliation(
-                  stageId: 'raw',
-                  stageName: 'Raw',
-                  inputKg: kg,
-                  outputKg: kg - 1,
-                ),
+                reconciliation: kg == null
+                    ? PenPaperStageReconciliation.empty
+                    : PenPaperStageReconciliation(
+                        stageId: 'raw',
+                        stageName: 'Raw',
+                        inputKg: kg,
+                        outputKg: kg - 1,
+                      ),
               )
               .toJson();
 
-      test('the sheet\'s own typed figures stay; the roll keeps its', () {
+      test('typed for a roll with no sheet planned: they are the roll\'s', () {
         final plan = PenPaperBaseline.fromJson({
           'stageReconciliations': [typed.toJson()],
           'lastForm': 'roll',
-          'forms': {'roll': band(23)},
+          'forms': {'roll': band()},
+        });
+        expect(plan.formOf(RawForm.roll).reconciliation.inputKg, 50);
+        expect(plan.stageReconciliations.first.inputKg, 0);
+        // Saved again, it is not moved a second time.
+        final again = PenPaperBaseline.fromJson(plan.toJson());
+        expect(again.formOf(RawForm.roll).reconciliation.inputKg, 50);
+        expect(again.stageReconciliations.first.inputKg, 0);
+      });
+
+      test('with a sheet planned too, nobody knows whose: they stay', () {
+        final plan = PenPaperBaseline.fromJson({
+          'sheetWidthInches': 48.0,
+          'sheetHeightInches': 14.0,
+          'stageReconciliations': [typed.toJson()],
+          'lastForm': 'roll',
+          'forms': {'roll': band()},
+        });
+        expect(plan.stageReconciliations.first.inputKg, 50);
+        expect(plan.formOf(RawForm.roll).reconciliation.inputKg, 0);
+      });
+
+      test('a form that already has its own keeps it, and the sheet its', () {
+        final plan = PenPaperBaseline.fromJson({
+          'stageReconciliations': [typed.toJson()],
+          'lastForm': 'roll',
+          'forms': {'roll': band(23), 'coil': band(40)},
         });
         expect(plan.stageReconciliations.first.inputKg, 50);
         expect(plan.formOf(RawForm.roll).reconciliation.inputKg, 23);
+        expect(plan.formOf(RawForm.coil).reconciliation.inputKg, 40);
       });
 
-      test('figures the cut plan filled in give way to the typed band', () {
+      test('figures the cut plan filled in are the sheet\'s: not moved', () {
         final plan = PenPaperBaseline.fromJson({
           'stageReconciliations': [typed.toJson()],
           'materialFromPlan': true,
           'lastForm': 'roll',
-          'forms': {'roll': band(23)},
+          'forms': {'roll': band()},
         });
-        expect(plan.stageReconciliations.first.inputKg, 23);
-        expect(plan.materialFromPlan, isFalse);
+        expect(plan.stageReconciliations.first.inputKg, 50);
+        expect(plan.formOf(RawForm.roll).reconciliation.inputKg, 0);
       });
 
-      test('two bands: the last one open is the record, the other is kept', () {
+      test('a plan saved since is read as it was written', () {
         final plan = PenPaperBaseline.fromJson({
-          'stageReconciliations': [PenPaperStageReconciliation.empty.toJson()],
-          'lastForm': 'coil',
-          'forms': {'roll': band(23), 'coil': band(40)},
+          'inOutPerForm': true,
+          'stageReconciliations': [typed.toJson()],
+          'lastForm': 'roll',
+          'forms': {'roll': band()},
         });
-        expect(plan.stageReconciliations.first.inputKg, 40);
-        expect(plan.formOf(RawForm.coil).reconciliation.inputKg, 0);
-        expect(plan.formOf(RawForm.roll).reconciliation.inputKg, 23);
+        expect(plan.stageReconciliations.first.inputKg, 50);
+        expect(plan.formOf(RawForm.roll).reconciliation.inputKg, 0);
       });
 
-      test('stage by stage: nothing is folded, nothing is cleared', () {
+      test('stage by stage: nothing is moved, nothing is cleared', () {
         final plan = PenPaperBaseline.fromJson({
           'isGranular': true,
-          'stageReconciliations': [PenPaperStageReconciliation.empty.toJson()],
+          'stageReconciliations': [typed.toJson()],
           'lastForm': 'roll',
-          'forms': {'roll': band(23)},
+          'forms': {'roll': band()},
         });
-        expect(plan.stageReconciliations.first.inputKg, 0);
-        expect(plan.formOf(RawForm.roll).reconciliation.inputKg, 23);
+        expect(plan.stageReconciliations.first.inputKg, 50);
+        expect(plan.formOf(RawForm.roll).reconciliation.inputKg, 0);
       });
     });
   });
