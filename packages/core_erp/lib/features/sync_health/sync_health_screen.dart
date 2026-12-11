@@ -125,6 +125,18 @@ String _clock(DateTime at) {
   return '${two(local.hour)}:${two(local.minute)}:${two(local.second)}';
 }
 
+/// When this copy was last replaced whole, and why.
+String _rebuilt(SyncHealthReading reading) {
+  final reason = reading.lastRebuildReason;
+  if (reason == null) return 'Not since this copy was first made';
+  final at = reading.lastRebuildAt;
+  if (at == null) return reason;
+  final local = at.toLocal();
+  String two(int n) => n.toString().padLeft(2, '0');
+  final day = '${two(local.day)}/${two(local.month)}/${local.year}';
+  return '$day ${_clock(at)} (${_ago(at, reading.at)}): $reason';
+}
+
 enum _Tone { good, warn, bad, neutral }
 
 class _Card extends StatelessWidget {
@@ -259,6 +271,13 @@ class _ReplicaCard extends StatelessWidget {
         _Row('Last synced', reading.lastSyncedAt == null
             ? 'never'
             : '${_clock(reading.lastSyncedAt!)} (${_ago(reading.lastSyncedAt, reading.at)})'),
+        // A full download replaces the whole copy. An app update is not meant
+        // to cause one, so the last one and its reason are kept in view.
+        if (reading.localCursor != null || reading.lastRebuildReason != null)
+          _Row('Downloaded in full', _rebuilt(reading), valueKey: const Key('sync_health_rebuild')),
+        if (reading.pendingTables.isNotEmpty)
+          _Row('Waiting to refill', (reading.pendingTables.toList()..sort()).join(', '),
+              valueKey: const Key('sync_health_pending')),
       ],
     );
   }

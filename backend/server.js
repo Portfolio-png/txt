@@ -815,6 +815,7 @@ const USER_ROLES = new Set(['super_admin', 'admin', 'user']);
 // capabilities, not module CRUD, and are shown/managed separately.
 const CRUD_MODULES = [
   'orders',
+  'quotes',
   'inventory',
   'challans',
   'production',
@@ -833,6 +834,7 @@ const CRUD_MODULES = [
 const CRUD_OPS = ['create', 'read', 'update', 'delete'];
 const MODULE_LABELS = {
   orders: 'Orders',
+  quotes: 'Quotes',
   inventory: 'Inventory',
   challans: 'Delivery Challans',
   production: 'Production',
@@ -2685,8 +2687,10 @@ function moduleOpForRequest(req) {
   }
 
   let module = null;
-  if (['orders', 'order-items', 'order-po-uploads', 'order-po-documents'].includes(seg)) {
+  if (['orders', 'order-items', 'order-po-uploads', 'order-po-documents', 'work-orders'].includes(seg)) {
     module = 'orders';
+  } else if (seg === 'quotes') {
+    module = 'quotes';
   } else if (['inventory', 'materials', 'barcode'].includes(seg)) {
     module = 'inventory';
   } else if (seg === 'production' && /^\/production\/pipeline-templates/.test(path)) {
@@ -3658,6 +3662,8 @@ const SCHEMA_ORDER = [
   './modules/dies/schema',
   './modules/pipelines/schema',
   './modules/orders/schema',
+  './modules/quotes/schema',
+  './modules/work_orders/schema',
   './modules/production/schema',
   './modules/inventory/schema',
   './modules/challans/schema',
@@ -4031,6 +4037,14 @@ async function initDb() {
   // once, so a trigger added to one later reached an existing database only
   // after a Clear Data — the items → group count trigger (041) was the case.
   await restoreChangelogTriggers();
+
+  // Record a stable per-database identity inside workspace_settings and apply
+  // WORKSPACE_MODE if set for this process; existing Manufacturing DBs without
+  // WORKSPACE_MODE stay untouched.
+  await require('./modules/settings/workspace').ensureWorkspace(
+    { get, run },
+    { envMode: process.env.WORKSPACE_MODE },
+  );
 
   dbReady = true;
 }
@@ -6711,8 +6725,22 @@ function localObjectKeyFrom(req) {
   return segments.map((segment) => decodeURIComponent(String(segment))).join('/');
 }
 
+const MAX_GENERIC_UPLOAD_BYTES = 100 * 1024 * 1024;
+const ALLOWED_GENERIC_EXTENSIONS = new Set([
+  '.png', '.jpg', '.jpeg', '.webp',
+  '.pdf', '.txt', '.csv',
+  '.dxf', '.dwg',
+  '.step', '.stp', '.iges', '.igs', '.stl', '.obj', '.3mf', '.glb', '.gltf',
+  // Parasolid, what SolidWorks, NX and Solid Edge keep their parts in.
+  '.x_t', '.x_b', '.xmt_txt', '.xmt_bin',
+]);
+
 function isDocumentObjectKey(objectKey) {
   return String(objectKey || '').startsWith(S3_UPLOAD_PREFIXES.PARTY_DOCUMENT);
+}
+
+function isGenericUploadObjectKey(objectKey) {
+  return String(objectKey || '').startsWith('generic/');
 }
 
 /// A Mac app build or delta (kernel/app-releases.js).
@@ -8970,17 +8998,27 @@ app.put(
   },
   (req, res, next) => express.raw({
     type: () => true,
-    limit: isAppUpdateObjectKey(req.localObjectKey) ? '300mb' : '26mb',
+    limit: isAppUpdateObjectKey(req.localObjectKey)
+      ? '300mb'
+      : (isGenericUploadObjectKey(req.localObjectKey) ? '105mb' : '26mb'),
   })(req, res, next),
   async (req, res) => {
     try {
       const objectKey = req.localObjectKey;
       const contentType = String(req.headers['content-type'] || '').toLowerCase();
-      // A company's document may be any file (and up to 25 MB); an app build
-      // is any file up to 300 MB; everything else in the store is a photo.
+      // A company's document may be any file (up to 25 MB); a generic/CAD
+      // upload allows whitelisted drawing/CAD/asset formats (up to 100 MB);
+      // an app build is up to 300 MB; everything else is a photo.
       const isDocument = isDocumentObjectKey(objectKey);
       const isAppUpdate = isAppUpdateObjectKey(objectKey);
-      if (!isDocument && !isAppUpdate && !ALLOWED_ASSET_CONTENT_TYPES.has(contentType.split(';')[0].trim())) {
+      const isGeneric = isGenericUploadObjectKey(objectKey);
+      if (isGeneric) {
+        const ext = path.extname(objectKey).toLowerCase();
+        if (!ALLOWED_GENERIC_EXTENSIONS.has(ext)) {
+          res.status(415).json({ success: false, error: 'Unsupported CAD or file type.' });
+          return;
+        }
+      } else if (!isDocument && !isAppUpdate && !ALLOWED_ASSET_CONTENT_TYPES.has(contentType.split(';')[0].trim())) {
         res.status(415).json({ success: false, error: 'Only PNG, JPG and WEBP images can be stored.' });
         return;
       }
@@ -8988,7 +9026,10 @@ app.put(
         res.status(400).json({ success: false, error: 'The file was empty.' });
         return;
       }
-      if (!isAppUpdate && req.body.length > (isDocument ? MAX_DOCUMENT_BYTES : 11 * 1024 * 1024)) {
+      const maxBytes = isDocument
+        ? MAX_DOCUMENT_BYTES
+        : (isGeneric ? MAX_GENERIC_UPLOAD_BYTES : 11 * 1024 * 1024);
+      if (!isAppUpdate && req.body.length > maxBytes) {
         res.status(413).json({ success: false, error: 'The file is too large.' });
         return;
       }
@@ -9715,6 +9756,10 @@ const FACTORY_RESET_PRESERVED_TABLES = [
   // a property of steel, not of this shop's transactions. A shop that has
   // registered its own alloys should not have to retype them after a reset.
   'material_types',
+  // Which workspace type this database serves and its stable database ID are
+  // provisioning facts about the database, not user transactions; a reset
+  // must not turn a CNC database back into Manufacturing.
+  'workspace_settings',
 ];
 
 async function factoryResetData() {
@@ -9766,7 +9811,10 @@ async function clearAllData() {
       // preserved two lines up, so a cleared stage master would have stayed
       // empty. The routes BUILT from these stages are workspace data and are
       // wiped with everything else.
-      'process_stages'
+      'process_stages',
+      // Provisioning identity & workspace mode belong to this database file,
+      // never wiped on Clear Data.
+      'workspace_settings',
     ];
     // The custody ledger is append-only, enforced by triggers, so an ordinary
     // DELETE is refused — which is the point of it, and which stops this loop
@@ -11015,6 +11063,7 @@ desk.register('items', {
       arrangeEntityPhotos,
       MAX_PART_PHOTOS,
       itemsPorts,
+      presignS3Url,
         }),
     masterData: require('./modules/items/master-data').createMasterDataWork({
       get,
@@ -11378,6 +11427,59 @@ registerOrderRoutes({
   orders: ordersService,
 });
 
+const quotesService = require('./modules/quotes/service').createQuotesService({
+  get,
+  all,
+  run,
+  desk: desk.as('quotes'),
+});
+desk.register('quotes', {
+  operations: require('./modules/quotes/operations')({ service: quotesService }),
+  uses: [
+    'clients.rows.get',
+    'machines.get',
+    'items.groups.ensureReconcilePrimary',
+    'items.create',
+    'orders.save',
+    'orders.get',
+    'process_routes.stages.create',
+    'process_routes.routes.save',
+    'work_orders.createFromOrder',
+  ],
+});
+require('./modules/quotes/routes')({
+  app,
+  desk,
+  requirePermission,
+  trackCreate,
+  trackUpdate,
+  trackDelete,
+});
+
+desk.register('work_orders', {
+  operations: require('./modules/work_orders/operations')({
+    get,
+    all,
+    run,
+    desk: desk.as('work_orders'),
+  }),
+  uses: [
+    'orders.get',
+    'items.get',
+    'process_routes.routes.list',
+    'machines.get',
+    'challans.create',
+  ],
+});
+require('./modules/work_orders/routes').registerWorkOrdersRoutes({
+  app,
+  desk,
+  requirePermission,
+  trackCreate,
+  trackUpdate,
+  trackDelete,
+});
+
 // What has happened to an order: fulfilment, runs, production report, returns,
 // trace. They read production's tables and shape rows with its helpers, which
 // are still defined in this file.
@@ -11577,6 +11679,7 @@ const {
 } = require('./modules/payroll/routes.js');
 
 registerAccountsRoutesBeforeLogin(accountsBeforeLoginRouter, {
+  readWorkspace: () => require('./modules/settings/workspace').readWorkspace({ get }),
   createAuthSession,
   get,
   getEffectivePermissionMap,
@@ -11596,6 +11699,7 @@ registerAccountsRoutesBeforeLogin(accountsBeforeLoginRouter, {
   }),
 });
 registerAccountsRoutes(accountsRouter, {
+  readWorkspace: () => require('./modules/settings/workspace').readWorkspace({ get }),
   hashPin: pinHasher.hash,
   generateUniqueMobilePin,
   RECORD_OPTION_SOURCES,
@@ -11680,8 +11784,10 @@ registerAssetsRoutesBeforeLogin(assetsBeforeLoginRouter, {
   presignS3Url,
 });
 registerAssetsRoutes(assetsRouter, {
+  ALLOWED_GENERIC_EXTENSIONS,
   ASSET_ENTITY_PERMISSIONS,
   DOCUMENT_ENTITY_TYPES,
+  MAX_GENERIC_UPLOAD_BYTES,
   PHOTO_REQUEST_TYPES,
   all,
   announcePhotoRequests,
@@ -11709,6 +11815,7 @@ registerAssetsRoutes(assetsRouter, {
   renameDocument,
   requireAssetEntityPermission,
   requireGenericUploadPermission,
+  requirePermission,
   run,
   setPrimaryAsset,
 });
@@ -11746,6 +11853,7 @@ registerUnitMasterRoutes(unitMasterRouter, {
 });
 registerSettingsRoutes(settingsRouter, {
   all,
+  get,
   getActiveCompanyProfile,
   requirePermission,
   rowToCompanyProfileDto,

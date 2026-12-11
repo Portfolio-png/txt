@@ -62,6 +62,7 @@ function createItemsWork({
   arrangeEntityPhotos,
   MAX_PART_PHOTOS,
   itemsPorts,
+  presignS3Url,
 }) {
 
   // Groups had no realtime signal at all: a group created, renamed, deleted or
@@ -431,6 +432,38 @@ function createItemsWork({
   // Declared before /api/items/:id or Express reads the path as an id. The
   // sequence lives here rather than in the dialog that shows it: a rule a
   // screen owns is a rule the next screen skips.
+  async function readCadFileUrl(req) {
+    try {
+      const id = Number(req.params.id);
+      const item = await getItemRowById(id);
+      if (!item) {
+        return answer(404, { success: false, readUrl: null, error: 'Item not found.' });
+      }
+      const objectKey = String(item.cad_file_key || '').trim();
+      if (!objectKey) {
+        return answer(404, { success: false, readUrl: null, error: 'This item has no CAD file.' });
+      }
+      const readUrl = await presignS3Url({
+        method: 'GET',
+        objectKey,
+        expiresSeconds: 3600,
+      });
+      return answer(200, {
+        success: true,
+        readUrl,
+        cadFileKey: objectKey,
+        cadFileName: String(item.cad_file_name || '').trim(),
+        error: null,
+      });
+    } catch (error) {
+      return answer(error.statusCode || 500, {
+        success: false,
+        readUrl: null,
+        error: error.message,
+      });
+    }
+  }
+
   async function nextPartIdentity(req) {
     try {
       const groupId = Number(req.query.groupId || 0);
@@ -1106,6 +1139,7 @@ function createItemsWork({
     itemSets,
     itemUsage,
     listItems,
+    readCadFileUrl,
     nextPartIdentity,
     getItem,
     setShortCode,

@@ -16,8 +16,9 @@ class AuthProvider extends ChangeNotifier {
     required String baseUrl,
     bool demoMode = false,
     this.onUserCreated,
+    void Function(Map<String, dynamic> workspace)? onWorkspace,
   }) : _demoMode = demoMode,
-       _api = AuthApi(baseUrl: baseUrl);
+       _api = AuthApi(baseUrl: baseUrl, onWorkspace: onWorkspace);
 
   final AuthApi _api;
   final bool _demoMode;
@@ -207,6 +208,13 @@ class AuthProvider extends ChangeNotifier {
       _isLoading = false;
       notifyListeners();
     }
+  }
+
+  /// Asks the server what workspace type this database serves. The answer reaches
+  /// `onWorkspace`; a failure is the caller's to ignore or show.
+  Future<void> refreshWorkspaceType() async {
+    if (_demoMode || _token == null || _token!.isEmpty) return;
+    await _api.fetchWorkspace();
   }
 
   void logout() {

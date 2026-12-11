@@ -30,32 +30,61 @@ class ReplicaSyncService {
     required Future<List<TableChange>> Function(int since) fetchChangesSince,
     ChangesPageFetcher? fetchChangesPage,
     BootstrapFetcher? fetchBootstrap,
+    TablesFetcher? fetchTables,
     LocalDatabaseHelper? helper,
     Duration batchWindow = const Duration(milliseconds: 250),
     Set<String>? tables,
+    Set<String> extraTables = const <String>{},
+    Map<String, ReplicaBinding> bindings = kReplicaBindings,
     FreshCopyHook? onFreshCopy,
+    Future<Database> Function(String namespace)? openReplica,
   }) : _scope = tables,
+       _openReplica = openReplica,
+       _extras = extraTables,
+       _bindings = bindings,
        _onFreshCopy = onFreshCopy,
        _fetchRecord = fetchRecord,
        _fetchList = fetchList,
        _fetchChangesSince = fetchChangesSince,
        _fetchChangesPage = fetchChangesPage,
        _fetchBootstrap = fetchBootstrap,
+       _fetchTables = fetchTables,
        _helper = helper ?? LocalDatabaseHelper.instance,
        _batchWindow = batchWindow;
 
-  /// The server tables this replica holds, or null for all of them. The phone
-  /// keeps only what its screens read; a change to anything else is not
-  /// fetched.
+  /// The server tables this replica holds, or null for every table that is
+  /// not opt-in. The phone keeps only what its screens read; a change to
+  /// anything else is not fetched.
   final Set<String>? _scope;
 
+  /// Opt-in tables this replica holds as well ([ReplicaBinding.optIn]) — the
+  /// ones its kind of workspace uses.
+  final Set<String> _extras;
+
+  final Map<String, ReplicaBinding> _bindings;
+
+  /// Opens the replica in place of [LocalDatabaseHelper] — a test's, which has
+  /// no application folder to keep one in.
+  final Future<Database> Function(String namespace)? _openReplica;
+
   bool _holds(String serverTable) {
-    final scope = _scope;
-    if (scope == null) return true;
-    if (scope.contains(serverTable)) return true;
-    final parent = kReplicaBindings[serverTable]?.parentTable;
-    return parent != null && scope.contains(parent);
+    if (_holdsItself(serverTable)) return true;
+    final parent = _bindings[serverTable]?.parentTable;
+    return parent != null && _holdsItself(parent);
   }
+
+  bool _holdsItself(String serverTable) {
+    if (_extras.contains(serverTable)) return true;
+    final scope = _scope;
+    if (scope != null) return scope.contains(serverTable);
+    return !(_bindings[serverTable]?.optIn ?? false);
+  }
+
+  /// Whether this replica leaves anything out. When it does not, the catch-up
+  /// runs exactly as it did before there was a scope: nothing is filtered and
+  /// the bootstrap is asked for everything.
+  bool get _leavesSomethingOut =>
+      _scope != null || _extras.isNotEmpty || _bindings.values.any((binding) => binding.optIn);
 
   /// The changelog with what the server says about it (more to come, the
   /// oldest it holds, its head). Without it, the plain list above is used and
@@ -64,6 +93,10 @@ class ReplicaSyncService {
 
   /// A cold replica's lists in one request. Without it, one request per list.
   final BootstrapFetcher? _fetchBootstrap;
+
+  /// The same for the tables named — one that waits to be filled alone, or
+  /// the whole copy of a replica that holds an opt-in table.
+  final TablesFetcher? _fetchTables;
 
   /// True while a catch-up runs. Live changes are applied meanwhile but do not
   /// move the cursor: a live id far ahead of the replay would otherwise mark
@@ -116,16 +149,63 @@ class ReplicaSyncService {
   Future<void> start(String userNamespace) async {
     await stop();
     ReplicaFreshness.instance.reset();
-    await _helper.useNamespace(userNamespace);
-    final db = await _helper.database;
+    final open = _openReplica;
+    final Database db;
+    if (open != null) {
+      db = await open(userNamespace);
+    } else {
+      await _helper.useNamespace(userNamespace);
+      db = await _helper.database;
+    }
     _cursor = SyncMetadataStore(db);
     _engine = DeltaSyncEngine(
       database: db,
       fetchRecord: _fetchRecord,
       fetchList: _fetchList,
+      bindings: _bindings,
     );
     _hydrated = await _looksHydrated(db);
+    await _noteScope();
+    await _markPendingBehind();
     _started = true;
+  }
+
+  /// A table this replica holds now and did not before was not being followed
+  /// in between, so what it has (if anything) cannot be trusted: it is marked
+  /// to be filled on its own.
+  ///
+  /// A replica with no scope recorded was made by a build from before scopes
+  /// were kept. What it holds is what this build's scope was then, so nothing
+  /// is marked — marking would download again everything it already has.
+  Future<void> _noteScope() async {
+    final cursor = _cursor;
+    if (cursor == null) return;
+    final now = _listTables.toSet();
+    final stored = await cursor.read(SyncMetadataStore.replicaScopeKey);
+    if (stored != null) {
+      final before = stored.split(',').where((name) => name.isNotEmpty).toSet();
+      for (final table in now.difference(before)) {
+        await cursor.markRefillPending(table);
+      }
+    }
+    final sorted = now.toList()..sort();
+    await cursor.write(SyncMetadataStore.replicaScopeKey, sorted.join(','));
+  }
+
+  /// A table waiting to be filled reads from the network until it is. The
+  /// marks live in memory and were reset at [start]; these are put back from
+  /// what the replica remembers.
+  Future<Map<String, int>> _markPendingBehind() async {
+    final cursor = _cursor;
+    if (cursor == null) return const <String, int>{};
+    final locals = <String>{
+      for (final table in await cursor.pendingRefills())
+        if (_holds(table) && _localTableFor(table) != null) _localTableFor(table)!,
+    };
+    for (final local in locals) {
+      if (!ReplicaFreshness.instance.isBehind(local)) ReplicaFreshness.instance.markBehind(local);
+    }
+    return ReplicaFreshness.instance.snapshot(locals);
   }
 
   /// Whether anything has ever been written here.
@@ -172,15 +252,39 @@ class ReplicaSyncService {
       // gone.
       final hadCopy = await cursor.lastChangelogId() > 0;
       final afterFreshCopy = await _onFreshCopy?.call();
+      // What is waiting to be filled, and the marks that keep it off the
+      // replica, as they stand before the run.
+      final waiting = await _markPendingBehind();
+      final listTables = _listTables;
+      final fetchTables = _fetchTables;
       final result = await ReplicaCatchUp(
         engine: engine,
         cursor: cursor,
         fetchChangesPage: _fetchChangesPage ??
             (since) async => ChangesPage(changes: await _fetchChangesSince(since)),
-        fetchBootstrap: _fetchBootstrap,
-        listTables: _listTables,
-        inScope: _scope == null ? null : (change) => _holds(change.table),
+        // A replica that leaves tables out names the ones it wants, so the
+        // server does not send — and this does not store — a list it has no
+        // use for. One that holds everything asks as it always did.
+        fetchBootstrap: _leavesSomethingOut && _scope == null && fetchTables != null
+            ? () => fetchTables(listTables.toSet())
+            : _fetchBootstrap,
+        fetchTables: fetchTables,
+        listTables: listTables,
+        inScope: _leavesSomethingOut ? (change) => _holds(change.table) : null,
       ).run();
+      // Whatever is no longer waiting may be read from the replica again;
+      // whatever still is (the server could not give it) stays off it.
+      final stillWaiting = await cursor.pendingRefills();
+      ReplicaFreshness.instance.caughtUp(<String, int>{
+        for (final entry in waiting.entries)
+          if (!stillWaiting.any((table) => _localTableFor(table) == entry.key)) entry.key: entry.value,
+      });
+      await _markPendingBehind();
+      if (result.refilled.isNotEmpty) {
+        _announce(<TableChange>[
+          for (final table in result.refilled) TableChange(table: table, recordId: 0, action: 'INSERT'),
+        ]);
+      }
       if (result.hydrated) {
         if (afterFreshCopy != null) await afterFreshCopy();
         _hydrated = true;
@@ -204,7 +308,7 @@ class ReplicaSyncService {
   /// The tables a list can fill. `viaParent` and `ignore` bindings have no list
   /// of their own; their rows arrive with their parents.
   List<String> get _listTables => <String>[
-    for (final entry in kReplicaBindings.entries)
+    for (final entry in _bindings.entries)
       if (entry.value.localTable != null &&
           entry.value.strategy != DeltaStrategy.viaParent &&
           _holds(entry.key))
@@ -240,17 +344,15 @@ class ReplicaSyncService {
 
   /// The local table a server table's changes land in: its own, or its
   /// parent's for a table that arrives inside its parent's payload.
-  static String? _localTableFor(String serverTable) {
-    final binding = kReplicaBindings[serverTable];
-    return binding?.localTable ?? kReplicaBindings[binding?.parentTable]?.localTable;
+  String? _localTableFor(String serverTable) {
+    final binding = _bindings[serverTable];
+    return binding?.localTable ?? _bindings[binding?.parentTable]?.localTable;
   }
 
   void _announce(Iterable<TableChange> changes) {
     final tables = <String>{};
     for (final change in changes) {
-      final binding = kReplicaBindings[change.table];
-      final local = binding?.localTable ??
-          kReplicaBindings[binding?.parentTable]?.localTable;
+      final local = _localTableFor(change.table);
       if (local != null) tables.add(local);
     }
     if (tables.isNotEmpty && !_changed.isClosed) _changed.add(tables);
@@ -272,6 +374,7 @@ class ReplicaSyncService {
       database: db,
       fetchRecord: _fetchRecord,
       fetchList: _fetchList,
+      bindings: _bindings,
     );
     await catchUp();
   }

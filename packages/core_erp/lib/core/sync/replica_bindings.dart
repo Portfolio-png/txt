@@ -36,6 +36,7 @@ class ReplicaBinding {
     this.keyIsText = false,
     this.parentTable,
     this.parentIdColumn,
+    this.optIn = false,
     required this.why,
   });
 
@@ -56,6 +57,13 @@ class ReplicaBinding {
   /// which column of the local mirror holds its id.
   final String? parentTable;
   final String? parentIdColumn;
+
+  /// Held only by a replica that asks for it by name (`ReplicaSession.start`
+  /// `extraTables`). A table one kind of workspace uses and another never
+  /// opens: without this, every computer of every client would download and
+  /// follow it (doc 19). Its local table belongs in
+  /// `LocalDatabaseHelper.additiveTables`.
+  final bool optIn;
 
   /// Why this strategy and not another. Kept on the binding because the
   /// reasoning is the part that rots.
@@ -247,5 +255,19 @@ const Map<String, ReplicaBinding> kReplicaBindings = <String, ReplicaBinding>{
     localTable: 'local_freelancer_job_tasks',
     strategy: DeltaStrategy.refetchList,
     why: 'Tasks returned from /api/freelancer-jobs?section=tasks (doc 18, Phase 4).',
+  ),
+  'quotes': ReplicaBinding(
+    serverTable: 'quotes',
+    localTable: 'local_quotes',
+    strategy: DeltaStrategy.fetchById,
+    optIn: true,
+    why: 'CNC quotes table (doc 19, opt-in per CNC workspace).',
+  ),
+  'work_orders': ReplicaBinding(
+    serverTable: 'work_orders',
+    localTable: 'local_work_orders',
+    strategy: DeltaStrategy.fetchById,
+    optIn: true,
+    why: 'CNC work orders machine queue (doc 19 Milestone 3, opt-in per CNC workspace).',
   ),
 };

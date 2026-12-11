@@ -2,6 +2,9 @@ import 'dart:math' as math;
 import 'package:core_erp/core/widgets/app_toast.dart';
 
 import 'package:flutter/material.dart';
+import 'package:core_erp/core/media/cad_3d_viewer.dart';
+import 'package:core_erp/core/media/cad_model.dart';
+import 'package:core_erp/core/media/file_cache.dart';
 import 'package:core_erp/core/media/paper_image.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -758,6 +761,10 @@ class _ItemCadFileCard extends StatefulWidget {
 
 class _ItemCadFileCardState extends State<_ItemCadFileCard> {
   bool _isPreparing = false;
+  bool _isLoadingPreview = false;
+  bool _showPreview = false;
+  CadModel? _previewModel;
+  String? _previewError;
 
   String get _fileName {
     final name = widget.item.cadFileName.trim();
@@ -819,6 +826,55 @@ class _ItemCadFileCardState extends State<_ItemCadFileCard> {
     }
   }
 
+  Future<void> _togglePreview(BuildContext context) async {
+    if (_showPreview) {
+      setState(() => _showPreview = false);
+      return;
+    }
+    if (_previewModel != null) {
+      setState(() => _showPreview = true);
+      return;
+    }
+    if (_isLoadingPreview) return;
+    setState(() {
+      _isLoadingPreview = true;
+      _previewError = null;
+    });
+    final itemsProvider = context.read<ItemsProvider>();
+    try {
+      final cacheKey = 'cad:${widget.item.cadFileKey.trim()}';
+      var bytes = await FileCache.instance.read(cacheKey);
+      if (bytes == null) {
+        final uri = await itemsProvider.createCadFileReadUrl(widget.item.id);
+        if (uri == null) {
+          throw StateError(
+            itemsProvider.errorMessage ?? 'Could not get CAD file link.',
+          );
+        }
+        bytes = await FileCache.instance.fetch(cacheKey, uri.toString());
+      }
+      if (bytes == null || bytes.isEmpty) {
+        throw StateError('CAD file could not be downloaded.');
+      }
+      final model = CadModel.parse(bytes, fileName: _fileName);
+      if (!mounted) return;
+      setState(() {
+        _previewModel = model;
+        _showPreview = true;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _previewError = '$error');
+      showAppSnack(
+        SnackBar(content: Text('Could not load CAD preview: $error')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isLoadingPreview = false);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return _DetailCard(
@@ -862,16 +918,41 @@ class _ItemCadFileCardState extends State<_ItemCadFileCard> {
             ),
           ],
         ),
-        const SizedBox(height: 14),
-        SizedBox(
-          width: double.infinity,
-          child: AppButton(
-            label: 'Download CAD File',
-            icon: Icons.download_outlined,
-            variant: AppButtonVariant.secondary,
-            isLoading: _isPreparing,
-            onPressed: () => _download(context),
+        if (_showPreview && _previewModel != null) ...[
+          const SizedBox(height: 12),
+          Cad3dViewer(model: _previewModel!, height: 220),
+        ] else if (_previewError != null) ...[
+          const SizedBox(height: 8),
+          Text(
+            _previewError!,
+            style: TextStyle(color: SoftErpTheme.dangerText, fontSize: 12),
           ),
+        ],
+        const SizedBox(height: 14),
+        Row(
+          children: [
+            Expanded(
+              child: AppButton(
+                label: _showPreview ? 'Hide 3D' : 'Preview 3D',
+                icon: _showPreview
+                    ? Icons.visibility_off_outlined
+                    : Icons.view_in_ar_outlined,
+                variant: AppButtonVariant.secondary,
+                isLoading: _isLoadingPreview,
+                onPressed: () => _togglePreview(context),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: AppButton(
+                label: 'Download CAD File',
+                icon: Icons.download_outlined,
+                variant: AppButtonVariant.secondary,
+                isLoading: _isPreparing,
+                onPressed: () => _download(context),
+              ),
+            ),
+          ],
         ),
       ],
     );

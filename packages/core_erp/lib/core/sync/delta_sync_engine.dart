@@ -709,6 +709,21 @@ class DeltaSyncEngine {
       'id': _int(p, <String>['id']),
       'job_id': _int(p, <String>['jobId', 'job_id']),
     },
+    'local_quotes': (p) => <String, Object?>{
+      'id': _int(p, <String>['id']),
+      'quote_no': _str(p, <String>['quoteNo', 'quote_no']),
+      'client_id': _int(p, <String>['clientId', 'client_id']),
+      'status': _str(p, <String>['status']),
+      'updated_at': _str(p, <String>['updatedAt', 'updated_at']),
+    },
+    'local_work_orders': (p) => <String, Object?>{
+      'id': _int(p, <String>['id']),
+      'wo_no': _str(p, <String>['woNo', 'wo_no']),
+      'order_item_id': _int(p, <String>['orderItemId', 'order_item_id']),
+      'machine_id': _int(p, <String>['machineId', 'machine_id']),
+      'status': _str(p, <String>['status']),
+      'updated_at': _str(p, <String>['updatedAt', 'updated_at']),
+    },
   };
 }
 

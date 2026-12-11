@@ -38,6 +38,12 @@ import 'package:core_erp/features/groups/presentation/screens/groups_screen.dart
 import 'package:core_erp/features/inventory/presentation/screens/sets_screen.dart';
 import 'package:core_erp/features/inventory/presentation/providers/inventory_create_command_provider.dart';
 import 'package:core_erp/features/orders/presentation/screens/orders_screen.dart';
+import 'package:core_erp/features/delivery_challans/presentation/providers/delivery_challan_provider.dart';
+import 'package:core_erp/features/items/presentation/providers/items_provider.dart';
+import 'package:core_erp/features/quotes/domain/quote_models.dart';
+import 'package:core_erp/features/quotes/presentation/screens/quotes_screen.dart';
+import 'package:core_erp/features/work_orders/presentation/providers/work_orders_provider.dart';
+import 'package:core_erp/features/work_orders/presentation/screens/work_orders_screen.dart';
 import '../../features/jobs/presentation/screens/jobs_screen.dart';
 import '../../features/jobs/presentation/widgets/freelancer_barcode_listener.dart';
 import '../../features/pm/presentation/screens/pm_screen.dart';
@@ -522,7 +528,7 @@ class _PaperShortcutManagerState extends State<PaperShortcutManager> {
         _runModalShortcut(
           () => ItemsScreen.openEditor(
             context,
-            onCreatePipeline: () => _handleCreatePipeline(context),
+            onCreatePipeline: _pipelineCreator(context),
           ),
         );
       case 'configurator_groups':
@@ -625,16 +631,20 @@ class _PaperShortcutManagerState extends State<PaperShortcutManager> {
           label: 'new receipt challan',
           highlightColor: SoftErpTheme.adaptFill(const Color(0xFFE84A5F)),
         ),
-        SearchableSelectOption(
-          value: 'die',
-          label: 'new die',
-          highlightColor: SoftErpTheme.adaptFill(const Color(0xFFB0B3B8)),
-        ),
-        SearchableSelectOption(
-          value: 'pipeline',
-          label: 'new pipeline',
-          highlightColor: SoftErpTheme.adaptFill(const Color(0xFF43B047)),
-        ),
+        // A workspace type without Dies or Pipelines (doc 19) is not
+        // offered a new one.
+        if (ConfigService.instance.isNavKeyAllowed('configurator_dies'))
+          SearchableSelectOption(
+            value: 'die',
+            label: 'new die',
+            highlightColor: SoftErpTheme.adaptFill(const Color(0xFFB0B3B8)),
+          ),
+        if (_pipelinesShown)
+          SearchableSelectOption(
+            value: 'pipeline',
+            label: 'new pipeline',
+            highlightColor: SoftErpTheme.adaptFill(const Color(0xFF43B047)),
+          ),
       ],
     ).then((option) {
       if (!context.mounted || option == null) return;
@@ -646,7 +656,7 @@ class _PaperShortcutManagerState extends State<PaperShortcutManager> {
           _runModalShortcut(
             () => ItemsScreen.openEditor(
               context,
-              onCreatePipeline: () => _handleCreatePipeline(context),
+              onCreatePipeline: _pipelineCreator(context),
             ),
           );
           break;
@@ -939,7 +949,21 @@ void _registerAppFlowHooks() {
       );
 }
 
+/// Whether this workspace has Pipelines at all (its type can leave them out:
+/// doc 19).
+bool get _pipelinesShown =>
+    ConfigService.instance.isNavKeyAllowed('production_pipelines');
+
+/// What a screen is handed to open the pipeline builder from itself, or null
+/// when this workspace has no Pipelines — the screen then offers none.
+Future<String?> Function()? _pipelineCreator(BuildContext context) =>
+    _pipelinesShown ? () => _handleCreatePipeline(context) : null;
+
 Future<String?> _handleCreatePipeline(BuildContext context) async {
+  // Also the hook shared dialogs call (AppFlowHooks.createPipeline), so the
+  // builder is closed here for a workspace without Pipelines, not only where
+  // a button was taken away.
+  if (!_pipelinesShown) return null;
   final template = await PipelinesScreen.openCreateDialog(context);
   if (template != null && context.mounted) {
     try {
@@ -1140,6 +1164,45 @@ class _ShellContentSwitcher extends StatelessWidget {
                     'jobs' => const JobsScreen(),
                     'pm' => const PMScreen(),
                     'telemetry' => const MachineTelemetryScreen(),
+                    'quotes' => QuotesScreen(
+                      machines: context
+                          .watch<MachinesProvider>()
+                          .machines
+                          .where((m) => m.status != MachineStatus.decommissioned)
+                          .map((m) {
+                            final parsedId = int.tryParse(m.id.trim());
+                            if (parsedId == null) return null;
+                            return QuoteMachineOption(id: parsedId, name: m.name);
+                          })
+                          .whereType<QuoteMachineOption>()
+                          .toList(growable: false),
+                      onOrderCreated: () {
+                        unawaited(outerContext.read<OrdersProvider>().refresh());
+                        unawaited(outerContext.read<ItemsProvider>().refresh());
+                        unawaited(outerContext.read<WorkOrdersProvider>().loadWorkOrders());
+                      },
+                      openOrdersNavigation: () =>
+                          outerContext.read<AppNavigation>().select('orders'),
+                    ),
+                    'work_orders' => WorkOrdersScreen(
+                      machines: context
+                          .watch<MachinesProvider>()
+                          .machines
+                          .where((m) => m.status != MachineStatus.decommissioned)
+                          .map((m) {
+                            final parsedId = int.tryParse(m.id.trim());
+                            if (parsedId == null) return null;
+                            return QuoteMachineOption(id: parsedId, name: m.name);
+                          })
+                          .whereType<QuoteMachineOption>()
+                          .toList(growable: false),
+                      onDispatched: () {
+                        unawaited(outerContext.read<ChallanProvider>().initialize());
+                        unawaited(outerContext.read<OrdersProvider>().refresh());
+                      },
+                      openChallansNavigation: () =>
+                          outerContext.read<AppNavigation>().select('delivery_challans'),
+                    ),
                     'orders' => OrdersScreen(
                       onGoToProduction: (screenContext, orderGroup, [preselectedItem]) async {
                         final stableContext = outerContext;
@@ -1263,8 +1326,7 @@ class _ShellContentSwitcher extends StatelessWidget {
                     'configurator_clients' => const ClientsScreen(),
                     'configurator_vendors' => const VendorsScreen(),
                     'configurator_items' => ItemsScreen(
-                      onCreatePipeline: () =>
-                          _handleCreatePipeline(outerContext),
+                      onCreatePipeline: _pipelineCreator(outerContext),
                     ),
                     'configurator_groups' => const GroupsScreen(),
                     'configurator_sets' => const SetsScreen(),

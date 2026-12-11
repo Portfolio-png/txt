@@ -24,6 +24,7 @@ class ReplicaSession {
 
   ReplicaSyncService? _service;
   Set<String>? _tables;
+  Set<String> _extraTables = const <String>{};
   Future<void> _opChain = Future<void>.value();
 
   Future<void> _serialize(Future<void> Function() task) {
@@ -62,20 +63,24 @@ class ReplicaSession {
   /// Opens [namespace]'s replica and follows the changelog.
   ///
   /// [tables] limits it to the server tables a client's screens read (the
-  /// phone's); null holds everything. Failure is survivable on purpose: a
-  /// replica that never opened leaves `isHydrated` false, and every local-first
-  /// repository then reads the network, as the app did before it had one.
+  /// phone's); null holds every table that is not opt-in. [extraTables] adds
+  /// the opt-in ones this workspace uses (`WorkspaceProfile.replicaTables`).
+  /// Failure is survivable on purpose: a replica that never opened leaves
+  /// `isHydrated` false, and every local-first repository then reads the
+  /// network, as the app did before it had one.
   Future<void> start({
     required http.Client client,
     required String baseUrl,
     required String namespace,
     Set<String>? tables,
+    Set<String> extraTables = const <String>{},
     bool catchUp = true,
   }) => _serialize(() => _start(
     client: client,
     baseUrl: baseUrl,
     namespace: namespace,
     tables: tables,
+    extraTables: extraTables,
     catchUp: catchUp,
   ));
 
@@ -84,20 +89,24 @@ class ReplicaSession {
     required String baseUrl,
     required String namespace,
     Set<String>? tables,
+    Set<String> extraTables = const <String>{},
     bool catchUp = true,
   }) async {
     try {
       final api = ReplicaApi(client: client, baseUrl: baseUrl);
-      if (_service == null || !setEquals(_tables, tables)) {
+      if (_service == null || !setEquals(_tables, tables) || !setEquals(_extraTables, extraTables)) {
         await _service?.stop();
         _tables = tables;
+        _extraTables = extraTables;
         _service = ReplicaSyncService(
           fetchRecord: api.fetchRecord,
           fetchList: api.fetchList,
           fetchChangesSince: api.fetchChangesSince,
           fetchChangesPage: api.fetchChangesPage,
           fetchBootstrap: () => api.fetchBootstrap(tables: tables),
+          fetchTables: (names) => api.fetchBootstrap(tables: names),
           tables: tables,
+          extraTables: extraTables,
           onFreshCopy: _forgetSentAfterFreshCopy,
         );
         await _changedRelay?.cancel();
@@ -138,6 +147,7 @@ class ReplicaSession {
     final current = _service;
     _service = null;
     _tables = null;
+    _extraTables = const <String>{};
     if (current != null) {
       await current.stop().catchError((_) {});
     }
@@ -155,6 +165,32 @@ class ReplicaSession {
       return await SyncMetadataStore(db).lastChangelogId();
     } catch (_) {
       return null;
+    }
+  }
+
+  /// Why and when this copy last replaced the one before it, or null when it
+  /// never has (or there is no copy). For the Sync Health screen: a rebuild
+  /// downloads the whole workspace again and shows nothing while it does.
+  Future<({String reason, DateTime? at})?> lastRebuild() async {
+    if (_service == null) return null;
+    try {
+      final meta = SyncMetadataStore(await LocalDatabaseHelper.instance.database);
+      final reason = await meta.read(SyncMetadataStore.lastRebuildReasonKey);
+      if (reason == null || reason.isEmpty) return null;
+      final at = await meta.read(SyncMetadataStore.lastRebuildAtKey);
+      return (reason: reason, at: at == null ? null : DateTime.tryParse(at)?.toLocal());
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// The tables waiting to be filled on their own (server names), or empty.
+  Future<Set<String>> pendingTables() async {
+    if (_service == null) return const <String>{};
+    try {
+      return await SyncMetadataStore(await LocalDatabaseHelper.instance.database).pendingRefills();
+    } catch (_) {
+      return const <String>{};
     }
   }
 

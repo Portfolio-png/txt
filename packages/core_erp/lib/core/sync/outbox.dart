@@ -646,6 +646,7 @@ class OutboxSyncEngine {
     'pipelines.templates.update',
     'create_challan',
     'update_challan',
+    'quotes.save',
   };
 
   static bool isFullReplaceOperation(String operationType) =>

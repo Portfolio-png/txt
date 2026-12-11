@@ -704,6 +704,30 @@
     },
     {
       "type": "index",
+      "name": "idx_quote_lines_quote",
+      "table": "quote_lines",
+      "sql": "CREATE INDEX idx_quote_lines_quote ON quote_lines(quote_id)"
+    },
+    {
+      "type": "index",
+      "name": "idx_quotes_client",
+      "table": "quotes",
+      "sql": "CREATE INDEX idx_quotes_client ON quotes(client_id)"
+    },
+    {
+      "type": "index",
+      "name": "idx_quotes_created",
+      "table": "quotes",
+      "sql": "CREATE INDEX idx_quotes_created ON quotes(created_at)"
+    },
+    {
+      "type": "index",
+      "name": "idx_quotes_status",
+      "table": "quotes",
+      "sql": "CREATE INDEX idx_quotes_status ON quotes(status)"
+    },
+    {
+      "type": "index",
       "name": "idx_raw_material_specs_code",
       "table": "raw_material_specs",
       "sql": "CREATE UNIQUE INDEX idx_raw_material_specs_code ON raw_material_specs(form_key, code COLLATE NOCASE) WHERE code != ''"
@@ -797,6 +821,36 @@
       "name": "idx_vendor_groups_name",
       "table": "vendor_groups",
       "sql": "CREATE UNIQUE INDEX idx_vendor_groups_name ON vendor_groups(name COLLATE NOCASE)"
+    },
+    {
+      "type": "index",
+      "name": "idx_work_order_logs_wo",
+      "table": "work_order_logs",
+      "sql": "CREATE INDEX idx_work_order_logs_wo ON work_order_logs (work_order_id)"
+    },
+    {
+      "type": "index",
+      "name": "idx_work_orders_machine",
+      "table": "work_orders",
+      "sql": "CREATE INDEX idx_work_orders_machine ON work_orders (machine_id)"
+    },
+    {
+      "type": "index",
+      "name": "idx_work_orders_order_item",
+      "table": "work_orders",
+      "sql": "CREATE INDEX idx_work_orders_order_item ON work_orders (order_item_id)"
+    },
+    {
+      "type": "index",
+      "name": "idx_work_orders_order_step",
+      "table": "work_orders",
+      "sql": "CREATE UNIQUE INDEX idx_work_orders_order_step ON work_orders (order_item_id, step_seq)"
+    },
+    {
+      "type": "index",
+      "name": "idx_work_orders_status",
+      "table": "work_orders",
+      "sql": "CREATE INDEX idx_work_orders_status ON work_orders (status)"
     },
     {
       "type": "index",
@@ -1508,6 +1562,18 @@
     },
     {
       "type": "table",
+      "name": "quote_lines",
+      "table": "quote_lines",
+      "sql": "CREATE TABLE quote_lines ( id INTEGER PRIMARY KEY AUTOINCREMENT, quote_id INTEGER NOT NULL REFERENCES quotes(id) ON DELETE CASCADE, seq INTEGER NOT NULL, title TEXT NOT NULL DEFAULT '', cad_file_key TEXT DEFAULT NULL, cad_file_name TEXT NOT NULL DEFAULT '', cad_format TEXT NOT NULL DEFAULT '', cad_bounds_json TEXT NOT NULL DEFAULT '{}', material_name TEXT NOT NULL DEFAULT '', machine_id INTEGER REFERENCES machines(id), machine_name TEXT NOT NULL DEFAULT '', route_steps_json TEXT NOT NULL DEFAULT '[]', estimated_minutes REAL NOT NULL DEFAULT 0, quantity INTEGER NOT NULL DEFAULT 1, unit_price REAL NOT NULL DEFAULT 0, setup_fee REAL NOT NULL DEFAULT 0, line_total REAL NOT NULL DEFAULT 0, item_id INTEGER REFERENCES items(id), order_item_id INTEGER REFERENCES order_items(id), notes TEXT NOT NULL DEFAULT '' )"
+    },
+    {
+      "type": "table",
+      "name": "quotes",
+      "table": "quotes",
+      "sql": "CREATE TABLE quotes ( id INTEGER PRIMARY KEY AUTOINCREMENT, quote_no TEXT NOT NULL UNIQUE, client_id INTEGER NOT NULL REFERENCES clients(id), client_name TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'sent', 'approved', 'converted', 'cancelled')), valid_until TEXT, currency TEXT NOT NULL DEFAULT 'INR', notes TEXT NOT NULL DEFAULT '', converted_order_no TEXT, converted_at TEXT, created_by INTEGER, created_at TEXT NOT NULL, updated_at TEXT NOT NULL )"
+    },
+    {
+      "type": "table",
       "name": "raw_material_specs",
       "table": "raw_material_specs",
       "sql": "CREATE TABLE raw_material_specs ( item_id INTEGER PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE, form_key TEXT NOT NULL, spec_key TEXT NOT NULL, code TEXT NOT NULL DEFAULT '', values_json TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL )"
@@ -1667,6 +1733,24 @@
       "name": "vendors",
       "table": "vendors",
       "sql": "CREATE TABLE vendors ( id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, alias TEXT DEFAULT '', gst_number TEXT DEFAULT '', address TEXT DEFAULT '', contact_name TEXT DEFAULT '', phone TEXT DEFAULT '', email TEXT DEFAULT '', is_archived INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL , logo_url TEXT DEFAULT '', photo_url TEXT DEFAULT '', supplies_raw_material INTEGER NOT NULL DEFAULT 0, does_outsourcing INTEGER NOT NULL DEFAULT 0, address_line1 TEXT NOT NULL DEFAULT '', address_line2 TEXT NOT NULL DEFAULT '', address_city TEXT NOT NULL DEFAULT '', address_district TEXT NOT NULL DEFAULT '', address_state TEXT NOT NULL DEFAULT '', address_pincode TEXT NOT NULL DEFAULT '', vendor_group_id INTEGER)"
+    },
+    {
+      "type": "table",
+      "name": "work_order_logs",
+      "table": "work_order_logs",
+      "sql": "CREATE TABLE work_order_logs ( id INTEGER PRIMARY KEY AUTOINCREMENT, work_order_id INTEGER NOT NULL REFERENCES work_orders(id) ON DELETE CASCADE, event_type TEXT NOT NULL, delta_completed INTEGER NOT NULL DEFAULT 0, delta_scrap INTEGER NOT NULL DEFAULT 0, note TEXT NOT NULL DEFAULT '', payload_json TEXT NOT NULL DEFAULT '{}', actor_user_id INTEGER, created_at TEXT NOT NULL )"
+    },
+    {
+      "type": "table",
+      "name": "work_orders",
+      "table": "work_orders",
+      "sql": "CREATE TABLE work_orders ( id INTEGER PRIMARY KEY AUTOINCREMENT, wo_no TEXT UNIQUE NOT NULL, order_item_id INTEGER NOT NULL, order_no TEXT NOT NULL DEFAULT '', quote_id INTEGER, quote_line_id INTEGER, item_id INTEGER NOT NULL, item_name TEXT NOT NULL DEFAULT '', cad_file_key TEXT NOT NULL DEFAULT '', cad_file_name TEXT NOT NULL DEFAULT '', client_id INTEGER, client_name TEXT NOT NULL DEFAULT '', machine_id INTEGER, machine_name TEXT NOT NULL DEFAULT '', step_seq INTEGER NOT NULL DEFAULT 1, stage_name TEXT NOT NULL DEFAULT 'CNC Machining', status TEXT NOT NULL DEFAULT 'queued', target_qty INTEGER NOT NULL DEFAULT 1, completed_qty INTEGER NOT NULL DEFAULT 0, scrap_qty INTEGER NOT NULL DEFAULT 0, dispatched_qty INTEGER NOT NULL DEFAULT 0, priority INTEGER NOT NULL DEFAULT 0, scheduled_start TEXT, started_at TEXT, completed_at TEXT, challan_id INTEGER, challan_no TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '', created_by INTEGER, created_at TEXT NOT NULL, updated_at TEXT NOT NULL )"
+    },
+    {
+      "type": "table",
+      "name": "workspace_settings",
+      "table": "workspace_settings",
+      "sql": "CREATE TABLE workspace_settings ( key TEXT PRIMARY KEY, value_json TEXT NOT NULL, version INTEGER NOT NULL DEFAULT 1, updated_by INTEGER, updated_at TEXT NOT NULL )"
     },
     {
       "type": "trigger",
@@ -2204,6 +2288,24 @@
     },
     {
       "type": "trigger",
+      "name": "trg_changelog_quotes_ad",
+      "table": "quotes",
+      "sql": "CREATE TRIGGER trg_changelog_quotes_ad AFTER DELETE ON quotes BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('quotes', OLD.id, 'DELETE', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_changelog_quotes_ai",
+      "table": "quotes",
+      "sql": "CREATE TRIGGER trg_changelog_quotes_ai AFTER INSERT ON quotes BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('quotes', NEW.id, 'INSERT', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_changelog_quotes_au",
+      "table": "quotes",
+      "sql": "CREATE TRIGGER trg_changelog_quotes_au AFTER UPDATE ON quotes BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('quotes', NEW.id, 'UPDATE', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
       "name": "trg_changelog_sub_contractors_ad",
       "table": "sub_contractors",
       "sql": "CREATE TRIGGER trg_changelog_sub_contractors_ad AFTER DELETE ON sub_contractors BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('sub_contractors', OLD.id, 'DELETE', datetime('now')); END"
@@ -2273,6 +2375,24 @@
       "name": "trg_changelog_vendors_au",
       "table": "vendors",
       "sql": "CREATE TRIGGER trg_changelog_vendors_au AFTER UPDATE ON vendors BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('vendors', NEW.id, 'UPDATE', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_changelog_work_orders_ad",
+      "table": "work_orders",
+      "sql": "CREATE TRIGGER trg_changelog_work_orders_ad AFTER DELETE ON work_orders BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('work_orders', OLD.id, 'DELETE', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_changelog_work_orders_ai",
+      "table": "work_orders",
+      "sql": "CREATE TRIGGER trg_changelog_work_orders_ai AFTER INSERT ON work_orders BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('work_orders', NEW.id, 'INSERT', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_changelog_work_orders_au",
+      "table": "work_orders",
+      "sql": "CREATE TRIGGER trg_changelog_work_orders_au AFTER UPDATE ON work_orders BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('work_orders', NEW.id, 'UPDATE', datetime('now')); END"
     },
     {
       "type": "trigger",
@@ -2612,6 +2732,24 @@
     },
     {
       "type": "trigger",
+      "name": "trg_derived_quote_lines_ad",
+      "table": "quote_lines",
+      "sql": "CREATE TRIGGER trg_derived_quote_lines_ad AFTER DELETE ON quote_lines BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('quotes', OLD.quote_id, 'UPDATE', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_derived_quote_lines_ai",
+      "table": "quote_lines",
+      "sql": "CREATE TRIGGER trg_derived_quote_lines_ai AFTER INSERT ON quote_lines BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('quotes', NEW.quote_id, 'UPDATE', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_derived_quote_lines_au",
+      "table": "quote_lines",
+      "sql": "CREATE TRIGGER trg_derived_quote_lines_au AFTER UPDATE ON quote_lines BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('quotes', NEW.quote_id, 'UPDATE', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
       "name": "trg_derived_run_inputs_runs_ad",
       "table": "run_barcode_inputs",
       "sql": "CREATE TRIGGER trg_derived_run_inputs_runs_ad AFTER DELETE ON run_barcode_inputs BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('pipeline_runs', OLD.run_id, 'UPDATE', datetime('now')); END"
@@ -2645,6 +2783,18 @@
       "name": "trg_derived_set_lines_sets_au",
       "table": "inventory_set_lines",
       "sql": "CREATE TRIGGER trg_derived_set_lines_sets_au AFTER UPDATE ON inventory_set_lines BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('inventory_sets', NEW.set_id, 'UPDATE', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_derived_work_order_logs_delete",
+      "table": "work_order_logs",
+      "sql": "CREATE TRIGGER trg_derived_work_order_logs_delete AFTER DELETE ON work_order_logs BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('work_orders', OLD.work_order_id, 'UPDATE', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_derived_work_order_logs_insert",
+      "table": "work_order_logs",
+      "sql": "CREATE TRIGGER trg_derived_work_order_logs_insert AFTER INSERT ON work_order_logs BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('work_orders', NEW.work_order_id, 'UPDATE', datetime('now')); END"
     },
     {
       "type": "trigger",
@@ -3136,6 +3286,30 @@
     },
     {
       "type": "index",
+      "name": "idx_quote_lines_quote",
+      "table": "quote_lines",
+      "sql": "CREATE INDEX idx_quote_lines_quote ON quote_lines(quote_id)"
+    },
+    {
+      "type": "index",
+      "name": "idx_quotes_client",
+      "table": "quotes",
+      "sql": "CREATE INDEX idx_quotes_client ON quotes(client_id)"
+    },
+    {
+      "type": "index",
+      "name": "idx_quotes_created",
+      "table": "quotes",
+      "sql": "CREATE INDEX idx_quotes_created ON quotes(created_at)"
+    },
+    {
+      "type": "index",
+      "name": "idx_quotes_status",
+      "table": "quotes",
+      "sql": "CREATE INDEX idx_quotes_status ON quotes(status)"
+    },
+    {
+      "type": "index",
       "name": "idx_raw_material_specs_code",
       "table": "raw_material_specs",
       "sql": "CREATE UNIQUE INDEX idx_raw_material_specs_code ON raw_material_specs(form_key, code COLLATE NOCASE) WHERE code != ''"
@@ -3217,6 +3391,36 @@
       "name": "idx_vendor_groups_name",
       "table": "vendor_groups",
       "sql": "CREATE UNIQUE INDEX idx_vendor_groups_name ON vendor_groups(name COLLATE NOCASE)"
+    },
+    {
+      "type": "index",
+      "name": "idx_work_order_logs_wo",
+      "table": "work_order_logs",
+      "sql": "CREATE INDEX idx_work_order_logs_wo ON work_order_logs (work_order_id)"
+    },
+    {
+      "type": "index",
+      "name": "idx_work_orders_machine",
+      "table": "work_orders",
+      "sql": "CREATE INDEX idx_work_orders_machine ON work_orders (machine_id)"
+    },
+    {
+      "type": "index",
+      "name": "idx_work_orders_order_item",
+      "table": "work_orders",
+      "sql": "CREATE INDEX idx_work_orders_order_item ON work_orders (order_item_id)"
+    },
+    {
+      "type": "index",
+      "name": "idx_work_orders_order_step",
+      "table": "work_orders",
+      "sql": "CREATE UNIQUE INDEX idx_work_orders_order_step ON work_orders (order_item_id, step_seq)"
+    },
+    {
+      "type": "index",
+      "name": "idx_work_orders_status",
+      "table": "work_orders",
+      "sql": "CREATE INDEX idx_work_orders_status ON work_orders (status)"
     },
     {
       "type": "table",
@@ -3724,6 +3928,18 @@
     },
     {
       "type": "table",
+      "name": "quote_lines",
+      "table": "quote_lines",
+      "sql": "CREATE TABLE quote_lines ( id INTEGER PRIMARY KEY AUTOINCREMENT, quote_id INTEGER NOT NULL REFERENCES quotes(id) ON DELETE CASCADE, seq INTEGER NOT NULL, title TEXT NOT NULL DEFAULT '', cad_file_key TEXT DEFAULT NULL, cad_file_name TEXT NOT NULL DEFAULT '', cad_format TEXT NOT NULL DEFAULT '', cad_bounds_json TEXT NOT NULL DEFAULT '{}', material_name TEXT NOT NULL DEFAULT '', machine_id INTEGER REFERENCES machines(id), machine_name TEXT NOT NULL DEFAULT '', route_steps_json TEXT NOT NULL DEFAULT '[]', estimated_minutes REAL NOT NULL DEFAULT 0, quantity INTEGER NOT NULL DEFAULT 1, unit_price REAL NOT NULL DEFAULT 0, setup_fee REAL NOT NULL DEFAULT 0, line_total REAL NOT NULL DEFAULT 0, item_id INTEGER REFERENCES items(id), order_item_id INTEGER REFERENCES order_items(id), notes TEXT NOT NULL DEFAULT '' )"
+    },
+    {
+      "type": "table",
+      "name": "quotes",
+      "table": "quotes",
+      "sql": "CREATE TABLE quotes ( id INTEGER PRIMARY KEY AUTOINCREMENT, quote_no TEXT NOT NULL UNIQUE, client_id INTEGER NOT NULL REFERENCES clients(id), client_name TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'sent', 'approved', 'converted', 'cancelled')), valid_until TEXT, currency TEXT NOT NULL DEFAULT 'INR', notes TEXT NOT NULL DEFAULT '', converted_order_no TEXT, converted_at TEXT, created_by INTEGER, created_at TEXT NOT NULL, updated_at TEXT NOT NULL )"
+    },
+    {
+      "type": "table",
       "name": "raw_material_specs",
       "table": "raw_material_specs",
       "sql": "CREATE TABLE raw_material_specs ( item_id INTEGER PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE, form_key TEXT NOT NULL, spec_key TEXT NOT NULL, code TEXT NOT NULL DEFAULT '', values_json TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL )"
@@ -3877,6 +4093,24 @@
       "name": "vendors",
       "table": "vendors",
       "sql": "CREATE TABLE vendors ( id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, alias TEXT DEFAULT '', gst_number TEXT DEFAULT '', address TEXT DEFAULT '', contact_name TEXT DEFAULT '', phone TEXT DEFAULT '', email TEXT DEFAULT '', is_archived INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL , logo_url TEXT DEFAULT '', photo_url TEXT DEFAULT '', supplies_raw_material INTEGER NOT NULL DEFAULT 0, does_outsourcing INTEGER NOT NULL DEFAULT 0, address_line1 TEXT NOT NULL DEFAULT '', address_line2 TEXT NOT NULL DEFAULT '', address_city TEXT NOT NULL DEFAULT '', address_district TEXT NOT NULL DEFAULT '', address_state TEXT NOT NULL DEFAULT '', address_pincode TEXT NOT NULL DEFAULT '', vendor_group_id INTEGER)"
+    },
+    {
+      "type": "table",
+      "name": "work_order_logs",
+      "table": "work_order_logs",
+      "sql": "CREATE TABLE work_order_logs ( id INTEGER PRIMARY KEY AUTOINCREMENT, work_order_id INTEGER NOT NULL REFERENCES work_orders(id) ON DELETE CASCADE, event_type TEXT NOT NULL, delta_completed INTEGER NOT NULL DEFAULT 0, delta_scrap INTEGER NOT NULL DEFAULT 0, note TEXT NOT NULL DEFAULT '', payload_json TEXT NOT NULL DEFAULT '{}', actor_user_id INTEGER, created_at TEXT NOT NULL )"
+    },
+    {
+      "type": "table",
+      "name": "work_orders",
+      "table": "work_orders",
+      "sql": "CREATE TABLE work_orders ( id INTEGER PRIMARY KEY AUTOINCREMENT, wo_no TEXT UNIQUE NOT NULL, order_item_id INTEGER NOT NULL, order_no TEXT NOT NULL DEFAULT '', quote_id INTEGER, quote_line_id INTEGER, item_id INTEGER NOT NULL, item_name TEXT NOT NULL DEFAULT '', cad_file_key TEXT NOT NULL DEFAULT '', cad_file_name TEXT NOT NULL DEFAULT '', client_id INTEGER, client_name TEXT NOT NULL DEFAULT '', machine_id INTEGER, machine_name TEXT NOT NULL DEFAULT '', step_seq INTEGER NOT NULL DEFAULT 1, stage_name TEXT NOT NULL DEFAULT 'CNC Machining', status TEXT NOT NULL DEFAULT 'queued', target_qty INTEGER NOT NULL DEFAULT 1, completed_qty INTEGER NOT NULL DEFAULT 0, scrap_qty INTEGER NOT NULL DEFAULT 0, dispatched_qty INTEGER NOT NULL DEFAULT 0, priority INTEGER NOT NULL DEFAULT 0, scheduled_start TEXT, started_at TEXT, completed_at TEXT, challan_id INTEGER, challan_no TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '', created_by INTEGER, created_at TEXT NOT NULL, updated_at TEXT NOT NULL )"
+    },
+    {
+      "type": "table",
+      "name": "workspace_settings",
+      "table": "workspace_settings",
+      "sql": "CREATE TABLE workspace_settings ( key TEXT PRIMARY KEY, value_json TEXT NOT NULL, version INTEGER NOT NULL DEFAULT 1, updated_by INTEGER, updated_at TEXT NOT NULL )"
     },
     {
       "type": "trigger",
@@ -4276,6 +4510,24 @@
     },
     {
       "type": "trigger",
+      "name": "trg_changelog_quotes_ad",
+      "table": "quotes",
+      "sql": "CREATE TRIGGER trg_changelog_quotes_ad AFTER DELETE ON quotes BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('quotes', OLD.id, 'DELETE', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_changelog_quotes_ai",
+      "table": "quotes",
+      "sql": "CREATE TRIGGER trg_changelog_quotes_ai AFTER INSERT ON quotes BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('quotes', NEW.id, 'INSERT', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_changelog_quotes_au",
+      "table": "quotes",
+      "sql": "CREATE TRIGGER trg_changelog_quotes_au AFTER UPDATE ON quotes BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('quotes', NEW.id, 'UPDATE', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
       "name": "trg_changelog_sub_contractors_ad",
       "table": "sub_contractors",
       "sql": "CREATE TRIGGER trg_changelog_sub_contractors_ad AFTER DELETE ON sub_contractors BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('sub_contractors', OLD.id, 'DELETE', datetime('now')); END"
@@ -4345,6 +4597,24 @@
       "name": "trg_changelog_vendors_au",
       "table": "vendors",
       "sql": "CREATE TRIGGER trg_changelog_vendors_au AFTER UPDATE ON vendors BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('vendors', NEW.id, 'UPDATE', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_changelog_work_orders_ad",
+      "table": "work_orders",
+      "sql": "CREATE TRIGGER trg_changelog_work_orders_ad AFTER DELETE ON work_orders BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('work_orders', OLD.id, 'DELETE', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_changelog_work_orders_ai",
+      "table": "work_orders",
+      "sql": "CREATE TRIGGER trg_changelog_work_orders_ai AFTER INSERT ON work_orders BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('work_orders', NEW.id, 'INSERT', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_changelog_work_orders_au",
+      "table": "work_orders",
+      "sql": "CREATE TRIGGER trg_changelog_work_orders_au AFTER UPDATE ON work_orders BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('work_orders', NEW.id, 'UPDATE', datetime('now')); END"
     },
     {
       "type": "trigger",
@@ -4624,6 +4894,24 @@
     },
     {
       "type": "trigger",
+      "name": "trg_derived_quote_lines_ad",
+      "table": "quote_lines",
+      "sql": "CREATE TRIGGER trg_derived_quote_lines_ad AFTER DELETE ON quote_lines BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('quotes', OLD.quote_id, 'UPDATE', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_derived_quote_lines_ai",
+      "table": "quote_lines",
+      "sql": "CREATE TRIGGER trg_derived_quote_lines_ai AFTER INSERT ON quote_lines BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('quotes', NEW.quote_id, 'UPDATE', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_derived_quote_lines_au",
+      "table": "quote_lines",
+      "sql": "CREATE TRIGGER trg_derived_quote_lines_au AFTER UPDATE ON quote_lines BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('quotes', NEW.quote_id, 'UPDATE', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
       "name": "trg_derived_run_inputs_runs_ad",
       "table": "run_barcode_inputs",
       "sql": "CREATE TRIGGER trg_derived_run_inputs_runs_ad AFTER DELETE ON run_barcode_inputs BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('pipeline_runs', OLD.run_id, 'UPDATE', datetime('now')); END"
@@ -4657,6 +4945,18 @@
       "name": "trg_derived_set_lines_sets_au",
       "table": "inventory_set_lines",
       "sql": "CREATE TRIGGER trg_derived_set_lines_sets_au AFTER UPDATE ON inventory_set_lines BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('inventory_sets', NEW.set_id, 'UPDATE', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_derived_work_order_logs_delete",
+      "table": "work_order_logs",
+      "sql": "CREATE TRIGGER trg_derived_work_order_logs_delete AFTER DELETE ON work_order_logs BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('work_orders', OLD.work_order_id, 'UPDATE', datetime('now')); END"
+    },
+    {
+      "type": "trigger",
+      "name": "trg_derived_work_order_logs_insert",
+      "table": "work_order_logs",
+      "sql": "CREATE TRIGGER trg_derived_work_order_logs_insert AFTER INSERT ON work_order_logs BEGIN INSERT INTO changelog (table_name, record_id, event_type, timestamp) VALUES ('work_orders', NEW.work_order_id, 'UPDATE', datetime('now')); END"
     },
     {
       "type": "trigger",

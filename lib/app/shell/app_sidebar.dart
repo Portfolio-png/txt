@@ -20,6 +20,8 @@ import 'package:core_erp/features/auth/presentation/providers/auth_provider.dart
 import 'package:core_erp/features/items/presentation/screens/item_master_sheet_screen.dart';
 import 'package:core_erp/features/items/presentation/widgets/item_form_sections_dialog.dart';
 import 'package:core_erp/core/sync/sync_health.dart';
+import 'package:core_erp/core/workspace/workspace_profile.dart';
+import 'package:core_erp/core/workspace/workspace_store.dart';
 import '../../core/services/mac_updates.dart';
 import 'package:core_erp/features/sync_health/sync_health_screen.dart';
 import 'navigation_provider.dart';
@@ -64,7 +66,16 @@ class _AppSidebarState extends State<AppSidebar> {
   @override
   void initState() {
     super.initState();
+    WorkspaceStore.instance.addListener(_onWorkspaceChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadOrder());
+  }
+
+  /// The workspace type changed while this is open: its buttons are a
+  /// different set, kept in an order of their own.
+  void _onWorkspaceChanged() {
+    if (!mounted) return;
+    setState(_order.clear);
+    unawaited(_loadOrder());
   }
 
   String _orderPrefKey(String section) {
@@ -75,7 +86,14 @@ class _AppSidebarState extends State<AppSidebar> {
     } catch (_) {
       // Nobody signed in here (a test): one order for the computer.
     }
-    return 'sidebar_order.$section.$who';
+    // Each workspace type keeps its own order (doc 19): saved while some
+    // buttons are hidden, one order would lose their places for the type that
+    // shows them. Manufacturing keeps the key it always had.
+    final mode = ConfigService.instance.workspace?.mode;
+    final type = mode == null || mode == WorkspaceProfile.manufacturing.mode
+        ? ''
+        : '$mode.';
+    return 'sidebar_order.$section.$type$who';
   }
 
   Future<void> _loadOrder() async {
@@ -154,9 +172,11 @@ class _AppSidebarState extends State<AppSidebar> {
     unawaited(_saveOrder('masters'));
   }
 
+  // By destination, not by module: a workspace type can put a screen out of
+  // sight while its module stays on (doc 19).
   List<_SidebarItemData> get _shownModules => _ordered('modules', [
     for (final item in _moduleItems)
-      if (ConfigService.instance.isModuleEnabled(item.key)) item,
+      if (ConfigService.instance.isNavKeyAllowed(item.key)) item,
   ]);
 
   List<_SidebarItemData> _shownMasters({required bool canOpenSheet}) =>
@@ -187,7 +207,9 @@ class _AppSidebarState extends State<AppSidebar> {
 
   static const List<_SidebarItemData> _moduleItems = <_SidebarItemData>[
     _SidebarItemData('dashboard', 'Dashboard', Icons.dashboard_outlined),
+    _SidebarItemData('quotes', 'Quotes', Icons.request_quote_outlined),
     _SidebarItemData('orders', 'Orders', Icons.receipt_long_outlined),
+    _SidebarItemData('work_orders', 'Work Orders', Icons.engineering_outlined),
     _SidebarItemData(
       'delivery_challans',
       'Challans',
@@ -272,6 +294,7 @@ class _AppSidebarState extends State<AppSidebar> {
 
   @override
   void dispose() {
+    WorkspaceStore.instance.removeListener(_onWorkspaceChanged);
     for (final focusNode in _focusNodes.values) {
       focusNode.dispose();
     }
@@ -292,7 +315,11 @@ class _AppSidebarState extends State<AppSidebar> {
   /// showed the Dashboard.
   static List<_SidebarItemData> get _visibleConfiguratorItems => [
     for (final item in _configuratorItems)
-      if (ConfigService.instance.isNavKeyAllowed(item.key)) item,
+      if (ConfigService.instance.isNavKeyAllowed(item.key))
+        // An entry's children are destinations too (Item Sets under Items).
+        item.keepingChildren(
+          (child) => ConfigService.instance.isNavKeyAllowed(child.key),
+        ),
   ];
 
   List<String> _visibleSidebarKeys({required bool isConfiguratorExpanded}) {
@@ -1299,6 +1326,10 @@ class _SettingsPreferencesDialogState
               'service',
               'job work',
               'preferences',
+              'workspace',
+              'type',
+              'layout',
+              'cnc',
             ],
           ),
         ],
@@ -1665,8 +1696,8 @@ class _SettingsPreferencesDialogState
         return 'Choose which sections the item form shows when you create or '
             'edit an item.';
       case _SettingsPane.modules:
-        return 'Turn workspace capabilities on or off to match how this '
-            'factory actually runs.';
+        return 'What kind of factory this server is for. It decides which '
+            'screens everyone who signs in here sees.';
       case _SettingsPane.workspaceData:
         return 'Wipe operational data. Users, sessions, permissions and '
             'audit data stay intact.';
@@ -1794,63 +1825,135 @@ class _SettingsPreferencesDialogState
 
   List<Widget> _buildModulesPane() {
     return <Widget>[
+      ListenableBuilder(
+        listenable: WorkspaceStore.instance,
+        builder: (context, _) => _buildWorkspaceTypeGroup(),
+      ),
+      const SizedBox(height: 22),
       Consumer<PreferencesProvider>(
         builder: (context, preferences, _) {
+          // The four switches were drawn live and did nothing. They follow
+          // the workspace type, so they show what it sets and say so.
+          Widget fixed(bool value) => Tooltip(
+            message: 'Set by workspace type',
+            child: Switch.adaptive(value: value, onChanged: null),
+          );
           return _SettingsGroup(
+            title: 'Set by workspace type',
             children: <Widget>[
               _SettingsRow(
+                roomy: true,
                 icon: Icons.inventory_outlined,
                 iconTint: SoftErpTheme.adaptInk(const Color(0xFF8B5CF6)),
                 title: 'Maintain Stocks',
                 subtitle:
-                    'Turn off for typewriter challans that print documents '
-                    'without touching inventory.',
-                trailing: Switch.adaptive(
-                  value: preferences.maintainStocks,
-                  onChanged: preferences.toggleMaintainStocks,
-                ),
+                    'Challans and production move stock. Off is for '
+                    'typewriter challans that only print documents.',
+                trailing: fixed(preferences.maintainStocks),
               ),
               _SettingsRow(
+                roomy: true,
                 icon: Icons.swap_horiz_rounded,
                 iconTint: SoftErpTheme.adaptInk(const Color(0xFF6366F1)),
                 title: 'Trading Mode',
                 subtitle:
-                    'Enable direct buy/sell flow and standard '
-                    'retail/wholesale inventory stock.',
-                trailing: Switch.adaptive(
-                  value: preferences.enableTrading,
-                  onChanged: preferences.toggleTrading,
-                ),
+                    'Direct buy/sell flow and standard retail/wholesale '
+                    'inventory stock.',
+                trailing: fixed(preferences.enableTrading),
               ),
               _SettingsRow(
+                roomy: true,
                 icon: Icons.precision_manufacturing_outlined,
                 iconTint: SoftErpTheme.adaptInk(const Color(0xFFF59E0B)),
                 title: 'Manufacturing Mode',
                 subtitle:
-                    'Enable linkage to production runs, tracking raw material '
+                    'Linkage to production runs, tracking raw material '
                     'vs. finished goods.',
-                trailing: Switch.adaptive(
-                  value: preferences.enableManufacturing,
-                  onChanged: preferences.toggleManufacturing,
-                ),
+                trailing: fixed(preferences.enableManufacturing),
               ),
               _SettingsRow(
+                roomy: true,
                 icon: Icons.handyman_outlined,
                 iconTint: SoftErpTheme.adaptInk(const Color(0xFF10B981)),
                 title: 'Service (Job Work) Mode',
                 subtitle:
-                    'Enable customer-owned stock receipt (Inward), '
+                    'Customer-owned stock receipt (Inward), '
                     'printing/processing, and return.',
-                trailing: Switch.adaptive(
-                  value: preferences.enableServiceMode,
-                  onChanged: preferences.toggleServiceMode,
-                ),
+                trailing: fixed(preferences.enableServiceMode),
               ),
             ],
           );
         },
       ),
     ];
+  }
+
+  /// Read-only view of the workspace profile assigned to this database when it
+  /// was provisioned (`WORKSPACE_MODE` / `set-workspace-mode.js`). Never toggled
+  /// inside the client app.
+  Widget _buildWorkspaceTypeGroup() {
+    final store = WorkspaceStore.instance;
+    final setting = store.setting;
+    final profile = store.profile;
+    final dbId = setting?.dbId;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _SettingsGroup(
+          title: 'Workspace type',
+          children: <Widget>[
+            _SettingsRow(
+              key: ValueKey<String>('workspace_type_${profile.mode}'),
+              roomy: true,
+              icon: profile.mode == WorkspaceProfile.cnc.mode
+                  ? Icons.view_in_ar_outlined
+                  : Icons.factory_outlined,
+              iconTint: SoftErpTheme.accentInk,
+              title: profile.label,
+              subtitle: dbId == null
+                  ? profile.summary
+                  : '${profile.summary}\nDatabase: $dbId',
+              trailing: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: SoftErpTheme.accentSurface,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  'Active',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: SoftErpTheme.accentInk,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        Padding(
+          padding: const EdgeInsets.only(left: 4, top: 10, right: 4),
+          child: Text(
+            store.typeIsUnknownHere
+                ? 'This database is set to a workspace type this version of '
+                      'the app does not know (“${setting!.mode}”). Every '
+                      'screen is shown until the app is updated.'
+                : setting == null
+                ? 'This database did not report a workspace type. Showing the '
+                      'default Manufacturing layout.'
+                : 'Set for this database on the server. Each client database '
+                      'keeps its own workspace type and data.',
+            key: const ValueKey<String>('workspace_type_note'),
+            style: TextStyle(
+              fontSize: 14,
+              height: 1.4,
+              color: SoftErpTheme.textSecondary,
+            ),
+          ),
+        ),
+      ],
+    );
   }
 
   List<Widget> _buildWorkspaceDataPane() {
@@ -2110,11 +2213,13 @@ class _SettingsGroup extends StatelessWidget {
 /// acts on it (a switch or a button).
 class _SettingsRow extends StatelessWidget {
   const _SettingsRow({
+    super.key,
     required this.icon,
     required this.iconTint,
     required this.title,
     this.subtitle,
     this.trailing,
+    this.roomy = false,
   });
 
   final IconData icon;
@@ -2122,6 +2227,9 @@ class _SettingsRow extends StatelessWidget {
   final String title;
   final String? subtitle;
   final Widget? trailing;
+
+  /// Larger type, for rows people read rather than glance at.
+  final bool roomy;
 
   @override
   Widget build(BuildContext context) {
@@ -2138,7 +2246,7 @@ class _SettingsRow extends StatelessWidget {
                 Text(
                   title,
                   style: TextStyle(
-                    fontSize: 13.5,
+                    fontSize: roomy ? 15 : 13.5,
                     fontWeight: FontWeight.w700,
                     color: SoftErpTheme.textPrimary,
                   ),
@@ -2148,7 +2256,7 @@ class _SettingsRow extends StatelessWidget {
                   Text(
                     subtitle!,
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: roomy ? 14 : 12,
                       height: 1.4,
                       color: SoftErpTheme.textSecondary,
                     ),
@@ -2414,6 +2522,21 @@ class _SidebarItemData {
   /// masters over one catalogue and reading them as a family is the point; a
   /// general tree here would just invite a sidebar nobody can scan.
   final List<_SidebarItemData> children;
+
+  /// This entry with only the children [keep] passes; itself when all do.
+  _SidebarItemData keepingChildren(bool Function(_SidebarItemData) keep) {
+    if (children.every(keep)) return this;
+    return _SidebarItemData(
+      key,
+      label,
+      icon,
+      children: [
+        for (final child in children)
+          if (keep(child)) child,
+      ],
+      disabledReason: disabledReason,
+    );
+  }
 }
 
 /// Factory reset is the one irreversible control in the app: it deletes every

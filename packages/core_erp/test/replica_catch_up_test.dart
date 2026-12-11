@@ -87,6 +87,29 @@ class _Server {
       missing: bootstrapMissing,
     );
   }
+
+  /// Tables this server has no list for: an older server, asked by a newer app.
+  final Set<String> unserved = <String>{};
+
+  /// Runs while the named lists are being read — a write landing mid-read.
+  void Function()? duringTablesRead;
+
+  Future<ReplicaBootstrap?> fetchTables(Set<String> tables) async {
+    calls.add('bootstrap ${(tables.toList()..sort()).join(',')}');
+    if (!hasBootstrap) return null;
+    final answer = ReplicaBootstrap(
+      head: head,
+      lists: <String, List<Map<String, dynamic>>>{
+        for (final table in tables)
+          if (!unserved.contains(table) && !bootstrapMissing.contains(table))
+            table: List<Map<String, dynamic>>.of(lists[table] ?? const <Map<String, dynamic>>[]),
+      },
+      missing: bootstrapMissing.intersection(tables),
+      unknown: unserved.intersection(tables),
+    );
+    duringTablesRead?.call();
+    return answer;
+  }
 }
 
 void main() {
@@ -100,6 +123,7 @@ void main() {
         cursor: cursor,
         fetchChangesPage: server.fetchChangesPage,
         fetchBootstrap: bootstrap ? server.fetchBootstrap : null,
+        fetchTables: bootstrap ? server.fetchTables : null,
         listTables: const <String>['items', 'vendors'],
       );
 
@@ -153,11 +177,129 @@ void main() {
     expect(await cursor.lastChangelogId(), 41);
   });
 
-  test('a list that failed leaves the cursor at 0, so the next launch copies again', () async {
+  // It used to leave the cursor at 0 ("the copy is not complete, so it must
+  // not say so"), and a list that kept failing then meant downloading the
+  // whole workspace at every launch (doc 19, L3). The table is marked instead:
+  // it is read from the network while marked, so it still never passes for a
+  // complete one, and the next catch-up asks for it alone.
+  test('a list that failed is marked to be filled alone; the rest of the copy is kept', () async {
     server.hasBootstrap = false;
     server.failingLists.add('vendors');
     await catchUp(bootstrap: false).run();
-    expect(await cursor.lastChangelogId(), 0, reason: 'the copy is not complete, so it must not say so');
+
+    expect(await cursor.lastChangelogId(), 41, reason: 'the lists that arrived are a copy as of the head');
+    expect(await cursor.pendingRefills(), <String>{'vendors'});
+    expect((await db.query('local_items')).length, 2);
+
+    server.failingLists.clear();
+    server.calls.clear();
+    final result = await catchUp(bootstrap: false).run();
+    expect(result.hydrated, isFalse, reason: 'not the whole workspace again');
+    expect(result.refilled, <String>{'vendors'});
+    expect(server.calls, <String>['list vendors', 'changes 41']);
+    expect((await db.query('local_vendors')).length, 1);
+    expect(await cursor.pendingRefills(), isEmpty);
+  });
+
+  test('a list the server keeps failing on never costs the whole workspace again', () async {
+    server.bootstrapMissing = <String>{'vendors'};
+    server.failingLists.add('vendors');
+    await catchUp().run();
+    expect(await cursor.lastChangelogId(), 41);
+
+    for (var launch = 0; launch < 3; launch += 1) {
+      server.calls.clear();
+      final result = await catchUp().run();
+      expect(result.hydrated, isFalse);
+      expect(server.calls.where((c) => c == 'bootstrap'), isEmpty, reason: 'launch $launch: no full copy');
+      expect(server.calls.where((c) => c.startsWith('list items')), isEmpty);
+    }
+    expect(await cursor.pendingRefills(), <String>{'vendors'});
+  });
+
+  // ---- doc 19: one table filled on its own, the cursor left where it is.
+
+  test('a table waiting to be filled is asked for alone, and the cursor does not move', () async {
+    await catchUp().run();
+    await db.delete('local_vendors');
+    await cursor.markRefillPending('vendors');
+    server.calls.clear();
+
+    final result = await catchUp().run();
+
+    expect(result.hydrated, isFalse);
+    expect(result.refilled, <String>{'vendors'});
+    expect(server.calls, <String>['bootstrap vendors', 'changes 41'],
+        reason: 'the one table, then the usual small request — never the item list');
+    expect(await cursor.lastChangelogId(), 41);
+    expect((await db.query('local_vendors')).length, 1);
+    expect((await db.query('local_items')).length, 2);
+    expect(await cursor.pendingRefills(), isEmpty);
+  });
+
+  test('a change that lands while the table is being read is still fetched by the replay', () async {
+    await catchUp().run();
+    await cursor.markRefillPending('vendors');
+    // Vendor 8 is created after the server has read the vendor list for us.
+    server.duringTablesRead = () {
+      server.records['vendors/8'] = <String, dynamic>{'id': 8, 'name': 'Late Co'};
+      server.log.add(const TableChange(table: 'vendors', recordId: 8, action: 'INSERT', changelogId: 42));
+    };
+
+    final result = await catchUp().run();
+
+    expect(result.refilled, <String>{'vendors'});
+    expect(result.replayed.map((c) => c.changelogId), <int>[42]);
+    expect((await db.query('local_vendors', orderBy: 'id')).map((r) => r['id']), <Object?>[7, 8]);
+    expect(await cursor.lastChangelogId(), 42);
+  });
+
+  test('a refill replaces the table: a row deleted on the server while it was not followed is gone', () async {
+    await catchUp().run();
+    await db.insert('local_vendors', <String, Object?>{'id': 99, 'name': 'Gone Co', 'raw_payload_json': '{}'});
+    await cursor.markRefillPending('vendors');
+
+    await catchUp().run();
+    expect((await db.query('local_vendors')).map((r) => r['id']), <Object?>[7]);
+  });
+
+  test('a table the server does not serve waits; nothing else is disturbed', () async {
+    // The app is newer than its server. Before, the name was ignored without a
+    // word and the table sat empty behind a cursor that said "complete" (L4).
+    await catchUp().run();
+    await cursor.markRefillPending('vendors');
+    server.unserved.add('vendors');
+    server.calls.clear();
+
+    final result = await catchUp().run();
+    expect(result.refilled, isEmpty);
+    expect(result.hydrated, isFalse);
+    expect(await cursor.pendingRefills(), <String>{'vendors'}, reason: 'still waiting, for a server that has it');
+    expect(await cursor.lastChangelogId(), 41);
+    expect(server.calls.where((c) => c.startsWith('list ')), isEmpty);
+  });
+
+  test('a table marked but not held by this replica is not asked for', () async {
+    await catchUp().run();
+    await cursor.markRefillPending('quotes');
+    server.calls.clear();
+
+    await catchUp().run();
+    expect(server.calls, <String>['changes 41']);
+    expect(await cursor.pendingRefills(), <String>{'quotes'}, reason: 'kept for a replica that does hold it');
+  });
+
+  test('a fresh copy clears the mark of every table it filled', () async {
+    await cursor.markRefillPending('vendors');
+    await cursor.markRefillPending('items');
+    await catchUp().run();
+    expect(await cursor.pendingRefills(), isEmpty);
+  });
+
+  test('a fresh copy keeps only the lists this replica holds', () async {
+    server.lists['machines'] = <Map<String, dynamic>>[<String, dynamic>{'id': 3, 'name': 'Press'}];
+    await catchUp().run();
+    expect(await db.query('local_machines'), isEmpty, reason: 'sent by the server, not held here');
   });
 
   test('a list the bootstrap could not load is fetched on its own', () async {

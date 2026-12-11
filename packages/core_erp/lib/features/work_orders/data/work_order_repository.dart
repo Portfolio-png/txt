@@ -1,0 +1,567 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:http/http.dart' as http;
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import '../../../core/sync/outbox.dart';
+import '../../../core/sync/pending_overlay.dart';
+import '../../../core/sync/queued_save.dart';
+import '../../../core/sync/replica_reader.dart';
+import '../domain/work_order_models.dart';
+
+abstract class WorkOrderRepository {
+  Future<List<WorkOrderRecord>> listWorkOrders({
+    String status = '',
+    int? machineId,
+    String search = '',
+  });
+
+  Future<WorkOrderRecord?> getWorkOrder(int id);
+
+  Future<List<WorkOrderRecord>> createFromOrder(int orderItemId);
+
+  Future<WorkOrderRecord> assignMachine(
+    int id, {
+    int? machineId,
+    String machineName = '',
+  });
+
+  Future<WorkOrderRecord> recordProgress(
+    int id, {
+    int? completedDelta,
+    int? scrapDelta,
+    int? completedQty,
+    int? scrapQty,
+    WorkOrderStatus? status,
+    String note = '',
+  });
+
+  Future<WorkOrderDispatchResult> dispatchWorkOrder(
+    int id, {
+    int? quantity,
+    String notes = '',
+  });
+
+  Future<void> deleteWorkOrder(int id);
+}
+
+class ApiWorkOrderRepository implements WorkOrderRepository {
+  ApiWorkOrderRepository({
+    http.Client? client,
+    this.baseUrl = 'http://localhost:8080',
+    this.useMockResponses = true,
+  }) : _client = client ?? http.Client();
+
+  final http.Client _client;
+  final String baseUrl;
+  final bool useMockResponses;
+
+  static final List<WorkOrderRecord> _mockOrders = <WorkOrderRecord>[];
+  static int _mockChallanId = 500;
+
+  String get _root => baseUrl.replaceFirst(RegExp(r'/$'), '');
+
+  Map<String, dynamic> _decodeJson(String raw) {
+    final decoded = jsonDecode(raw);
+    if (decoded is Map<String, dynamic>) return decoded;
+    if (decoded is Map) return decoded.cast<String, dynamic>();
+    throw const FormatException('Unexpected JSON payload from work_orders API');
+  }
+
+  String _extractError(http.Response res, String fallback) {
+    try {
+      final map = _decodeJson(res.body);
+      final err = map['error'];
+      if (err is String && err.trim().isNotEmpty) return err;
+    } catch (_) {}
+    return fallback;
+  }
+
+  @override
+  Future<List<WorkOrderRecord>> listWorkOrders({
+    String status = '',
+    int? machineId,
+    String search = '',
+  }) async {
+    if (useMockResponses) {
+      return _mockOrders.where((w) {
+        if (status.isNotEmpty && w.status.apiValue != status) return false;
+        if (machineId != null && w.machineId != machineId) return false;
+        final needle = search.trim().toLowerCase();
+        if (needle.isNotEmpty) {
+          return w.woNo.toLowerCase().contains(needle) ||
+              w.orderNo.toLowerCase().contains(needle) ||
+              w.itemName.toLowerCase().contains(needle) ||
+              w.clientName.toLowerCase().contains(needle) ||
+              w.machineName.toLowerCase().contains(needle);
+        }
+        return true;
+      }).toList(growable: false);
+    }
+
+    final query = <String, String>{};
+    if (status.trim().isNotEmpty) query['status'] = status.trim();
+    if (machineId != null) query['machineId'] = '$machineId';
+    if (search.trim().isNotEmpty) query['search'] = search.trim();
+    final uri = Uri.parse('$_root/api/work-orders').replace(
+      queryParameters: query.isEmpty ? null : query,
+    );
+    final res = await _client.get(uri);
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw StateError(_extractError(res, 'Failed to load work orders (${res.statusCode})'));
+    }
+    final map = _decodeJson(res.body);
+    final raw = map['workOrders'];
+    if (raw is! List) return const <WorkOrderRecord>[];
+    return raw
+        .whereType<Map>()
+        .map((e) => WorkOrderRecord.fromJson(e.cast<String, dynamic>()))
+        .toList(growable: false);
+  }
+
+  @override
+  Future<WorkOrderRecord?> getWorkOrder(int id) async {
+    if (useMockResponses) {
+      return _mockOrders.where((w) => w.id == id).firstOrNull;
+    }
+    final res = await _client.get(Uri.parse('$_root/api/work-orders/$id'));
+    if (res.statusCode == 404) return null;
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw StateError(_extractError(res, 'Failed to load work order ($id)'));
+    }
+    final map = _decodeJson(res.body);
+    final raw = map['workOrder'];
+    if (raw is! Map) return null;
+    return WorkOrderRecord.fromJson(raw.cast<String, dynamic>());
+  }
+
+  @override
+  Future<List<WorkOrderRecord>> createFromOrder(int orderItemId) async {
+    if (useMockResponses) {
+      final now = DateTime.now().toUtc().toIso8601String();
+      final nextId = _mockOrders.length + 1;
+      final created = WorkOrderRecord(
+        id: nextId,
+        woNo: 'WO-DEMO-${nextId.toString().padLeft(4, '0')}',
+        orderItemId: orderItemId,
+        orderNo: 'ORD-DEMO-$orderItemId',
+        itemId: 1,
+        itemName: 'CNC Part #$orderItemId',
+        clientName: 'Demo Client',
+        targetQty: 5,
+        createdAt: now,
+        updatedAt: now,
+      );
+      _mockOrders.insert(0, created);
+      return <WorkOrderRecord>[created];
+    }
+
+    final res = await _client.post(
+      Uri.parse('$_root/api/work-orders/from-order'),
+      headers: const {'Content-Type': 'application/json'},
+      body: jsonEncode(<String, dynamic>{'orderItemId': orderItemId}),
+    );
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw StateError(_extractError(res, 'Failed to queue work order (${res.statusCode})'));
+    }
+    final map = _decodeJson(res.body);
+    final raw = map['workOrders'];
+    if (raw is! List) return const <WorkOrderRecord>[];
+    return raw
+        .whereType<Map>()
+        .map((e) => WorkOrderRecord.fromJson(e.cast<String, dynamic>()))
+        .toList(growable: false);
+  }
+
+  @override
+  Future<WorkOrderRecord> assignMachine(
+    int id, {
+    int? machineId,
+    String machineName = '',
+  }) async {
+    if (useMockResponses) {
+      final idx = _mockOrders.indexWhere((w) => w.id == id);
+      if (idx < 0) throw StateError('Work order not found');
+      final next = _mockOrders[idx].copyWith(
+        machineId: machineId,
+        clearMachine: machineId == null,
+        machineName: machineName,
+        updatedAt: DateTime.now().toUtc().toIso8601String(),
+      );
+      _mockOrders[idx] = next;
+      return next;
+    }
+
+    final res = await _client.patch(
+      Uri.parse('$_root/api/work-orders/$id/machine'),
+      headers: const {'Content-Type': 'application/json'},
+      body: jsonEncode(<String, dynamic>{
+        'machineId': machineId,
+        if (machineName.trim().isNotEmpty) 'machineName': machineName.trim(),
+      }),
+    );
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw StateError(_extractError(res, 'Failed to assign machine'));
+    }
+    final map = _decodeJson(res.body);
+    return WorkOrderRecord.fromJson((map['workOrder'] as Map).cast<String, dynamic>());
+  }
+
+  @override
+  Future<WorkOrderRecord> recordProgress(
+    int id, {
+    int? completedDelta,
+    int? scrapDelta,
+    int? completedQty,
+    int? scrapQty,
+    WorkOrderStatus? status,
+    String note = '',
+  }) async {
+    if (useMockResponses) {
+      final idx = _mockOrders.indexWhere((w) => w.id == id);
+      if (idx < 0) throw StateError('Work order not found');
+      final prev = _mockOrders[idx];
+      final nextComp = completedQty ??
+          (prev.completedQty + (completedDelta ?? 0)).clamp(0, 1000000);
+      final nextScrap = scrapQty ??
+          (prev.scrapQty + (scrapDelta ?? 0)).clamp(0, 1000000);
+      final nextStatus = status ??
+          (nextComp >= prev.targetQty
+              ? WorkOrderStatus.done
+              : nextComp > 0
+                  ? WorkOrderStatus.inProgress
+                  : prev.status);
+      final next = prev.copyWith(
+        completedQty: nextComp,
+        scrapQty: nextScrap,
+        status: nextStatus,
+        updatedAt: DateTime.now().toUtc().toIso8601String(),
+      );
+      _mockOrders[idx] = next;
+      return next;
+    }
+
+    final res = await _client.patch(
+      Uri.parse('$_root/api/work-orders/$id/progress'),
+      headers: const {'Content-Type': 'application/json'},
+      body: jsonEncode(<String, dynamic>{
+        'completedDelta': ?completedDelta,
+        'scrapDelta': ?scrapDelta,
+        'completedQty': ?completedQty,
+        'scrapQty': ?scrapQty,
+        if (status != null) 'status': status.apiValue,
+        if (note.trim().isNotEmpty) 'note': note.trim(),
+      }),
+    );
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw StateError(_extractError(res, 'Failed to update progress'));
+    }
+    final map = _decodeJson(res.body);
+    return WorkOrderRecord.fromJson((map['workOrder'] as Map).cast<String, dynamic>());
+  }
+
+  @override
+  Future<WorkOrderDispatchResult> dispatchWorkOrder(
+    int id, {
+    int? quantity,
+    String notes = '',
+  }) async {
+    if (useMockResponses) {
+      final idx = _mockOrders.indexWhere((w) => w.id == id);
+      if (idx < 0) throw StateError('Work order not found');
+      final prev = _mockOrders[idx];
+      if (prev.challanId != null) {
+        return WorkOrderDispatchResult(
+          workOrder: prev,
+          challanId: prev.challanId,
+          challanNo: prev.challanNo,
+          alreadyDispatched: true,
+        );
+      }
+      final cId = _mockChallanId++;
+      final cNo = 'DC-DEMO-$cId';
+      final qty = quantity ?? (prev.completedQty > 0 ? prev.completedQty : prev.targetQty);
+      final next = prev.copyWith(
+        status: WorkOrderStatus.dispatched,
+        dispatchedQty: qty,
+        completedQty: prev.completedQty < qty ? qty : prev.completedQty,
+        challanId: cId,
+        challanNo: cNo,
+        updatedAt: DateTime.now().toUtc().toIso8601String(),
+      );
+      _mockOrders[idx] = next;
+      return WorkOrderDispatchResult(
+        workOrder: next,
+        challanId: cId,
+        challanNo: cNo,
+        alreadyDispatched: false,
+      );
+    }
+
+    final res = await _client.post(
+      Uri.parse('$_root/api/work-orders/$id/dispatch'),
+      headers: const {'Content-Type': 'application/json'},
+      body: jsonEncode(<String, dynamic>{
+        'quantity': ?quantity,
+        if (notes.trim().isNotEmpty) 'notes': notes.trim(),
+      }),
+    );
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw StateError(_extractError(res, 'Failed to dispatch work order'));
+    }
+    final map = _decodeJson(res.body);
+    return WorkOrderDispatchResult(
+      workOrder: WorkOrderRecord.fromJson(
+        (map['workOrder'] as Map).cast<String, dynamic>(),
+      ),
+      challanId: _int(map['challanId']),
+      challanNo: '${map['challanNo'] ?? ''}',
+      alreadyDispatched: map['alreadyDispatched'] == true,
+    );
+  }
+
+  @override
+  Future<void> deleteWorkOrder(int id) async {
+    if (useMockResponses) {
+      _mockOrders.removeWhere((w) => w.id == id);
+      return;
+    }
+    final res = await _client.delete(Uri.parse('$_root/api/work-orders/$id'));
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw StateError(_extractError(res, 'Failed to delete work order'));
+    }
+  }
+}
+
+class LocalFirstWorkOrderRepository implements WorkOrderRepository {
+  LocalFirstWorkOrderRepository({
+    required WorkOrderRepository remote,
+    required Future<Database?> Function() replica,
+    required bool Function() isHydrated,
+    OutboxSyncEngine? Function()? outbox,
+    PendingOverlay? overlay,
+    DateTime Function()? clock,
+  }) : _remote = remote,
+       _reader = ReplicaReader(
+         replica: replica,
+         isHydrated: isHydrated,
+         overlay: overlay ?? PendingOverlay.instance,
+       ),
+       _outbox = outbox ?? (() => null),
+       _clock = clock ?? DateTime.now;
+
+  final WorkOrderRepository _remote;
+  final ReplicaReader _reader;
+  final OutboxSyncEngine? Function() _outbox;
+  final DateTime Function() _clock;
+  static const String _table = 'local_work_orders';
+
+  static bool _isUnreachable(Object error) =>
+      error is SocketException ||
+      error is http.ClientException ||
+      error is TimeoutException ||
+      error is HandshakeException;
+
+  @override
+  Future<List<WorkOrderRecord>> listWorkOrders({
+    String status = '',
+    int? machineId,
+    String search = '',
+  }) async {
+    final local = await _reader.readAll<WorkOrderRecord>(
+      _table,
+      orderBy: 'datetime(updated_at) DESC, id DESC',
+      fromJson: WorkOrderRecord.fromJson,
+      overlaySort: (a, b) => b.updatedAt.compareTo(a.updatedAt),
+    );
+    if (local != null) {
+      return local.where((w) {
+        if (status.isNotEmpty && w.status.apiValue != status) return false;
+        if (machineId != null && w.machineId != machineId) return false;
+        final needle = search.trim().toLowerCase();
+        if (needle.isNotEmpty) {
+          return w.woNo.toLowerCase().contains(needle) ||
+              w.orderNo.toLowerCase().contains(needle) ||
+              w.itemName.toLowerCase().contains(needle) ||
+              w.clientName.toLowerCase().contains(needle) ||
+              w.machineName.toLowerCase().contains(needle);
+        }
+        return true;
+      }).toList(growable: false);
+    }
+    return _remote.listWorkOrders(
+      status: status,
+      machineId: machineId,
+      search: search,
+    );
+  }
+
+  @override
+  Future<WorkOrderRecord?> getWorkOrder(int id) async {
+    final local = await _reader.readOne<WorkOrderRecord>(
+      _table,
+      key: id,
+      keyColumn: 'id',
+      fromJson: WorkOrderRecord.fromJson,
+    );
+    if (local != null) return local;
+    return _remote.getWorkOrder(id);
+  }
+
+  @override
+  Future<List<WorkOrderRecord>> createFromOrder(int orderItemId) async {
+    final created = await _remote.createFromOrder(orderItemId);
+    _reader.wrote(_table);
+    return created;
+  }
+
+  @override
+  Future<WorkOrderRecord> assignMachine(
+    int id, {
+    int? machineId,
+    String machineName = '',
+  }) async {
+    final engine = _outbox();
+    try {
+      final updated = await _remote.assignMachine(
+        id,
+        machineId: machineId,
+        machineName: machineName,
+      );
+      _reader.wrote(_table);
+      return updated;
+    } catch (error) {
+      if (engine == null || !_isUnreachable(error)) rethrow;
+    }
+
+    final existing = await getWorkOrder(id);
+    final updated = (existing ?? WorkOrderRecord(
+      id: id,
+      woNo: 'WO-$id',
+      orderItemId: 0,
+      orderNo: '',
+      itemId: 0,
+      itemName: '',
+    )).copyWith(
+      machineId: machineId,
+      clearMachine: machineId == null,
+      machineName: machineName,
+      updatedAt: _clock().toUtc().toIso8601String(),
+    );
+    await engine.record(
+      operationType: 'work_orders.machine',
+      method: 'PATCH',
+      endpoint: '/api/work-orders/$id/machine',
+      body: <String, dynamic>{
+        'machineId': await QueuedSave(engine).ref(machineId),
+        'machineName': machineName,
+      },
+      preview: (_) => OutboxPreview.upsert(
+        table: _table,
+        key: id,
+        row: updated.toJson(),
+        label: 'Assign ${updated.woNo} to $machineName',
+      ),
+    );
+    return updated;
+  }
+
+  @override
+  Future<WorkOrderRecord> recordProgress(
+    int id, {
+    int? completedDelta,
+    int? scrapDelta,
+    int? completedQty,
+    int? scrapQty,
+    WorkOrderStatus? status,
+    String note = '',
+  }) async {
+    final engine = _outbox();
+    try {
+      final updated = await _remote.recordProgress(
+        id,
+        completedDelta: completedDelta,
+        scrapDelta: scrapDelta,
+        completedQty: completedQty,
+        scrapQty: scrapQty,
+        status: status,
+        note: note,
+      );
+      _reader.wrote(_table);
+      return updated;
+    } catch (error) {
+      if (engine == null || !_isUnreachable(error)) rethrow;
+    }
+
+    final prev = (await getWorkOrder(id)) ??
+        WorkOrderRecord(
+          id: id,
+          woNo: 'WO-$id',
+          orderItemId: 0,
+          orderNo: '',
+          itemId: 0,
+          itemName: '',
+        );
+    final nextComp = completedQty ?? (prev.completedQty + (completedDelta ?? 0)).clamp(0, 1000000);
+    final nextScrap = scrapQty ?? (prev.scrapQty + (scrapDelta ?? 0)).clamp(0, 1000000);
+    final nextStatus = status ??
+        (nextComp >= prev.targetQty
+            ? WorkOrderStatus.done
+            : nextComp > 0
+                ? WorkOrderStatus.inProgress
+                : prev.status);
+    final updated = prev.copyWith(
+      completedQty: nextComp,
+      scrapQty: nextScrap,
+      status: nextStatus,
+      updatedAt: _clock().toUtc().toIso8601String(),
+    );
+    await engine.record(
+      operationType: 'work_orders.progress',
+      method: 'PATCH',
+      endpoint: '/api/work-orders/$id/progress',
+      body: <String, dynamic>{
+        'completedDelta': ?completedDelta,
+        'scrapDelta': ?scrapDelta,
+        'completedQty': ?completedQty,
+        'scrapQty': ?scrapQty,
+        if (status != null) 'status': status.apiValue,
+        if (note.trim().isNotEmpty) 'note': note.trim(),
+      },
+      preview: (_) => OutboxPreview.upsert(
+        table: _table,
+        key: id,
+        row: updated.toJson(),
+        label: '${updated.woNo}: $nextComp/${updated.targetQty} pcs',
+      ),
+    );
+    return updated;
+  }
+
+  @override
+  Future<WorkOrderDispatchResult> dispatchWorkOrder(
+    int id, {
+    int? quantity,
+    String notes = '',
+  }) async {
+    final res = await _remote.dispatchWorkOrder(id, quantity: quantity, notes: notes);
+    _reader.wrote(_table);
+    _reader.wrote('local_delivery_challans');
+    return res;
+  }
+
+  @override
+  Future<void> deleteWorkOrder(int id) async {
+    await _remote.deleteWorkOrder(id);
+    _reader.wrote(_table);
+  }
+}
+
+int? _int(Object? raw) {
+  if (raw is int) return raw;
+  if (raw is num) return raw.toInt();
+  if (raw is String && raw.trim().isNotEmpty) return int.tryParse(raw.trim());
+  return null;
+}

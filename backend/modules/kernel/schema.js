@@ -25,6 +25,7 @@
 //   user_preferences
 //   user_record_permissions
 //   users
+//   workspace_settings
 // ---------------------------------------------------------------------------
 
 const { ensureColumnExists: ensureColumn } = require('../../kernel/schema-kit');
@@ -183,6 +184,20 @@ async function createSchema({ run, all, get }) {
       signature_label TEXT DEFAULT '',
       is_active INTEGER NOT NULL DEFAULT 1,
       created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )
+  `);
+
+  // What this server's workspace is set to — the kind of factory it serves,
+  // which decides the app's layout for everyone on it (doc 19). One row per
+  // key; `workspace` holds {mode}. Kept apart from company_profiles: that row
+  // is the letterhead, and its write is open to far more people.
+  await run(`
+    CREATE TABLE IF NOT EXISTS workspace_settings (
+      key TEXT PRIMARY KEY,
+      value_json TEXT NOT NULL,
+      version INTEGER NOT NULL DEFAULT 1,
+      updated_by INTEGER,
       updated_at TEXT NOT NULL
     )
   `);

@@ -73,13 +73,21 @@ function registerAssetsRoutesBeforeLogin(app, {
         fs.createReadStream(file).pipe(res);
         return;
       }
+      const ext = path.extname(file).toLowerCase();
+      const isImage = Boolean(
+        (recorded?.content_type && ALLOWED_ASSET_CONTENT_TYPES.has(recorded.content_type)) ||
+        LOCAL_UPLOAD_CONTENT_TYPES[ext],
+      );
       const type =
-        (recorded?.content_type &&
-          ALLOWED_ASSET_CONTENT_TYPES.has(recorded.content_type) &&
-          recorded.content_type) ||
-        LOCAL_UPLOAD_CONTENT_TYPES[path.extname(file).toLowerCase()] ||
+        (recorded?.content_type && ALLOWED_ASSET_CONTENT_TYPES.has(recorded.content_type) && recorded.content_type) ||
+        LOCAL_UPLOAD_CONTENT_TYPES[ext] ||
         'application/octet-stream';
       res.setHeader('Content-Type', type);
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      if (!isImage && objectKey.startsWith('generic/')) {
+        const name = path.basename(file).replace(/["\\\r\n]/g, '_');
+        res.setHeader('Content-Disposition', `attachment; filename="${name}"`);
+      }
       res.setHeader('Cache-Control', IMMUTABLE_CACHE_CONTROL);
       fs.createReadStream(file).pipe(res);
     } catch (error) {
@@ -114,8 +122,10 @@ function registerAssetsRoutesBeforeLogin(app, {
 }
 
 function registerAssetsRoutes(app, {
+  ALLOWED_GENERIC_EXTENSIONS,
   ASSET_ENTITY_PERMISSIONS,
   DOCUMENT_ENTITY_TYPES,
+  MAX_GENERIC_UPLOAD_BYTES,
   PHOTO_REQUEST_TYPES,
   all,
   announcePhotoRequests,
@@ -143,19 +153,39 @@ function registerAssetsRoutes(app, {
   renameDocument,
   requireAssetEntityPermission,
   requireGenericUploadPermission,
+  requirePermission,
   run,
   setPrimaryAsset,
 }) {
   app.post('/api/upload/generic', requireGenericUploadPermission, async (req, res) => {
     try {
-      const { fileName, contentType, sha256 } = req.body || {};
+      const { fileName, contentType, sha256, sizeBytes } = req.body || {};
       if (!fileName || !contentType) {
         const error = new Error('fileName and contentType are required.');
         error.statusCode = 400;
         throw error;
       }
-    
+
       const normalizedName = normalizeAssetFileName(fileName);
+      const ext = path.extname(normalizedName).toLowerCase();
+      if (ALLOWED_GENERIC_EXTENSIONS && !ALLOWED_GENERIC_EXTENSIONS.has(ext)) {
+        const error = new Error('Unsupported CAD or file type.');
+        error.statusCode = 415;
+        throw error;
+      }
+      if (sizeBytes !== undefined && sizeBytes !== null) {
+        const numericSize = Number(sizeBytes);
+        if (!Number.isFinite(numericSize) || numericSize <= 0) {
+          const error = new Error('File size must be greater than zero.');
+          error.statusCode = 400;
+          throw error;
+        }
+        if (MAX_GENERIC_UPLOAD_BYTES && numericSize > MAX_GENERIC_UPLOAD_BYTES) {
+          const error = new Error('File exceeds the 100 MB limit.');
+          error.statusCode = 413;
+          throw error;
+        }
+      }
       const uniqueStem = `${Date.now()}-${String(sha256 || '').slice(0, 12)}`;
       const objectKey = `generic/${uniqueStem}-${normalizedName}`;
       const now = new Date();
@@ -243,6 +273,24 @@ function registerAssetsRoutes(app, {
       res.status(error.statusCode || 500).json({
         success: false,
         asset: null,
+        readUrl: null,
+        error: error.message,
+      });
+    }
+  });
+
+  app.post('/api/assets/object-read-url', requirePermission('config.read'), async (req, res) => {
+    try {
+      const objectKey = String(req.body?.objectKey || '').trim().replace(/^\/+/, '');
+      if (!objectKey || objectKey.includes('..') || objectKey.startsWith('app-updates/')) {
+        res.status(400).json({ success: false, readUrl: null, error: 'A valid objectKey is required.' });
+        return;
+      }
+      const readUrl = await presignS3Url({ method: 'GET', objectKey, expiresSeconds: 3600 });
+      res.json({ success: true, objectKey, readUrl, error: null });
+    } catch (error) {
+      res.status(error.statusCode || 500).json({
+        success: false,
         readUrl: null,
         error: error.message,
       });

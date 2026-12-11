@@ -14,12 +14,40 @@ class AuthApiException implements Exception {
 }
 
 class AuthApi {
-  AuthApi({required this.baseUrl, http.Client? client})
+  AuthApi({required this.baseUrl, http.Client? client, this.onWorkspace})
     : _client = client ?? http.Client();
 
   final String baseUrl;
   final http.Client _client;
   String? _token;
+
+  /// Told what database workspace profile the backend serves on each sign-in
+  /// and [fetchWorkspace]. Called before returning so the layout is settled
+  /// before anyone is shown as signed in. A server from before workspace types
+  /// never calls it.
+  final void Function(Map<String, dynamic> workspace)? onWorkspace;
+
+  void _noteWorkspace(Map<String, dynamic> payload) {
+    final workspace = payload['workspace'];
+    if (workspace is Map<String, dynamic>) onWorkspace?.call(workspace);
+  }
+
+  /// Asks what workspace type this database serves; goes to [onWorkspace].
+  Future<void> fetchWorkspace() async {
+    final response = await _client.get(
+      Uri.parse('$baseUrl/api/workspace'),
+      headers: _authHeaders,
+    );
+    final payload = _decode(response.body);
+    if (response.statusCode < 200 ||
+        response.statusCode >= 300 ||
+        payload['success'] != true) {
+      throw AuthApiException(
+        payload['error'] as String? ?? 'Could not read the workspace type.',
+      );
+    }
+    _noteWorkspace(payload);
+  }
 
   set token(String? value) {
     _token = value;
@@ -44,10 +72,12 @@ class AuthApi {
         payload['success'] != true) {
       throw AuthApiException(payload['error'] as String? ?? 'Login failed.');
     }
-    return (
+    final signedIn = (
       user: AuthUser.fromJson(payload['user'] as Map<String, dynamic>),
       token: payload['token'] as String? ?? '',
     );
+    _noteWorkspace(payload);
+    return signedIn;
   }
 
   Future<({AuthUser user, String token})> loginWithPin({
@@ -68,10 +98,12 @@ class AuthApi {
         payload['success'] != true) {
       throw AuthApiException(payload['error'] as String? ?? 'Login failed.');
     }
-    return (
+    final signedIn = (
       user: AuthUser.fromJson(payload['user'] as Map<String, dynamic>),
       token: payload['token'] as String? ?? '',
     );
+    _noteWorkspace(payload);
+    return signedIn;
   }
 
   Future<AuthUser> me() async {
@@ -87,7 +119,9 @@ class AuthApi {
         payload['error'] as String? ?? 'Failed to load user.',
       );
     }
-    return AuthUser.fromJson(payload['user'] as Map<String, dynamic>);
+    final user = AuthUser.fromJson(payload['user'] as Map<String, dynamic>);
+    _noteWorkspace(payload);
+    return user;
   }
 
   Future<void> clearBackendDatabase() async {

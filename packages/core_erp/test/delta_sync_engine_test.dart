@@ -19,6 +19,11 @@ Future<Database> openReplica() async {
   for (final statement in LocalDatabaseHelper.schemaStatements) {
     await db.execute(statement);
   }
+  for (final table in LocalDatabaseHelper.additiveTables) {
+    for (final statement in table.statements) {
+      await db.execute(statement);
+    }
+  }
   return db;
 }
 

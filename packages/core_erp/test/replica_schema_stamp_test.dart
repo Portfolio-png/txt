@@ -107,6 +107,133 @@ void main() {
     expect(p.isWithin(replicaFolder, outboxFile), isFalse);
   });
 
+  // ---- doc 19: a table for one kind of workspace must not cost the other
+  // kind its copy. Owner, 2026-12-09: "when I push an update, will that local
+  // DB ask for an update if it is running for Manufacturing when the update is
+  // for CNC?"
+
+  const quotes = AdditiveTable(
+    name: 'local_quotes',
+    serverTable: 'quotes',
+    statements: <String>[
+      'CREATE TABLE IF NOT EXISTS local_quotes (id INTEGER PRIMARY KEY, quote_no TEXT, raw_payload_json TEXT NOT NULL)',
+      'CREATE INDEX IF NOT EXISTS idx_local_quotes_no ON local_quotes(quote_no)',
+    ],
+  );
+
+  Future<Database> seeded({List<AdditiveTable> additive = const <AdditiveTable>[]}) async {
+    final db = await LocalDatabaseHelper.openAt(path, factory: databaseFactoryFfi, additive: additive);
+    await db.insert('local_items', <String, Object?>{'id': 7, 'name': 'MS patti', 'raw_payload_json': '{}'});
+    await SyncMetadataStore(db).setLastChangelogId(420);
+    return db;
+  }
+
+  Future<bool> hasTable(Database db, String name) async =>
+      (await db.rawQuery("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", <Object?>[name])).isNotEmpty;
+
+  test('the core tables are pinned: editing them rebuilds every copy of every client', () {
+    // If this fails you changed LocalDatabaseHelper.schemaStatements (a table,
+    // an index, even a comment inside one). Every Mac, PC and phone of every
+    // client then deletes its copy at the next open and downloads the
+    // workspace again — offline, it has nothing until the server is back.
+    // A NEW table goes in LocalDatabaseHelper.additiveTables instead. Change
+    // these two values only when rebuilding every copy is what you mean.
+    expect(LocalDatabaseHelper.schemaStatements.length, 37);
+    expect(LocalDatabaseHelper.schemaStamp, 'v3:fb09d7f9');
+  });
+
+  test('this build adds no table to the core ones by another door', () {
+    final core = LocalDatabaseHelper.schemaStatements.join('\n');
+    for (final table in LocalDatabaseHelper.additiveTables) {
+      expect(core.contains(' ${table.name} '), isFalse, reason: '${table.name} is additive, not core');
+      expect(table.statements.every((s) => s.contains('IF NOT EXISTS')), isTrue,
+          reason: '${table.name} must be safe to run at every open');
+    }
+  });
+
+  test('a new table for another kind of workspace does not rebuild the copy', () async {
+    await (await seeded()).close();
+    final stampBefore = LocalDatabaseHelper.schemaStamp;
+
+    final db = await LocalDatabaseHelper.openAt(path, factory: databaseFactoryFfi, additive: const <AdditiveTable>[quotes]);
+
+    expect(LocalDatabaseHelper.lastRebuildReason, isNull, reason: 'nothing was thrown away');
+    expect(await _items(db), 1, reason: 'the rows it held are still there');
+    expect(await SyncMetadataStore(db).lastChangelogId(), 420, reason: 'and so is its place in the changelog');
+    expect(await SyncMetadataStore(db).read(SyncMetadataStore.schemaVersionKey), stampBefore);
+    expect(await hasTable(db, 'local_quotes'), isTrue, reason: 'made in place');
+    expect(await SyncMetadataStore(db).pendingRefills(), <String>{'quotes'}, reason: 'only the new table waits to be filled');
+    expect(await SyncMetadataStore(db).read(SyncMetadataStore.lastRebuildReasonKey), isNull);
+    await db.close();
+  });
+
+  test('opening again with the same additive table marks nothing', () async {
+    final first = await seeded(additive: const <AdditiveTable>[quotes]);
+    await first.insert('local_quotes', <String, Object?>{'id': 1, 'quote_no': 'Q-1', 'raw_payload_json': '{}'});
+    await SyncMetadataStore(first).clearRefillPending('quotes');
+    await first.close();
+
+    final db = await LocalDatabaseHelper.openAt(path, factory: databaseFactoryFfi, additive: const <AdditiveTable>[quotes]);
+    expect(await SyncMetadataStore(db).pendingRefills(), isEmpty);
+    expect((await db.query('local_quotes')).length, 1);
+    await db.close();
+  });
+
+  test('a reshaped additive table is dropped and marked alone; the core rows stay', () async {
+    final first = await seeded(additive: const <AdditiveTable>[quotes]);
+    await first.insert('local_quotes', <String, Object?>{'id': 1, 'quote_no': 'Q-1', 'raw_payload_json': '{}'});
+    await SyncMetadataStore(first).clearRefillPending('quotes');
+    await first.close();
+
+    const reshaped = AdditiveTable(
+      name: 'local_quotes',
+      serverTable: 'quotes',
+      statements: <String>[
+        'CREATE TABLE IF NOT EXISTS local_quotes (id INTEGER PRIMARY KEY, quote_no TEXT, status TEXT, raw_payload_json TEXT NOT NULL)',
+      ],
+    );
+    final db = await LocalDatabaseHelper.openAt(path, factory: databaseFactoryFfi, additive: const <AdditiveTable>[reshaped]);
+
+    expect(LocalDatabaseHelper.lastRebuildReason, isNull);
+    expect(await _items(db), 1);
+    expect(await SyncMetadataStore(db).lastChangelogId(), 420);
+    expect(await db.query('local_quotes'), isEmpty, reason: 'rows of the old shape are gone');
+    final columns = (await db.rawQuery('PRAGMA table_info(local_quotes)')).map((c) => c['name']).toSet();
+    expect(columns, contains('status'));
+    expect(await SyncMetadataStore(db).pendingRefills(), <String>{'quotes'});
+    await db.close();
+  });
+
+  test("a table a newer build made is dropped by a build that does not know it", () async {
+    // A rollback: this build would not keep local_quotes current, and the
+    // newer build, coming back, would trust rows nobody had followed.
+    final first = await seeded(additive: const <AdditiveTable>[quotes]);
+    await first.insert('local_quotes', <String, Object?>{'id': 1, 'quote_no': 'Q-1', 'raw_payload_json': '{}'});
+    await first.close();
+
+    final older = await LocalDatabaseHelper.openAt(path, factory: databaseFactoryFfi, additive: const <AdditiveTable>[]);
+    expect(await hasTable(older, 'local_quotes'), isFalse);
+    expect(await _items(older), 1, reason: 'the core rows are not touched');
+    expect(await SyncMetadataStore(older).lastChangelogId(), 420);
+    await older.close();
+
+    final again = await LocalDatabaseHelper.openAt(path, factory: databaseFactoryFfi, additive: const <AdditiveTable>[quotes]);
+    expect(await again.query('local_quotes'), isEmpty);
+    expect(await SyncMetadataStore(again).pendingRefills(), contains('quotes'), reason: 'made again, to be filled again');
+    await again.close();
+  });
+
+  test('a rebuilt copy says why, in the copy itself', () async {
+    final first = await seeded();
+    await SyncMetadataStore(first).write(SyncMetadataStore.schemaVersionKey, 'v1:0badf00d');
+    await first.close();
+
+    final db = await LocalDatabaseHelper.openAt(path, factory: databaseFactoryFfi);
+    expect(await SyncMetadataStore(db).read(SyncMetadataStore.lastRebuildReasonKey), contains('v1:0badf00d'));
+    expect(DateTime.tryParse(await SyncMetadataStore(db).read(SyncMetadataStore.lastRebuildAtKey) ?? ''), isNotNull);
+    await db.close();
+  });
+
   test('re-indenting a statement is not a schema change; changing one is', () {
     final base = LocalDatabaseHelper.schemaStatements;
     final reindented = base.map((s) => s.replaceAll('\n', '\n    ')).toList();

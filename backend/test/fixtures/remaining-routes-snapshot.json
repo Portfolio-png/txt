@@ -263,6 +263,24 @@
   },
   "error": "Authentication required."
  },
+ "anonymous GET /api/quotes": {
+  "status": 401,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Authentication required."
+ },
+ "anonymous GET /api/quotes/:id": {
+  "status": 401,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Authentication required."
+ },
  "anonymous GET /api/reconciliation/conversion-overrides": {
   "status": 401,
   "type": "application/json",
@@ -497,6 +515,33 @@
   },
   "error": "Authentication required."
  },
+ "anonymous GET /api/work-orders": {
+  "status": 401,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Authentication required."
+ },
+ "anonymous GET /api/work-orders/:id": {
+  "status": 401,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Authentication required."
+ },
+ "anonymous GET /api/workspace": {
+  "status": 401,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Authentication required."
+ },
  "anonymous PUT /api/assets/local/*key": {
   "status": 403,
   "type": "application/json",
@@ -516,6 +561,15 @@
   "error": "Authentication required."
  },
  "anonymous PUT /api/payroll/employees/:id/salary-structure": {
+  "status": 401,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Authentication required."
+ },
+ "anonymous PUT /api/quotes/:id": {
   "status": 401,
   "type": "application/json",
   "shape": {
@@ -561,6 +615,15 @@
   "error": "Authentication required."
  },
  "anonymous PATCH /api/permission-templates/:id": {
+  "status": 401,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Authentication required."
+ },
+ "anonymous PATCH /api/quotes/:id/status": {
   "status": 401,
   "type": "application/json",
   "shape": {
@@ -641,6 +704,24 @@
   },
   "error": "Authentication required."
  },
+ "anonymous PATCH /api/work-orders/:id/machine": {
+  "status": 401,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Authentication required."
+ },
+ "anonymous PATCH /api/work-orders/:id/progress": {
+  "status": 401,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Authentication required."
+ },
  "anonymous POST /api/admins": {
   "status": 401,
   "type": "application/json",
@@ -678,6 +759,15 @@
   "error": "Authentication required."
  },
  "anonymous POST /api/assets/:id/read-url": {
+  "status": 401,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Authentication required."
+ },
+ "anonymous POST /api/assets/object-read-url": {
   "status": 401,
   "type": "application/json",
   "shape": {
@@ -832,6 +922,24 @@
   },
   "error": "Authentication required."
  },
+ "anonymous POST /api/quotes": {
+  "status": 401,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Authentication required."
+ },
+ "anonymous POST /api/quotes/:id/convert-to-order": {
+  "status": 401,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Authentication required."
+ },
  "anonymous POST /api/search/clicks": {
   "status": 401,
   "type": "application/json",
@@ -922,6 +1030,33 @@
   },
   "error": "Authentication required."
  },
+ "anonymous POST /api/work-orders": {
+  "status": 401,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Authentication required."
+ },
+ "anonymous POST /api/work-orders/:id/dispatch": {
+  "status": 401,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Authentication required."
+ },
+ "anonymous POST /api/work-orders/from-order": {
+  "status": 401,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Authentication required."
+ },
  "anonymous DELETE /api/action-center/import-problems": {
   "status": 401,
   "type": "application/json",
@@ -994,6 +1129,15 @@
   },
   "error": "Authentication required."
  },
+ "anonymous DELETE /api/quotes/:id": {
+  "status": 401,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Authentication required."
+ },
  "anonymous DELETE /api/unit-groups/:id": {
   "status": 401,
   "type": "application/json",
@@ -1013,6 +1157,15 @@
   "error": "Authentication required."
  },
  "anonymous DELETE /api/users/:id": {
+  "status": 401,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Authentication required."
+ },
+ "anonymous DELETE /api/work-orders/:id": {
   "status": 401,
   "type": "application/json",
   "shape": {
@@ -1173,6 +1326,13 @@
     ],
     "role": "string",
     "updatedAt": "string"
+   },
+   "workspace": {
+    "dbId": "string",
+    "flags": "{…}",
+    "mode": "string",
+    "updatedAt": "null",
+    "version": "number"
    }
   }
  },
@@ -1334,6 +1494,24 @@
    "success": "boolean"
   }
  },
+ "owner GET /api/quotes": {
+  "status": 200,
+  "type": "application/json",
+  "shape": {
+   "quotes": [],
+   "success": "boolean"
+  }
+ },
+ "owner GET /api/quotes/:id": {
+  "status": 404,
+  "type": "application/json",
+  "shape": {
+   "code": "string",
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Quote not found."
+ },
  "owner GET /api/reconciliation/conversion-overrides": {
   "status": 200,
   "type": "application/json",
@@ -1420,16 +1598,19 @@
     "process_stages": [
      "{…}"
     ],
+    "quotes": [],
     "sub_contractors": [],
     "units": [
      "{…}"
     ],
     "vendor_groups": [],
-    "vendors": []
+    "vendors": [],
+    "work_orders": []
    },
    "missing": [],
    "refused": [],
-   "success": "boolean"
+   "success": "boolean",
+   "unknown": []
   }
  },
  "owner GET /api/scan/:code": {
@@ -1691,6 +1872,38 @@
   },
   "error": "User not found."
  },
+ "owner GET /api/work-orders": {
+  "status": 200,
+  "type": "application/json",
+  "shape": {
+   "success": "boolean",
+   "workOrders": []
+  }
+ },
+ "owner GET /api/work-orders/:id": {
+  "status": 404,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Work order not found."
+ },
+ "owner GET /api/workspace": {
+  "status": 200,
+  "type": "application/json",
+  "shape": {
+   "error": "null",
+   "success": "boolean",
+   "workspace": {
+    "dbId": "string",
+    "flags": "{…}",
+    "mode": "string",
+    "updatedAt": "null",
+    "version": "number"
+   }
+  }
+ },
  "owner PUT /api/assets/local/*key": {
   "status": 403,
   "type": "application/json",
@@ -1718,6 +1931,17 @@
    "success": "boolean"
   },
   "error": "SQLITE_CONSTRAINT: NOT NULL constraint failed: employee_salary_structures.effective_from"
+ },
+ "owner PUT /api/quotes/:id": {
+  "status": 404,
+  "type": "application/json",
+  "shape": {
+   "code": "string",
+   "error": "string",
+   "quote": "null",
+   "success": "boolean"
+  },
+  "error": "Quote not found."
  },
  "owner PUT /api/users/:id/record-permissions": {
   "status": 404,
@@ -1765,6 +1989,17 @@
    "success": "boolean"
   },
   "error": "Preset not found."
+ },
+ "owner PATCH /api/quotes/:id/status": {
+  "status": 400,
+  "type": "application/json",
+  "shape": {
+   "code": "string",
+   "error": "string",
+   "quote": "null",
+   "success": "boolean"
+  },
+  "error": "status is required"
  },
  "owner PATCH /api/reconciliation/conversion-overrides": {
   "status": 400,
@@ -1843,6 +2078,26 @@
   },
   "error": "User not found."
  },
+ "owner PATCH /api/work-orders/:id/machine": {
+  "status": 404,
+  "type": "application/json",
+  "shape": {
+   "code": "string",
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Work order not found."
+ },
+ "owner PATCH /api/work-orders/:id/progress": {
+  "status": 404,
+  "type": "application/json",
+  "shape": {
+   "code": "string",
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Work order not found."
+ },
  "owner POST /api/admins": {
   "status": 400,
   "type": "application/json",
@@ -1893,6 +2148,16 @@
    "success": "boolean"
   },
   "error": "Asset not found."
+ },
+ "owner POST /api/assets/object-read-url": {
+  "status": 400,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "readUrl": "null",
+   "success": "boolean"
+  },
+  "error": "A valid objectKey is required."
  },
  "owner POST /api/assets/primary": {
   "status": 400,
@@ -2050,6 +2315,29 @@
   },
   "error": "Photo request not found."
  },
+ "owner POST /api/quotes": {
+  "status": 400,
+  "type": "application/json",
+  "shape": {
+   "code": "string",
+   "error": "string",
+   "quote": "null",
+   "success": "boolean"
+  },
+  "error": "Select a client for this quote."
+ },
+ "owner POST /api/quotes/:id/convert-to-order": {
+  "status": 404,
+  "type": "application/json",
+  "shape": {
+   "code": "string",
+   "error": "string",
+   "orders": [],
+   "quote": "null",
+   "success": "boolean"
+  },
+  "error": "Quote not found."
+ },
  "owner POST /api/search/clicks": {
   "status": 200,
   "type": "application/json",
@@ -2145,6 +2433,39 @@
   },
   "error": "User not found."
  },
+ "owner POST /api/work-orders": {
+  "status": 400,
+  "type": "application/json",
+  "shape": {
+   "code": "string",
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "orderItemId is required."
+ },
+ "owner POST /api/work-orders/:id/dispatch": {
+  "status": 404,
+  "type": "application/json",
+  "shape": {
+   "code": "string",
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Work order not found."
+ },
+ "owner POST /api/work-orders/from-order": {
+  "status": 400,
+  "type": "application/json",
+  "shape": {
+   "code": "string",
+   "error": "string",
+   "problems": [
+    "{…}"
+   ],
+   "success": "boolean"
+  },
+  "error": "orderItemId is required"
+ },
  "owner DELETE /api/action-center/import-problems": {
   "status": 200,
   "type": "application/json",
@@ -2211,6 +2532,16 @@
   },
   "error": "Photo request not found."
  },
+ "owner DELETE /api/quotes/:id": {
+  "status": 404,
+  "type": "application/json",
+  "shape": {
+   "code": "string",
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Quote not found."
+ },
  "owner DELETE /api/unit-groups/:id": {
   "status": 200,
   "type": "application/json",
@@ -2235,5 +2566,15 @@
    "success": "boolean"
   },
   "error": "User deletion requires override flag for compliance reasons."
+ },
+ "owner DELETE /api/work-orders/:id": {
+  "status": 404,
+  "type": "application/json",
+  "shape": {
+   "code": "string",
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Work order not found."
  }
 }

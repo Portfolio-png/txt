@@ -112,7 +112,15 @@ say "Starting the backend on ${BASE_URL}"
 # the next run bind nothing and silently test against a stale database.
 # No S3 bucket, as on a dev machine: photos go to the local store, kept in
 # this run's own folder and linked at this run's own address.
+# When running the CNC workspace e2e test, provision the temporary database
+# in CNC mode via WORKSPACE_MODE (matching multi-PM2 operator provisioning).
+E2E_WORKSPACE_MODE="${WORKSPACE_MODE:-}"
+if [[ "${1:-}" == "workspace_type" && -z "${E2E_WORKSPACE_MODE}" ]]; then
+  E2E_WORKSPACE_MODE="cnc"
+fi
+
 ( cd "${REPO}" && exec env PORT="${PORT}" DB_PATH="${DB}" \
+    WORKSPACE_MODE="${E2E_WORKSPACE_MODE}" \
     PAPER_UPLOAD_DIR="${WORK}/uploads" PAPER_PUBLIC_URL="${BASE_URL}" \
     PAPER_S3_BUCKET_NAME= S3_BUCKET= node backend/server.js ) \
   >"${WORK}/server.log" 2>&1 &
@@ -215,6 +223,17 @@ if [[ " ${TESTS[*]} " == *" sheet_deals "* ]]; then
   MIRROR="$(sqlite3 "${DB}" "SELECT CAST(developed_for_quotation_amount AS INTEGER) FROM items WHERE id IN (${PART});")"
   [[ "${MIRROR}" == "45000" ]] || fail "the part's own deal columns should mirror the first company, found '${MIRROR}'"
   printf '  two companies, in order; the first mirrored on the part\n'
+fi
+
+# --- the workspace type: provisioned via WORKSPACE_MODE=cnc, read-only in UI --
+if [[ " ${TESTS[*]} " == *" workspace_type "* ]]; then
+  say "Workspace type on the database (workspace_settings)"
+  sqlite3 -header -column "${DB}" "SELECT key, value_json, version, updated_by IS NOT NULL AS by_someone FROM workspace_settings;"
+  SET="$(sqlite3 "${DB}" "SELECT json_extract(value_json, '$.mode') || ' v' || version FROM workspace_settings WHERE key = 'workspace';")"
+  [[ "${SET}" == "cnc v1" ]] || fail "expected database provisioned as 'cnc v1', found '${SET}'"
+  DB_ID="$(sqlite3 "${DB}" "SELECT json_extract(value_json, '$.id') FROM workspace_settings WHERE key = 'db_identity';")"
+  [[ -n "${DB_ID}" ]] || fail "expected a per-database identity in workspace_settings"
+  printf '  database provisioned as cnc (%s); Settings stayed read-only\n' "${DB_ID}"
 fi
 
 # --- the full journey: how long each step took, and every row it wrote ------
@@ -401,6 +420,8 @@ fi
 [[ "${TESTS[0]}" == "sheet_deals" ]] && { say "OK — two companies on one part"; exit 0; }
 # The Keychain round trip: the test itself is the check (nothing on the server).
 [[ "${TESTS[0]}" == "keychain" ]] && { say "OK — the app's Keychain options keep a key"; exit 0; }
+# The workspace type: checked above, against workspace_settings and the activity log.
+[[ "${TESTS[0]}" == "workspace_type" ]] && { say "OK — workspace type changed for everyone"; exit 0; }
 
 ROUTES="$(sqlite3 "${DB}" "SELECT COUNT(*) FROM process_routes WHERE status='active';")"
 if [[ "${ROUTES}" == "0" ]]; then

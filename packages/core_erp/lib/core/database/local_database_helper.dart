@@ -8,6 +8,34 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'pii_vault.dart';
 import 'sync_metadata_store.dart';
 
+/// A replica table added after the core ones were frozen (2026-12-09, doc 19).
+///
+/// The core tables share one stamp, so changing any of them rebuilds every
+/// copy on every computer. A table added here does not: it has a stamp of its
+/// own, is made in place beside rows already held, and is filled alone. That
+/// is what lets one client's build gain a table without the other client's
+/// computers downloading their workspace again.
+class AdditiveTable {
+  const AdditiveTable({
+    required this.name,
+    required this.serverTable,
+    required this.statements,
+  });
+
+  /// The local table, e.g. `local_quotes`.
+  final String name;
+
+  /// The server table whose list fills it, as [kReplicaBindings] names it.
+  final String serverTable;
+
+  /// Its `CREATE TABLE IF NOT EXISTS`, then its indexes.
+  final List<String> statements;
+
+  /// The shape these statements make. Differs → this table alone is dropped,
+  /// made again and filled again.
+  String get stamp => LocalDatabaseHelper.fingerprint(statements);
+}
+
 /// The local read replica.
 ///
 /// Reads are served from here rather than from the network, so a screen paints
@@ -69,6 +97,50 @@ class LocalDatabaseHelper {
   /// Why the last open threw a replica away, or null — for the logs and tests.
   static String? lastRebuildReason;
 
+  /// Tables added since the core ones were frozen. NEW TABLES GO HERE, never
+  /// into [schemaStatements]: an entry there changes [schemaStamp], and every
+  /// computer of every client then deletes its copy and downloads it again
+  /// (test: replica_schema_stamp_test.dart pins the stamp).
+  static const List<AdditiveTable> additiveTables = <AdditiveTable>[
+    AdditiveTable(
+      name: 'local_quotes',
+      serverTable: 'quotes',
+      statements: <String>[
+        '''
+        CREATE TABLE IF NOT EXISTS local_quotes (
+          id INTEGER PRIMARY KEY,
+          quote_no TEXT NOT NULL DEFAULT '',
+          client_id INTEGER,
+          status TEXT NOT NULL DEFAULT 'draft',
+          updated_at TEXT NOT NULL DEFAULT '',
+          raw_payload_json TEXT NOT NULL
+        )
+        ''',
+        'CREATE INDEX IF NOT EXISTS idx_local_quotes_status ON local_quotes (status)',
+        'CREATE INDEX IF NOT EXISTS idx_local_quotes_client_id ON local_quotes (client_id)',
+      ],
+    ),
+    AdditiveTable(
+      name: 'local_work_orders',
+      serverTable: 'work_orders',
+      statements: <String>[
+        '''
+        CREATE TABLE IF NOT EXISTS local_work_orders (
+          id INTEGER PRIMARY KEY,
+          wo_no TEXT NOT NULL DEFAULT '',
+          order_item_id INTEGER,
+          machine_id INTEGER,
+          status TEXT NOT NULL DEFAULT 'queued',
+          updated_at TEXT NOT NULL DEFAULT '',
+          raw_payload_json TEXT NOT NULL
+        )
+        ''',
+        'CREATE INDEX IF NOT EXISTS idx_local_work_orders_status ON local_work_orders (status)',
+        'CREATE INDEX IF NOT EXISTS idx_local_work_orders_machine ON local_work_orders (machine_id)',
+      ],
+    ),
+  ];
+
   Database? _database;
   String? _namespace;
 
@@ -85,12 +157,36 @@ class LocalDatabaseHelper {
     _namespace = next;
   }
 
-  Future<Database> get database async {
+  /// The open on its way, shared by everyone who asks while it runs.
+  Future<Database>? _opening;
+
+  /// Opens the copy in place of [_open] (tests).
+  @visibleForTesting
+  Future<Database> Function()? debugOpen;
+
+  /// This person's copy, opened once.
+  ///
+  /// Every repository asks for it as the app starts, most of them before the
+  /// first open has finished. Each used to start an open of its own: on a
+  /// copy still being made, the second found tables and no stamp, took it for
+  /// one from before stamps, and deleted the file under the first ("Replica
+  /// rebuilt … database has already been closed"). That left a new computer,
+  /// and any computer just after a rebuild, without a copy until the next
+  /// launch. One open now serves them all.
+  Future<Database> get database {
     final existing = _database;
-    if (existing != null) return existing;
-    final opened = await _open();
-    _database = opened;
-    return opened;
+    if (existing != null) return Future<Database>.value(existing);
+    return _opening ??= _openOnce();
+  }
+
+  Future<Database> _openOnce() async {
+    try {
+      final opened = await (debugOpen ?? _open)();
+      _database = opened;
+      return opened;
+    } finally {
+      _opening = null;
+    }
   }
 
   Future<Database> _open() async {
@@ -146,6 +242,7 @@ class LocalDatabaseHelper {
         await db.close();
         await factory.deleteDatabase(path);
         db = await openAt(path, factory: factory);
+        await _noteRebuild(db, lastRebuildReason!);
       }
     }
     await db.insert(
@@ -171,7 +268,13 @@ class LocalDatabaseHelper {
   /// The replica at [path], as this build's tables. A replica stamped by
   /// another build is deleted first and made empty — the catch-up then takes
   /// a fresh copy, because an empty replica has no changelog cursor.
-  static Future<Database> openAt(String path, {required DatabaseFactory factory}) async {
+  ///
+  /// [additive] is [additiveTables] unless a test hands in its own.
+  static Future<Database> openAt(
+    String path, {
+    required DatabaseFactory factory,
+    List<AdditiveTable>? additive,
+  }) async {
     await Directory(p.dirname(path)).create(recursive: true);
     final options = OpenDatabaseOptions(
       onConfigure: (db) async {
@@ -201,8 +304,53 @@ class LocalDatabaseHelper {
     );
     // Kept for tools that read it; the stamp is what is checked.
     await db.execute('PRAGMA user_version = $schemaVersion');
+    if (reason != null) await _noteRebuild(db, reason);
+    await _ensureAdditive(db, additive ?? additiveTables);
     return db;
   }
+
+  /// Writes why this copy replaced the last one into the copy itself, where
+  /// the Sync Health screen reads it.
+  static Future<void> _noteRebuild(Database db, String reason) async {
+    final meta = SyncMetadataStore(db);
+    await meta.write(SyncMetadataStore.lastRebuildReasonKey, reason);
+    await meta.write(SyncMetadataStore.lastRebuildAtKey, DateTime.now().toUtc().toIso8601String());
+  }
+
+  /// Makes [tables] beside the core ones, without touching a row already held.
+  ///
+  /// - A table that is not there yet is made and marked to be filled.
+  /// - A table whose statements changed is dropped, made again and marked —
+  ///   that table alone.
+  /// - A table a NEWER build made (it has a stamp, this build has no entry for
+  ///   it) is dropped. This build would not keep it current, and the newer
+  ///   one, coming back, would trust rows nobody had followed.
+  static Future<void> _ensureAdditive(Database db, List<AdditiveTable> tables) async {
+    final meta = SyncMetadataStore(db);
+    final stamps = await meta.readPrefix(SyncMetadataStore.additiveStampPrefix);
+    final mine = <String>{for (final table in tables) table.name};
+    for (final name in stamps.keys) {
+      if (mine.contains(name)) continue;
+      await db.execute('DROP TABLE IF EXISTS ${_quoted(name)}');
+      await meta.delete('${SyncMetadataStore.additiveStampPrefix}$name');
+    }
+    for (final table in tables) {
+      final there = (await db.rawQuery(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+        <Object?>[table.name],
+      )).isNotEmpty;
+      final current = there && stamps[table.name] == table.stamp;
+      if (!current) await db.execute('DROP TABLE IF EXISTS ${_quoted(table.name)}');
+      for (final statement in table.statements) {
+        await db.execute(statement);
+      }
+      if (current) continue;
+      await meta.write('${SyncMetadataStore.additiveStampPrefix}${table.name}', table.stamp);
+      await meta.markRefillPending(table.serverTable);
+    }
+  }
+
+  static String _quoted(String identifier) => '"${identifier.replaceAll('"', '""')}"';
 
   /// Why [db] cannot be used as this build's replica, or null when it can (or
   /// is empty).
@@ -266,6 +414,16 @@ class LocalDatabaseHelper {
   }
 
   Future<void> close() async {
+    // An open on its way finishes first: closed under it, its connection
+    // would be handed to whoever was waiting, and held by nobody here.
+    final opening = _opening;
+    if (opening != null) {
+      try {
+        await opening;
+      } catch (_) {
+        // It never opened: nothing to close.
+      }
+    }
     final open = _database;
     _database = null;
     await open?.close();

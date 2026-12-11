@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:core_erp/core/navigation/app_navigation.dart';
 import 'package:core_erp/core/services/config_service.dart';
+import 'package:core_erp/core/workspace/workspace_store.dart';
 
 /// Ctrl+Tab's walk, in the sidebar's own order. Every key here has a tile:
 /// this used to list Telemetry and Machine Groups (no tile, so Ctrl+Tab landed
 /// on screens the sidebar cannot show) and leave out People entirely.
 const List<String> kSidebarNavigationOrder = <String>[
   'dashboard',
+  'quotes',
   'orders',
+  'work_orders',
   'delivery_challans',
   'inventory',
   'production',
@@ -94,8 +97,35 @@ String? primaryTabKeyForIndex(int index) {
 }
 
 class NavigationProvider extends ChangeNotifier implements AppNavigation {
-  NavigationProvider({String initialKey = 'inventory'})
-    : _selectedKey = initialKey;
+  /// Opens on [initialKey], or on the screen this workspace lands on
+  /// (Inventory, unless its type says another: doc 19).
+  NavigationProvider({String? initialKey, Listenable? workspace})
+    : _selectedKey = initialKey ?? ConfigService.instance.landingKey,
+      _workspace = workspace ?? WorkspaceStore.instance {
+    _workspace.addListener(_onWorkspaceChanged);
+  }
+
+  final Listenable _workspace;
+
+  /// The workspace type arrived or was changed: every screen it shows may be
+  /// different now. Someone standing on a screen it no longer has is moved to
+  /// the one it lands on, and the sidebar and shell redraw either way.
+  void _onWorkspaceChanged() {
+    final config = ConfigService.instance;
+    if (!config.isNavKeyAllowed(_selectedKey)) {
+      _selectedKey = _landingKey(config);
+      _skipNextContentTransition = true;
+    }
+    notifyListeners();
+  }
+
+  static String _landingKey(ConfigService config) {
+    if (config.isNavKeyAllowed(config.landingKey)) return config.landingKey;
+    for (final key in kSidebarNavigationOrder) {
+      if (config.isNavKeyAllowed(key)) return key;
+    }
+    return 'dashboard';
+  }
 
   String _selectedKey;
   int _topStripSearchTextRevision = 0;
@@ -116,9 +146,16 @@ class NavigationProvider extends ChangeNotifier implements AppNavigation {
     notifyListeners();
   }
 
+  /// The one way to another screen: sidebar tiles, tab shortcuts, Action
+  /// Center links and every screen-to-screen jump end here. So this is where
+  /// a screen the workspace does not have is refused — hiding its tile alone
+  /// left it one shortcut away.
   @override
   void select(String key, {bool skipTransition = false}) {
     if (_selectedKey == key) {
+      return;
+    }
+    if (!ConfigService.instance.isNavKeyAllowed(key)) {
       return;
     }
     if (skipTransition) {
@@ -183,6 +220,7 @@ class NavigationProvider extends ChangeNotifier implements AppNavigation {
 
   @override
   void dispose() {
+    _workspace.removeListener(_onWorkspaceChanged);
     topStripSearchFocusNode.dispose();
     super.dispose();
   }

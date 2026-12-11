@@ -43,6 +43,18 @@
 // is handed in by name.
 // ---------------------------------------------------------------------------
 // These are registered ahead of the login gate: they answer without a session.
+
+// A sign-in must not fail because the workspace setting could not be read;
+// the app then draws the default layout, as it does against an older server.
+async function workspaceOrNull(readWorkspace) {
+  if (typeof readWorkspace !== 'function') return null;
+  try {
+    return await readWorkspace();
+  } catch (_) {
+    return null;
+  }
+}
+
 function registerAccountsRoutesBeforeLogin(app, {
   createAuthSession,
   get,
@@ -57,6 +69,7 @@ function registerAccountsRoutesBeforeLogin(app, {
   verifyPassword,
   hashPin,
   pinThrottle,
+  readWorkspace,
 }) {
   app.post('/api/auth/login', async (req, res) => {
     try {
@@ -141,7 +154,9 @@ function registerAccountsRoutesBeforeLogin(app, {
 
       const safeUser = safeUserDto(user, permissionMap);
       const { token } = await createAuthSession({ user, req });
-      res.json({ success: true, user: safeUser, token, error: null });
+      // What kind of factory this server is for (doc 19): the app draws its
+      // screens from it, so it rides the answer every sign-in already waits for.
+      res.json({ success: true, user: safeUser, token, workspace: await workspaceOrNull(readWorkspace), error: null });
     } catch (error) {
       res.status(500).json({ success: false, user: null, token: null, error: error.message });
     }
@@ -192,9 +207,10 @@ function registerAccountsRoutes(app, {
   validatePasswordPolicy,
   verifyPassword,
   serverDir,
+  readWorkspace,
 }) {
   app.get('/api/auth/me', async (req, res) => {
-    res.json({ success: true, user: req.user, error: null });
+    res.json({ success: true, user: req.user, workspace: await workspaceOrNull(readWorkspace), error: null });
   });
 
   app.post('/api/auth/logout', async (req, res) => {

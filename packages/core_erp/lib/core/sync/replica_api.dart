@@ -50,6 +50,8 @@ class ReplicaApi {
     'freelancer_jobs': '/api/freelancer-jobs?section=jobs',
     'freelancer_job_batches': '/api/freelancer-jobs?section=batches',
     'freelancer_job_tasks': '/api/freelancer-jobs?section=tasks',
+    'quotes': '/api/quotes',
+    'work_orders': '/api/work-orders',
   };
 
   /// Where one record lives. A table absent here has no by-id endpoint, which
@@ -67,6 +69,8 @@ class ReplicaApi {
     'dies': '/api/dies',
     'pipeline_templates': '/templates',
     'pipeline_runs': '/runs',
+    'quotes': '/api/quotes',
+    'work_orders': '/api/work-orders',
   };
 
   Future<Map<String, dynamic>?> fetchRecord(String table, Object key) async {
@@ -118,8 +122,13 @@ class ReplicaApi {
   /// bootstrap (it predates it), in which case the lists are fetched one by one.
   ///
   /// [tables] narrows it to the lists a replica of some tables holds.
+  ///
+  /// A name the server answers nothing for — not a list, not `missing`, not
+  /// `refused` — is one it does not serve. A newer server says so in
+  /// `unknown`; an older one says nothing, and the silence is read the same.
   Future<ReplicaBootstrap?> fetchBootstrap({Iterable<String>? tables}) async {
-    final scope = tables == null ? '' : '?tables=${tables.join(',')}';
+    final asked = tables?.toSet();
+    final scope = asked == null ? '' : '?tables=${asked.join(',')}';
     final uri = Uri.parse('$_baseUrl/api/replica/bootstrap$scope');
     final response = await _client.get(uri);
     if (response.statusCode == 404) return null;
@@ -142,10 +151,20 @@ class ReplicaApi {
     final head = decoded['head'];
     Set<String> names(Object? raw) =>
         raw is List ? raw.map((value) => '$value').toSet() : const <String>{};
+    final missing = names(decoded['missing']);
+    final refused = names(decoded['refused']);
     return ReplicaBootstrap(
       head: head is num ? head.toInt() : 0,
       lists: lists,
-      missing: names(decoded['missing']),
+      missing: missing,
+      refused: refused,
+      unknown: <String>{
+        ...names(decoded['unknown']),
+        if (asked != null)
+          ...asked.where(
+            (name) => !lists.containsKey(name) && !missing.contains(name) && !refused.contains(name),
+          ),
+      },
     );
   }
 

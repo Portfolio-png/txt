@@ -140,6 +140,13 @@ function userOperations({ core, masterData, materialTypes, sheetProperties, rive
       run: (input, ctx) => runMoved(core.listItems, ctx, { query: input.query || {}, body: input.data }),
     },
 
+    'items.cadFile.readUrl': {
+      permission: 'items.read',
+      summary: 'A signed read URL for the CAD file stored on an item.',
+      input: { fields: { id: F.id, query: F.none, data: F.none } },
+      run: (input, ctx) => runMoved(core.readCadFileUrl, ctx, { params: { id: input.id }, query: input.query || {}, body: input.data }),
+    },
+
     'items.nextPartIdentity': {
       permission: 'items.read',
       summary: 'The next part number and code for a group and set.',

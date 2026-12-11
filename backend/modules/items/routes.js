@@ -59,6 +59,9 @@ module.exports = function registerItemsModuleRoutes(ctx) {
   app.get('/api/items/:id/usage', requirePermission('config.read'),
     send('items.usage', (req) => ({ id: req.params.id, query: req.query, data: req.body })));
 
+  app.post('/api/items/:id/cad-file/read-url', requirePermission('config.read'),
+    send('items.cadFile.readUrl', (req) => ({ id: req.params.id, query: req.query, data: req.body })));
+
   app.get('/api/items', requirePermission('config.read'), cacheMasterData,
     send('items.list', (req) => ({ query: req.query, data: req.body })));
 

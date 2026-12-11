@@ -996,7 +996,9 @@
         }
       },
       "output": null,
-      "usedBy": []
+      "usedBy": [
+        "work_orders"
+      ]
     },
     {
       "name": "challans.customVariationValueRows",
@@ -3884,7 +3886,8 @@
       "usedBy": [
         "challans",
         "items",
-        "orders"
+        "orders",
+        "quotes"
       ]
     },
     {
@@ -6207,6 +6210,30 @@
       ]
     },
     {
+      "name": "items.cadFile.readUrl",
+      "module": "items",
+      "permission": "items.read",
+      "internal": false,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "A signed read URL for the CAD file stored on an item.",
+      "input": {
+        "id": {
+          "type": "integer",
+          "required": true,
+          "gt": 0
+        },
+        "query": {
+          "type": "object"
+        },
+        "data": {
+          "type": "object"
+        }
+      },
+      "output": null,
+      "usedBy": []
+    },
+    {
       "name": "items.create",
       "module": "items",
       "permission": "items.create",
@@ -6414,7 +6441,9 @@
         }
       },
       "output": null,
-      "usedBy": []
+      "usedBy": [
+        "quotes"
+      ]
     },
     {
       "name": "items.delete",
@@ -6627,7 +6656,9 @@
         }
       },
       "output": null,
-      "usedBy": []
+      "usedBy": [
+        "work_orders"
+      ]
     },
     {
       "name": "items.groups.addItems",
@@ -6797,7 +6828,8 @@
       "input": {},
       "output": null,
       "usedBy": [
-        "challans"
+        "challans",
+        "quotes"
       ]
     },
     {
@@ -9070,7 +9102,10 @@
           "required": true
         }
       },
-      "usedBy": []
+      "usedBy": [
+        "quotes",
+        "work_orders"
+      ]
     },
     {
       "name": "machines.list",
@@ -9365,7 +9400,10 @@
         }
       },
       "output": null,
-      "usedBy": []
+      "usedBy": [
+        "quotes",
+        "work_orders"
+      ]
     },
     {
       "name": "orders.items.demand",
@@ -9842,7 +9880,9 @@
         }
       },
       "output": null,
-      "usedBy": []
+      "usedBy": [
+        "quotes"
+      ]
     },
     {
       "name": "orders.units.usageCounts",
@@ -10580,7 +10620,8 @@
       },
       "output": null,
       "usedBy": [
-        "items"
+        "items",
+        "work_orders"
       ]
     },
     {
@@ -10611,7 +10652,9 @@
         }
       },
       "output": null,
-      "usedBy": []
+      "usedBy": [
+        "quotes"
+      ]
     },
     {
       "name": "process_routes.routes.version",
@@ -10654,7 +10697,9 @@
         }
       },
       "output": null,
-      "usedBy": []
+      "usedBy": [
+        "quotes"
+      ]
     },
     {
       "name": "process_routes.stages.list",
@@ -11693,6 +11738,288 @@
       ]
     },
     {
+      "name": "quotes.convertToOrder",
+      "module": "quotes",
+      "permission": "quotes.update",
+      "internal": false,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "Idempotently create flat CAD parts, canonical order lines, and CNC routes for a quote.",
+      "input": {
+        "id": {
+          "type": "integer",
+          "required": true,
+          "gt": 0
+        },
+        "orderNo": {
+          "type": "string"
+        },
+        "poNumber": {
+          "type": "string"
+        }
+      },
+      "output": null,
+      "usedBy": []
+    },
+    {
+      "name": "quotes.create",
+      "module": "quotes",
+      "permission": "quotes.create",
+      "internal": false,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "Create a quote from dropped 3D/CAD parts.",
+      "input": {
+        "quoteNo": {
+          "type": "string"
+        },
+        "clientId": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "string"
+        },
+        "validUntil": {
+          "type": "string"
+        },
+        "currency": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "string"
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "fields": {
+              "title": {
+                "type": "string"
+              },
+              "cadFileKey": {
+                "type": "string"
+              },
+              "cadFileName": {
+                "type": "string"
+              },
+              "cadFormat": {
+                "type": "string"
+              },
+              "cadBounds": {
+                "type": "object",
+                "nullable": true
+              },
+              "materialName": {
+                "type": "string"
+              },
+              "machineId": {
+                "type": "integer"
+              },
+              "machineName": {
+                "type": "string"
+              },
+              "routeSteps": {
+                "type": "array",
+                "nullable": true
+              },
+              "estimatedMinutes": {
+                "type": "number"
+              },
+              "quantity": {
+                "type": "integer"
+              },
+              "unitPrice": {
+                "type": "number"
+              },
+              "setupFee": {
+                "type": "number"
+              },
+              "itemId": {
+                "type": "integer"
+              },
+              "notes": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "output": null,
+      "usedBy": []
+    },
+    {
+      "name": "quotes.delete",
+      "module": "quotes",
+      "permission": "quotes.delete",
+      "internal": false,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "Delete an unconverted quote.",
+      "input": {
+        "id": {
+          "type": "integer",
+          "required": true,
+          "gt": 0
+        }
+      },
+      "output": null,
+      "usedBy": []
+    },
+    {
+      "name": "quotes.get",
+      "module": "quotes",
+      "permission": "quotes.read",
+      "internal": false,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "One quote with its CAD lines.",
+      "input": {
+        "id": {
+          "type": "integer",
+          "required": true,
+          "gt": 0
+        }
+      },
+      "output": null,
+      "usedBy": []
+    },
+    {
+      "name": "quotes.list",
+      "module": "quotes",
+      "permission": "quotes.read",
+      "internal": false,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "All quotes, with their CAD lines.",
+      "input": {
+        "status": {
+          "type": "string"
+        },
+        "clientId": {
+          "type": "integer"
+        },
+        "search": {
+          "type": "string"
+        }
+      },
+      "output": null,
+      "usedBy": []
+    },
+    {
+      "name": "quotes.setStatus",
+      "module": "quotes",
+      "permission": "quotes.update",
+      "internal": false,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "Transition a quote between draft, sent, approved, or cancelled.",
+      "input": {
+        "id": {
+          "type": "integer",
+          "required": true,
+          "gt": 0
+        },
+        "status": {
+          "type": "string",
+          "required": true,
+          "nonEmpty": true
+        }
+      },
+      "output": null,
+      "usedBy": []
+    },
+    {
+      "name": "quotes.update",
+      "module": "quotes",
+      "permission": "quotes.update",
+      "internal": false,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "Update an open quote and replace its lines.",
+      "input": {
+        "id": {
+          "type": "integer",
+          "required": true,
+          "gt": 0
+        },
+        "quoteNo": {
+          "type": "string"
+        },
+        "clientId": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "string"
+        },
+        "validUntil": {
+          "type": "string"
+        },
+        "currency": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "string"
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "fields": {
+              "title": {
+                "type": "string"
+              },
+              "cadFileKey": {
+                "type": "string"
+              },
+              "cadFileName": {
+                "type": "string"
+              },
+              "cadFormat": {
+                "type": "string"
+              },
+              "cadBounds": {
+                "type": "object",
+                "nullable": true
+              },
+              "materialName": {
+                "type": "string"
+              },
+              "machineId": {
+                "type": "integer"
+              },
+              "machineName": {
+                "type": "string"
+              },
+              "routeSteps": {
+                "type": "array",
+                "nullable": true
+              },
+              "estimatedMinutes": {
+                "type": "number"
+              },
+              "quantity": {
+                "type": "integer"
+              },
+              "unitPrice": {
+                "type": "number"
+              },
+              "setupFee": {
+                "type": "number"
+              },
+              "itemId": {
+                "type": "integer"
+              },
+              "notes": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "output": null,
+      "usedBy": []
+    },
+    {
       "name": "units.archive",
       "module": "units",
       "permission": "units.update",
@@ -12556,6 +12883,821 @@
         }
       },
       "usedBy": []
+    },
+    {
+      "name": "work_orders.assignMachine",
+      "module": "work_orders",
+      "permission": "orders.update",
+      "internal": false,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "Assign or reassign a work order to a CNC machine.",
+      "input": {
+        "id": {
+          "type": "integer",
+          "required": true,
+          "gt": 0
+        },
+        "machineId": {
+          "type": "integer"
+        },
+        "machineName": {
+          "type": "string"
+        }
+      },
+      "output": {
+        "workOrder": {
+          "type": "object",
+          "fields": {
+            "id": {
+              "type": "integer"
+            },
+            "woNo": {
+              "type": "string"
+            },
+            "orderItemId": {
+              "type": "integer"
+            },
+            "orderNo": {
+              "type": "string"
+            },
+            "quoteId": {
+              "type": "integer"
+            },
+            "quoteLineId": {
+              "type": "integer"
+            },
+            "itemId": {
+              "type": "integer"
+            },
+            "itemName": {
+              "type": "string"
+            },
+            "cadFileKey": {
+              "type": "string"
+            },
+            "cadFileName": {
+              "type": "string"
+            },
+            "clientId": {
+              "type": "integer"
+            },
+            "clientName": {
+              "type": "string"
+            },
+            "machineId": {
+              "type": "integer"
+            },
+            "machineName": {
+              "type": "string"
+            },
+            "stepSeq": {
+              "type": "integer"
+            },
+            "stageName": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string"
+            },
+            "targetQty": {
+              "type": "integer"
+            },
+            "completedQty": {
+              "type": "integer"
+            },
+            "scrapQty": {
+              "type": "integer"
+            },
+            "dispatchedQty": {
+              "type": "integer"
+            },
+            "priority": {
+              "type": "integer"
+            },
+            "challanId": {
+              "type": "integer"
+            },
+            "challanNo": {
+              "type": "string"
+            },
+            "notes": {
+              "type": "string"
+            },
+            "createdAt": {
+              "type": "string"
+            },
+            "updatedAt": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "usedBy": []
+    },
+    {
+      "name": "work_orders.create",
+      "module": "work_orders",
+      "permission": "orders.create",
+      "internal": false,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "Queue a CNC work order step for an order item.",
+      "input": {
+        "data": {
+          "type": "object"
+        }
+      },
+      "output": {
+        "workOrder": {
+          "type": "object",
+          "fields": {
+            "id": {
+              "type": "integer"
+            },
+            "woNo": {
+              "type": "string"
+            },
+            "orderItemId": {
+              "type": "integer"
+            },
+            "orderNo": {
+              "type": "string"
+            },
+            "quoteId": {
+              "type": "integer"
+            },
+            "quoteLineId": {
+              "type": "integer"
+            },
+            "itemId": {
+              "type": "integer"
+            },
+            "itemName": {
+              "type": "string"
+            },
+            "cadFileKey": {
+              "type": "string"
+            },
+            "cadFileName": {
+              "type": "string"
+            },
+            "clientId": {
+              "type": "integer"
+            },
+            "clientName": {
+              "type": "string"
+            },
+            "machineId": {
+              "type": "integer"
+            },
+            "machineName": {
+              "type": "string"
+            },
+            "stepSeq": {
+              "type": "integer"
+            },
+            "stageName": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string"
+            },
+            "targetQty": {
+              "type": "integer"
+            },
+            "completedQty": {
+              "type": "integer"
+            },
+            "scrapQty": {
+              "type": "integer"
+            },
+            "dispatchedQty": {
+              "type": "integer"
+            },
+            "priority": {
+              "type": "integer"
+            },
+            "challanId": {
+              "type": "integer"
+            },
+            "challanNo": {
+              "type": "string"
+            },
+            "notes": {
+              "type": "string"
+            },
+            "createdAt": {
+              "type": "string"
+            },
+            "updatedAt": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "usedBy": []
+    },
+    {
+      "name": "work_orders.createFromOrder",
+      "module": "work_orders",
+      "permission": "orders.create",
+      "internal": false,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "Create queued work order steps from an order item and its CNC route.",
+      "input": {
+        "orderItemId": {
+          "type": "integer",
+          "required": true,
+          "gt": 0
+        },
+        "quoteId": {
+          "type": "integer"
+        },
+        "quoteLineId": {
+          "type": "integer"
+        }
+      },
+      "output": {
+        "workOrders": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "fields": {
+              "id": {
+                "type": "integer"
+              },
+              "woNo": {
+                "type": "string"
+              },
+              "orderItemId": {
+                "type": "integer"
+              },
+              "orderNo": {
+                "type": "string"
+              },
+              "quoteId": {
+                "type": "integer"
+              },
+              "quoteLineId": {
+                "type": "integer"
+              },
+              "itemId": {
+                "type": "integer"
+              },
+              "itemName": {
+                "type": "string"
+              },
+              "cadFileKey": {
+                "type": "string"
+              },
+              "cadFileName": {
+                "type": "string"
+              },
+              "clientId": {
+                "type": "integer"
+              },
+              "clientName": {
+                "type": "string"
+              },
+              "machineId": {
+                "type": "integer"
+              },
+              "machineName": {
+                "type": "string"
+              },
+              "stepSeq": {
+                "type": "integer"
+              },
+              "stageName": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              },
+              "targetQty": {
+                "type": "integer"
+              },
+              "completedQty": {
+                "type": "integer"
+              },
+              "scrapQty": {
+                "type": "integer"
+              },
+              "dispatchedQty": {
+                "type": "integer"
+              },
+              "priority": {
+                "type": "integer"
+              },
+              "challanId": {
+                "type": "integer"
+              },
+              "challanNo": {
+                "type": "string"
+              },
+              "notes": {
+                "type": "string"
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "updatedAt": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "usedBy": [
+        "quotes"
+      ]
+    },
+    {
+      "name": "work_orders.delete",
+      "module": "work_orders",
+      "permission": "orders.delete",
+      "internal": false,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "Delete an un-dispatched work order.",
+      "input": {
+        "id": {
+          "type": "integer",
+          "required": true,
+          "gt": 0
+        }
+      },
+      "output": {
+        "deleted": {
+          "type": "boolean"
+        }
+      },
+      "usedBy": []
+    },
+    {
+      "name": "work_orders.dispatch",
+      "module": "work_orders",
+      "permission": "challans.create",
+      "internal": false,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "Idempotently create a delivery challan and mark work order dispatched.",
+      "input": {
+        "id": {
+          "type": "integer",
+          "required": true,
+          "gt": 0
+        },
+        "quantity": {
+          "type": "integer"
+        },
+        "notes": {
+          "type": "string"
+        }
+      },
+      "output": {
+        "workOrder": {
+          "type": "object",
+          "fields": {
+            "id": {
+              "type": "integer"
+            },
+            "woNo": {
+              "type": "string"
+            },
+            "orderItemId": {
+              "type": "integer"
+            },
+            "orderNo": {
+              "type": "string"
+            },
+            "quoteId": {
+              "type": "integer"
+            },
+            "quoteLineId": {
+              "type": "integer"
+            },
+            "itemId": {
+              "type": "integer"
+            },
+            "itemName": {
+              "type": "string"
+            },
+            "cadFileKey": {
+              "type": "string"
+            },
+            "cadFileName": {
+              "type": "string"
+            },
+            "clientId": {
+              "type": "integer"
+            },
+            "clientName": {
+              "type": "string"
+            },
+            "machineId": {
+              "type": "integer"
+            },
+            "machineName": {
+              "type": "string"
+            },
+            "stepSeq": {
+              "type": "integer"
+            },
+            "stageName": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string"
+            },
+            "targetQty": {
+              "type": "integer"
+            },
+            "completedQty": {
+              "type": "integer"
+            },
+            "scrapQty": {
+              "type": "integer"
+            },
+            "dispatchedQty": {
+              "type": "integer"
+            },
+            "priority": {
+              "type": "integer"
+            },
+            "challanId": {
+              "type": "integer"
+            },
+            "challanNo": {
+              "type": "string"
+            },
+            "notes": {
+              "type": "string"
+            },
+            "createdAt": {
+              "type": "string"
+            },
+            "updatedAt": {
+              "type": "string"
+            }
+          }
+        },
+        "challanId": {
+          "type": "integer"
+        },
+        "challanNo": {
+          "type": "string"
+        },
+        "alreadyDispatched": {
+          "type": "boolean"
+        }
+      },
+      "usedBy": []
+    },
+    {
+      "name": "work_orders.get",
+      "module": "work_orders",
+      "permission": "orders.read",
+      "internal": false,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "Fetch one CNC work order with its progress log.",
+      "input": {
+        "id": {
+          "type": "integer",
+          "required": true,
+          "gt": 0
+        }
+      },
+      "output": {
+        "workOrder": {
+          "type": "object",
+          "fields": {
+            "id": {
+              "type": "integer"
+            },
+            "woNo": {
+              "type": "string"
+            },
+            "orderItemId": {
+              "type": "integer"
+            },
+            "orderNo": {
+              "type": "string"
+            },
+            "quoteId": {
+              "type": "integer"
+            },
+            "quoteLineId": {
+              "type": "integer"
+            },
+            "itemId": {
+              "type": "integer"
+            },
+            "itemName": {
+              "type": "string"
+            },
+            "cadFileKey": {
+              "type": "string"
+            },
+            "cadFileName": {
+              "type": "string"
+            },
+            "clientId": {
+              "type": "integer"
+            },
+            "clientName": {
+              "type": "string"
+            },
+            "machineId": {
+              "type": "integer"
+            },
+            "machineName": {
+              "type": "string"
+            },
+            "stepSeq": {
+              "type": "integer"
+            },
+            "stageName": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string"
+            },
+            "targetQty": {
+              "type": "integer"
+            },
+            "completedQty": {
+              "type": "integer"
+            },
+            "scrapQty": {
+              "type": "integer"
+            },
+            "dispatchedQty": {
+              "type": "integer"
+            },
+            "priority": {
+              "type": "integer"
+            },
+            "challanId": {
+              "type": "integer"
+            },
+            "challanNo": {
+              "type": "string"
+            },
+            "notes": {
+              "type": "string"
+            },
+            "createdAt": {
+              "type": "string"
+            },
+            "updatedAt": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "usedBy": []
+    },
+    {
+      "name": "work_orders.list",
+      "module": "work_orders",
+      "permission": "orders.read",
+      "internal": false,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "List CNC work orders for the shop machine queue.",
+      "input": {
+        "status": {
+          "type": "string"
+        },
+        "machineId": {
+          "type": "integer"
+        },
+        "orderNo": {
+          "type": "string"
+        },
+        "search": {
+          "type": "string"
+        }
+      },
+      "output": {
+        "workOrders": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "fields": {
+              "id": {
+                "type": "integer"
+              },
+              "woNo": {
+                "type": "string"
+              },
+              "orderItemId": {
+                "type": "integer"
+              },
+              "orderNo": {
+                "type": "string"
+              },
+              "quoteId": {
+                "type": "integer"
+              },
+              "quoteLineId": {
+                "type": "integer"
+              },
+              "itemId": {
+                "type": "integer"
+              },
+              "itemName": {
+                "type": "string"
+              },
+              "cadFileKey": {
+                "type": "string"
+              },
+              "cadFileName": {
+                "type": "string"
+              },
+              "clientId": {
+                "type": "integer"
+              },
+              "clientName": {
+                "type": "string"
+              },
+              "machineId": {
+                "type": "integer"
+              },
+              "machineName": {
+                "type": "string"
+              },
+              "stepSeq": {
+                "type": "integer"
+              },
+              "stageName": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              },
+              "targetQty": {
+                "type": "integer"
+              },
+              "completedQty": {
+                "type": "integer"
+              },
+              "scrapQty": {
+                "type": "integer"
+              },
+              "dispatchedQty": {
+                "type": "integer"
+              },
+              "priority": {
+                "type": "integer"
+              },
+              "challanId": {
+                "type": "integer"
+              },
+              "challanNo": {
+                "type": "string"
+              },
+              "notes": {
+                "type": "string"
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "updatedAt": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "usedBy": []
+    },
+    {
+      "name": "work_orders.progress",
+      "module": "work_orders",
+      "permission": "orders.update",
+      "internal": false,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "Record completed/scrap piece counts or status change on a work order.",
+      "input": {
+        "id": {
+          "type": "integer",
+          "required": true,
+          "gt": 0
+        },
+        "completedDelta": {
+          "type": "integer"
+        },
+        "scrapDelta": {
+          "type": "integer"
+        },
+        "completedQty": {
+          "type": "integer"
+        },
+        "scrapQty": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        }
+      },
+      "output": {
+        "workOrder": {
+          "type": "object",
+          "fields": {
+            "id": {
+              "type": "integer"
+            },
+            "woNo": {
+              "type": "string"
+            },
+            "orderItemId": {
+              "type": "integer"
+            },
+            "orderNo": {
+              "type": "string"
+            },
+            "quoteId": {
+              "type": "integer"
+            },
+            "quoteLineId": {
+              "type": "integer"
+            },
+            "itemId": {
+              "type": "integer"
+            },
+            "itemName": {
+              "type": "string"
+            },
+            "cadFileKey": {
+              "type": "string"
+            },
+            "cadFileName": {
+              "type": "string"
+            },
+            "clientId": {
+              "type": "integer"
+            },
+            "clientName": {
+              "type": "string"
+            },
+            "machineId": {
+              "type": "integer"
+            },
+            "machineName": {
+              "type": "string"
+            },
+            "stepSeq": {
+              "type": "integer"
+            },
+            "stageName": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string"
+            },
+            "targetQty": {
+              "type": "integer"
+            },
+            "completedQty": {
+              "type": "integer"
+            },
+            "scrapQty": {
+              "type": "integer"
+            },
+            "dispatchedQty": {
+              "type": "integer"
+            },
+            "priority": {
+              "type": "integer"
+            },
+            "challanId": {
+              "type": "integer"
+            },
+            "challanNo": {
+              "type": "string"
+            },
+            "notes": {
+              "type": "string"
+            },
+            "createdAt": {
+              "type": "string"
+            },
+            "updatedAt": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "usedBy": []
     }
   ],
   "uses": {
@@ -12790,6 +13932,24 @@
     "process_routes": [
       "items.groups.row",
       "items.rows.get"
+    ],
+    "quotes": [
+      "clients.rows.get",
+      "items.create",
+      "items.groups.ensureReconcilePrimary",
+      "machines.get",
+      "orders.get",
+      "orders.save",
+      "process_routes.routes.save",
+      "process_routes.stages.create",
+      "work_orders.createFromOrder"
+    ],
+    "work_orders": [
+      "challans.create",
+      "items.get",
+      "machines.get",
+      "orders.get",
+      "process_routes.routes.list"
     ]
   }
 }

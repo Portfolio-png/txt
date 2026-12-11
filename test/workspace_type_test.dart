@@ -1,0 +1,330 @@
+import 'dart:convert';
+
+import 'package:core_erp/app/preferences/preferences_provider.dart';
+import 'package:core_erp/core/navigation/app_navigation.dart';
+import 'package:core_erp/core/services/config_service.dart';
+import 'package:core_erp/core/sync/sync_health.dart';
+import 'package:core_erp/core/theme/paper_theme_mode.dart';
+import 'package:core_erp/core/workspace/workspace_profile.dart';
+import 'package:core_erp/core/workspace/workspace_store.dart';
+import 'package:core_erp/features/auth/domain/auth_user.dart';
+import 'package:core_erp/features/auth/presentation/providers/auth_provider.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:paper/app/shell/app_sidebar.dart';
+import 'package:paper/app/shell/navigation_provider.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// The workspace type on the desktop (doc 19): one build, and the server says
+/// which kind of factory it is for.
+///
+/// Two promises are held here. To the first client: on a manufacturing server
+/// every screen, tile and shortcut is where it was. To the next: a screen the
+/// type does not have cannot be reached at all — not by its tile, a tab
+/// shortcut, an Action Center link or a jump from another screen.
+
+const Map<String, dynamic> _manufacturing = <String, dynamic>{
+  'mode': 'manufacturing',
+  'dbId': 'db_mfg',
+  'flags': <String, dynamic>{},
+  'version': 1,
+};
+const Map<String, dynamic> _cnc = <String, dynamic>{
+  'mode': 'cnc',
+  'dbId': 'db_cnc',
+  'flags': <String, dynamic>{},
+  'version': 2,
+};
+
+/// The module tiles as they have always been, in order.
+const List<String> _moduleTiles = <String>[
+  'dashboard',
+  'orders',
+  'delivery_challans',
+  'inventory',
+  'production',
+  'insights',
+  'jobs',
+  'pm',
+  'action_center',
+];
+
+class _FakeAuth extends AuthProvider {
+  _FakeAuth({required this.role}) : super(baseUrl: 'http://localhost:0');
+
+  final String role;
+
+  @override
+  AuthUser? get user => AuthUser(
+        id: 1,
+        name: 'Tester',
+        email: 'tester@example.test',
+        role: role,
+        permissions: const <String>[],
+        isActive: true,
+      );
+
+  @override
+  bool can(String permissionKey) => true;
+}
+
+SyncHealthProbe _probe() => SyncHealthProbe(
+      client: MockClient((_) async => http.Response(jsonEncode(<String, dynamic>{'changelogHead': 1}), 200)),
+      baseUrl: 'http://srv',
+      appVersion: () async => '1.0.0+1',
+    );
+
+/// The sidebar tiles on screen, by destination key.
+Set<String> _tiles(WidgetTester tester) => <String>{
+      for (final widget in tester.widgetList<InkWell>(find.byType(InkWell)))
+        if (widget.key case ValueKey<String>(value: final key) when key.startsWith('sidebar_tile_'))
+          key.substring('sidebar_tile_'.length),
+    };
+
+Future<({NavigationProvider navigation, _FakeAuth auth})> _pumpSidebar(
+  WidgetTester tester, {
+  String role = 'super_admin',
+  String? initialKey,
+}) async {
+  tester.view.physicalSize = const Size(1600, 2400);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  final navigation = NavigationProvider(initialKey: initialKey);
+  final auth = _FakeAuth(role: role);
+  await tester.pumpWidget(
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider<PaperThemeMode>(create: (_) => PaperThemeMode()),
+        ChangeNotifierProvider<NavigationProvider>.value(value: navigation),
+        Provider<AppNavigation>(create: (_) => AppNavigationWrapper(navigation)),
+        ChangeNotifierProvider<AuthProvider>.value(value: auth),
+        ChangeNotifierProvider<PreferencesProvider>(create: (_) => PreferencesProvider()),
+        Provider<SyncHealthProbe>(create: (_) => _probe()),
+      ],
+      child: const MaterialApp(
+        home: Scaffold(body: SizedBox(width: 300, height: 2400, child: AppSidebar(compact: false))),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+  return (navigation: navigation, auth: auth);
+}
+
+Future<void> _openModules(WidgetTester tester) async {
+  await tester.tap(find.text('Settings &\nPreferences'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Modules'));
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    ConfigService.instance.loadDefaults();
+    WorkspaceStore.instance.reset();
+  });
+
+  tearDown(WorkspaceStore.instance.reset);
+
+  group('the gate', () {
+    test('a manufacturing server reaches every screen the sidebar walks', () {
+      WorkspaceStore.instance.apply(_manufacturing);
+      final navigation = NavigationProvider();
+      addTearDown(navigation.dispose);
+      expect(navigation.selectedKey, 'inventory');
+      for (final key in kSidebarNavigationOrder) {
+        if (WorkspaceProfile.allOptInNavKeys.contains(key)) continue;
+        navigation.select(key);
+        expect(navigation.selectedKey, key);
+      }
+      navigation.select('quotes');
+      expect(navigation.selectedKey, isNot('quotes'));
+      navigation.select('work_orders');
+      expect(navigation.selectedKey, isNot('work_orders'));
+      for (var tab = 0; tab <= 9; tab += 1) {
+        navigation.setTab(tab);
+        expect(navigation.selectedKey, primaryTabKeyForIndex(tab));
+      }
+    });
+
+    test('a hidden screen is not reached by select, a tab shortcut or another screen', () {
+      WorkspaceStore.instance.apply(_cnc);
+      final navigation = NavigationProvider();
+      addTearDown(navigation.dispose);
+      // Lands where this type lands.
+      expect(navigation.selectedKey, 'quotes');
+      var told = 0;
+      navigation.addListener(() => told += 1);
+
+      for (final key in WorkspaceProfile.cnc.hiddenNavKeys) {
+        navigation.select(key);
+        expect(navigation.selectedKey, 'quotes', reason: key);
+      }
+      // Ctrl+4 is Inventory, Ctrl+5 Production.
+      navigation.setTab(3);
+      navigation.setTab(4);
+      expect(navigation.selectedKey, 'quotes');
+      // What Action Center links and screen-to-screen jumps go through.
+      AppNavigationWrapper(navigation).select('inventory');
+      AppNavigationWrapper(navigation).select('production');
+      expect(navigation.selectedKey, 'quotes');
+      expect(told, 0, reason: 'a refused move redraws nothing');
+
+      navigation.setTab(2);
+      expect(navigation.selectedKey, 'delivery_challans');
+      navigation.select('configurator_items');
+      expect(navigation.selectedKey, 'configurator_items');
+    });
+
+    test('Ctrl+Tab walks only what this type shows', () {
+      WorkspaceStore.instance.apply(_cnc);
+      final navigation = NavigationProvider();
+      addTearDown(navigation.dispose);
+      final seen = <String>{navigation.selectedKey};
+      for (var step = 0; step < kSidebarNavigationOrder.length; step += 1) {
+        navigation.selectRelativeSidebarItem();
+        seen.add(navigation.selectedKey);
+      }
+      expect(seen.intersection(WorkspaceProfile.cnc.hiddenNavKeys), isEmpty);
+      expect(seen, containsAll(<String>['quotes', 'work_orders', 'orders', 'delivery_challans', 'configurator_items', 'configurator_machines']));
+    });
+
+    test('someone standing on a screen the new type lacks is moved to its landing', () {
+      WorkspaceStore.instance.apply(_manufacturing);
+      final navigation = NavigationProvider();
+      addTearDown(navigation.dispose);
+      navigation.select('production');
+      var told = 0;
+      navigation.addListener(() => told += 1);
+
+      WorkspaceStore.instance.apply(_cnc);
+      expect(navigation.selectedKey, 'quotes');
+      expect(told, 1);
+
+      // On a screen both types have, nobody is moved.
+      navigation.select('delivery_challans');
+      WorkspaceStore.instance.apply(<String, dynamic>{..._manufacturing, 'version': 3});
+      expect(navigation.selectedKey, 'delivery_challans');
+    });
+
+    test('a navigation provider thrown away stops listening', () {
+      final navigation = NavigationProvider();
+      navigation.dispose();
+      // Would throw "used after being disposed" if it still listened.
+      WorkspaceStore.instance.apply(_cnc);
+    });
+  });
+
+  group('the sidebar', () {
+    testWidgets('a manufacturing server shows the tiles it always did', (tester) async {
+      await _pumpSidebar(tester);
+      final before = _tiles(tester);
+      expect(before, containsAll(_moduleTiles));
+
+      WorkspaceStore.instance.apply(_manufacturing);
+      await tester.pumpAndSettle();
+      expect(_tiles(tester), before);
+    });
+
+    testWidgets('the CNC type takes its hidden tiles away, live, and keeps the rest', (tester) async {
+      final shell = await _pumpSidebar(tester);
+      final before = _tiles(tester);
+      expect(before, contains('configurator_sets'), reason: 'Items opens with its children showing');
+
+      WorkspaceStore.instance.apply(_cnc);
+      await tester.pumpAndSettle();
+      final after = _tiles(tester);
+      expect(
+        after,
+        <String>{
+          ...before.difference(WorkspaceProfile.cnc.hiddenNavKeys),
+          ...WorkspaceProfile.cnc.optInNavKeys,
+        },
+      );
+      expect(after, containsAll(<String>['quotes', 'work_orders', 'orders', 'delivery_challans', 'action_center', 'configurator_items', 'configurator_groups']));
+      expect(after.intersection(<String>{'inventory', 'production', 'insights', 'jobs', 'pm', 'configurator_sets', 'configurator_dies'}), isEmpty);
+      expect(shell.navigation.selectedKey, 'quotes', reason: 'moved off Inventory');
+
+      // And back: nothing was removed, only not drawn.
+      WorkspaceStore.instance.apply(<String, dynamic>{..._manufacturing, 'version': 3});
+      await tester.pumpAndSettle();
+      expect(_tiles(tester), before);
+    });
+
+    testWidgets('each type keeps its own button order', (tester) async {
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        // Manufacturing's order, as kept before workspace types: same key.
+        'sidebar_order.modules.u1': <String>['orders', 'dashboard'],
+        'sidebar_order.modules.cnc.u1': <String>['delivery_challans', 'orders', 'dashboard'],
+      });
+      WorkspaceStore.instance.apply(_manufacturing);
+      await _pumpSidebar(tester);
+      double top(String key) => tester.getTopLeft(find.byKey(ValueKey<String>('sidebar_tile_$key'))).dy;
+      expect(top('orders'), lessThan(top('dashboard')));
+      expect(top('dashboard'), lessThan(top('delivery_challans')));
+
+      WorkspaceStore.instance.apply(_cnc);
+      await tester.pumpAndSettle();
+      expect(top('delivery_challans'), lessThan(top('orders')));
+      expect(top('orders'), lessThan(top('dashboard')));
+    });
+  });
+
+  group('Settings › Modules', () {
+    testWidgets('shows the active database workspace profile read-only with no switcher', (tester) async {
+      WorkspaceStore.instance.apply(_cnc);
+      await _pumpSidebar(tester);
+      await _openModules(tester);
+
+      expect(find.text('CNC job shop'), findsOneWidget);
+      expect(find.textContaining('Database: db_cnc'), findsOneWidget);
+      expect(find.text('Active'), findsOneWidget);
+      expect(find.text('Manufacturing'), findsNothing);
+      expect(find.textContaining('Change for everyone'), findsNothing);
+
+      final note = tester.widget<Text>(find.byKey(const ValueKey<String>('workspace_type_note'))).data!;
+      expect(note, contains('Set for this database on the server'));
+
+      // The four old switches show what the type sets and cannot be flipped.
+      final switches = tester.widgetList<Switch>(find.byType(Switch)).toList();
+      expect(switches, hasLength(4));
+      expect(switches.every((s) => s.onChanged == null), isTrue);
+      expect(find.byTooltip('Set by workspace type'), findsNWidgets(4));
+    });
+
+    testWidgets('tapping the workspace row in Settings triggers no confirmation or switch', (tester) async {
+      WorkspaceStore.instance.apply(_manufacturing);
+      await _pumpSidebar(tester);
+      await _openModules(tester);
+
+      expect(find.byKey(const ValueKey<String>('workspace_type_cnc')), findsNothing);
+      await tester.tap(find.byKey(const ValueKey<String>('workspace_type_manufacturing')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Change the workspace type'), findsNothing);
+      expect(WorkspaceStore.instance.profile, same(WorkspaceProfile.manufacturing));
+    });
+
+    testWidgets('a database from before workspace types defaults cleanly to Manufacturing', (tester) async {
+      await _pumpSidebar(tester);
+      await _openModules(tester);
+      expect(find.text('Manufacturing'), findsOneWidget);
+      expect(
+        tester.widget<Text>(find.byKey(const ValueKey<String>('workspace_type_note'))).data,
+        startsWith('This database did not report a workspace type.'),
+      );
+    });
+
+    testWidgets('a type this build does not know is named, with what to do', (tester) async {
+      WorkspaceStore.instance.apply(<String, dynamic>{'mode': 'shipyard', 'dbId': 'db_ship', 'version': 4});
+      await _pumpSidebar(tester);
+      await _openModules(tester);
+      final note = tester.widget<Text>(find.byKey(const ValueKey<String>('workspace_type_note'))).data!;
+      expect(note, contains('shipyard'));
+      expect(note, contains('until the app is updated'));
+      expect(_tiles(tester), containsAll(_moduleTiles));
+    });
+  });
+}

@@ -58,6 +58,22 @@ const MODULES = {
     },
     evacuated: true,
   },
+  quotes: {
+    label: 'Quotes',
+    pathSegments: ['quotes'],
+    recordSource: { table: 'quotes', idCol: 'id', label: "COALESCE(NULLIF(TRIM(quote_no), ''), 'Quote ' || id)" },
+    trackTables: { quotes: 'Quote' },
+    tables: ['quotes', 'quote_lines'],
+    evacuated: true,
+  },
+  work_orders: {
+    label: 'Work Orders',
+    pathSegments: ['work-orders'],
+    recordSource: { table: 'work_orders', idCol: 'id', label: "COALESCE(NULLIF(TRIM(wo_no), ''), 'Work Order ' || id)" },
+    trackTables: { work_orders: 'Work Order' },
+    tables: ['work_orders', 'work_order_logs'],
+    evacuated: true,
+  },
   inventory: {
     label: 'Inventory',
     pathSegments: ['inventory', 'materials', 'barcode'],
@@ -303,7 +319,7 @@ const KERNEL_TABLES = [
   'users', 'auth_sessions', 'auth_events',
   'role_permissions', 'user_permission_overrides', 'user_permission_templates',
   'permission_templates', 'permission_template_permissions', 'user_record_permissions',
-  'company_profiles', 'uploaded_assets', 'asset_upload_sessions',
+  'company_profiles', 'workspace_settings', 'uploaded_assets', 'asset_upload_sessions',
   'search_history', 'search_clicks', 'entity_activity_log',
   // A user's favourite items: a preference of the account, read and written
   // by settings and cleared with the account. Reassigned from items 2026-11-19.

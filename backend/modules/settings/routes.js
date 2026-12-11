@@ -9,6 +9,7 @@
 //   DELETE /api/favorites/:itemId/:variationLeafNodeId
 //   GET    /api/company-profile
 //   PUT    /api/company-profile
+//   GET    /api/workspace               which workspace profile this database serves
 //   GET    /api/app/latest              the desktop app's update feed
 //   GET    /api/lists/hidden            values hidden from dropdown lists
 //   POST   /api/lists/hidden            hide one   {list, value}
@@ -20,8 +21,11 @@
 // of the server (the database helpers, the permission checks, shared services)
 // is handed in by name.
 // ---------------------------------------------------------------------------
+const { readWorkspace } = require('./workspace');
+
 function registerSettingsRoutes(app, {
   all,
+  get,
   getActiveCompanyProfile,
   requirePermission,
   rowToCompanyProfileDto,
@@ -194,6 +198,17 @@ function registerSettingsRoutes(app, {
         data: null,
         error: error.message,
       });
+    }
+  });
+
+  // Any signed-in user: the app draws its screens from the database's workspace
+  // mode. Provisioned per database (WORKSPACE_MODE / set-workspace-mode.js),
+  // never mutated from a client UI toggle.
+  app.get('/api/workspace', async (_req, res) => {
+    try {
+      res.json({ success: true, workspace: await readWorkspace({ get }), error: null });
+    } catch (error) {
+      res.status(500).json({ success: false, workspace: null, error: error.message });
     }
   });
 }

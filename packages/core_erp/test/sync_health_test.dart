@@ -173,6 +173,47 @@ void main() {
       expect(find.byType(AppBar), findsNothing, reason: 'the pane has its own title');
     });
 
+    testWidgets('a copy never downloaded again says so; one that was shows when and why', (tester) async {
+      tall(tester);
+      final client = MockClient((request) async => http.Response(jsonEncode(_status(head: 50)), 200));
+      final quiet = SyncHealthProbe(client: client, baseUrl: 'http://srv', appVersion: () async => '1', localCursor: () async => 50);
+      await tester.pumpWidget(MaterialApp(home: SyncHealthScreen(probe: quiet, interval: const Duration(hours: 1))));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump();
+      expect(tester.widget<Text>(find.byKey(const Key('sync_health_rebuild'))).data, 'Not since this copy was first made');
+      expect(find.byKey(const Key('sync_health_pending')), findsNothing);
+
+      // An update that did replace the copy must not pass unseen (doc 19).
+      final rebuilt = SyncHealthProbe(
+        client: client, baseUrl: 'http://srv', appVersion: () async => '1', localCursor: () async => 50,
+        now: () => DateTime(2026, 12, 9, 12),
+        lastRebuild: () async => (reason: 'made by another build (v2:aa, this build is v3:bb)', at: DateTime(2026, 12, 9, 9, 30)),
+        pendingTables: () async => <String>{'quotes'},
+      );
+      await tester.pumpWidget(MaterialApp(home: SyncHealthScreen(key: UniqueKey(), probe: rebuilt, interval: const Duration(hours: 1))));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump();
+      expect(
+        tester.widget<Text>(find.byKey(const Key('sync_health_rebuild'))).data,
+        '09/12/2026 09:30:00 (2 h ago): made by another build (v2:aa, this build is v3:bb)',
+      );
+      expect(tester.widget<Text>(find.byKey(const Key('sync_health_pending'))).data, 'quotes');
+    });
+
+    testWidgets('a rebuild record that cannot be read does not break the screen', (tester) async {
+      tall(tester);
+      final client = MockClient((request) async => http.Response(jsonEncode(_status(head: 50)), 200));
+      final probe = SyncHealthProbe(
+        client: client, baseUrl: 'http://srv', appVersion: () async => '1', localCursor: () async => 50,
+        lastRebuild: () async => throw StateError('closed'), pendingTables: () async => throw StateError('closed'),
+      );
+      await tester.pumpWidget(MaterialApp(home: SyncHealthScreen(probe: probe, interval: const Duration(hours: 1))));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump();
+      expect(find.text('Up to date'), findsOneWidget);
+      expect(tester.widget<Text>(find.byKey(const Key('sync_health_rebuild'))).data, 'Not since this copy was first made');
+    });
+
     testWidgets('offline and two versions apart say so', (tester) async {
       tall(tester);
       final client = MockClient((request) async => http.Response(jsonEncode(_status(api: kPaperApiVersion + 2)), 200));

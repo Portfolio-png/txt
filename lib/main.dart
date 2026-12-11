@@ -26,6 +26,7 @@ import 'package:core_erp/core/sync/sync_health.dart';
 import 'package:core_erp/core/sync/workspace_namespace.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:core_erp/core/sync/replica_session.dart';
+import 'package:core_erp/core/workspace/workspace_store.dart';
 import 'package:core_erp/features/items/data/repositories/local_first_item_repository.dart';
 import 'package:core_erp/features/clients/data/repositories/local_first_client_repository.dart';
 import 'package:core_erp/features/clients/data/repositories/local_first_sub_contractor_repository.dart';
@@ -38,6 +39,10 @@ import 'features/machines/data/local_first_machine_repository.dart';
 import 'package:core_erp/features/delivery_challans/data/local_first_challan_repository.dart';
 import 'package:core_erp/features/inventory/data/repositories/local_first_inventory_repository.dart';
 import 'package:core_erp/features/orders/data/repositories/local_first_order_repository.dart';
+import 'package:core_erp/features/quotes/data/quote_repository.dart';
+import 'package:core_erp/features/quotes/presentation/providers/quotes_provider.dart';
+import 'package:core_erp/features/work_orders/data/work_order_repository.dart';
+import 'package:core_erp/features/work_orders/presentation/providers/work_orders_provider.dart';
 import 'package:core_erp/app/preferences/preferences_provider.dart';
 import 'app/shell/app_shell.dart';
 import 'app/shell/navigation_provider.dart';
@@ -175,6 +180,10 @@ ReplicaSyncService? get _replicaSync => ReplicaSession.instance.service;
 /// Failure is survivable on purpose. The local-first repository asks whether
 /// the replica is hydrated before trusting it, so a replica that never opened
 /// means the app behaves exactly as it did before Tier 3 — slower, and working.
+///
+/// On top of the tables every workspace keeps, it holds the ones this
+/// workspace's type adds (doc 19) — and only those: a table another type uses
+/// is never asked for or refilled here.
 Future<void> startReplicaSync({
   required http.Client client,
   required String namespace,
@@ -182,6 +191,7 @@ Future<void> startReplicaSync({
   client: client,
   baseUrl: _apiBaseUrl,
   namespace: namespace,
+  extraTables: WorkspaceStore.instance.profile.replicaTables,
 );
 
 final ConditionalCacheClient _httpCache = ConditionalCacheClient(
@@ -234,6 +244,11 @@ Future<void> main() async {
     clientId,
     isDemoMode: _isDemoMode,
   );
+  // What kind of factory this server is for (doc 19), as it last said, so
+  // the first screen is already the right one. Every sign-in says again.
+  if (!_isDemoMode) {
+    await WorkspaceStore.instance.open(_resolveApiBaseUrl());
+  }
 
   // What runs where, for the log and for Sentry: "paper@1.0.123+123".
   String version = 'unknown';
@@ -375,10 +390,22 @@ class _RealtimeSocketConnectorState extends State<_RealtimeSocketConnector>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     SocketService.instance.on('unauthorized', _handleUnauthorized);
+    // A super admin changing the workspace type reaches this computer live;
+    // after the stream was down it is asked for again.
+    if (!_isDemoMode) {
+      WorkspaceStore.instance.follow(
+        SocketService.instance,
+        refresh: () async {
+          if (!mounted) return;
+          await context.read<AuthProvider>().refreshWorkspaceType();
+        },
+      );
+    }
   }
 
   @override
   void dispose() {
+    WorkspaceStore.instance.unfollow();
     SocketService.instance.off('unauthorized', _handleUnauthorized);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
@@ -625,6 +652,12 @@ class MyApp extends StatelessWidget {
               final provider = AuthProvider(
                 baseUrl: _apiBaseUrl,
                 demoMode: _effectiveDemoMode,
+                // The sign-in answer says the workspace type; applied before
+                // anyone is shown as signed in, so the shell is built once,
+                // in the right layout.
+                onWorkspace: _effectiveDemoMode
+                    ? null
+                    : WorkspaceStore.instance.apply,
               )..initialize();
               if (_autoLoginEnabled && !_effectiveDemoMode) {
                 provider.login(
@@ -678,6 +711,14 @@ class MyApp extends StatelessWidget {
               orderRepository ??
               _buildOrderRepository(context.read<AuthProvider>()),
         ),
+        Provider<QuoteRepository>(
+          create: (context) =>
+              _buildQuoteRepository(context.read<AuthProvider>()),
+        ),
+        Provider<WorkOrderRepository>(
+          create: (context) =>
+              _buildWorkOrderRepository(context.read<AuthProvider>()),
+        ),
         Provider<ChallanRepository>(
           create: (context) =>
               deliveryChallanRepository ??
@@ -703,6 +744,8 @@ class MyApp extends StatelessWidget {
             },
             localCursor: ReplicaSession.instance.cursor,
             lastSyncedAt: () => ReplicaSession.instance.lastSyncedAt.value,
+            lastRebuild: ReplicaSession.instance.lastRebuild,
+            pendingTables: ReplicaSession.instance.pendingTables,
             outbox: () => OutboxSession.instance.engine,
           ),
         ),
@@ -747,6 +790,18 @@ class MyApp extends StatelessWidget {
               OrdersProvider(repository: context.read<OrderRepository>()),
           update: (context, repository, previous) =>
               previous ?? OrdersProvider(repository: repository),
+        ),
+        ChangeNotifierProxyProvider<QuoteRepository, QuotesProvider>(
+          create: (context) =>
+              QuotesProvider(repository: context.read<QuoteRepository>()),
+          update: (context, repository, previous) =>
+              previous ?? QuotesProvider(repository: repository),
+        ),
+        ChangeNotifierProxyProvider<WorkOrderRepository, WorkOrdersProvider>(
+          create: (context) =>
+              WorkOrdersProvider(repository: context.read<WorkOrderRepository>()),
+          update: (context, repository, previous) =>
+              previous ?? WorkOrdersProvider(repository: repository),
         ),
         ChangeNotifierProxyProvider<InventoryRepository, InventoryProvider>(
           create: (context) => InventoryProvider(
@@ -1293,6 +1348,36 @@ class MyApp extends StatelessWidget {
     );
   }
 
+  QuoteRepository _buildQuoteRepository(AuthProvider auth) {
+    final remote = ApiQuoteRepository(
+      client: _authClient(auth),
+      baseUrl: _apiBaseUrl,
+      useMockResponses: _effectiveDemoMode,
+    );
+    if (_effectiveDemoMode) return remote;
+    return LocalFirstQuoteRepository(
+      remote: remote,
+      replica: () async => LocalDatabaseHelper.instance.database,
+      isHydrated: () => _replicaSync?.isHydrated ?? false,
+      outbox: () => OutboxSession.instance.engine,
+    );
+  }
+
+  WorkOrderRepository _buildWorkOrderRepository(AuthProvider auth) {
+    final remote = ApiWorkOrderRepository(
+      client: _authClient(auth),
+      baseUrl: _apiBaseUrl,
+      useMockResponses: _effectiveDemoMode,
+    );
+    if (_effectiveDemoMode) return remote;
+    return LocalFirstWorkOrderRepository(
+      remote: remote,
+      replica: () async => LocalDatabaseHelper.instance.database,
+      isHydrated: () => _replicaSync?.isHydrated ?? false,
+      outbox: () => OutboxSession.instance.engine,
+    );
+  }
+
   ChallanRepository _buildDeliveryChallanRepository(AuthProvider auth) {
     final remote = ApiChallanRepository(
       client: _authClient(auth),
@@ -1411,6 +1496,46 @@ class _AuthGate extends StatefulWidget {
 class _AuthGateState extends State<_AuthGate> {
   String? _lastRefreshToken;
 
+  /// The workspace-type tables the replica was last started with.
+  Set<String> _replicaExtras = const <String>{};
+
+  @override
+  void initState() {
+    super.initState();
+    WorkspaceStore.instance.addListener(_onWorkspaceChanged);
+  }
+
+  @override
+  void dispose() {
+    WorkspaceStore.instance.removeListener(_onWorkspaceChanged);
+    super.dispose();
+  }
+
+  /// The workspace type changed while signed in. If the new type keeps other
+  /// tables, the replica starts over on the same copy: it begins holding
+  /// those and fills them alone, and leaves every other table and the cursor
+  /// as they are.
+  void _onWorkspaceChanged() {
+    if (!mounted || widget.isDemoMode || _lastRefreshToken == null) return;
+    final extras = WorkspaceStore.instance.profile.replicaTables;
+    if (setEquals(extras, _replicaExtras)) return;
+    _replicaExtras = extras;
+    final auth = context.read<AuthProvider>();
+    final identity = auth.user;
+    unawaited(
+      startReplicaSync(
+        client: AuthenticatedHttpClient(
+          tokenResolver: () => auth.token,
+          inner: _httpCache,
+        ),
+        namespace: workspaceNamespace(
+          baseUrl: _apiBaseUrl,
+          user: '${identity?.id ?? identity?.email ?? 'anonymous'}',
+        ),
+      ),
+    );
+  }
+
   void _refreshAfterAuthentication(String token) {
     if (_lastRefreshToken == token) {
       return;
@@ -1447,6 +1572,7 @@ class _AuthGateState extends State<_AuthGate> {
         ),
       );
     }
+    _replicaExtras = WorkspaceStore.instance.profile.replicaTables;
     final replica = widget.isDemoMode
         ? Future<void>.value()
         : startReplicaSync(
@@ -1482,6 +1608,10 @@ class _AuthGateState extends State<_AuthGate> {
       }
       await Future.wait<void>([
         context.read<OrdersProvider>().initialize(),
+        if (WorkspaceStore.instance.profile.optInNavKeys.contains('quotes'))
+          context.read<QuotesProvider>().loadQuotes(),
+        if (WorkspaceStore.instance.profile.optInNavKeys.contains('work_orders'))
+          context.read<WorkOrdersProvider>().loadWorkOrders(),
         context.read<InventoryProvider>().initialize(),
         context.read<UnitsProvider>().initialize(),
         context.read<GroupsProvider>().initialize(),

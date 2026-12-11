@@ -17,6 +17,27 @@ class SyncMetadataStore {
   /// replica stamped by another build is rebuilt on open.
   static const String schemaVersionKey = 'snapshot_version';
 
+  /// `additive_stamp:<local table>`: the shape an additive table was made
+  /// with (`AdditiveTable.stamp`). One per table, so a change to one table
+  /// rebuilds that table and nothing else (doc 19).
+  static const String additiveStampPrefix = 'additive_stamp:';
+
+  /// `refill_pending:<server table>`: a table this replica holds but has no
+  /// trustworthy rows for yet — just made, just reshaped, just come into
+  /// scope, or failed to arrive. It reads from the network until the next
+  /// catch-up fills it alone.
+  static const String refillPendingPrefix = 'refill_pending:';
+
+  /// The server tables this replica was last kept current for, comma-joined.
+  /// A table that appears later was not being followed in between.
+  static const String replicaScopeKey = 'replica_scope';
+
+  /// Why and when this copy was last thrown away for a fresh one, written into
+  /// the fresh one. For the Sync Health screen: a rebuild is otherwise
+  /// invisible on a client's computer.
+  static const String lastRebuildReasonKey = 'last_rebuild_reason';
+  static const String lastRebuildAtKey = 'last_rebuild_at';
+
   Future<String?> read(String key) async {
     final rows = await _db.query(
       'sync_metadata',
@@ -39,6 +60,32 @@ class SyncMetadataStore {
       conflictAlgorithm: ConflictAlgorithm.replace,
     );
   }
+
+  Future<void> delete(String key) async {
+    await _db.delete('sync_metadata', where: 'key = ?', whereArgs: <Object?>[key]);
+  }
+
+  /// Every entry whose key starts with [prefix], keyed by what follows it.
+  Future<Map<String, String>> readPrefix(String prefix) async {
+    final rows = await _db.query(
+      'sync_metadata',
+      columns: <String>['key', 'value'],
+      // substr, not LIKE: the prefixes hold `_`, which LIKE reads as "any
+      // character".
+      where: 'substr(key, 1, ?) = ?',
+      whereArgs: <Object?>[prefix.length, prefix],
+    );
+    return <String, String>{
+      for (final row in rows) '${row['key']}'.substring(prefix.length): '${row['value'] ?? ''}',
+    };
+  }
+
+  /// The server tables waiting to be filled on their own.
+  Future<Set<String>> pendingRefills() async => (await readPrefix(refillPendingPrefix)).keys.toSet();
+
+  Future<void> markRefillPending(String serverTable) => write('$refillPendingPrefix$serverTable', '1');
+
+  Future<void> clearRefillPending(String serverTable) => delete('$refillPendingPrefix$serverTable');
 
   /// Where the replay got to. Zero means "nothing yet", which is what a first
   /// install and a discarded replica both look like — and both correctly lead

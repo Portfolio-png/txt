@@ -52,6 +52,9 @@ class SyncHealthReading {
     this.serverHead,
     this.localCursor,
     this.lastSyncedAt,
+    this.lastRebuildReason,
+    this.lastRebuildAt,
+    this.pendingTables = const <String>{},
     this.outboxWaiting = 0,
     this.outboxSending = 0,
     this.outboxConflicts = 0,
@@ -80,6 +83,15 @@ class SyncHealthReading {
   final int? serverHead;
   final int? localCursor;
   final DateTime? lastSyncedAt;
+
+  /// Why this device's copy was last thrown away and downloaded in full, and
+  /// when; null if it never was. An app update is not supposed to cause one
+  /// (doc 19), so this is where one that did shows up on a client's machine.
+  final String? lastRebuildReason;
+  final DateTime? lastRebuildAt;
+
+  /// Tables of the copy waiting to be filled on their own (server names).
+  final Set<String> pendingTables;
 
   final int outboxWaiting;
   final int outboxSending;
@@ -118,6 +130,8 @@ class SyncHealthProbe {
     required Future<String> Function() appVersion,
     Future<int?> Function()? localCursor,
     DateTime? Function()? lastSyncedAt,
+    Future<({String reason, DateTime? at})?> Function()? lastRebuild,
+    Future<Set<String>> Function()? pendingTables,
     OutboxSyncEngine? Function()? outbox,
     DateTime Function()? now,
     Duration timeout = const Duration(seconds: 5),
@@ -126,6 +140,8 @@ class SyncHealthProbe {
         _baseUrl = baseUrl.endsWith('/') ? baseUrl.substring(0, baseUrl.length - 1) : baseUrl,
         _localCursor = localCursor ?? (() async => null),
         _lastSyncedAt = lastSyncedAt ?? (() => null),
+        _lastRebuild = lastRebuild ?? (() async => null),
+        _pendingTables = pendingTables ?? (() async => const <String>{}),
         _outbox = outbox ?? (() => null),
         _now = now ?? DateTime.now,
         _timeout = timeout;
@@ -137,6 +153,8 @@ class SyncHealthProbe {
   String? _appVersionRead;
   final Future<int?> Function() _localCursor;
   final DateTime? Function() _lastSyncedAt;
+  final Future<({String reason, DateTime? at})?> Function() _lastRebuild;
+  final Future<Set<String>> Function() _pendingTables;
   final OutboxSyncEngine? Function() _outbox;
   final DateTime Function() _now;
   final Duration _timeout;
@@ -147,10 +165,14 @@ class SyncHealthProbe {
       _safe(_localCursor),
       _outboxCounts(),
       _version(),
+      _safe(_lastRebuild),
+      _safe(_pendingTables),
     ]);
     final ping = results[0]! as _Ping;
     final cursor = results[1] as int?;
     final outbox = results[2] as _OutboxCounts?;
+    final rebuild = results[4] as ({String reason, DateTime? at})?;
+    final pending = results[5] as Set<String>?;
     final status = ping.body;
     return SyncHealthReading(
       at: _now(),
@@ -164,6 +186,9 @@ class SyncHealthProbe {
       serverHead: _int(status?['changelogHead']),
       localCursor: cursor,
       lastSyncedAt: _lastSyncedAt(),
+      lastRebuildReason: rebuild?.reason,
+      lastRebuildAt: rebuild?.at,
+      pendingTables: pending ?? const <String>{},
       hasOutbox: outbox != null,
       outboxWaiting: outbox?.waiting ?? 0,
       outboxSending: outbox?.sending ?? 0,
@@ -250,7 +275,7 @@ class SyncHealthProbe {
     }
   }
 
-  static Future<Object?> _safe(Future<int?> Function() read) async {
+  static Future<Object?> _safe(Future<Object?> Function() read) async {
     try {
       return await read();
     } catch (_) {

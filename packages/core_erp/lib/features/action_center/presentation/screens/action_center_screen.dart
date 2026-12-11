@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/navigation/app_navigation.dart';
+import '../../../../core/services/config_service.dart';
 import '../../../../core/sync/outbox.dart';
 import '../../../../core/sync/outbox_session.dart';
 import '../../../../core/theme/soft_erp_theme.dart';
@@ -54,6 +55,12 @@ const Map<String, String> _previewNavKeys = {
   'local_pipeline_templates': 'production',
   'local_pipeline_runs': 'production',
 };
+
+/// [key] if this workspace shows that screen, otherwise null: a table with no
+/// screen of its own, or one this workspace's type leaves out (doc 19). The
+/// button that would go there is then not offered, instead of doing nothing.
+String? _shownNavKey(String? key) =>
+    key != null && ConfigService.instance.isNavKeyAllowed(key) ? key : null;
 
 class ActionCenterScreen extends StatefulWidget {
   const ActionCenterScreen({super.key, this.notSaved});
@@ -404,7 +411,7 @@ class _ActionCenterScreenState extends State<ActionCenterScreen> {
           issue: issue,
           restoring: provider.isRestoring(issue.brokenTable, issue.brokenId),
           onRevert: () => _revert(context, provider, issue),
-          onResolve: _ownerNavKeys.containsKey(issue.ownerTable)
+          onResolve: _shownNavKey(_ownerNavKeys[issue.ownerTable]) != null
               ? () => _resolve(context, issue)
               : null,
         );
@@ -428,7 +435,7 @@ class _ActionCenterScreenState extends State<ActionCenterScreen> {
       itemBuilder: (context, index) {
         final entry = _notSaved[index];
         final isStale = _staleIds.contains(entry.id);
-        final fixNavKey = _previewNavKeys[entry.previewTable];
+        final fixNavKey = _shownNavKey(_previewNavKeys[entry.previewTable]);
         return _NotSavedCard(
           entry: entry,
           isStale: isStale,

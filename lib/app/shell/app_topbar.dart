@@ -79,6 +79,10 @@ class ShellTopStripConfig {
 
 ShellTopStripConfig resolveTopStrip(String selectedKey, BuildContext context) {
   switch (selectedKey) {
+    case 'quotes':
+      return const ShellTopStripConfig(title: 'CNC Quotes');
+    case 'work_orders':
+      return const ShellTopStripConfig(title: 'CNC Work Orders');
     case 'orders':
       final provider = context.watch<OrdersProvider>();
       return ShellTopStripConfig(

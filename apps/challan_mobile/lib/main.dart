@@ -709,6 +709,8 @@ class MyApp extends StatelessWidget {
             },
             localCursor: ReplicaSession.instance.cursor,
             lastSyncedAt: () => ReplicaSession.instance.lastSyncedAt.value,
+            lastRebuild: ReplicaSession.instance.lastRebuild,
+            pendingTables: ReplicaSession.instance.pendingTables,
             outbox: () => OutboxSession.instance.engine,
           ),
         ),

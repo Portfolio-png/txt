@@ -46,6 +46,9 @@ const REPLICA_LISTS = Object.freeze({
   freelancer_jobs: '/api/freelancer-jobs?section=jobs',
   freelancer_job_batches: '/api/freelancer-jobs?section=batches',
   freelancer_job_tasks: '/api/freelancer-jobs?section=tasks',
+  // Opt-in CNC tables: only requested by CNC workspaces (doc 19).
+  quotes: '/api/quotes',
+  work_orders: '/api/work-orders',
 });
 
 // The list out of a list endpoint's envelope. They are not consistent —
@@ -137,9 +140,14 @@ function registerRealtimeRoutesBeforeLogin(app, {
       const base = `http://${host === '0.0.0.0' ? '127.0.0.1' : host}:${req.socket.localPort}`;
       const headers = { authorization: req.headers.authorization || '', 'accept-encoding': 'identity' };
       // `?tables=items,units` for a replica that holds only some of them (the
-      // phone's); absent, every list. A name it does not know is ignored.
+      // phone's, or one table being filled on its own); absent, every list.
+      // A name this server has no list for is named back in `unknown`: an app
+      // newer than its server then knows that table is waiting, where it used
+      // to be left empty behind a cursor that said the copy was complete
+      // (doc 19, L4).
       const wanted = String(req.query.tables || '').split(',').map((name) => name.trim()).filter(Boolean);
       const lists = Object.entries(REPLICA_LISTS).filter(([table]) => !wanted.length || wanted.includes(table));
+      const unknown = [...new Set(wanted.filter((name) => !Object.prototype.hasOwnProperty.call(REPLICA_LISTS, name)))];
       const entries = await Promise.all(lists.map(async ([table, listPath]) => {
         try {
           const response = await fetch(`${base}${listPath}`, { headers });
@@ -160,9 +168,9 @@ function registerRealtimeRoutesBeforeLogin(app, {
         else if (rows) answered[table] = rows;
         else missing.push(table);
       }
-      res.json({ success: true, head, lists: answered, missing, refused, error: null });
+      res.json({ success: true, head, lists: answered, missing, refused, unknown, error: null });
     } catch (error) {
-      res.status(500).json({ success: false, head: 0, lists: {}, missing: [], refused: [], error: error.message });
+      res.status(500).json({ success: false, head: 0, lists: {}, missing: [], refused: [], unknown: [], error: error.message });
     }
   });
 

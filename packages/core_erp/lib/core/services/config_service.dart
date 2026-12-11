@@ -1,3 +1,4 @@
+import '../workspace/workspace_profile.dart';
 import 'dev_config.dart';
 import 'feature_flags.dart';
 
@@ -8,6 +9,22 @@ class ConfigService {
 
   Map<String, dynamic> _config = {};
   bool _isDemoMode = false;
+
+  /// The type of workspace the signed-in server is, once it has said. Null
+  /// until then, and in an app that never asks (the challan apps): every
+  /// answer below is then exactly what it was before workspace types.
+  WorkspaceProfile? _workspace;
+  WorkspaceProfile? get workspace => _workspace;
+
+  /// Sets what [isNavKeyAllowed], [isModuleEnabled] and [landingKey] answer
+  /// for. Called by WorkspaceStore, which also tells the screens to redraw;
+  /// null goes back to no workspace type at all.
+  void applyWorkspace(WorkspaceProfile? profile) {
+    _workspace = profile;
+  }
+
+  /// The screen a signed-in person lands on.
+  String get landingKey => _workspace?.landingKey ?? 'inventory';
 
   // In offline dev mode, overlay dev_config.dart live on every read so hot
   // reload shows edits. Otherwise (backend dev + release) return config as-is.
@@ -115,6 +132,9 @@ class ConfigService {
 
   bool isModuleEnabled(String moduleName) {
     if (_isDemoMode) return true;
+    // The workspace type's own switch, where it sets one.
+    final set = _workspace?.modules[moduleName];
+    if (set != null) return set;
     switch (moduleName) {
       case 'orders':
         return FeatureFlags.isEnabled(FeatureKeys.modulesOrders);
@@ -142,7 +162,16 @@ class ConfigService {
   /// user management) are always allowed. Used by both the sidebar (what to
   /// show) and the content router (what to render), so a disabled module can't
   /// leak in via a default landing, shortcut, or cross-navigation.
+  ///
+  /// A workspace type can also put a screen out of sight while its module
+  /// stays on (a CNC shop has no Inventory screen, and still keeps stock
+  /// underneath): that is the profile's hidden keys, asked first.
   bool isNavKeyAllowed(String key) {
+    if (WorkspaceProfile.allOptInNavKeys.contains(key) &&
+        !(_workspace?.optInNavKeys.contains(key) ?? false)) {
+      return false;
+    }
+    if (_workspace?.hides(key) ?? false) return false;
     final module = _moduleForNavKey(key);
     return module == null || isModuleEnabled(module);
   }
@@ -161,6 +190,9 @@ class ConfigService {
       case 'production':
       case 'production_pipelines':
       case 'telemetry':
+      // Insights reads production runs: with Production off its tile used to
+      // stay, opening a screen with nothing to show.
+      case 'insights':
         return 'production';
       case 'jobs':
         return 'jobs';

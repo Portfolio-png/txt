@@ -86,4 +86,16 @@ test('a replica that holds only some tables is sent only those', async (t) => {
   const answer = (await ctx.getJson('/api/replica/bootstrap?tables=items,units,nonsense')).body;
   assert.deepEqual(Object.keys(answer.lists).sort(), ['items', 'units']);
   assert.deepEqual(answer.missing, []);
+  // Named back, not dropped without a word: an app newer than its server asks
+  // for a table this server has no list for, and must know that table is
+  // waiting — it used to sit empty behind a cursor that said "complete"
+  // (doc 19, L4).
+  assert.deepEqual(answer.unknown, ['nonsense']);
+});
+
+test('a full bootstrap, and one of known tables only, name nothing as unknown', async (t) => {
+  const ctx = await boot();
+  t.after(() => new Promise((resolve) => ctx.server.close(resolve)));
+  assert.deepEqual((await ctx.getJson('/api/replica/bootstrap')).body.unknown, []);
+  assert.deepEqual((await ctx.getJson('/api/replica/bootstrap?tables=items')).body.unknown, []);
 });
