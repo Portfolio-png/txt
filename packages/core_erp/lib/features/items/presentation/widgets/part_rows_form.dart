@@ -789,8 +789,8 @@ class _PartFieldState extends State<_PartField> {
   Widget _textField() {
     final derived = _isDerived;
     final mode = _value?.mode ?? ValueMode.auto;
+    // Not the running number: a Part No takes letters (7B).
     final numeric =
-        _column.kind == ColumnKind.seq ||
         _column.kind == ColumnKind.number ||
         _column.kind == ColumnKind.money;
     return SheetStyle.labelled(

@@ -353,12 +353,12 @@ class RouteCreationPanelState extends State<RouteCreationPanel> {
 
   static String _titleOf(ItemDefinition item) {
     final display = item.displayName.trim();
-    if (display.isNotEmpty) return partNameWithNo(display, item.partNo);
+    if (display.isNotEmpty) return partNameWithNo(display, item.partNo, item.partNoSuffix);
     final name = item.name.trim();
-    if (name.isNotEmpty) return partNameWithNo(name, item.partNo);
+    if (name.isNotEmpty) return partNameWithNo(name, item.partNo, item.partNoSuffix);
     final code = item.partCode.trim();
     return code.isNotEmpty
-        ? partNameWithNo(code, item.partNo)
+        ? partNameWithNo(code, item.partNo, item.partNoSuffix)
         : 'Part ${item.id}';
   }
 

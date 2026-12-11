@@ -87,7 +87,15 @@ async function groupLineage(groupId, { get }) {
   return lineage;
 }
 
-function buildPartCode({ groupName, setName, itemName, partNo } = {}) {
+// The letters after a part's number — the B of 7B. Up to three, upper-cased;
+// anything else is '' here (the save refuses it by name before this is asked).
+const PART_NO_SUFFIX = /^[A-Z]{1,3}$/;
+function normalizePartNoSuffix(value) {
+  const text = String(value ?? '').trim().toUpperCase();
+  return PART_NO_SUFFIX.test(text) ? text : '';
+}
+
+function buildPartCode({ groupName, setName, itemName, partNo, partNoSuffix } = {}) {
   const letters = (
     initialsOf(groupName) +
     initialsOf(setName) +
@@ -97,7 +105,7 @@ function buildPartCode({ groupName, setName, itemName, partNo } = {}) {
   const number =
     partNo === null || partNo === undefined || !Number.isFinite(Number(partNo))
       ? ''
-      : String(Math.trunc(Number(partNo)));
+      : `${Math.trunc(Number(partNo))}${normalizePartNoSuffix(partNoSuffix)}`;
   return `${letters}${number}`;
 }
 
@@ -114,7 +122,7 @@ function buildPartCode({ groupName, setName, itemName, partNo } = {}) {
 // only — clipping a value code would make two variants share one code, which
 // is worse than a long one, and the unique index would then refuse the second
 // variant with no way to tell why.
-function buildVariantPartCode({ groupName, setName, itemName, valueCodes, partNo } = {}) {
+function buildVariantPartCode({ groupName, setName, itemName, valueCodes, partNo, partNoSuffix } = {}) {
   const letters = (
     initialsOf(groupName) +
     initialsOf(setName) +
@@ -128,7 +136,7 @@ function buildVariantPartCode({ groupName, setName, itemName, valueCodes, partNo
   const number =
     partNo === null || partNo === undefined || !Number.isFinite(Number(partNo))
       ? ''
-      : String(Math.trunc(Number(partNo)));
+      : `${Math.trunc(Number(partNo))}${normalizePartNoSuffix(partNoSuffix)}`;
   return `${letters}${values}${number}`;
 }
 
@@ -154,9 +162,10 @@ function variantCodeFromPartCode(basePartCode, valueCodes) {
     .filter((code) => code.length > 0)
     .join('');
   if (!values) return base;
-  // The number is the trailing digit run and stays last, so a variant code
-  // reads the same way round as the part code it came from.
-  const match = /^(.*?)(\d*)$/.exec(base);
+  // The number is the trailing digit run — with its letters, 7B — and stays
+  // last, so a variant code reads the same way round as the part code it
+  // came from.
+  const match = /^(.*?)(\d+[A-Z]{0,3}|)$/.exec(base);
   const trunk = match[1];
   if (!trunk) return base;
   return `${trunk}${values}${match[2]}`;
@@ -347,6 +356,7 @@ module.exports = {
   sameIdentity,
   describeIdentity,
   buildPartCode,
+  normalizePartNoSuffix,
   buildVariantPartCode,
   variantCodeFromPartCode,
   valueCodeFor,

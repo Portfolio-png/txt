@@ -501,6 +501,11 @@ async function createSchema({ run, all, get }) {
   // unique index deliberately ignores.
   await ensureColumnExists('items', 'part_no', 'INTEGER');
   await ensureColumnExists('items', 'part_code', "TEXT NOT NULL DEFAULT ''");
+  // The letters after a part's number: 7B is part_no 7, suffix 'B' (owner,
+  // 2026-12-11 — die generations are labelled 7A, 7B on the floor). The number
+  // stays an INTEGER so "the next number" and the order of versions still
+  // count; '' is a plain number.
+  await ensureColumnExists('items', 'part_no_suffix', "TEXT NOT NULL DEFAULT ''");
 
   // A part recorded with one deal before item_deals existed gets that deal as
   // its first row, people included. Once only: a part that has any deal row is

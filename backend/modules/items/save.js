@@ -305,6 +305,7 @@ function createSave(deps, api) {
     // (migrations/045). Same undefined-preserving contract as everything above:
     // an update that does not mention them keeps what was stamped.
     partNo,
+    partNoSuffix,
     partCode,
     // Who the part was developed for (migrations/047). Same contract again:
     // absent preserves, and a block with kind 'self' is how it is cleared.
@@ -403,6 +404,20 @@ function createSave(deps, api) {
           throw error;
         }
         normalizedPartNo = parsed;
+      }
+    }
+
+    // The letters after the number: 7B. Undefined keeps what is stored (see
+    // the update below); given, they are the caller's — up to three letters.
+    let normalizedPartNoSuffix;
+    if (partNoSuffix !== undefined) {
+      normalizedPartNoSuffix = String(partNoSuffix ?? '').trim().toUpperCase();
+      if (normalizedPartNoSuffix && !/^[A-Z]{1,3}$/.test(normalizedPartNoSuffix)) {
+        const error = new Error(
+          'The letters after a part number are up to three letters, like 7B.',
+        );
+        error.statusCode = 400;
+        throw error;
       }
     }
 
@@ -557,6 +572,7 @@ function createSave(deps, api) {
         itemName: trimmedName,
         valueCodes,
         partNo: normalizedPartNo,
+        partNoSuffix: normalizedPartNoSuffix,
       });
       if (candidateCode) {
         const taken = await get(
@@ -584,8 +600,8 @@ function createSave(deps, api) {
         const result = await run(
           `
           INSERT INTO items (
-            name, alias, display_name, quantity, group_id, unit_id, naming_format, is_archived, default_pipeline_id, base_item_id, photo_url, cad_file_key, cad_file_name, developed_for_client_id, developed_for_kind, developed_for_sub_contractor_id, developed_for_at, developed_for_quotation_amount, developed_for_cost_amount, available_for_purchase, pen_paper_baseline_json, blank_width_mm, blank_height_mm, part_no, part_code, created_at, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            name, alias, display_name, quantity, group_id, unit_id, naming_format, is_archived, default_pipeline_id, base_item_id, photo_url, cad_file_key, cad_file_name, developed_for_client_id, developed_for_kind, developed_for_sub_contractor_id, developed_for_at, developed_for_quotation_amount, developed_for_cost_amount, available_for_purchase, pen_paper_baseline_json, blank_width_mm, blank_height_mm, part_no, part_no_suffix, part_code, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
           `,
           [
             trimmedName,
@@ -617,6 +633,8 @@ function createSave(deps, api) {
             Number(blankWidthMm || 0),
             Number(blankHeightMm || 0),
             autoPartNo === undefined ? null : autoPartNo,
+            // Letters only beside a number the caller gave.
+            normalizedPartNo != null ? (normalizedPartNoSuffix || '') : '',
             autoPartCode === undefined ? '' : autoPartCode,
             now,
             now,
@@ -644,7 +662,7 @@ function createSave(deps, api) {
         await run(
           `
           UPDATE items
-          SET name = ?, alias = ?, display_name = ?, quantity = ?, group_id = ?, unit_id = ?, naming_format = ?, default_pipeline_id = ?, base_item_id = ?, photo_url = ?, cad_file_key = ?, cad_file_name = ?, developed_for_client_id = ?, developed_for_kind = ?, developed_for_sub_contractor_id = ?, developed_for_at = ?, developed_for_quotation_amount = ?, developed_for_cost_amount = ?, available_for_purchase = ?, pen_paper_baseline_json = ?, blank_width_mm = ?, blank_height_mm = ?, part_no = ?, part_code = ?, updated_at = ?
+          SET name = ?, alias = ?, display_name = ?, quantity = ?, group_id = ?, unit_id = ?, naming_format = ?, default_pipeline_id = ?, base_item_id = ?, photo_url = ?, cad_file_key = ?, cad_file_name = ?, developed_for_client_id = ?, developed_for_kind = ?, developed_for_sub_contractor_id = ?, developed_for_at = ?, developed_for_quotation_amount = ?, developed_for_cost_amount = ?, available_for_purchase = ?, pen_paper_baseline_json = ?, blank_width_mm = ?, blank_height_mm = ?, part_no = ?, part_no_suffix = ?, part_code = ?, updated_at = ?
           WHERE id = ?
           `,
           [
@@ -730,6 +748,17 @@ function createSave(deps, api) {
             normalizedPartNo !== undefined
               ? normalizedPartNo
               : (existing.part_no ?? null),
+            // The letters go with their number. Said → the caller's. Not said
+            // → kept, unless the number itself changed or was cleared: 7B
+            // renumbered 8 by a caller that knows nothing of letters is 8.
+            (normalizedPartNo !== undefined ? normalizedPartNo : (existing.part_no ?? null)) == null
+              ? ''
+              : normalizedPartNoSuffix !== undefined
+                ? normalizedPartNoSuffix
+                : (normalizedPartNo !== undefined &&
+                    normalizedPartNo !== (existing.part_no ?? null)
+                  ? ''
+                  : (existing.part_no_suffix || '')),
             normalizedPartCode !== undefined
               ? normalizedPartCode
               : (existing.part_code || ''),

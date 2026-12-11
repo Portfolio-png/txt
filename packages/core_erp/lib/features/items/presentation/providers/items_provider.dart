@@ -983,6 +983,7 @@ class ItemsProvider extends ChangeNotifier {
       // that omission ever regressed, and a wiped part code is a code already
       // printed on a drawing that no longer matches the catalogue.
       partNo: current.partNo,
+      partNoSuffix: current.partNoSuffix,
       partCode: current.partCode,
       variationTree: variationTree,
     );

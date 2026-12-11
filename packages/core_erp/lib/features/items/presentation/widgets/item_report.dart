@@ -118,6 +118,7 @@ String itemReportHeading(ItemDefinition item) {
   final name = partNameWithNo(
     item.displayName.trim().isEmpty ? item.name : item.displayName.trim(),
     item.partNo,
+    item.partNoSuffix,
   );
   final code = item.partCode.trim();
   return [
@@ -147,6 +148,7 @@ List<RawSheetReviewSection> itemReportSections({
   final name = partNameWithNo(
     item.displayName.trim().isEmpty ? item.name : item.displayName.trim(),
     item.partNo,
+    item.partNoSuffix,
   );
   final sections = <RawSheetReviewSection>[];
 
@@ -169,7 +171,7 @@ List<RawSheetReviewSection> itemReportSections({
     RawSheetReviewSection('Part', [
       ('Part', name),
       ('Part code', said(item.partCode, 'No code yet')),
-      if (item.partNo != null) ('Part No', '${item.partNo}'),
+      if (item.partNo != null) ('Part No', item.partNoLabel),
       ('Filed under', said(groupPath, '—')),
       ...properties,
       ('Created', partStamp(item.createdAt)),
@@ -638,6 +640,7 @@ class _ItemReportViewState extends State<ItemReportView> {
                     ? item.name
                     : item.displayName.trim(),
                 item.partNo,
+                item.partNoSuffix,
               ),
               countFamily: _countFamily,
             ),
@@ -741,6 +744,7 @@ class _ReportHeader extends StatelessWidget {
     final name = partNameWithNo(
       item.displayName.trim().isEmpty ? item.name : item.displayName.trim(),
       item.partNo,
+      item.partNoSuffix,
     );
     final code = item.partCode.trim();
     return _Card(
@@ -806,7 +810,7 @@ class _ReportHeader extends StatelessWidget {
                     if (item.partNo != null)
                       _IconText(
                         icon: Icons.tag_rounded,
-                        text: 'Part No ${item.partNo}',
+                        text: 'Part No ${item.partNoLabel}',
                       ),
                     _IconText(
                       icon: Icons.history_rounded,

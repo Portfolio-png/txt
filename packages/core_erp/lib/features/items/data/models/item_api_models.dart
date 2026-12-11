@@ -122,6 +122,7 @@ class ItemDto {
     required this.alias,
     required this.shortCode,
     this.partNo,
+    this.partNoSuffix,
     this.partCode = '',
     required this.displayName,
     required this.quantity,
@@ -161,6 +162,7 @@ class ItemDto {
   final String alias;
   final String shortCode;
   final int? partNo;
+  final String? partNoSuffix;
   final String partCode;
   final String displayName;
   final double quantity;
@@ -205,6 +207,7 @@ class ItemDto {
           json['shortCode'] as String? ?? json['short_code'] as String? ?? '',
       // Absent on a payload from a server that does not stamp parts yet.
       partNo: (json['partNo'] as num?)?.toInt(),
+      partNoSuffix: json['partNoSuffix'] as String?,
       partCode: json['partCode'] as String? ?? '',
       displayName: json['displayName'] as String? ?? '',
       quantity: (json['quantity'] as num? ?? 0).toDouble(),
@@ -349,6 +352,7 @@ class ItemDto {
       alias: alias,
       shortCode: shortCode,
       partNo: partNo,
+      partNoSuffix: partNoSuffix ?? '',
       partCode: partCode,
       displayName: displayName,
       quantity: quantity,
@@ -620,6 +624,7 @@ class CreateItemRequest {
     this.blankHeightMm = 0,
     this.penPaperBaseline,
     this.partNo,
+    this.partNoSuffix,
     this.partCode,
   });
 
@@ -655,6 +660,7 @@ class CreateItemRequest {
   /// Null means this save says nothing about the part's identity, and the
   /// server keeps what is stamped. See the omission in toJson below.
   final int? partNo;
+  final String? partNoSuffix;
   final String? partCode;
 
   factory CreateItemRequest.fromInput(CreateItemInput input) {
@@ -687,6 +693,7 @@ class CreateItemRequest {
       blankHeightMm: input.blankHeightMm,
       penPaperBaseline: input.penPaperBaseline,
       partNo: input.partNo,
+      partNoSuffix: input.partNoSuffix,
       partCode: input.partCode,
     );
   }
@@ -745,6 +752,7 @@ class CreateItemRequest {
       // alone. Sent unconditionally, these would wipe it on every preserving
       // write — which is what happened to photo_url once already.
       if (partNo != null) 'partNo': partNo,
+      if (partNo != null && partNoSuffix != null) 'partNoSuffix': partNoSuffix,
       if (partCode != null) 'partCode': partCode,
     };
   }
@@ -776,6 +784,7 @@ class UpdateItemRequest {
     this.blankHeightMm = 0,
     this.penPaperBaseline,
     this.partNo,
+    this.partNoSuffix,
     this.partCode,
     this.partIdentitySpecified = false,
   });
@@ -812,6 +821,7 @@ class UpdateItemRequest {
   /// Null means this save says nothing about the part's identity, and the
   /// server keeps what is stamped. See the omission in toJson below.
   final int? partNo;
+  final String? partNoSuffix;
   final String? partCode;
 
   /// Send both keys whatever they hold, so a null number or an empty code
@@ -848,6 +858,7 @@ class UpdateItemRequest {
       blankHeightMm: input.blankHeightMm,
       penPaperBaseline: input.penPaperBaseline,
       partNo: input.partNo,
+      partNoSuffix: input.partNoSuffix,
       partCode: input.partCode,
       partIdentitySpecified: input.partIdentitySpecified,
     );
@@ -910,9 +921,11 @@ class UpdateItemRequest {
       // only way to say "clear it", since an absent key means preserve.
       if (partIdentitySpecified) ...{
         'partNo': partNo,
+        'partNoSuffix': partNoSuffix ?? '',
         'partCode': partCode ?? '',
       } else ...{
         if (partNo != null) 'partNo': partNo,
+        if (partNoSuffix != null) 'partNoSuffix': partNoSuffix,
         if (partCode != null) 'partCode': partCode,
       },
     };

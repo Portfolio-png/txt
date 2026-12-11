@@ -2174,6 +2174,10 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
   /// the quick-entry wizard is not a substitute for: a part issued months ago
   /// is corrected in this form or nowhere.
   late final TextEditingController _partNoController;
+
+  /// The Part No as typed: the number and the letters after it (7B).
+  ({int no, String suffix})? get _typedPartNo =>
+      parsePartNo(_partNoController.text);
   late final TextEditingController _partCodeController;
 
   /// A code the user typed in this session is theirs: the group change stops
@@ -2296,7 +2300,7 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
     );
     _aliasController = TextEditingController(text: _item?.alias ?? '');
     _partNoController = TextEditingController(
-      text: _item?.partNo == null ? '' : '${_item!.partNo}',
+      text: _item?.partNoLabel ?? '',
     );
     _partCodeController = TextEditingController(text: _item?.partCode ?? '');
     _displayNameController = TextEditingController(
@@ -5292,11 +5296,14 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
             : _nameController.text.trim(),
         _partNoController.text.trim().isEmpty
             ? _item?.partNo
-            : int.tryParse(_partNoController.text.trim()) ?? _item?.partNo,
+            : _typedPartNo?.no ?? _item?.partNo,
+        _partNoController.text.trim().isEmpty
+            ? (_item?.partNoSuffix ?? '')
+            : _typedPartNo?.suffix ?? '',
       ),
       partNo: _partNoController.text.trim().isEmpty
           ? _item?.partNo
-          : int.tryParse(_partNoController.text.trim()) ?? _item?.partNo,
+          : _typedPartNo?.no ?? _item?.partNo,
     );
     if (saved == null || !mounted) return;
     setState(() {
@@ -5958,6 +5965,9 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
         // SADP48 are all still the forty-eighth Dolly patti, differing in
         // material rather than in which part they are.
         partNo: _variantPartCodeFor(combo).isEmpty ? null : _item?.partNo,
+        partNoSuffix: _variantPartCodeFor(combo).isEmpty
+            ? null
+            : _item?.partNoSuffix,
         partCode: _variantPartCodeFor(combo).isEmpty
             ? null
             : _variantPartCodeFor(combo),
@@ -6352,7 +6362,8 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
               // must send NEITHER key, because the server stamps a new part
               // only when both are absent (server.js:16870) — an empty
               // string counts as present and would leave the part unnamed.
-              partNo: int.tryParse(_partNoController.text.trim()),
+              partNo: _typedPartNo?.no,
+              partNoSuffix: _typedPartNo?.suffix,
               partCode: _partCodeController.text.trim().isEmpty
                   ? null
                   : _partCodeController.text.trim(),
@@ -6396,7 +6407,8 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
               // clear it — which an absent key cannot say, so an edit always
               // sends both. The create branch above sends them only when they
               // were typed, so an untouched pair still lets the server stamp.
-              partNo: int.tryParse(_partNoController.text.trim()),
+              partNo: _typedPartNo?.no,
+              partNoSuffix: _typedPartNo?.suffix ?? '',
               partCode: _partCodeController.text.trim(),
               partIdentitySpecified: true,
             ),
@@ -6964,17 +6976,15 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
             key: ValueKey<String>('item-part-no${widget.keyScope}'),
             controller: _partNoController,
             readOnly: _isReadOnly,
-            keyboardType: TextInputType.number,
             decoration: _fieldDecoration(
               label: 'Part No',
-              helper: 'The number this part was issued',
+              helper: 'The number this part was issued: 7, or 7B',
             ),
             validator: (value) {
               final text = (value ?? '').trim();
               if (text.isEmpty) return null;
-              final parsed = int.tryParse(text);
-              if (parsed == null || parsed <= 0) {
-                return 'A whole number above zero';
+              if (parsePartNo(text) == null) {
+                return 'A number, then up to three letters: 7 or 7B';
               }
               return null;
             },
@@ -7080,7 +7090,8 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
       groupName: groupName,
       setName: membership.length == 1 ? membership.first.setName : '',
       itemName: _nameController.text.trim(),
-      partNo: int.tryParse(_partNoController.text.trim()),
+      partNo: _typedPartNo?.no,
+      partNoSuffix: _typedPartNo?.suffix ?? '',
     );
     if (derived == _partCodeController.text) return;
     setState(() {

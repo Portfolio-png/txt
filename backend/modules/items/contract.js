@@ -76,6 +76,10 @@ const itemWrite = {
     // The number this part is issued and the code read off a drawing
     // (migrations/045). Absent means "leave whatever is stamped alone".
     partNo: { type: 'integer', nullable: true, min: 1 },
+    // The letters after the number (7B → partNo 7, partNoSuffix 'B'). Absent
+    // keeps them, unless the number itself changes: letters belong to their
+    // number.
+    partNoSuffix: { type: 'string', nullable: true },
     partCode: { type: 'string', nullable: true },
     // Who this part was developed for (migrations/047). Absent means "leave
     // whatever is recorded alone"; a present block with kind 'self' clears it.
@@ -126,7 +130,7 @@ const itemEgress = {
     'groupId', 'unitId', 'unitConversions', 'namingFormat', 'isArchived',
     'usageCount', 'createdAt', 'updatedAt', 'variationTree', 'propertySchema',
     'baseItemId', 'combinationGroupIds', 'photoUrl', 'availableForPurchase',
-    'penPaperBaseline', 'partNo', 'partCode', 'developedFor', 'sectionTree',
+    'penPaperBaseline', 'partNo', 'partNoSuffix', 'partCode', 'developedFor', 'sectionTree',
   ],
 };
 

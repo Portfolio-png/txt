@@ -66,7 +66,7 @@ class _ItemInspectorPanelState extends State<ItemInspectorPanel> {
     if (item.partCode.trim().isNotEmpty) {
       facts.add(('Part code', item.partCode));
     } else if (item.partNo != null) {
-      facts.add(('Part no', '${item.partNo}'));
+      facts.add(('Part no', item.partNoLabel));
     }
     try {
       final groups = context.read<GroupsProvider>();

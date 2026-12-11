@@ -34,6 +34,10 @@ List<ItemDefinition> partVersionsOf(
     final an = a.partNo;
     final bn = b.partNo;
     if (an != null && bn != null && an != bn) return an.compareTo(bn);
+    // 7, then 7A, then 7B.
+    if (an != null && bn != null && a.partNoSuffix != b.partNoSuffix) {
+      return a.partNoSuffix.compareTo(b.partNoSuffix);
+    }
     if (an != null && bn == null) return -1;
     if (an == null && bn != null) return 1;
     final made = a.createdAt.compareTo(b.createdAt);

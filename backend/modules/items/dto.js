@@ -207,6 +207,8 @@ function createDto(deps, api) {
       // The number this part was issued and the code derived from it. Null and
       // '' mean never stamped — most of the catalogue predates them.
       partNo: row.part_no == null ? null : Number(row.part_no),
+      // The letters after the number: 7B is partNo 7, partNoSuffix 'B'.
+      partNoSuffix: row.part_no == null ? '' : (row.part_no_suffix || ''),
       partCode: row.part_code || '',
       displayName: row.display_name || '',
       quantity: Number(row.quantity || 0),

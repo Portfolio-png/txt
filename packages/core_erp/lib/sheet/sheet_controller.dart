@@ -1,6 +1,7 @@
 import 'dart:collection';
 
 import 'package:flutter/foundation.dart';
+import 'package:core_erp/features/items/domain/part_code.dart';
 import 'column_def.dart';
 import 'column_option.dart';
 import 'sheet_def.dart';
@@ -676,13 +677,17 @@ class SheetController extends ChangeNotifier {
     }
   }
 
-  final Expando<({String? code, String? key})> _ownIdentity = Expando('ownIdentity');
+  final Expando<({String? code, String? key})> _ownIdentity = Expando(
+    'ownIdentity',
+  );
 
   ({String? code, String? key}) _identityOf(SheetDraft draft) {
     final codeColumn = _sheetDef.columnBoundTo(SheetBindsTo.partCode);
     final nameColumn =
         _sheetDef.columnBoundTo(SheetBindsTo.name) ?? _sheetDef.itemColumn;
-    final code = codeColumn == null ? null : draft.get(codeColumn.id)?.textValue?.trim();
+    final code = codeColumn == null
+        ? null
+        : draft.get(codeColumn.id)?.textValue?.trim();
     String? key;
     if (nameColumn != null) {
       final value = draft.get(nameColumn.id);
@@ -729,7 +734,10 @@ class SheetController extends ChangeNotifier {
     // validation names) instead of reading "12.5" as 125. Money keeps the
     // paise in the text and carries intValue only for a whole amount.
     int? parsedInt;
-    if (col.kind == ColumnKind.number || col.kind == ColumnKind.seq) {
+    if (col.kind == ColumnKind.seq) {
+      // The number of 7B is 7; the letters stay in the text.
+      parsedInt = parsePartNo(text)?.no;
+    } else if (col.kind == ColumnKind.number) {
       parsedInt = SheetEngine.parseWhole(text);
     } else if (col.kind == ColumnKind.money) {
       final amount = SheetEngine.parseMoney(text);
@@ -741,6 +749,34 @@ class SheetController extends ChangeNotifier {
     final mode = col.kind == ColumnKind.seq || col.kind == ColumnKind.code
         ? ValueMode.edit
         : existing.mode;
+
+    // A saved part's code ends in its number. Type another number and the
+    // code follows — unless the code was typed too, or never ended in the
+    // number (a code of the shop's own), which is left as it is. A new row
+    // needs none of this: its code is derived whole.
+    if (col.kind == ColumnKind.seq && target.entityId != null) {
+      final codeColumn = _sheetDef.columnBoundTo(SheetBindsTo.partCode);
+      final code = codeColumn == null ? null : target.get(codeColumn.id);
+      final stored = code?.textValue ?? '';
+      if (code != null && code.mode != ValueMode.edit && stored.isNotEmpty) {
+        // As written, letters and all: 7B.
+        final before = SheetEngine.seqLabel(existing);
+        final trunk = before.isEmpty
+            ? stored
+            : stored.endsWith(before)
+            ? stored.substring(0, stored.length - before.length)
+            : null;
+        if (trunk != null && trunk.isNotEmpty) {
+          target.set(
+            codeColumn!.id,
+            code.copyWith(
+              textValue:
+                  '$trunk${SheetEngine.seqLabel(CellValue(columnId: columnId, textValue: text))}',
+            ),
+          );
+        }
+      }
+    }
 
     target.set(
       columnId,
@@ -1132,7 +1168,7 @@ class _CodesWith extends SetBase<String> {
 /// disabled delete button with that reason, never hidden.
 class OptionRemoval {
   const OptionRemoval(Future<bool> Function() this.remove)
-      : blockedBecause = null;
+    : blockedBecause = null;
 
   const OptionRemoval.blocked(String this.blockedBecause) : remove = null;
 

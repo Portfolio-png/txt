@@ -450,7 +450,7 @@ class ExistingPartConflictDialog extends StatelessWidget {
                                               ),
                                             ),
                                             child: Text(
-                                              'Part #$partNo',
+                                              'Part #${part?.partNo == partNo ? part!.partNoLabel : partNo}',
                                               style: TextStyle(
                                                 fontSize: 12,
                                                 fontWeight: FontWeight.w700,

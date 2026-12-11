@@ -10,6 +10,7 @@ import '../../../../core/widgets/mini_photo.dart';
 import '../../../clients/presentation/providers/clients_provider.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../delivery_challans/presentation/providers/delivery_challan_provider.dart';
+import '../../domain/part_code.dart';
 import '../../domain/part_name.dart';
 import 'deal_message_dialog.dart';
 import '../../../clients/presentation/widgets/company_view_dialog.dart';
@@ -903,6 +904,11 @@ class _DealPeopleFormState extends State<DealPeopleForm> {
       final value = column == null ? null : part.draft.get(column.id);
       return value?.intValue ?? int.tryParse((value?.textValue ?? '').trim());
     }();
+    final partNoSuffix = () {
+      final column = part.sheetDef.columnBoundTo(SheetBindsTo.partNo);
+      final value = column == null ? null : part.draft.get(column.id);
+      return parsePartNo(value?.textValue)?.suffix ?? '';
+    }();
     final user = read<AuthProvider>((auth) => auth.user?.name);
     final userEmail = read<AuthProvider>((auth) => auth.user?.email);
     final ourCompany = read<DeliveryChallanProvider>(
@@ -915,7 +921,11 @@ class _DealPeopleFormState extends State<DealPeopleForm> {
         email: _text(_people, SheetBindsTo.personEmail, row: row),
         phone: _text(_people, SheetBindsTo.personPhone, row: row),
         theirCompany: widget.controller.dealPartyName.trim(),
-        partName: partNameWithNo(partCell(SheetBindsTo.name), partNo),
+        partName: partNameWithNo(
+          partCell(SheetBindsTo.name),
+          partNo,
+          partNoSuffix,
+        ),
         partCode: partCell(SheetBindsTo.partCode),
         quotation: _text(_deal, SheetBindsTo.developedForQuotation).trim(),
         fromName: user ?? '',
