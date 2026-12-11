@@ -1766,14 +1766,15 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
     return bits.isEmpty ? noun : '$noun · ${bits.join(' · ')}';
   }
 
-  /// Step two for a strip, coil or roll: the same material in and out the
-  /// sheet keeps — one record whichever form is chosen, typed here as weight
-  /// in and pieces out. There is no plan to fill it from and no density.
+  /// Step two for a strip, coil or roll: this form's own material in and
+  /// out, typed here as weight in and pieces out. What is typed for a coil
+  /// is the coil's — not the sheet's, not the roll's. There is no plan to
+  /// fill it from and no density.
   Widget _bandMaterialStep() {
     // Recorded stage by stage, the record is the stages: edited as a whole,
     // the way the sheet's step does, not as its first stage.
     if (_baseline.isGranular) return _materialStep();
-    final shared = _baseline.stageReconciliations.firstOrNull;
+    final own = _baseline.formOf(_form).reconciliation;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1789,9 +1790,7 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
               child: PenPaperBaselineWidget(
                 key: ValueKey<String>('material-${_form.name}'),
                 baseline: PenPaperBaseline(
-                  stageReconciliations: shared == null
-                      ? const <PenPaperStageReconciliation>[]
-                      : [shared],
+                  stageReconciliations: [own],
                   notes: '',
                 ),
                 readOnly: widget.readOnly,
@@ -1808,13 +1807,9 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
                   final row = updated.stageReconciliations.firstOrNull;
                   if (row == null) return;
                   setState(() {
-                    _baseline = _baseline.copyWith(
-                      stageReconciliations: [
-                        row,
-                        ..._baseline.stageReconciliations.skip(1),
-                      ],
-                      // Typed here, it no longer follows the sheet's cut plan.
-                      materialFromPlan: false,
+                    _baseline = _baseline.withForm(
+                      _form,
+                      _baseline.formOf(_form).copyWith(reconciliation: row),
                     );
                   });
                 },

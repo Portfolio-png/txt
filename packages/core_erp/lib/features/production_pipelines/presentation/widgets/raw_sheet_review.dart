@@ -92,6 +92,15 @@ List<RawSheetReviewSection> rawSheetReviewSections({
     );
   }
 
+  // Material in and out is each form's own: every form shown gets its own.
+  final inOut = <(RawForm, PenPaperStageReconciliation)>[];
+  final sheetShown = form == RawForm.sheet || sheetHasPlan;
+  if (sheetShown &&
+      !baseline.isGranular &&
+      baseline.stageReconciliations.isNotEmpty) {
+    inOut.add((RawForm.sheet, baseline.stageReconciliations.first));
+  }
+
   // Strip, coil and roll: the one chosen, and any other holding anything —
   // the order is the order they are offered in.
   for (final band in RawForm.values.where((f) => f.isBand)) {
@@ -117,18 +126,18 @@ List<RawSheetReviewSection> rawSheetReviewSections({
     add(rows, 'Alloy', given(baseline.materialName));
     add(rows, 'Grade', plan.grade.isEmpty ? null : '${plan.grade} grade');
     add(rows, 'Vendor', given(plan.vendorName));
-    // Its weights are not here: material in and out is one record for
-    // every form, shown once below.
     if (rows.isNotEmpty) sections.add(RawSheetReviewSection(band.label, rows));
+    // Its own material in and out, listed below with any other form's.
+    if (!baseline.isGranular) inOut.add((band, plan.reconciliation));
   }
 
   final rows = baseline.stageReconciliations;
-  if (!baseline.isGranular && rows.isNotEmpty) {
-    final row = rows.first;
+  final inOutSections = <(RawForm, List<(String, String)>)>[];
+  for (final (of, row) in inOut) {
     // What went in is called what it is: the label typed, else the form.
     final inName = row.inputLabel.trim().isNotEmpty
         ? row.inputLabel.trim()
-        : form.label.toLowerCase();
+        : of.label.toLowerCase();
     final weighed = row.inputKg > 0 || row.outputKg > 0;
     final lines = <(String, String)>[
       if (row.sheetsIn > 0) ('In', '${row.sheetsIn} × $inName'),
@@ -150,10 +159,20 @@ List<RawSheetReviewSection> rawSheetReviewSections({
                     '${row.balanceDeltaKg > 0 ? 'unaccounted' : 'over'}',
         ),
     ];
-    if (lines.isNotEmpty) {
-      sections.add(RawSheetReviewSection('Material in and out', lines));
-    }
-  } else if (baseline.isGranular && rows.isNotEmpty) {
+    if (lines.isNotEmpty) inOutSections.add((of, lines));
+  }
+  // One form's figures need no name on them; two are told apart by it.
+  for (final (of, lines) in inOutSections) {
+    sections.add(
+      RawSheetReviewSection(
+        inOutSections.length == 1
+            ? 'Material in and out'
+            : '${of.label} in and out',
+        lines,
+      ),
+    );
+  }
+  if (baseline.isGranular && rows.isNotEmpty) {
     sections.add(
       RawSheetReviewSection('Material stage by stage', [
         for (final row in rows)
@@ -164,7 +183,9 @@ List<RawSheetReviewSection> rawSheetReviewSections({
 
   final notes = baseline.notes.trim().isNotEmpty
       ? baseline.notes.trim()
-      : (rows.isEmpty ? '' : rows.first.notes.trim());
+      : (baseline.isGranular
+            ? (rows.isEmpty ? '' : rows.first.notes.trim())
+            : (baseline.chosenReconciliation?.notes.trim() ?? ''));
   // A note the sample record wrote is not a note anybody made.
   if (notes.isNotEmpty && !PenPaperBaseline.isSampleNote(notes)) {
     sections.add(RawSheetReviewSection('Notes', [('', notes)]));
