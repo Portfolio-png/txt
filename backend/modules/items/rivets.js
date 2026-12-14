@@ -4,6 +4,7 @@ const {
   PRICE_BASES,
   badRequest,
   parseMillimetres,
+  parseLength,
   parsePrice,
   formatPrice,
   lengthDto,
@@ -85,20 +86,20 @@ function cleanSpec(body) {
   const spec = { rivetType, headType };
   for (const dim of DIMENSIONS) {
     if (dim.key === 'silverLayer' || dim.key === 'headLength') continue;
-    spec[dim.key] = parseMillimetres(body[dim.key], dim.label, dim.required);
+    spec[dim.key] = parseLength(body[dim.key], dim.label, dim.required);
   }
   if (headType === 'F') {
-    spec.headLength = parseMillimetres(body.headLength, 'Head Length', false);
+    spec.headLength = parseLength(body.headLength, 'Head Length', false);
   } else {
-    if (String(body.headLength ?? '').trim()) {
+    if (String(body.headLength?.text ?? body.headLength ?? '').trim()) {
       throw badRequest('Head Length is for a flat head; leave it blank on a round one.', 'no_head_length');
     }
     spec.headLength = null;
   }
   if (hasSilverLayer(rivetType)) {
-    spec.silverLayer = parseMillimetres(body.silverLayer, 'Silver Layer', true);
+    spec.silverLayer = parseLength(body.silverLayer, 'Silver Layer', true);
   } else {
-    if (String(body.silverLayer ?? '').trim()) {
+    if (String(body.silverLayer?.text ?? body.silverLayer ?? '').trim()) {
       throw badRequest(`A ${rivetType.toLowerCase()} rivet has no silver layer; leave it blank.`, 'no_silver_layer');
     }
     spec.silverLayer = null;
@@ -137,9 +138,13 @@ function blockText(spec, block) {
   if (block === 'rivetType') return spec.rivetType;
   if (block === 'rivet') return 'Rivet';
   if (block === 'headType') return HEAD_TYPES[spec.headType] || '';
-  const text = spec[block]?.text || '';
-  // The silver layer reads in brackets: "Flat (0.25)".
-  return block === 'silverLayer' && text ? `(${text})` : text;
+  const dim = spec[block];
+  const raw = dim?.text || '';
+  if (!raw) return '';
+  const unit = dim.unit && dim.unit !== 'mm' ? ` ${dim.unit}` : '';
+  const text = `${raw}${unit}`;
+  // The silver layer reads in brackets: "Flat (0.25)" or "Flat (10 thou)".
+  return block === 'silverLayer' ? `(${text})` : text;
 }
 
 /// The rivet's name, from its spec and its naming format. The one place it
@@ -172,9 +177,8 @@ const RIVET_FORM = {
   clean: cleanSpec,
   name: rivetName,
   specKey,
-  // Once the user arranges the name, two rivets could read alike.
-  uniqueNames: true,
-  nameTakenHint: 'Add the block that differs — Head Length, say — to its name.',
+  // Allow saving whenever any spec field differs, even if the built name matches.
+  uniqueNames: false,
   fields: (values) => ({
     rivetType: values.rivetType || '',
     headType: values.headType || '',

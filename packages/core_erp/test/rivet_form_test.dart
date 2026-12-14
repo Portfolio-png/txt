@@ -655,4 +655,45 @@ void main() {
       'Copper Rivet - 0.8',
     );
   });
+
+  testWidgets('dimensions can be entered in thou instead of mm', (tester) async {
+    final rivets = _FakeRivetRepository();
+    await _pump(
+      tester,
+      rivets,
+      button: (context) => ElevatedButton(
+        onPressed: () => RivetFormDialog.open(context),
+        child: const Text('open'),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey<String>('rivet-type-Bimetal')));
+    await tester.pump();
+    await _type(tester, 'rivet-headOd', '3.5');
+    await _type(tester, 'rivet-headDia', '1.3');
+    await _type(tester, 'rivet-shankDia', '2.0');
+    await _type(tester, 'rivet-shankLength', '2.0');
+
+    await tester.ensureVisible(find.byKey(const ValueKey<String>('rivet-silverLayer-unit')));
+    await tester.tap(find.byKey(const ValueKey<String>('rivet-silverLayer-unit')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'thou');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('thou').last);
+    await tester.pumpAndSettle();
+
+    await _type(tester, 'rivet-silverLayer', '50');
+    expect(_preview(tester), 'Bimetal Rivet 3.5 X 1.3 / 2.0 X 2.0 Flat (50 thou)');
+
+    await tester.ensureVisible(find.byKey(const ValueKey<String>('rivet-save')));
+    await tester.tap(find.byKey(const ValueKey<String>('rivet-save')));
+    await tester.pumpAndSettle();
+
+    expect(rivets.created, hasLength(1));
+    final sent = rivets.created.single.toJson();
+    expect(sent['silverLayer'], <String, dynamic>{'text': '50', 'unit': 'thou'});
+    expect(sent['headOd'], '3.5');
+  });
 }

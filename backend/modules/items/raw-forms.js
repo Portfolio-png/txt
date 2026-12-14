@@ -67,7 +67,38 @@ function conflict(message, code, extra = {}) {
   return error;
 }
 
-/// "3.5" (mm) → { text: '3.5', nm: 3500000 }. Exact: the string is split, not
+const UNIT_NM_FACTORS = Object.freeze({
+  m: 1000000000,
+  cm: 10000000,
+  mm: 1000000,
+  'µm': 1000,
+  um: 1000,
+  in: 25400000,
+  thou: 25400,
+});
+
+function normalizeLengthUnit(raw) {
+  const s = String(raw ?? 'mm').trim();
+  if (!s) return 'mm';
+  const lower = s.toLowerCase();
+  if (lower === 'um' || s === 'μm' || s === 'µm') return 'µm';
+  if (lower === 'inch' || lower === 'inches' || lower === 'in') return 'in';
+  if (lower === 'mil' || lower === 'mils' || lower === 'thou') return 'thou';
+  if (lower === 'cm' || lower === 'm' || lower === 'mm') return lower;
+  return s;
+}
+
+function formatNanometresAsMm(nm) {
+  const n = Number(nm);
+  if (!Number.isFinite(n) || n <= 0) return '0';
+  const whole = Math.floor(n / 1000000);
+  const rem = Math.round(n % 1000000);
+  if (rem === 0) return String(whole);
+  const frac = String(rem).padStart(6, '0').replace(/0+$/, '');
+  return `${whole}.${frac}`;
+}
+
+/// "3.5" (mm) → { text: '3.5', unit: 'mm', nm: 3500000 }. Exact: the string is split, not
 /// multiplied as a float. Up to 6 decimals (a nanometre).
 function parseMillimetres(raw, label, required) {
   const text = String(raw ?? '').trim();
@@ -83,6 +114,48 @@ function parseMillimetres(raw, label, required) {
   if (nm <= 0) throw badRequest(`${label} must be more than 0.`, 'bad_dimension');
   // Leading zeros dropped ("02.0" → "2.0"); trailing ones kept, as typed.
   return { text: `${whole}${match[2] !== undefined ? `.${match[2]}` : ''}`, nm };
+}
+
+/// Accepts either a plain mm string/number OR `{ text/value/mm, unit }` in any
+/// supported global length unit (`mm`, `cm`, `m`, `µm`, `in`, `thou`),
+/// converting exactly to integer nanometres.
+function parseLength(raw, label, required) {
+  if (raw === null || raw === undefined || typeof raw !== 'object') {
+    return parseMillimetres(raw, label, required);
+  }
+  const unit = normalizeLengthUnit(raw.unit);
+  const rawText = raw.text ?? raw.value ?? raw.mm ?? '';
+  const text = String(rawText).trim();
+  if (!text) {
+    if (required) throw badRequest(`${label} is needed.`, 'missing_dimension');
+    return null;
+  }
+  if (unit === 'mm') return parseMillimetres(text, label, required);
+  const factor = UNIT_NM_FACTORS[unit];
+  if (!factor) {
+    throw badRequest(`Unsupported unit "${raw.unit}" for ${label}.`, 'bad_unit');
+  }
+  const match = /^(\d{1,6})(?:\.(\d{1,6}))?$/.exec(text);
+  if (!match) {
+    throw badRequest(`${label} must be a positive number in ${unit}.`, 'bad_dimension');
+  }
+  const whole = BigInt(match[1]);
+  const fracStr = (match[2] || '').padEnd(6, '0');
+  const scaled = whole * 1000000n + BigInt(fracStr);
+  const num = scaled * BigInt(factor);
+  if (num % 1000000n !== 0n) {
+    throw badRequest(`${label} in ${unit} must be a whole number of nanometres.`, 'bad_dimension');
+  }
+  const nm = Number(num / 1000000n);
+  if (!Number.isFinite(nm) || nm <= 0) {
+    throw badRequest(`${label} must be more than 0.`, 'bad_dimension');
+  }
+  const cleanWhole = Number(match[1]);
+  return {
+    text: `${cleanWhole}${match[2] !== undefined ? `.${match[2]}` : ''}`,
+    unit,
+    nm,
+  };
 }
 
 /// "12.50" (rupees) → 12500000 micro-rupees. Exact, up to 6 decimals.
@@ -107,9 +180,20 @@ function cleanCode(raw, noun) {
   return code;
 }
 
-/// A length as an answer carries it: { mm: '2.0', nm: 2000000 }, or null.
+/// A length as an answer carries it: { mm: '2.0', nm: 2000000 } when in mm,
+/// or { mm: '1.27', text: '50', unit: 'thou', nm: 1270000 } for other units.
 function lengthDto(value) {
-  return value ? { mm: value.text, nm: Number(value.nm) } : null;
+  if (!value) return null;
+  const unit = value.unit || 'mm';
+  if (unit === 'mm') {
+    return { mm: value.text, nm: Number(value.nm) };
+  }
+  return {
+    mm: formatNanometresAsMm(value.nm),
+    text: value.text,
+    unit,
+    nm: Number(value.nm),
+  };
 }
 
 /// What joins two blocks of a built name (springs, rivets). "/" is the
@@ -450,6 +534,7 @@ module.exports = {
   PRICE_BASES,
   badRequest,
   parseMillimetres,
+  parseLength,
   parsePrice,
   formatPrice,
   lengthDto,
