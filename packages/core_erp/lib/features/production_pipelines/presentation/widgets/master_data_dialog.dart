@@ -1262,6 +1262,54 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
     _focusFirstField();
   }
 
+  /// Clears all data recorded for [form] and deselects it. If another form
+  /// still has data when the active tab is cleared, switches to that one;
+  /// otherwise returns the panel to the unselected state.
+  void _clearForm(RawForm form) {
+    if (widget.readOnly) return;
+    setState(() {
+      if (form.isBand) {
+        final nextForms = Map<RawForm, RawStockForm>.of(_baseline.forms)
+          ..remove(form);
+        _baseline = _baseline.copyWith(forms: nextForms);
+        if (_form == form) {
+          _bandWidthController.clear();
+          _bandLengthController.clear();
+          _bandPitchController.clear();
+          _bandErrors.clear();
+        }
+      } else {
+        _widthController.clear();
+        _heightController.clear();
+        _trimController.clear();
+        _baseline = _baseline.copyWith(
+          sheetWidthInches: 0,
+          sheetHeightInches: 0,
+          bands: const [],
+          kerfMm: 0,
+          edgeTrimMm: 0,
+        );
+      }
+
+      final remaining = RawForm.values
+          .where((f) => f != form && _baseline.hasForm(f))
+          .firstOrNull;
+      if (remaining != null) {
+        if (_form == form) {
+          _form = remaining;
+          _baseline = _baseline.copyWith(lastForm: remaining, formChosen: true);
+          _writeBandFields();
+        }
+      } else {
+        _form = RawForm.sheet;
+        _baseline = _baseline.copyWith(
+          lastForm: RawForm.sheet,
+          formChosen: false,
+        );
+      }
+    });
+  }
+
   void _writeBandFields() {
     if (!_form.isBand) return;
     final plan = _baseline.formOf(_form);
@@ -1477,6 +1525,7 @@ class _MasterDataPanelState extends State<MasterDataPanel> {
                 selected: form == _form && _baseline.formChosen,
                 hasData: _baseline.formChosen && _baseline.hasForm(form),
                 onTap: () => _switchForm(form),
+                onClear: widget.readOnly ? null : () => _clearForm(form),
               ),
             ),
           ],
@@ -3702,12 +3751,14 @@ class _FormTile extends StatelessWidget {
     required this.selected,
     required this.hasData,
     required this.onTap,
+    this.onClear,
   });
 
   final RawForm form;
   final bool selected;
   final bool hasData;
   final VoidCallback onTap;
+  final VoidCallback? onClear;
 
   @override
   Widget build(BuildContext context) {
@@ -3781,6 +3832,25 @@ class _FormTile extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: tone,
                       shape: BoxShape.circle,
+                    ),
+                  ),
+                ],
+                if ((selected || hasData) && onClear != null) ...[
+                  const SizedBox(width: 4),
+                  Tooltip(
+                    message: 'Clear & unselect ${form.label}',
+                    child: InkWell(
+                      key: ValueKey<String>('raw-form-clear-${form.name}'),
+                      onTap: onClear,
+                      borderRadius: BorderRadius.circular(10),
+                      child: Padding(
+                        padding: const EdgeInsets.all(2),
+                        child: Icon(
+                          Icons.close_rounded,
+                          size: 14,
+                          color: tone,
+                        ),
+                      ),
                     ),
                   ),
                 ],

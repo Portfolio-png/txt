@@ -1989,6 +1989,40 @@ void main() {
       expect(round.formChosen, isTrue);
       expect(round.lastForm, RawForm.roll);
     });
+
+    testWidgets('clicking x on a selected raw form clears and deselects it', (
+      tester,
+    ) async {
+      await fresh(tester);
+      expect(
+        find.byKey(const ValueKey<String>('raw-pick-form')),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byKey(const ValueKey<String>('raw-form-strip')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey<String>('raw-pick-form')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const ValueKey<String>('raw-form-clear-strip')),
+        findsOneWidget,
+      );
+
+      await tester.tap(
+        find.byKey(const ValueKey<String>('raw-form-clear-strip')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey<String>('raw-pick-form')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey<String>('raw-form-clear-strip')),
+        findsNothing,
+      );
+    });
   });
 }
 
