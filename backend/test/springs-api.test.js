@@ -112,15 +112,17 @@ test('a spring: made from its spec, named from it, priced by vendors', async (t)
   assert.equal(twin.status, 409);
   assert.equal(twin.body.code, 'spring_exists');
   assert.equal(twin.body.spring.itemId, spring.itemId);
-  // …another wire is another spring, but not under the same name: the user
-  // is told to put the wire in the name, and then it saves.
+  // …another spec field (wireGauge, wireGrade, coilOd, coilId, etc.) saves
+  // even if the default built name is the same.
   const otherWire = { ...drawing, wireGauge: '24 SWG', code: '' };
-  const sameName = await api(ctx, 'POST', '/api/raw-materials/springs', otherWire);
-  assert.equal(sameName.status, 409);
-  assert.equal(sameName.body.code, 'name_taken');
-  assert.match(sameName.body.error, /Wire Gauge/);
+  const sameNameDifferentSpec = await api(ctx, 'POST', '/api/raw-materials/springs', otherWire);
+  assert.equal(sameNameDifferentSpec.status, 201, JSON.stringify(sameNameDifferentSpec.body));
+  assert.equal(sameNameDifferentSpec.body.spring.name, 'Double Hook Spring 114 X 6');
+  assert.equal(sameNameDifferentSpec.body.spring.wireGauge, '24 SWG');
+
   const named = await api(ctx, 'POST', '/api/raw-materials/springs', {
     ...otherWire,
+    wireGrade: 'SS 316',
     nameFormat: [
       { block: 'kind', sep: ' ' },
       { block: 'spring', sep: ' ' },
@@ -176,6 +178,7 @@ test('a spring: made from its spec, named from it, priced by vendors', async (t)
   const list = await api(ctx, 'GET', '/api/raw-materials/springs');
   assert.deepEqual(list.body.springs.map((s) => s.name).sort(), [
     'Conical Spring 20 X 5',
+    'Double Hook Spring 114 X 6',
     'Double Hook Spring 114 X 6 - 24 SWG',
     'Double Hook Spring 114 X 8',
     'Double Hook Spring 50 X 12',
@@ -231,4 +234,31 @@ test('an Other spring is told by its photo, type and code', async (t) => {
   assert.equal(thick.status, 201, JSON.stringify(thick.body));
   assert.equal(thick.body.spring.wireThickness, '22 SWG');
   assert.equal(thick.body.spring.name, '5 A Steel Spring - SP15 - 22 SWG');
+});
+
+test('spring sizes can be entered in thou and dedupe against mm by nanometres', async (t) => {
+  const ctx = await boot();
+  t.after(() => new Promise((resolve) => ctx.server.close(resolve)));
+
+  const created = await api(ctx, 'POST', '/api/raw-materials/springs', {
+    kind: 'Double Hook',
+    coilLength: { text: '50', unit: 'thou' },
+    coilNumber: '6',
+  });
+  assert.equal(created.status, 201, JSON.stringify(created.body));
+  assert.deepEqual(created.body.spring.coilLength, {
+    mm: '1.27',
+    text: '50',
+    unit: 'thou',
+    nm: 1270000,
+  });
+  assert.equal(created.body.spring.name, 'Double Hook Spring 50 thou X 6');
+
+  const duplicateInMm = await api(ctx, 'POST', '/api/raw-materials/springs', {
+    kind: 'Double Hook',
+    coilLength: '1.27',
+    coilNumber: '6',
+  });
+  assert.equal(duplicateInMm.status, 409);
+  assert.equal(duplicateInMm.body.code, 'spring_exists');
 });

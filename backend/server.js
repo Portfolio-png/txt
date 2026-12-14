@@ -47,6 +47,7 @@ const registerJobsRoutes = require('./modules/jobs/routes');
 // The machine master. Whether a live run holds a machine is asked of the
 // production port.
 const { createProductionPorts, orderItemRunStatusSql } = require('./modules/production/ports');
+const { orderItemJobStatusSql } = require('./modules/work_orders/ports');
 const { createProductionService } = require('./modules/production/service');
 const { registerProductionRoutes } = require('./modules/production/routes');
 const { createMachineService } = require('./modules/machines/service');
@@ -453,6 +454,8 @@ desk.register('orders', {
     'inventory.movements.applyCore',
     // Which variation of an item a line is for.
     'items.resolveSelection',
+    // A draft that is taken on starts its pipeline.
+    'work_orders.pipelines.start',
   ],
 });
 // A die may belong to a client; a machine is numbered after its type.
@@ -3665,6 +3668,7 @@ const SCHEMA_ORDER = [
   './modules/machines/schema',
   './modules/dies/schema',
   './modules/pipelines/schema',
+  './modules/process_routes/schema',
   './modules/orders/schema',
   './modules/quotes/schema',
   './modules/work_orders/schema',
@@ -5822,7 +5826,8 @@ const {
 // orders port hands saveOrder to the B2B portal at load. The client lookup it
 // needs is defined just below, so it is reached through a function.
 const ordersService = createOrdersService({
-  runStatusSql: orderItemRunStatusSql,
+  // A line is made by pipeline runs or by CNC jobs, never both.
+  runStatusSql: (idSql) => `COALESCE(${orderItemRunStatusSql(idSql)}, ${orderItemJobStatusSql(idSql)})`,
   get,
   all,
   run,
@@ -9816,6 +9821,10 @@ async function clearAllData() {
       // empty. The routes BUILT from these stages are workspace data and are
       // wiped with everything else.
       'process_stages',
+      // …and the pipelines made of those stages, for the same reason: how this
+      // factory takes an order through is not a transaction in it.
+      'stage_pipelines',
+      'stage_pipeline_steps',
       // Provisioning identity & workspace mode belong to this database file,
       // never wiped on Clear Data.
       'workspace_settings',
@@ -11172,6 +11181,7 @@ require('./modules/process_routes/routes')({
   requirePermission,
   trackCreate,
   trackUpdate,
+  trackDelete,
 });
 
 // The vendor master. After the central /api gate like every module, so its
@@ -11472,9 +11482,12 @@ desk.register('work_orders', {
     'orders.save',
     'items.get',
     'items.create',
+    'items.orderParts.saveAsItem',
     'items.groups.ensureReconcilePrimary',
     'clients.rows.get',
     'process_routes.routes.list',
+    // The stages an order goes through.
+    'process_routes.pipelines.forOrder',
     'machines.get',
     'challans.create',
   ],

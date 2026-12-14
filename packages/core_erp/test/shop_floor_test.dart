@@ -1,0 +1,416 @@
+import 'package:core_erp/core/widgets/app_toast.dart';
+import 'package:core_erp/features/work_orders/data/work_order_repository.dart';
+import 'package:core_erp/features/work_orders/domain/work_order_models.dart';
+import 'package:core_erp/features/work_orders/presentation/providers/work_orders_provider.dart';
+import 'package:core_erp/features/work_orders/presentation/screens/work_orders_screen.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+
+/// Jobs kept in memory, with the rules the model shares with the server.
+class _Repo implements WorkOrderRepository {
+  _Repo(this.jobs);
+
+  final List<WorkOrderRecord> jobs;
+  final List<(int, int, int)> handed = <(int, int, int)>[];
+
+  WorkOrderRecord _put(int id, WorkOrderRecord Function(WorkOrderRecord) next) {
+    final at = jobs.indexWhere((j) => j.id == id);
+    return jobs[at] = next(jobs[at]);
+  }
+
+  @override
+  Future<List<WorkOrderRecord>> listWorkOrders({
+    String status = '',
+    int? machineId,
+    String search = '',
+  }) async => List.of(jobs);
+
+  @override
+  Future<WorkOrderRecord> setMachinePieces(
+    int id, {
+    required int machineId,
+    required String machineName,
+    required int quantity,
+  }) async {
+    handed.add((id, machineId, quantity));
+    return _put(
+      id,
+      (j) => j.withMachinePieces(
+        machineId,
+        machineName: machineName,
+        quantity: quantity,
+      ),
+    );
+  }
+
+  @override
+  Future<WorkOrderRecord> recordProgress(
+    int id, {
+    int? machineId,
+    int? completedDelta,
+    int? scrapDelta,
+    int? completedQty,
+    int? scrapQty,
+    WorkOrderStatus? status,
+    String note = '',
+  }) async => _put(
+    id,
+    (j) => j.withProgress(
+      machineId: machineId,
+      completedDelta: completedDelta,
+      scrapDelta: scrapDelta,
+      completedQty: completedQty,
+      scrapQty: scrapQty,
+      status: status,
+    ),
+  );
+
+  final List<(int, int?)> sent = <(int, int?)>[];
+
+  @override
+  Future<WorkOrderDispatchResult> dispatchWorkOrder(
+    int id, {
+    int? quantity,
+    String notes = '',
+  }) async {
+    sent.add((id, quantity));
+    return WorkOrderDispatchResult(
+      workOrder: _put(
+        id,
+        (j) => j.copyWith(status: WorkOrderStatus.dispatched),
+      ),
+      challanId: 5,
+      challanNo: 'DC-5',
+      alreadyDispatched: false,
+    );
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+WorkOrderRecord _job(
+  int id,
+  String name, {
+  String order = 'ORD-2026-0042',
+  int pieces = 200,
+}) => WorkOrderRecord(
+  id: id,
+  woNo: 'WO-2026-000$id',
+  orderItemId: 70 + id,
+  orderNo: order,
+  itemId: 90 + id,
+  itemName: name,
+  clientName: 'Mehta',
+  targetQty: pieces,
+);
+
+const List<OrderMachine> _machines = <OrderMachine>[
+  OrderMachine(id: 1, name: 'VMC 1'),
+  OrderMachine(id: 2, name: 'VMC 2'),
+  OrderMachine(
+    id: 3,
+    name: 'Lathe',
+    statusLabel: 'Under maintenance',
+    takesWork: false,
+  ),
+];
+
+Finder _key(String key) => find.byKey(ValueKey<String>(key));
+
+void main() {
+  Future<(_Repo, WorkOrdersProvider)> pump(
+    WidgetTester tester,
+    List<WorkOrderRecord> jobs, {
+    List<OrderMachine> machines = _machines,
+    Size size = const Size(1500, 900),
+    String? openOn,
+  }) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final repo = _Repo(jobs);
+    final provider = WorkOrdersProvider(repository: repo);
+    if (openOn != null) provider.openOnOrder(openOn);
+    await tester.pumpWidget(
+      ChangeNotifierProvider<WorkOrdersProvider>.value(
+        value: provider,
+        child: MaterialApp(
+          navigatorKey: appNavigatorKey,
+          home: WorkOrdersScreen(machines: machines),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    return (repo, provider);
+  }
+
+  /// Lets a toast finish, so its timer does not outlive the test.
+  Future<void> rest(WidgetTester tester) async {
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> drag(WidgetTester tester, String part, String machine) async {
+    final from = tester.getCenter(_key(part));
+    final gesture = await tester.startGesture(from);
+    await tester.pump(const Duration(milliseconds: 50));
+    await gesture.moveTo(from + const Offset(40, 0));
+    await tester.pump();
+    await gesture.moveTo(tester.getCenter(_key(machine)));
+    await tester.pump();
+    await gesture.up();
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('a part dropped on a machine asks how many, and the rest stays '
+      'to hand out', (tester) async {
+    final (repo, provider) = await pump(tester, [_job(1, 'housing')]);
+    expect(find.text('ORD-2026-0042 · Mehta'), findsOneWidget);
+
+    await drag(tester, 'floor_part_1', 'floor_machine_2');
+    expect(find.text('Hand out housing'), findsOneWidget);
+    // Dropped on a machine: which one is not asked again.
+    expect(_key('hand_out_machine_1'), findsNothing);
+    await tester.enterText(_key('hand_out_pieces'), '120');
+    await tester.pump();
+    await tester.tap(find.text('Give 120 to VMC 2'));
+    await tester.pumpAndSettle();
+
+    expect(repo.handed, [(1, 2, 120)]);
+    expect(find.text('80 of 200 pcs left'), findsOneWidget);
+    expect(_key('floor_load_1_2'), findsOneWidget);
+    expect(find.text('0 of 120 pcs made'), findsOneWidget);
+
+    // The rest, by the button this time, to the other machine.
+    await rest(tester);
+    await tester.tap(_key('floor_hand_out_1'));
+    await tester.pumpAndSettle();
+    await tester.tap(_key('hand_out_machine_1'));
+    await tester.pump();
+    await tester.tap(find.text('Give 80 to VMC 1'));
+    await tester.pumpAndSettle();
+    expect(repo.handed.last, (1, 1, 80));
+    expect(provider.workOrders.single.leftToHandOut, 0);
+    expect(_key('floor_part_1'), findsNothing);
+    expect(
+      find.text('Every piece ordered is with a machine or made.'),
+      findsOneWidget,
+    );
+    await rest(tester);
+  });
+
+  testWidgets('more pieces go to a machine on top of what it holds', (
+    tester,
+  ) async {
+    final (repo, _) = await pump(tester, [
+      _job(
+        1,
+        'housing',
+      ).withMachinePieces(2, machineName: 'VMC 2', quantity: 50),
+    ]);
+    await drag(tester, 'floor_part_1', 'floor_machine_2');
+    await tester.enterText(_key('hand_out_pieces'), '30');
+    await tester.pump();
+    await tester.tap(_key('hand_out_save'));
+    await tester.pumpAndSettle();
+    expect(repo.handed, [(1, 2, 80)]);
+    await rest(tester);
+  });
+
+  testWidgets('a number that cannot be handed out is not', (tester) async {
+    final (repo, _) = await pump(tester, [_job(1, 'housing')]);
+    await drag(tester, 'floor_part_1', 'floor_machine_1');
+    FilledButton save() => tester.widget<FilledButton>(_key('hand_out_save'));
+    expect(save().onPressed, isNotNull);
+
+    await tester.enterText(_key('hand_out_pieces'), '201');
+    await tester.pump();
+    expect(find.text('Only 200 pcs are left to hand out.'), findsOneWidget);
+    expect(save().onPressed, isNull);
+
+    for (final typed in ['0', '1.5', 'many', '']) {
+      await tester.enterText(_key('hand_out_pieces'), typed);
+      await tester.pump();
+      expect(save().onPressed, isNull, reason: 'typed "$typed"');
+    }
+    // The house shorthand for a big count still works.
+    await tester.enterText(_key('hand_out_pieces'), '0.1k');
+    await tester.pump();
+    expect(find.text('Give 100 to VMC 1'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(repo.handed, isEmpty);
+  });
+
+  testWidgets('a machine under maintenance is shown and takes no parts', (
+    tester,
+  ) async {
+    final (repo, _) = await pump(tester, [_job(1, 'housing')]);
+    expect(
+      find.text('Under maintenance: it cannot be given parts.'),
+      findsOneWidget,
+    );
+    await drag(tester, 'floor_part_1', 'floor_machine_3');
+    expect(find.text('Hand out housing'), findsNothing);
+
+    await tester.tap(_key('floor_hand_out_1'));
+    await tester.pumpAndSettle();
+    await tester.tap(_key('hand_out_machine_3'));
+    await tester.pump();
+    expect(
+      tester.widget<FilledButton>(_key('hand_out_save')).onPressed,
+      isNull,
+    );
+    expect(repo.handed, isEmpty);
+  });
+
+  testWidgets('a machine is started, makes pieces, and gives back what it has '
+      'not made', (tester) async {
+    final (repo, provider) = await pump(tester, [
+      _job(
+        1,
+        'housing',
+      ).withMachinePieces(1, machineName: 'VMC 1', quantity: 120),
+    ]);
+    await tester.tap(_key('floor_run_1_1'));
+    await tester.pumpAndSettle();
+    expect(find.text('Running'), findsOneWidget);
+    expect(find.text('Pause'), findsOneWidget);
+
+    await tester.tap(_key('floor_one_1_1'));
+    await tester.pumpAndSettle();
+    await tester.tap(_key('floor_log_1_1'));
+    await tester.pumpAndSettle();
+    await tester.enterText(_key('log_good'), '39');
+    await tester.enterText(_key('log_scrap'), '2');
+    await tester.pump();
+    await tester.tap(_key('log_save'));
+    await tester.pumpAndSettle();
+    expect(find.text('40 of 120 pcs made · 2 scrap'), findsOneWidget);
+
+    await tester.tap(_key('floor_change_1_1'));
+    await tester.pumpAndSettle();
+    await tester.enterText(_key('hand_out_pieces'), '39');
+    await tester.pump();
+    expect(
+      find.text('VMC 1 has already made 40 pcs, so it cannot hold fewer.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Take back what is not made'));
+    await tester.pump();
+    await tester.tap(_key('hand_out_save'));
+    await tester.pumpAndSettle();
+    expect(repo.handed, [(1, 1, 40)]);
+    expect(provider.workOrders.single.leftToHandOut, 160);
+    expect(find.text('160 of 200 pcs left'), findsOneWidget);
+    expect(find.text('40 of 40 pcs made · 2 scrap · Done'), findsOneWidget);
+  });
+
+  testWidgets('opened from an order, Production shows that order alone until '
+      'told otherwise', (tester) async {
+    await pump(tester, [
+      _job(1, 'housing'),
+      _job(2, 'flange', order: 'ORD-2026-0043'),
+    ], openOn: 'ORD-2026-0043');
+    expect(find.text('flange'), findsOneWidget);
+    expect(find.text('housing'), findsNothing);
+    await tester.tap(find.byTooltip('Show every order'));
+    await tester.pumpAndSettle();
+    expect(find.text('housing'), findsOneWidget);
+  });
+
+  testWidgets('pieces on a machine no longer in use can still be taken back', (
+    tester,
+  ) async {
+    final (repo, _) = await pump(tester, [
+      _job(
+        1,
+        'housing',
+      ).withMachinePieces(8, machineName: 'Old mill', quantity: 200),
+    ]);
+    expect(_key('floor_machine_8'), findsOneWidget);
+    expect(find.text('Not in use'), findsOneWidget);
+    await tester.tap(_key('floor_change_1_8'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Take all back'));
+    await tester.pump();
+    await tester.tap(_key('hand_out_save'));
+    await tester.pumpAndSettle();
+    expect(repo.handed, [(1, 8, 0)]);
+    expect(_key('floor_machine_8'), findsNothing);
+  });
+
+  testWidgets('a shared part says which machine made the pieces', (
+    tester,
+  ) async {
+    final (_, provider) = await pump(tester, [
+      _job(1, 'housing')
+          .withMachinePieces(1, machineName: 'VMC 1', quantity: 120)
+          .withMachinePieces(2, machineName: 'VMC 2', quantity: 80),
+    ]);
+    await tester.tap(find.text('All jobs'));
+    await tester.pumpAndSettle();
+    // One more piece of a shared part would be a guess: the button says so.
+    expect(
+      tester
+          .widget<OutlinedButton>(
+            find.widgetWithText(OutlinedButton, '+1 made'),
+          )
+          .onPressed,
+      isNull,
+    );
+    await tester.tap(_key('job_log_1'));
+    await tester.pumpAndSettle();
+    await tester.enterText(_key('log_good'), '25');
+    await tester.pump();
+    expect(tester.widget<FilledButton>(_key('log_save')).onPressed, isNull);
+    await tester.tap(_key('log_machine_2'));
+    await tester.pump();
+    await tester.tap(_key('log_save'));
+    await tester.pumpAndSettle();
+    expect(provider.workOrders.single.heldBy(2)!.completedQty, 25);
+    expect(provider.workOrders.single.heldBy(1)!.completedQty, 0);
+  });
+
+  testWidgets('a job not finished is dispatched only after asking', (
+    tester,
+  ) async {
+    final (repo, _) = await pump(tester, [
+      _job(1, 'housing')
+          .withMachinePieces(1, machineName: 'VMC 1', quantity: 120)
+          .withProgress(machineId: 1, completedDelta: 40),
+      _job(2, 'lid', pieces: 10)
+          .withMachinePieces(2, machineName: 'VMC 2', quantity: 10)
+          .withProgress(machineId: 2, completedDelta: 10),
+    ]);
+    await tester.tap(find.text('All jobs'));
+    await tester.pumpAndSettle();
+    await tester.tap(_key('job_dispatch_1'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Only 40 of 200 pcs are made'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(repo.sent, isEmpty);
+
+    // Every piece made: nothing to ask.
+    await tester.tap(_key('job_dispatch_2'));
+    await tester.pumpAndSettle();
+    expect(repo.sent, [(2, 10)]);
+    await rest(tester);
+  });
+
+  testWidgets('the floor fits a narrow window', (tester) async {
+    await pump(tester, [
+      _job(
+        1,
+        'a part with quite a long name indeed, as files have',
+        pieces: 567890,
+      ).withMachinePieces(1, machineName: 'VMC 1', quantity: 100000),
+    ], size: const Size(700, 800));
+    expect(tester.takeException(), isNull);
+    expect(_key('floor_to_hand_out'), findsOneWidget);
+    expect(find.text('4,67,890 of 5,67,890 pcs left'), findsOneWidget);
+  });
+}

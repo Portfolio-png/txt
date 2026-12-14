@@ -214,10 +214,16 @@ class ItemsProvider extends ChangeNotifier {
   String? get errorCode => _errorCode;
   String get searchQuery => _searchQuery;
 
+  /// The Items master as listed: what the search finds, without the parts
+  /// orders keep for themselves ([ItemDefinition.orderOnly]). [items] holds
+  /// those too, so an order can still name its part.
   List<ItemDefinition> get filteredItems {
     final query = _normalize(_searchQuery);
     return _items
         .where((item) {
+          if (item.orderOnly) {
+            return false;
+          }
           if (query.isEmpty) {
             return true;
           }

@@ -209,7 +209,7 @@ class _AppSidebarState extends State<AppSidebar> {
     _SidebarItemData('dashboard', 'Dashboard', Icons.dashboard_outlined),
     _SidebarItemData('quotes', 'Quotes', Icons.request_quote_outlined),
     _SidebarItemData('orders', 'Orders', Icons.receipt_long_outlined),
-    _SidebarItemData('work_orders', 'Work Orders', Icons.engineering_outlined),
+    _SidebarItemData('work_orders', 'Production', Icons.engineering_outlined),
     _SidebarItemData(
       'delivery_challans',
       'Challans',

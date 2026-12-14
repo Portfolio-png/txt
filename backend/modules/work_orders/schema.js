@@ -44,6 +44,10 @@ async function createSchema({ run, all }) {
       program_file_name TEXT NOT NULL DEFAULT '',
       po_number TEXT NOT NULL DEFAULT '',
       po_date TEXT,
+      pipeline_id INTEGER,
+      pipeline_name TEXT NOT NULL DEFAULT '',
+      pipeline_started_at TEXT,
+      pipeline_completed_at TEXT,
       created_by INTEGER,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
@@ -58,6 +62,12 @@ async function createSchema({ run, all }) {
     ['program_file_name', "TEXT NOT NULL DEFAULT ''"],
     ['po_number', "TEXT NOT NULL DEFAULT ''"],
     ['po_date', 'TEXT'],
+    // The pipeline the job goes through: which, and when it began and ended.
+    // They follow work_order_stages (below) and are what the order book reads.
+    ['pipeline_id', 'INTEGER'],
+    ['pipeline_name', "TEXT NOT NULL DEFAULT ''"],
+    ['pipeline_started_at', 'TEXT'],
+    ['pipeline_completed_at', 'TEXT'],
   ]) {
     await ensureColumnExists({ run, all }, 'work_orders', column, definition);
   }
@@ -82,6 +92,64 @@ async function createSchema({ run, all }) {
   `);
 
   await run(`CREATE INDEX IF NOT EXISTS idx_work_order_logs_wo ON work_order_logs (work_order_id)`);
+
+  // The pieces of a job each machine holds (owner, 2026-12-13: "assign order
+  // with custom pcs to machines in shop floor"). One row per job and machine.
+  // work_orders.machine_id / machine_name follow these rows (the one machine,
+  // or every name when there are several) and are never set on their own.
+  await run(`
+    CREATE TABLE IF NOT EXISTS work_order_machines (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      work_order_id INTEGER NOT NULL REFERENCES work_orders(id) ON DELETE CASCADE,
+      machine_id INTEGER NOT NULL,
+      machine_name TEXT NOT NULL DEFAULT '',
+      quantity_pcs INTEGER NOT NULL CHECK (quantity_pcs >= 0),
+      completed_qty INTEGER NOT NULL DEFAULT 0,
+      scrap_qty INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'queued',
+      started_at TEXT,
+      completed_at TEXT,
+      created_by INTEGER,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      UNIQUE (work_order_id, machine_id)
+    )
+  `);
+  await run(`CREATE INDEX IF NOT EXISTS idx_work_order_machines_machine ON work_order_machines (machine_id)`);
+
+  // The job's own copy of its pipeline's stages (see pipeline.js), named as
+  // they were when the order was taken. One this order does not need stays in
+  // its place as `skipped`, so it can be put back and is known to be left out.
+  await run(`
+    CREATE TABLE IF NOT EXISTS work_order_stages (
+      work_order_id INTEGER NOT NULL REFERENCES work_orders(id) ON DELETE CASCADE,
+      seq INTEGER NOT NULL CHECK (seq > 0),
+      stage_id INTEGER NOT NULL,
+      stage_code TEXT NOT NULL DEFAULT '',
+      stage_name TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'waiting' CHECK (status IN ('waiting', 'in_progress', 'done', 'skipped')),
+      started_at TEXT,
+      completed_at TEXT,
+      PRIMARY KEY (work_order_id, seq)
+    )
+  `);
+
+  // A job placed on a machine before its table existed holds all its pieces
+  // there. A job that has any row is left alone.
+  await run(`
+    INSERT INTO work_order_machines (
+      work_order_id, machine_id, machine_name, quantity_pcs, completed_qty, scrap_qty,
+      status, started_at, completed_at, created_by, created_at, updated_at
+    )
+    SELECT w.id, w.machine_id, w.machine_name, MAX(w.target_qty, w.completed_qty), w.completed_qty, w.scrap_qty,
+           CASE WHEN w.status IN ('in_progress', 'paused', 'done') THEN w.status
+                WHEN w.status = 'dispatched' THEN 'done'
+                ELSE 'queued' END,
+           w.started_at, w.completed_at, w.created_by, w.created_at, w.updated_at
+      FROM work_orders w
+     WHERE w.machine_id IS NOT NULL
+       AND NOT EXISTS (SELECT 1 FROM work_order_machines m WHERE m.work_order_id = w.id)
+  `);
 }
 
 module.exports = { createSchema };

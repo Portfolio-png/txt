@@ -2,7 +2,7 @@
 
 const {
   badRequest,
-  parseMillimetres,
+  parseLength,
   lengthDto,
   cleanNameFormat,
   buildName,
@@ -160,7 +160,7 @@ function cleanSpec(body) {
     return spec;
   }
   for (const [key, [label, unit, required]] of Object.entries(SIZES[kind])) {
-    spec[key] = unit === 'count' ? cleanCount(body[key], label, required) : parseMillimetres(body[key], label, required);
+    spec[key] = unit === 'count' ? cleanCount(body[key], label, required) : parseLength(body[key], label, required);
   }
   const [inner, outer, innerLabel, outerLabel] =
     kind === 'Conical' ? ['smallOd', 'largeOd', 'Small OD', 'Large OD'] : ['coilId', 'coilOd', 'Coil ID', 'Coil OD'];
@@ -182,7 +182,11 @@ function blockText(spec, block) {
   if (block === 'spring') return 'Spring';
   const value = spec[block];
   if (value == null) return '';
-  if (typeof value === 'object') return value.text || '';
+  if (typeof value === 'object') {
+    const text = value.text || '';
+    if (!text) return '';
+    return value.unit && value.unit !== 'mm' ? `${text} ${value.unit}` : text;
+  }
   return String(value);
 }
 
@@ -224,9 +228,8 @@ const SPRING_FORM = {
   clean: cleanSpec,
   name: springName,
   specKey,
-  // Two springs with one name could not be told apart in any list.
-  uniqueNames: true,
-  nameTakenHint: 'Add the block that differs — Wire Gauge, say — to its name.',
+  // Allow saving whenever any spec field differs, even if the built name matches.
+  uniqueNames: false,
   fields: (values) => {
     const kind = kindOf(values);
     const sizes = SIZES[kind] || EXTENSION;

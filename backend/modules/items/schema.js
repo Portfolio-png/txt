@@ -506,6 +506,11 @@ async function createSchema({ run, all, get }) {
   // stays an INTEGER so "the next number" and the order of versions still
   // count; '' is a plain number.
   await ensureColumnExists('items', 'part_no_suffix', "TEXT NOT NULL DEFAULT ''");
+  // 1: the record an order keeps of a part nobody filed as an item (CNC orders
+  // are taken in from a customer's file, with no item made first). It names the
+  // order's lines like any item and stays out of the Items master until it is
+  // saved as one.
+  await ensureColumnExists('items', 'order_only', 'INTEGER NOT NULL DEFAULT 0');
 
   // A part recorded with one deal before item_deals existed gets that deal as
   // its first row, people included. Once only: a part that has any deal row is

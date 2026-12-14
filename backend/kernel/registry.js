@@ -71,7 +71,7 @@ const MODULES = {
     pathSegments: ['work-orders'],
     recordSource: { table: 'work_orders', idCol: 'id', label: "COALESCE(NULLIF(TRIM(wo_no), ''), 'Work Order ' || id)" },
     trackTables: { work_orders: 'Work Order' },
-    tables: ['work_orders', 'work_order_logs'],
+    tables: ['work_orders', 'work_order_logs', 'work_order_machines', 'work_order_stages'],
     evacuated: true,
   },
   inventory: {
@@ -258,8 +258,8 @@ const MODULES = {
     // so there is no path segment of its own to declare here. Listed so the
     // tables below have one owner rather than being nobody's.
     pathSegments: [],
-    trackTables: { process_stages: 'Stage' },
-    tables: ['process_stages', 'process_routes', 'process_route_steps'],
+    trackTables: { process_stages: 'Stage', stage_pipelines: 'Pipeline of stages' },
+    tables: ['process_stages', 'process_routes', 'process_route_steps', 'stage_pipelines', 'stage_pipeline_steps'],
     evacuated: true,
   },
   machines: {

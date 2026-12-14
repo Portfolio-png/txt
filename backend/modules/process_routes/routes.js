@@ -7,6 +7,10 @@
 //   POST /api/process-stages                   add a stage — a name is all it takes
 //   DELETE /api/process-stages/:id             retire one no route stands on
 //   GET  /api/process-stages/network           the stages and every part's standing route
+//   GET  /api/process-stages/pipelines         the pipelines an order can go through
+//   POST /api/process-stages/pipelines         make one from stage names
+//   PUT  /api/process-stages/pipelines/:id     rename it, change its stages, make it the default
+//   DELETE /api/process-stages/pipelines/:id   take it off the list
 //   GET  /api/items/:id/routes                 every version, active first
 //   POST /api/items/:id/routes                 save a route (draft or active)
 //   POST /api/items/:id/routes/versions        declare a new version
@@ -27,7 +31,7 @@
 // ---------------------------------------------------------------------------
 
 module.exports = function registerProcessRoutesModule(ctx) {
-  const { app, desk, requirePermission, trackCreate, trackUpdate } = ctx;
+  const { app, desk, requirePermission, trackCreate, trackUpdate, trackDelete } = ctx;
 
   // The module's work is its operations (./operations.js), asked for at the
   // kernel desk. A handler here only translates: request in, result out, and
@@ -68,6 +72,66 @@ module.exports = function registerProcessRoutesModule(ctx) {
       res.status(500).json({ success: false, error: 'Could not read the factory network.' });
     }
   });
+
+  // The pipelines of stages an order is given. Under process-stages for the
+  // same reason as the network.
+  const pipelineRoute = (name, read, { status = 200, track } = {}) => async (req, res) => {
+    try {
+      const result = await ask(req, name, read(req));
+      if (!result.ok) return refuse(res, result);
+      const { ok, before, ...body } = result;
+      if (track) track(body.pipeline, req, before);
+      res.status(status).json({ success: true, ...body });
+    } catch (error) {
+      console.error(`[Routes] ${name} failed:`, error);
+      res.status(500).json({ success: false, error: 'Could not reach the pipelines.' });
+    }
+  };
+  const pipelineBody = (req) => ({
+    name: req.body?.name,
+    stages: req.body?.stages,
+    isDefault: req.body?.isDefault,
+  });
+  // What Track shows of a pipeline: its name and its stages in words.
+  const tracked = (pipeline) => ({
+    id: pipeline.id,
+    name: pipeline.name,
+    stages: pipeline.stages.map((stage) => stage.name).join(' > '),
+    isDefault: pipeline.isDefault,
+  });
+
+  app.get(
+    '/api/process-stages/pipelines',
+    requirePermission('items.read'),
+    pipelineRoute('process_routes.pipelines.list', () => ({})),
+  );
+  app.post(
+    '/api/process-stages/pipelines',
+    requirePermission('items.create'),
+    pipelineRoute('process_routes.pipelines.create', pipelineBody, {
+      status: 201,
+      track: (pipeline, req) => trackCreate('stage_pipelines', pipeline.id, tracked(pipeline), req),
+    }),
+  );
+  app.put(
+    '/api/process-stages/pipelines/:id',
+    requirePermission('items.update'),
+    pipelineRoute(
+      'process_routes.pipelines.update',
+      (req) => ({ id: req.params.id, ...pipelineBody(req) }),
+      {
+        track: (pipeline, req, before) =>
+          trackUpdate('stage_pipelines', pipeline.id, tracked(before), tracked(pipeline), req),
+      },
+    ),
+  );
+  app.delete(
+    '/api/process-stages/pipelines/:id',
+    requirePermission('items.delete'),
+    pipelineRoute('process_routes.pipelines.retire', (req) => ({ id: req.params.id }), {
+      track: (pipeline, req) => trackDelete('stage_pipelines', pipeline.id, tracked(pipeline), req),
+    }),
+  );
 
   app.post('/api/process-stages', requirePermission('items.create'), async (req, res) => {
     try {

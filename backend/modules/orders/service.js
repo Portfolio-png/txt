@@ -1228,11 +1228,15 @@ function createOrdersService({
 
       const updated = await getOrderRowById(id);
       await run('COMMIT');
-      return updated;
+      if (currentStatus !== 'draft' || !statusChanged) return updated;
     } catch (error) {
       await run('ROLLBACK');
       throw error;
     }
+    // A draft taken on starts what was waiting for it (a CNC job's pipeline;
+    // a line with none is left as it was), which can move the status shown.
+    await desk.ask('work_orders.pipelines.start', { orderItemId: Number(id), actorUserId: actor?.id ?? null });
+    return getOrderRowById(id);
   }
 
   async function getOrderActivity(orderId) {

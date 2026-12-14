@@ -4,20 +4,27 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/theme/soft_erp_theme.dart';
+import '../../../../core/utils/quantity_shorthand.dart';
 import '../../../../core/widgets/app_toast.dart';
-import '../../../quotes/domain/quote_models.dart';
+import '../../../../core/widgets/confirm_dialog.dart';
 import '../../domain/work_order_models.dart';
 import '../providers/work_orders_provider.dart';
+import '../widgets/cnc_job_dialogs.dart';
+import '../widgets/job_pipeline.dart';
+import '../widgets/shop_floor_view.dart';
 
+/// Production in a shop that cuts parts from customers' files: the orders
+/// taken in, handed out to machines (Shop floor), and every job with what it
+/// has made and sent (All jobs).
 class WorkOrdersScreen extends StatefulWidget {
   const WorkOrdersScreen({
     super.key,
-    this.machines = const <QuoteMachineOption>[],
+    this.machines = const <OrderMachine>[],
     this.onDispatched,
     this.openChallansNavigation,
   });
 
-  final List<QuoteMachineOption> machines;
+  final List<OrderMachine> machines;
   final VoidCallback? onDispatched;
   final VoidCallback? openChallansNavigation;
 
@@ -25,14 +32,20 @@ class WorkOrdersScreen extends StatefulWidget {
   State<WorkOrdersScreen> createState() => _WorkOrdersScreenState();
 }
 
+enum _ProductionView { floor, jobs }
+
 class _WorkOrdersScreenState extends State<WorkOrdersScreen> {
   final TextEditingController _searchController = TextEditingController();
+  _ProductionView _view = _ProductionView.floor;
   String _statusFilter = '';
-  int? _machineFilter;
+
+  /// The one order shown, when Production was opened from it.
+  String? _onlyOrder;
 
   @override
   void initState() {
     super.initState();
+    _onlyOrder = context.read<WorkOrdersProvider>().takeOrderToOpen();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       unawaited(context.read<WorkOrdersProvider>().loadWorkOrders());
@@ -45,117 +58,55 @@ class _WorkOrdersScreenState extends State<WorkOrdersScreen> {
     super.dispose();
   }
 
-  Future<void> _addCustomPieces(WorkOrderRecord wo) async {
-    final qtyCtrl = TextEditingController(text: '${wo.remainingQty > 0 ? wo.remainingQty : 1}');
-    final scrapCtrl = TextEditingController(text: '0');
-    final noteCtrl = TextEditingController();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Log Pieces · ${wo.woNo}'),
-        content: SizedBox(
-          width: 340,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: qtyCtrl,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: 'Good Pieces Completed (+delta)',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: scrapCtrl,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: 'Scrap Pieces (+delta)',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: noteCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Operator / Shift Note',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Save Progress'),
-          ),
-        ],
-      ),
-    );
-    final goodDelta = int.tryParse(qtyCtrl.text.trim()) ?? 0;
-    final scrapDelta = int.tryParse(scrapCtrl.text.trim()) ?? 0;
-    final note = noteCtrl.text.trim();
-    qtyCtrl.dispose();
-    scrapCtrl.dispose();
-    noteCtrl.dispose();
-    if (ok != true || !mounted) return;
+  void _say(String message, {AppToastKind kind = AppToastKind.info}) =>
+      showAppToast(context, message, kind: kind);
 
-    final updated = await context.read<WorkOrdersProvider>().recordProgress(
-      wo.id,
-      completedDelta: goodDelta,
-      scrapDelta: scrapDelta,
-      note: note,
-    );
-    if (!mounted) return;
-    if (updated == null) {
-      showAppSnack(
-        SnackBar(
-          content: Text(
-            context.read<WorkOrdersProvider>().errorMessage ?? 'Update failed.',
-          ),
-        ),
+  Future<void> _addOne(WorkOrderRecord wo) async {
+    final jobs = context.read<WorkOrdersProvider>();
+    final after = await jobs.recordProgress(wo.id, completedDelta: 1);
+    if (after == null && mounted) {
+      _say(
+        jobs.errorMessage ?? 'The piece was not recorded.',
+        kind: AppToastKind.error,
       );
     }
   }
 
   Future<void> _dispatch(WorkOrderRecord wo) async {
+    final jobs = context.read<WorkOrdersProvider>();
     final qty = wo.completedQty > 0 ? wo.completedQty : wo.targetQty;
-    final res = await context.read<WorkOrdersProvider>().dispatchWorkOrder(
-      wo.id,
-      quantity: qty,
-    );
+    // Dispatching closes the job, whatever its machines still hold.
+    if (wo.remainingQty > 0) {
+      final sure = await showConfirmDialog(
+        context,
+        title: 'Dispatch ${wo.itemName} now?',
+        message: wo.completedQty == 0
+            ? 'No pieces are recorded as made. The challan will say all '
+                  '${piecesLabel(qty)}, and the job closes.'
+            : 'Only ${formatIndianNumber(qty)} of ${piecesLabel(wo.targetQty)} '
+                  'are made. The challan will say ${piecesLabel(qty)}, and the '
+                  'job closes: the other ${formatIndianNumber(wo.remainingQty)} '
+                  'cannot be made on it.',
+        confirmLabel: 'Dispatch ${formatIndianNumber(qty)}',
+        destructive: false,
+      );
+      if (!sure || !mounted) return;
+    }
+    final res = await jobs.dispatchWorkOrder(wo.id, quantity: qty);
     if (!mounted) return;
     if (res == null) {
-      showAppSnack(
-        SnackBar(
-          content: Text(
-            context.read<WorkOrdersProvider>().errorMessage ?? 'Dispatch failed.',
-          ),
-        ),
+      _say(
+        jobs.errorMessage ?? 'The part was not dispatched.',
+        kind: AppToastKind.error,
       );
       return;
     }
     widget.onDispatched?.call();
-    showAppSnack(
-      SnackBar(
-        content: Text(
-          res.challanNo.isNotEmpty
-              ? 'Dispatched via Challan ${res.challanNo}.'
-              : 'Dispatched ${wo.woNo}.',
-        ),
-        action: widget.openChallansNavigation == null
-            ? null
-            : SnackBarAction(
-                label: 'View Challans',
-                onPressed: widget.openChallansNavigation!,
-              ),
-      ),
+    _say(
+      res.challanNo.isNotEmpty
+          ? 'Dispatched on challan ${res.challanNo}.'
+          : 'Dispatched ${wo.woNo}.',
+      kind: AppToastKind.success,
     );
   }
 
@@ -163,22 +114,45 @@ class _WorkOrdersScreenState extends State<WorkOrdersScreen> {
   Widget build(BuildContext context) {
     final provider = context.watch<WorkOrdersProvider>();
     final needle = _searchController.text.trim().toLowerCase();
-    final filtered = provider.workOrders.where((w) {
-      if (_statusFilter.isNotEmpty && w.status.apiValue != _statusFilter) {
-        return false;
-      }
-      if (_machineFilter != null && w.machineId != _machineFilter) {
-        return false;
-      }
-      if (needle.isNotEmpty) {
-        return w.woNo.toLowerCase().contains(needle) ||
-            w.orderNo.toLowerCase().contains(needle) ||
-            w.itemName.toLowerCase().contains(needle) ||
-            w.clientName.toLowerCase().contains(needle) ||
-            w.machineName.toLowerCase().contains(needle);
-      }
-      return true;
-    }).toList(growable: false);
+    final only = _onlyOrder;
+    final found = provider.workOrders
+        .where((w) {
+          if (only != null && w.orderNo != only) return false;
+          if (needle.isEmpty) return true;
+          return [
+            w.woNo,
+            w.orderNo,
+            w.itemName,
+            w.clientName,
+            w.machineName,
+          ].any((text) => text.toLowerCase().contains(needle));
+        })
+        .toList(growable: false);
+
+    final Widget body;
+    if (provider.isLoading && provider.workOrders.isEmpty) {
+      body = const Center(child: CircularProgressIndicator(strokeWidth: 2));
+    } else if (provider.workOrders.isEmpty) {
+      body = Center(
+        child: Text(
+          provider.errorMessage == null
+              ? 'Nothing to make yet.\nAn order taken in on the Orders '
+                    'screen comes here, to be handed out to the machines.'
+              : 'The jobs could not be read.\n${provider.errorMessage}',
+          textAlign: TextAlign.center,
+          style: ShopFloorView.soft.copyWith(fontSize: 15),
+        ),
+      );
+    } else {
+      body = switch (_view) {
+        _ProductionView.floor => ShopFloorView(
+          key: const ValueKey<String>('production_floor'),
+          parts: found,
+          machines: widget.machines,
+        ),
+        _ProductionView.jobs => _jobs(found, saving: provider.isSaving),
+      };
+    }
 
     return Scaffold(
       backgroundColor: SoftErpTheme.canvas,
@@ -192,160 +166,158 @@ class _WorkOrdersScreenState extends State<WorkOrdersScreen> {
               runSpacing: 10,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Text(
-                  'CNC Work Orders',
-                  style: TextStyle(
-                    color: SoftErpTheme.textPrimary,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                  ),
+                SegmentedButton<_ProductionView>(
+                  key: const ValueKey<String>('production_view'),
+                  showSelectedIcon: false,
+                  segments: const [
+                    ButtonSegment(
+                      value: _ProductionView.floor,
+                      label: Text('Shop floor', style: TextStyle(fontSize: 15)),
+                    ),
+                    ButtonSegment(
+                      value: _ProductionView.jobs,
+                      label: Text('All jobs', style: TextStyle(fontSize: 15)),
+                    ),
+                  ],
+                  selected: {_view},
+                  onSelectionChanged: (to) => setState(() => _view = to.first),
                 ),
-                const SizedBox(width: 8),
                 SizedBox(
-                  width: 280,
+                  width: 300,
                   child: TextField(
                     controller: _searchController,
                     onChanged: (_) => setState(() {}),
+                    style: const TextStyle(fontSize: 15),
                     decoration: const InputDecoration(
-                      prefixIcon: Icon(Icons.search_rounded, size: 18),
-                      hintText: 'Search WO #, Order, Part, Client…',
+                      prefixIcon: Icon(Icons.search_rounded, size: 20),
+                      hintText: 'Order, part, client or machine',
                       border: OutlineInputBorder(),
                       isDense: true,
                     ),
                   ),
                 ),
+                if (only != null)
+                  InputChip(
+                    key: const ValueKey<String>('production_only_order'),
+                    label: Text(
+                      'Only $only',
+                      style: const TextStyle(fontSize: 14),
+                    ),
+                    deleteButtonTooltipMessage: 'Show every order',
+                    onDeleted: () => setState(() => _onlyOrder = null),
+                  ),
                 IconButton(
-                  tooltip: 'Refresh queue',
-                  onPressed: provider.isLoading ? null : () => provider.loadWorkOrders(),
+                  tooltip: 'Read again',
+                  onPressed: provider.isLoading
+                      ? null
+                      : () => provider.loadWorkOrders(),
                   icon: const Icon(Icons.refresh_rounded),
                 ),
               ],
             ),
-            const SizedBox(height: 12),
-
-            // Machine queue & status filters
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  for (final entry in <String, String>{
-                    '': 'All (${provider.workOrders.length})',
-                    'queued': 'Queued',
-                    'in_progress': 'In Progress',
-                    'done': 'Done',
-                    'dispatched': 'Dispatched',
-                  }.entries)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 6),
-                      child: ChoiceChip(
-                        label: Text(entry.value),
-                        selected: _statusFilter == entry.key,
-                        onSelected: (_) => setState(() => _statusFilter = entry.key),
-                      ),
-                    ),
-                  if (widget.machines.isNotEmpty) ...[
-                    const SizedBox(width: 10),
-                    ChoiceChip(
-                      label: const Text('All Machines'),
-                      selected: _machineFilter == null,
-                      onSelected: (_) => setState(() => _machineFilter = null),
-                    ),
-                    const SizedBox(width: 6),
-                    for (final m in widget.machines)
-                      Padding(
-                        padding: const EdgeInsets.only(right: 6),
-                        child: ChoiceChip(
-                          avatar: const Icon(Icons.precision_manufacturing_outlined, size: 14),
-                          label: Text(m.name),
-                          selected: _machineFilter == m.id,
-                          onSelected: (_) => setState(
-                            () => _machineFilter = _machineFilter == m.id ? null : m.id,
-                          ),
-                        ),
-                      ),
-                  ],
-                ],
-              ),
-            ),
             const SizedBox(height: 14),
-
-            Expanded(
-              child: provider.isLoading && provider.workOrders.isEmpty
-                  ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
-                  : filtered.isEmpty
-                      ? Center(
-                          child: Text(
-                            'No work orders in this view.\n'
-                            'Convert an approved CNC quote into an order to queue jobs here.',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: SoftErpTheme.textSecondary,
-                              fontSize: 13.5,
-                            ),
-                          ),
-                        )
-                      : ListView.separated(
-                          itemCount: filtered.length,
-                          separatorBuilder: (_, _) => const SizedBox(height: 10),
-                          itemBuilder: (context, index) => _WorkOrderCard(
-                            wo: filtered[index],
-                            machines: widget.machines,
-                            isSaving: provider.isSaving,
-                            onAssignMachine: (m) => provider.assignMachine(
-                              filtered[index].id,
-                              machineId: m?.id,
-                              machineName: m?.name ?? '',
-                            ),
-                            onAddOne: () => provider.recordProgress(
-                              filtered[index].id,
-                              completedDelta: 1,
-                            ),
-                            onLogCustom: () => _addCustomPieces(filtered[index]),
-                            onDispatch: () => _dispatch(filtered[index]),
-                            openChallans: widget.openChallansNavigation,
-                          ),
-                        ),
-            ),
+            Expanded(child: body),
           ],
         ),
       ),
     );
   }
+
+  Widget _jobs(List<WorkOrderRecord> found, {required bool saving}) {
+    final shown = _statusFilter.isEmpty
+        ? found
+        : found.where((w) => w.status.apiValue == _statusFilter).toList();
+    return Column(
+      key: const ValueKey<String>('production_jobs'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final (value, label) in <(String, String)>[
+              ('', 'All (${found.length})'),
+              ('queued', 'Queued'),
+              ('in_progress', 'In progress'),
+              ('done', 'All made'),
+              ('dispatched', 'Dispatched'),
+            ])
+              ChoiceChip(
+                label: Text(label, style: const TextStyle(fontSize: 14)),
+                selected: _statusFilter == value,
+                onSelected: (_) => setState(() => _statusFilter = value),
+              ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Expanded(
+          child: shown.isEmpty
+              ? Center(child: Text('No jobs here.', style: ShopFloorView.soft))
+              : ListView.separated(
+                  itemCount: shown.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 10),
+                  itemBuilder: (context, index) {
+                    final wo = shown[index];
+                    return _JobCard(
+                      key: ValueKey<String>('job_${wo.id}'),
+                      wo: wo,
+                      isSaving: saving,
+                      onHandOut: () => showHandOutDialog(
+                        context,
+                        part: wo,
+                        machines: widget.machines,
+                      ),
+                      onAddOne: () => _addOne(wo),
+                      onLog: () => showLogPiecesDialog(context, part: wo),
+                      onDispatch: () => _dispatch(wo),
+                      openChallans: widget.openChallansNavigation,
+                    );
+                  },
+                ),
+        ),
+      ],
+    );
+  }
 }
 
-class _WorkOrderCard extends StatelessWidget {
-  const _WorkOrderCard({
+class _JobCard extends StatelessWidget {
+  const _JobCard({
+    super.key,
     required this.wo,
-    required this.machines,
     required this.isSaving,
-    required this.onAssignMachine,
+    required this.onHandOut,
     required this.onAddOne,
-    required this.onLogCustom,
+    required this.onLog,
     required this.onDispatch,
     this.openChallans,
   });
 
   final WorkOrderRecord wo;
-  final List<QuoteMachineOption> machines;
   final bool isSaving;
-  final ValueChanged<QuoteMachineOption?> onAssignMachine;
+  final VoidCallback onHandOut;
   final VoidCallback onAddOne;
-  final VoidCallback onLogCustom;
+  final VoidCallback onLog;
   final VoidCallback onDispatch;
   final VoidCallback? openChallans;
 
+  static const TextStyle _button = TextStyle(fontSize: 14);
+
   @override
   Widget build(BuildContext context) {
-    final locked = wo.isDispatched || wo.status == WorkOrderStatus.cancelled;
     final statusColor = switch (wo.status) {
-      WorkOrderStatus.queued => const Color(0xFF64748B),
-      WorkOrderStatus.inProgress => const Color(0xFF2563EB),
-      WorkOrderStatus.paused => const Color(0xFFD97706),
-      WorkOrderStatus.done => const Color(0xFF059669),
-      WorkOrderStatus.dispatched => const Color(0xFF7C3AED),
-      WorkOrderStatus.cancelled => const Color(0xFFDC2626),
+      WorkOrderStatus.queued => SoftErpTheme.textSecondary,
+      WorkOrderStatus.inProgress => SoftErpTheme.infoText,
+      WorkOrderStatus.paused => SoftErpTheme.warningText,
+      WorkOrderStatus.done => SoftErpTheme.successText,
+      WorkOrderStatus.dispatched => SoftErpTheme.accentInk,
+      WorkOrderStatus.cancelled => SoftErpTheme.dangerText,
     };
-
+    final left = wo.leftToHandOut;
+    final shared = wo.machines.length > 1;
+    final one = OutlinedButton(
+      onPressed: isSaving || shared ? null : onAddOne,
+      child: const Text('+1 made', style: _button),
+    );
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -356,158 +328,121 @@ class _WorkOrderCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Wrap(
-            spacing: 10,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      wo.itemName,
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                        color: SoftErpTheme.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      [
+                        if (wo.orderNo.isNotEmpty) wo.orderNo,
+                        if (wo.clientName.isNotEmpty) wo.clientName,
+                        wo.woNo,
+                        if (wo.stepSeq > 1) 'step ${wo.stepSeq}',
+                      ].join(' · '),
+                      style: ShopFloorView.soft,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
               Text(
-                wo.woNo,
+                wo.status.label,
                 style: TextStyle(
-                  color: SoftErpTheme.textPrimary,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: statusColor.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: statusColor.withValues(alpha: 0.35)),
-                ),
-                child: Text(
-                  wo.status.label,
-                  style: TextStyle(
-                    color: statusColor,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              Chip(
-                label: Text('Step ${wo.stepSeq} · ${wo.stageName}'),
-                visualDensity: VisualDensity.compact,
-              ),
-              if (wo.orderNo.isNotEmpty)
-                Text(
-                  'Order ${wo.orderNo}',
-                  style: TextStyle(
-                    color: SoftErpTheme.textSecondary,
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              const SizedBox(width: 6),
-              Text(
-                '${wo.itemName}${wo.clientName.isNotEmpty ? ' • ${wo.clientName}' : ''}',
-                style: TextStyle(
-                  color: SoftErpTheme.textPrimary,
-                  fontSize: 13.5,
+                  fontSize: 14,
                   fontWeight: FontWeight.w700,
+                  color: statusColor,
                 ),
               ),
             ],
           ),
           const SizedBox(height: 12),
-
-          // Progress bar + machine + action buttons
+          JobPipelineView(job: wo),
+          const SizedBox(height: 14),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: wo.progressRatio,
+              minHeight: 8,
+              backgroundColor: SoftErpTheme.sectionSurface,
+              valueColor: AlwaysStoppedAnimation<Color>(statusColor),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            [
+              '${formatIndianNumber(wo.completedQty)} of '
+                  '${piecesLabel(wo.targetQty)} made',
+              if (wo.scrapQty > 0) '${formatIndianNumber(wo.scrapQty)} scrap',
+            ].join(' · '),
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+              color: SoftErpTheme.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            [
+              for (final m in wo.machines)
+                '${m.machineName}: ${formatIndianNumber(m.completedQty)} of '
+                    '${formatIndianNumber(m.quantity)}',
+              if (!wo.isClosed && left > 0)
+                '${formatIndianNumber(left)} not handed out',
+            ].join('   '),
+            style: ShopFloorView.soft,
+          ),
+          const SizedBox(height: 12),
           Wrap(
-            spacing: 12,
-            runSpacing: 10,
+            spacing: 8,
+            runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              SizedBox(
-                width: 210,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Wrap(
-                      spacing: 8,
-                      children: [
-                        Text(
-                          '${wo.completedQty} / ${wo.targetQty} pcs',
-                          style: TextStyle(
-                            color: SoftErpTheme.textPrimary,
-                            fontWeight: FontWeight.w800,
-                            fontSize: 13,
-                          ),
-                        ),
-                        if (wo.scrapQty > 0)
-                          Text(
-                            '(${wo.scrapQty} scrap)',
-                            style: TextStyle(
-                              color: SoftErpTheme.dangerText,
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 5),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(4),
-                      child: LinearProgressIndicator(
-                        value: wo.progressRatio,
-                        minHeight: 7,
-                        backgroundColor: SoftErpTheme.sectionSurface,
-                        valueColor: AlwaysStoppedAnimation<Color>(statusColor),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              SizedBox(
-                width: 210,
-                child: DropdownButtonFormField<int?>(
-                  isExpanded: true,
-                  initialValue: machines.any((m) => m.id == wo.machineId)
-                      ? wo.machineId
-                      : null,
-                  decoration: const InputDecoration(
-                    labelText: 'Machine Queue',
-                    border: OutlineInputBorder(),
-                    isDense: true,
+              if (!wo.isClosed) ...[
+                Tooltip(
+                  message: left > 0
+                      ? ''
+                      : 'Every piece is with a machine or made.',
+                  child: OutlinedButton(
+                    key: ValueKey<String>('job_hand_out_${wo.id}'),
+                    onPressed: isSaving || left == 0 ? null : onHandOut,
+                    child: const Text('Hand out', style: _button),
                   ),
-                  items: [
-                    const DropdownMenuItem<int?>(
-                      value: null,
-                      child: Text('Unassigned'),
-                    ),
-                    ...machines.map(
-                      (m) => DropdownMenuItem<int?>(
-                        value: m.id,
-                        child: Text(m.name, overflow: TextOverflow.ellipsis),
-                      ),
-                    ),
-                  ],
-                  onChanged: locked || isSaving
-                      ? null
-                      : (v) => onAssignMachine(
-                          machines.where((m) => m.id == v).firstOrNull,
-                        ),
                 ),
-              ),
-              if (!locked) ...[
-                OutlinedButton.icon(
-                  onPressed: isSaving ? null : onAddOne,
-                  icon: const Icon(Icons.add_rounded, size: 16),
-                  label: const Text('+1 Pc'),
+                shared
+                    ? Tooltip(
+                        message:
+                            'Shared between '
+                            '${wo.machines.map((m) => m.machineName).join(' and ')}: '
+                            'use Record pieces and say which machine.',
+                        child: one,
+                      )
+                    : one,
+                OutlinedButton(
+                  key: ValueKey<String>('job_log_${wo.id}'),
+                  onPressed: isSaving ? null : onLog,
+                  child: const Text('Record pieces', style: _button),
                 ),
-                OutlinedButton.icon(
-                  onPressed: isSaving ? null : onLogCustom,
-                  icon: const Icon(Icons.edit_note_rounded, size: 16),
-                  label: const Text('Log Qty'),
-                ),
-                FilledButton.icon(
+                FilledButton(
+                  key: ValueKey<String>('job_dispatch_${wo.id}'),
                   onPressed: isSaving ? null : onDispatch,
-                  icon: const Icon(Icons.local_shipping_outlined, size: 16),
-                  label: const Text('Dispatch'),
+                  child: const Text('Dispatch', style: _button),
                 ),
               ] else if (wo.challanNo.isNotEmpty)
                 ActionChip(
-                  avatar: const Icon(Icons.local_shipping_outlined, size: 16),
-                  label: Text('Challan ${wo.challanNo}'),
+                  avatar: const Icon(Icons.local_shipping_outlined, size: 18),
+                  label: Text('Challan ${wo.challanNo}', style: _button),
                   onPressed: openChallans,
                 ),
             ],

@@ -7,6 +7,9 @@
 // interactions stay strictly inside module boundaries.
 // ---------------------------------------------------------------------------
 
+const { withSavepoint } = require('../../kernel/db-kit');
+const { changedBy, createJobPipeline, landingAt, rowToStageDto, stageAt } = require('./pipeline');
+
 const WORK_ORDER_STATUSES = Object.freeze([
   'queued',
   'in_progress',
@@ -30,7 +33,30 @@ function parseIntSafe(value, fallback = null) {
   return Number.isFinite(n) ? n : fallback;
 }
 
-function rowToWorkOrderDto(row) {
+/// What one machine holds of a job.
+function rowToMachineDto(row) {
+  return {
+    machineId: Number(row.machine_id),
+    machineName: row.machine_name || '',
+    quantity: Number(row.quantity_pcs || 0),
+    completedQty: Number(row.completed_qty || 0),
+    scrapQty: Number(row.scrap_qty || 0),
+    status: row.status || 'queued',
+    startedAt: row.started_at || null,
+    completedAt: row.completed_at || null,
+  };
+}
+
+const sum = (rows, column) => rows.reduce((total, row) => total + Number(row[column] || 0), 0);
+
+/// Pieces of a job no machine holds and nobody has made. Pieces recorded with
+/// no machine named are made, so they are not left to hand out either.
+function leftToHandOut(row, held) {
+  const madeOffMachine = Math.max(0, Number(row.completed_qty || 0) - sum(held, 'completed_qty'));
+  return Math.max(0, Number(row.target_qty || 0) - sum(held, 'quantity_pcs') - madeOffMachine);
+}
+
+function rowToWorkOrderDto(row, held = [], stages = []) {
   return {
     id: Number(row.id),
     woNo: row.wo_no,
@@ -46,6 +72,10 @@ function rowToWorkOrderDto(row) {
     clientName: row.client_name || '',
     machineId: row.machine_id != null ? Number(row.machine_id) : null,
     machineName: row.machine_name || '',
+    machines: held.map(rowToMachineDto),
+    pipelineId: row.pipeline_id != null ? Number(row.pipeline_id) : null,
+    pipelineName: row.pipeline_name || '',
+    stages: stages.map(rowToStageDto),
     stepSeq: Number(row.step_seq || 1),
     stageName: row.stage_name || 'CNC Machining',
     status: row.status || 'queued',
@@ -140,6 +170,12 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
     );
   }
 
+  const pipelines = createJobPipeline({ all, run, appendLog });
+
+  /// A job as it is sent: with who holds its pieces and where its pipeline is.
+  const dtoOf = async (row) =>
+    rowToWorkOrderDto(row, await heldOf(Number(row.id)), await pipelines.stagesOf(Number(row.id)));
+
   async function listWorkOrders({ status, machineId, orderNo, search } = {}) {
     const where = [];
     const params = [];
@@ -150,7 +186,9 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
     if (machineId !== undefined && machineId !== null && machineId !== '') {
       const mId = parseIntSafe(machineId);
       if (mId != null) {
-        where.push('machine_id = ?');
+        where.push(
+          'EXISTS (SELECT 1 FROM work_order_machines m WHERE m.work_order_id = work_orders.id AND m.machine_id = ?)',
+        );
         params.push(mId);
       }
     }
@@ -171,8 +209,29 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
        ORDER BY priority DESC, datetime(updated_at) DESC, id DESC`,
       params,
     );
-    return rows.map(rowToWorkOrderDto);
+    const perJob = async (table, orderBy) => {
+      const byJob = new Map();
+      for (const one of await all(
+        `SELECT * FROM ${table}
+          WHERE work_order_id IN (SELECT id FROM work_orders ${sqlWhere})
+          ORDER BY ${orderBy}`,
+        params,
+      )) {
+        const key = Number(one.work_order_id);
+        if (!byJob.has(key)) byJob.set(key, []);
+        byJob.get(key).push(one);
+      }
+      return byJob;
+    };
+    const held = await perJob('work_order_machines', 'id ASC');
+    const stages = await perJob('work_order_stages', 'seq ASC');
+    return rows.map((row) =>
+      rowToWorkOrderDto(row, held.get(Number(row.id)) || [], stages.get(Number(row.id)) || []),
+    );
   }
+
+  const heldOf = (woId) =>
+    all('SELECT * FROM work_order_machines WHERE work_order_id = ? ORDER BY id ASC', [woId]);
 
   async function getWorkOrder(id) {
     const woId = parseIntSafe(id);
@@ -183,13 +242,166 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
       'SELECT * FROM work_order_logs WHERE work_order_id = ? ORDER BY id DESC LIMIT 100',
       [woId],
     );
-    return {
-      ...rowToWorkOrderDto(row),
-      logs: logs.map(rowToLogDto),
-    };
+    return { ...(await dtoOf(row)), logs: logs.map(rowToLogDto) };
   }
 
-  async function createWorkOrder(body, { actorUserId = null } = {}) {
+  async function openWorkOrder(id, doing) {
+    const woId = parseIntSafe(id);
+    const row = await get('SELECT * FROM work_orders WHERE id = ?', [woId]);
+    if (!row) throw refusal(404, 'work_order_not_found', 'Work order not found.');
+    if (row.status === 'dispatched' || row.status === 'cancelled') {
+      throw refusal(409, 'work_order_locked', `Cannot ${doing} a ${row.status} work order.`);
+    }
+    return row;
+  }
+
+  /// The job's own machine columns, read off the rows that say which machine
+  /// holds what: the one machine, or every name when there are several.
+  async function followMachines(woId, stamp) {
+    const held = await heldOf(woId);
+    await run('UPDATE work_orders SET machine_id = ?, machine_name = ?, updated_at = ? WHERE id = ?', [
+      held.length === 1 ? Number(held[0].machine_id) : null,
+      held.map((one) => one.machine_name).filter(Boolean).join(', '),
+      stamp,
+      woId,
+    ]);
+  }
+
+  /// Writes how many pieces of a job one machine holds. The caller has checked
+  /// the rest; that no piece is held twice is checked again in the statement
+  /// itself, so two people handing out the last pieces cannot both succeed.
+  async function writeHeld(row, machine, quantity, { actorUserId, stamp }) {
+    const woId = Number(row.id);
+    const before = await get(
+      'SELECT * FROM work_order_machines WHERE work_order_id = ? AND machine_id = ?',
+      [woId, machine.id],
+    );
+    const from = Number(before?.quantity_pcs || 0);
+    const made = Number(before?.completed_qty || 0);
+    if (before && quantity === from) return;
+    if (quantity === 0 && made === 0) {
+      await run('DELETE FROM work_order_machines WHERE work_order_id = ? AND machine_id = ?', [woId, machine.id]);
+    } else {
+      const status =
+        made >= quantity ? 'done' : before && before.status !== 'done' ? before.status : made > 0 ? 'in_progress' : 'queued';
+      const written = await run(
+        `INSERT INTO work_order_machines
+           (work_order_id, machine_id, machine_name, quantity_pcs, status, created_by, created_at, updated_at)
+         SELECT w.id, ?, ?, ?, ?, ?, ?, ?
+           FROM work_orders w
+          WHERE w.id = ?
+            AND (? <= ? OR ? + (
+              SELECT COALESCE(SUM(m.quantity_pcs), 0) - COALESCE(SUM(m.completed_qty), 0)
+                FROM work_order_machines m WHERE m.work_order_id = w.id AND m.machine_id <> ?
+            ) + w.completed_qty - ? <= w.target_qty)
+         ON CONFLICT (work_order_id, machine_id) DO UPDATE SET
+           machine_name = excluded.machine_name,
+           quantity_pcs = excluded.quantity_pcs,
+           status = excluded.status,
+           completed_at = CASE WHEN excluded.status = 'done'
+             THEN COALESCE(work_order_machines.completed_at, excluded.updated_at) ELSE NULL END,
+           updated_at = excluded.updated_at`,
+        [machine.id, machine.name, quantity, status, actorUserId ?? null, stamp, stamp, woId,
+          quantity, from, quantity, machine.id, made],
+      );
+      if (!written.changes) {
+        throw refusal(409, 'not_enough_left', 'Those pieces were just handed to another machine.');
+      }
+    }
+    await appendLog(woId, {
+      eventType: quantity > from ? 'machine_assigned' : 'machine_released',
+      note:
+        quantity > from
+          ? `${quantity - from} pcs to ${machine.name}`
+          : `${from - quantity} pcs taken back from ${machine.name}`,
+      payload: { machineId: machine.id, machineName: machine.name, fromQty: from, toQty: quantity },
+      actorUserId,
+      stamp,
+    });
+  }
+
+  /// How many pieces of a job a machine is to hold. Said as the number it
+  /// holds afterwards, not as a change, so the same request twice is once.
+  /// 0 takes back what it has not made.
+  async function setMachinePieces(id, { machineId, quantity }, { actorUserId = null } = {}) {
+    const row = await openWorkOrder(id, 'hand out');
+    const woId = Number(row.id);
+    const wanted = parseIntSafe(quantity);
+    if (wanted === null || wanted < 0 || String(quantity).trim() !== String(wanted)) {
+      throw refusal(400, 'quantity_invalid', 'The number of pieces is a whole number.');
+    }
+    const mId = parseIntSafe(machineId);
+    const held = await heldOf(woId);
+    const mine = held.find((one) => Number(one.machine_id) === mId);
+    const holds = Number(mine?.quantity_pcs || 0);
+    let name = mine?.machine_name || '';
+    if (wanted > holds) {
+      const mRes = await desk.ask('machines.get', { id: mId }).catch(() => null);
+      if (!mRes?.ok || !mRes.machine) {
+        throw refusal(400, 'machine_invalid', 'That machine is not available.');
+      }
+      name = String(mRes.machine.name || name);
+      if (mRes.machine.status && mRes.machine.status !== 'active') {
+        throw refusal(
+          409,
+          'machine_not_available',
+          `${name} is ${mRes.machine.status === 'maintenance' ? 'under maintenance' : 'decommissioned'}, so it cannot be given work.`,
+        );
+      }
+      const most = holds + leftToHandOut(row, held);
+      if (wanted > most) {
+        throw refusal(
+          409,
+          'not_enough_left',
+          most === holds
+            ? `Every piece of ${row.item_name || 'this part'} is already handed out.`
+            : `Only ${most - holds} more pieces of ${row.item_name || 'this part'} are left to hand out.`,
+        );
+      }
+    } else if (!mine) {
+      return getWorkOrder(woId);
+    }
+    const made = Number(mine?.completed_qty || 0);
+    if (wanted < made) {
+      throw refusal(
+        409,
+        'already_made',
+        `${name} has already made ${made} pieces of ${row.item_name || 'this part'}, so it cannot hold fewer than ${made}.`,
+      );
+    }
+    const stamp = now();
+    await withSavepoint(run, 'hand_out', async () => {
+      await writeHeld(row, { id: mId, name }, wanted, { actorUserId, stamp });
+      await followMachines(woId, stamp);
+    });
+    return getWorkOrder(woId);
+  }
+
+  /// The pipeline an order asked for, or the one orders use when it asked for
+  /// none.
+  async function pipelineFor(pipelineId) {
+    const { pipeline } = await desk.ask('process_routes.pipelines.forOrder', {
+      pipelineId: parseIntSafe(pipelineId),
+    });
+    if (!pipeline) {
+      throw refusal(400, 'pipeline_invalid', 'That pipeline is not there any more. Choose another.');
+    }
+    return pipeline;
+  }
+
+  /// The stages to leave out, as ids. An order goes through one at least.
+  function readSkipped(stageIds, stages) {
+    const skip = new Set((Array.isArray(stageIds) ? stageIds : []).map((id) => parseIntSafe(id)));
+    if (stages.every((stage) => skip.has(Number(stage.stageId ?? stage.stage_id)))) {
+      throw refusal(400, 'stages_none_left', 'Keep at least one stage.');
+    }
+    return skip;
+  }
+
+  /// `pipeline` is the stages the job goes through, without the ones in
+  /// `skip`; with `start` it is at the first of them from the moment it is
+  /// made.
+  async function createWorkOrder(body, { actorUserId = null, pipeline = null, skip, start = false } = {}) {
     const orderItemId = parseIntSafe(body.orderItemId);
     if (!orderItemId || orderItemId <= 0) {
       throw refusal(400, 'order_item_required', 'orderItemId is required.');
@@ -203,9 +415,7 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
       'SELECT * FROM work_orders WHERE order_item_id = ? AND step_seq = ?',
       [orderItemId, stepSeq],
     );
-    if (existing) {
-      return rowToWorkOrderDto(existing);
-    }
+    if (existing) return dtoOf(existing);
 
     const machineId = parseIntSafe(body.machineId);
     let machineName = String(body.machineName || '').trim();
@@ -257,6 +467,15 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
       ],
     );
     const createdId = insert.lastID;
+    if (machineId) {
+      // Made with a machine already chosen: it holds every piece.
+      await run(
+        `INSERT INTO work_order_machines
+           (work_order_id, machine_id, machine_name, quantity_pcs, created_by, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [createdId, machineId, machineName, targetQty, actorUserId ?? null, stamp, stamp],
+      );
+    }
     await appendLog(createdId, {
       eventType: 'created',
       note: `Queued ${targetQty} pcs`,
@@ -264,6 +483,12 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
       actorUserId,
       stamp,
     });
+    if (pipeline) {
+      await withSavepoint(run, 'give_pipeline', async () => {
+        await pipelines.give(createdId, pipeline, { skip, actorUserId, stamp });
+        if (start) await pipelines.moveTo(createdId, 1, { by: 'order_saved', actorUserId, stamp });
+      });
+    }
     return getWorkOrder(createdId);
   }
 
@@ -331,6 +556,8 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
     for (let i = 0; i < rawParts.length; i += 1) {
       parts.push(await readIntakePart(rawParts[i] || {}, i, rawParts.length > 1));
     }
+    const pipeline = await pipelineFor(body.pipelineId);
+    const skip = readSkipped(body.skipStageIds, pipeline.stages);
     const poDate = normalizePoDate(body.poDate);
     const poNumber = String(body.poNumber || '').trim();
     const typedOrderNo = String(body.orderNo || '').trim();
@@ -361,6 +588,9 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
           unitId: group.unit_id,
           cadFileKey: part.cadFileKey,
           cadFileName: part.cadFileName,
+          // Kept for its order only, out of the Items master, until someone
+          // saves it as an item.
+          orderOnly: true,
         },
       });
       if (!itemRes.ok || !itemRes.item?.id) {
@@ -404,7 +634,9 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
             poNumber,
             poDate,
           },
-          { actorUserId },
+          // Saving the order starts it; a draft is not taken on yet, and
+          // starts when it is (startPipelines).
+          { actorUserId, pipeline, skip, start: status !== 'draft' },
         ),
       );
     }
@@ -479,6 +711,9 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
       steps = [{ seq: 1, stage_name: 'CNC Machining', machine_id: null }];
     }
 
+    // A part cut in several steps has a job for each, and those are its stages.
+    const pipeline = steps.length === 1 ? await pipelineFor(null) : null;
+
     const created = [];
     for (let i = 0; i < steps.length; i += 1) {
       const s = steps[i];
@@ -500,110 +735,302 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
           stageName: s.stage_name ?? s.stageName ?? 'CNC Machining',
           targetQty: Math.max(1, parseIntSafe(order.quantity, 1)),
         },
-        { actorUserId },
+        { actorUserId, pipeline, start: order.status !== 'draft' },
       );
       created.push(wo);
     }
     return created;
   }
 
-  async function assignMachine(id, { machineId, machineName = '' }, { actorUserId = null } = {}) {
-    const woId = parseIntSafe(id);
-    const row = await get('SELECT * FROM work_orders WHERE id = ?', [woId]);
-    if (!row) throw refusal(404, 'work_order_not_found', 'Work order not found.');
-    if (row.status === 'dispatched' || row.status === 'cancelled') {
-      throw refusal(409, 'work_order_locked', `Cannot reassign a ${row.status} work order.`);
+  /// Moves a job to stage `seq` of its pipeline; one past the last finishes
+  /// it. Back is allowed: a part that fails inspection goes back to a machine.
+  async function moveToStage(id, { seq }, { actorUserId = null } = {}) {
+    const row = await openWorkOrder(id, 'move');
+    const woId = Number(row.id);
+    const stages = await pipelines.stagesOf(woId);
+    if (!stages.length) {
+      throw refusal(409, 'no_pipeline', `${row.item_name || 'This part'} has no pipeline. Choose one for it first.`);
     }
-    const mId = parseIntSafe(machineId);
-    let resolvedName = String(machineName || '').trim();
-    if (mId && !resolvedName) {
-      const mRes = await desk.ask('machines.get', { id: mId });
-      if (mRes?.ok && mRes.machine) resolvedName = String(mRes.machine.name || '');
+    const to = parseIntSafe(seq);
+    if (!to || to < 1 || to > stages.length + 1) {
+      throw refusal(400, 'stage_invalid', `${row.pipeline_name || 'This pipeline'} has ${stages.length} stages.`);
     }
-    const stamp = now();
-    await run(
-      `UPDATE work_orders SET machine_id = ?, machine_name = ?, updated_at = ? WHERE id = ?`,
-      [mId, resolvedName, stamp, woId],
+    await withSavepoint(run, 'move_stage', () =>
+      pipelines.moveTo(woId, to, { by: 'person', actorUserId, stamp: now() }),
     );
-    await appendLog(woId, {
-      eventType: 'machine_assigned',
-      note: resolvedName ? `Assigned to ${resolvedName}` : 'Unassigned machine',
-      payload: { machineId: mId, machineName: resolvedName },
-      actorUserId,
-      stamp,
+    return getWorkOrder(woId);
+  }
+
+  /// Gives a job a pipeline after its order was taken: one taken in before
+  /// there were pipelines, or given the wrong one. Once it is past the first
+  /// stage the one it is on stays.
+  async function setPipeline(id, { pipelineId }, { actorUserId = null } = {}) {
+    const row = await openWorkOrder(id, 'change the pipeline of');
+    const woId = Number(row.id);
+    const stages = await pipelines.stagesOf(woId);
+    const at = stageAt(stages);
+    if (at > landingAt(stages, 1)) {
+      const where = stages[at - 1]?.stage_name;
+      throw refusal(
+        409,
+        'pipeline_under_way',
+        `${row.item_name || 'This part'} is already ${where ? `at ${where}` : 'through its pipeline'}, so its pipeline cannot be changed.`,
+      );
+    }
+    const pipeline = await pipelineFor(pipelineId);
+    const { order } = await desk.ask('orders.get', { id: Number(row.order_item_id) });
+    const stamp = now();
+    await withSavepoint(run, 'set_pipeline', async () => {
+      await pipelines.give(woId, pipeline, { actorUserId, stamp });
+      await appendLog(woId, {
+        eventType: 'pipeline_chosen',
+        note: pipeline.name,
+        payload: { pipelineId: pipeline.id },
+        actorUserId,
+        stamp,
+      });
+      if (at > 0 || order?.status !== 'draft') {
+        await pipelines.moveTo(woId, 1, { by: 'order_saved', actorUserId, stamp });
+      }
+      await pipelines.followFloor(woId, row.status, { actorUserId, stamp });
     });
     return getWorkOrder(woId);
   }
 
-  async function recordProgress(id, body, { actorUserId = null } = {}) {
+  /// Says which of its pipeline's stages a job does without (stage ids), the
+  /// whole list each time: one not in it is gone through. Only a stage it has
+  /// not come to yet can be left out or put back.
+  async function skipStages(id, { stageIds }, { actorUserId = null } = {}) {
+    if (!Array.isArray(stageIds)) {
+      throw refusal(400, 'stages_required', 'Say which stages to leave out.');
+    }
+    const row = await openWorkOrder(id, 'change the stages of');
+    const woId = Number(row.id);
+    const stages = await pipelines.stagesOf(woId);
+    const part = row.item_name || 'This part';
+    if (!stages.length) {
+      throw refusal(409, 'no_pipeline', `${part} has no pipeline. Choose one for it first.`);
+    }
+    const skip = readSkipped(stageIds, stages);
+    const at = stageAt(stages);
+    const reached = changedBy(stages, skip).find((stage) => Number(stage.seq) <= at);
+    if (reached) {
+      throw refusal(
+        409,
+        'stage_reached',
+        `${part} is already at or past ${reached.stage_name}, so that stage cannot be changed.`,
+      );
+    }
+    const stamp = now();
+    await withSavepoint(run, 'skip_stages', async () => {
+      await pipelines.setSkipped(woId, skip, { actorUserId, stamp });
+      await run('UPDATE work_orders SET updated_at = ? WHERE id = ?', [stamp, woId]);
+    });
+    return getWorkOrder(woId);
+  }
+
+  /// A draft order was taken on: every job of the line that was waiting for
+  /// that starts its pipeline.
+  async function startPipelines(orderItemId, { actorUserId = null } = {}) {
+    const waiting = await all(
+      `SELECT id FROM work_orders
+        WHERE order_item_id = ? AND pipeline_id IS NOT NULL AND pipeline_started_at IS NULL
+          AND status NOT IN ('dispatched', 'cancelled')`,
+      [orderItemId],
+    );
+    const stamp = now();
+    for (const { id } of waiting) {
+      await withSavepoint(run, 'start_pipeline', () =>
+        pipelines.moveTo(Number(id), 1, { by: 'order_saved', actorUserId, stamp }),
+      );
+    }
+    return waiting.length;
+  }
+
+  /// Puts everything not made yet on one machine, or on none. What another
+  /// machine has made stays counted there. A job shared between machines is
+  /// changed machine by machine (setMachinePieces), never swept onto one.
+  async function assignMachine(id, { machineId, machineName = '' }, { actorUserId = null } = {}) {
+    const row = await openWorkOrder(id, 'reassign');
+    const woId = Number(row.id);
+    const mId = parseIntSafe(machineId);
+    let name = String(machineName || '').trim();
+    if (mId && !name) {
+      const mRes = await desk.ask('machines.get', { id: mId });
+      if (mRes?.ok && mRes.machine) name = String(mRes.machine.name || '');
+    }
+    const held = await heldOf(woId);
+    if (mId && held.length > 1) {
+      throw refusal(
+        409,
+        'split_across_machines',
+        `${row.item_name || 'This part'} is shared between ${held.map((one) => one.machine_name).join(' and ')}. Change the pieces on each machine.`,
+      );
+    }
+    const stamp = now();
+    await withSavepoint(run, 'assign_machine', async () => {
+      for (const one of held) {
+        if (Number(one.machine_id) === mId) continue;
+        await writeHeld(
+          row,
+          { id: Number(one.machine_id), name: one.machine_name },
+          Number(one.completed_qty || 0),
+          { actorUserId, stamp },
+        );
+      }
+      if (mId) {
+        const still = await heldOf(woId);
+        const mine = still.find((one) => Number(one.machine_id) === mId);
+        const rest = leftToHandOut(row, still);
+        if (rest === 0 && !mine) {
+          throw refusal(409, 'nothing_left', 'Every piece is already made, so there is nothing left to hand out.');
+        }
+        await writeHeld(row, { id: mId, name }, Number(mine?.quantity_pcs || 0) + rest, { actorUserId, stamp });
+      }
+      await followMachines(woId, stamp);
+    });
+    return getWorkOrder(woId);
+  }
+
+  /// Saves the part an order was made for as an item in the Items master
+  /// (owner, 2026-12-13: "give a button to save it as item. it's purely for
+  /// incase"). The order already keeps a record of its part; this names it and
+  /// lets the master show it, with its 3D file and its program.
+  async function saveAsItem(id, { name } = {}, { actorUserId = null } = {}) {
     const woId = parseIntSafe(id);
     const row = await get('SELECT * FROM work_orders WHERE id = ?', [woId]);
     if (!row) throw refusal(404, 'work_order_not_found', 'Work order not found.');
-    if (row.status === 'dispatched' || row.status === 'cancelled') {
-      throw refusal(409, 'work_order_locked', `Cannot update progress on a ${row.status} work order.`);
+    const res = await desk.ask('items.orderParts.saveAsItem', {
+      id: Number(row.item_id),
+      name: String(name || '').trim() || row.item_name,
+      files: row.program_file_key
+        ? [{ label: 'CNC program', objectKey: row.program_file_key, fileName: row.program_file_name || '' }]
+        : [],
+    });
+    if (!res?.ok) {
+      throw refusal(res?.status || 400, 'save_as_item_failed', res?.error || 'The part could not be saved as an item.');
     }
-
-    const prevCompleted = Number(row.completed_qty || 0);
-    const prevScrap = Number(row.scrap_qty || 0);
-    let nextCompleted = prevCompleted;
-    let nextScrap = prevScrap;
-
-    if (body.completedQty !== undefined && body.completedQty !== null) {
-      nextCompleted = Math.max(0, parseIntSafe(body.completedQty, prevCompleted));
-    } else if (body.completedDelta !== undefined && body.completedDelta !== null) {
-      nextCompleted = Math.max(0, prevCompleted + parseIntSafe(body.completedDelta, 0));
+    if (!res.alreadySaved) {
+      await appendLog(woId, {
+        eventType: 'saved_as_item',
+        note: res.name,
+        payload: { itemId: Number(row.item_id), name: res.name },
+        actorUserId,
+      });
     }
+    return { workOrder: await getWorkOrder(woId), itemId: Number(row.item_id), itemName: res.name, alreadySaved: res.alreadySaved };
+  }
 
-    if (body.scrapQty !== undefined && body.scrapQty !== null) {
-      nextScrap = Math.max(0, parseIntSafe(body.scrapQty, prevScrap));
-    } else if (body.scrapDelta !== undefined && body.scrapDelta !== null) {
-      nextScrap = Math.max(0, prevScrap + parseIntSafe(body.scrapDelta, 0));
+  /// Good and scrap pieces made, or a status. `machineId` says which machine
+  /// made them; with none given, the job's one machine did. A job shared
+  /// between machines has to say which, or the counts would be a guess.
+  async function recordProgress(id, body, { actorUserId = null } = {}) {
+    const row = await openWorkOrder(id, 'update progress on');
+    const woId = Number(row.id);
+    const said = (key) => body[key] !== undefined && body[key] !== null;
+    const status = body.status ? String(body.status).trim().toLowerCase() : null;
+    if (status && !WORK_ORDER_STATUSES.includes(status)) {
+      throw refusal(400, 'invalid_status', `Invalid work order status: ${status}`);
     }
+    const counting = ['completedQty', 'completedDelta', 'scrapQty', 'scrapDelta'].some(said);
 
-    const targetQty = Number(row.target_qty || 1);
-    let nextStatus = body.status ? String(body.status).trim().toLowerCase() : null;
-    if (nextStatus && !WORK_ORDER_STATUSES.includes(nextStatus)) {
-      throw refusal(400, 'invalid_status', `Invalid work order status: ${nextStatus}`);
-    }
-    if (!nextStatus) {
-      if (nextCompleted >= targetQty) {
-        nextStatus = 'done';
-      } else if (nextCompleted > 0 || nextScrap > 0) {
-        nextStatus = 'in_progress';
-      } else {
-        nextStatus = row.status;
+    const held = await heldOf(woId);
+    const mId = parseIntSafe(body.machineId);
+    let mine = null;
+    if (mId) {
+      mine = held.find((one) => Number(one.machine_id) === mId) || null;
+      if (!mine) {
+        throw refusal(409, 'machine_not_holding', `That machine holds no pieces of ${row.item_name || 'this part'}.`);
       }
+      if (status && !['queued', 'in_progress', 'paused'].includes(status)) {
+        throw refusal(400, 'invalid_status', 'A machine is started or paused; it is done when its pieces are made.');
+      }
+    } else if (held.length === 1) {
+      [mine] = held;
+    } else if (held.length > 1 && counting) {
+      throw refusal(
+        409,
+        'machine_required',
+        `${row.item_name || 'This part'} is shared between ${held.map((one) => one.machine_name).join(' and ')}: say which machine made the pieces.`,
+      );
     }
+
+    // What is counted is the machine's own total when a machine is named, and
+    // the job's otherwise; either way both move by the same amount.
+    const base = mId ? mine : row;
+    const next = (absolute, delta, now_) => {
+      if (said(absolute)) return Math.max(0, parseIntSafe(body[absolute], now_));
+      if (said(delta)) return Math.max(0, now_ + parseIntSafe(body[delta], 0));
+      return now_;
+    };
+    const deltaCompleted = next('completedQty', 'completedDelta', Number(base.completed_qty || 0)) - Number(base.completed_qty || 0);
+    const deltaScrap = next('scrapQty', 'scrapDelta', Number(base.scrap_qty || 0)) - Number(base.scrap_qty || 0);
+    const nextCompleted = Math.max(0, Number(row.completed_qty || 0) + deltaCompleted);
+    const nextScrap = Math.max(0, Number(row.scrap_qty || 0) + deltaScrap);
+    const targetQty = Number(row.target_qty || 1);
 
     const stamp = now();
-    const startedAt =
-      row.started_at ||
-      (nextStatus === 'in_progress' || nextStatus === 'done' ? stamp : null);
-    const completedAt =
-      nextStatus === 'done' ? row.completed_at || stamp : row.completed_at;
+    const startedFor = (one, at) => one.started_at || (at === 'in_progress' || at === 'done' ? stamp : null);
 
-    await run(
-      `UPDATE work_orders
-       SET completed_qty = ?, scrap_qty = ?, status = ?,
-           started_at = ?, completed_at = ?, updated_at = ?
-       WHERE id = ?`,
-      [nextCompleted, nextScrap, nextStatus, startedAt, completedAt, stamp, woId],
-    );
+    let mineNext = null;
+    if (mine) {
+      const completed = Math.max(0, Number(mine.completed_qty || 0) + deltaCompleted);
+      const scrap = Math.max(0, Number(mine.scrap_qty || 0) + deltaScrap);
+      const asked = status && ['queued', 'in_progress', 'paused'].includes(status) ? status : null;
+      const at =
+        completed >= Number(mine.quantity_pcs || 0)
+          ? 'done'
+          : asked || (deltaCompleted !== 0 || deltaScrap !== 0 ? (completed > 0 || scrap > 0 ? 'in_progress' : 'queued') : mine.status);
+      mineNext = { completed, scrap, at };
+    }
 
-    const deltaCompleted = nextCompleted - prevCompleted;
-    const deltaScrap = nextScrap - prevScrap;
-    await appendLog(woId, {
-      eventType: 'progress',
-      deltaCompleted,
-      deltaScrap,
-      note: String(body.note || ''),
-      payload: {
-        status: nextStatus,
-        completedQty: nextCompleted,
-        scrapQty: nextScrap,
-      },
-      actorUserId,
-      stamp,
+    let nextStatus = mId ? null : status;
+    if (!nextStatus) {
+      const working =
+        mineNext?.at === 'in_progress' ||
+        held.some((one) => one !== mine && one.status === 'in_progress');
+      if (nextCompleted >= targetQty) nextStatus = 'done';
+      else if (nextCompleted > 0 || nextScrap > 0 || working) nextStatus = 'in_progress';
+      else nextStatus = mId && ['queued', 'paused'].includes(status || '') ? 'queued' : row.status;
+    }
+
+    await withSavepoint(run, 'progress', async () => {
+      if (mineNext) {
+        await run(
+          `UPDATE work_order_machines
+              SET completed_qty = ?, scrap_qty = ?, status = ?, started_at = ?, completed_at = ?, updated_at = ?
+            WHERE id = ?`,
+          [
+            mineNext.completed, mineNext.scrap, mineNext.at, startedFor(mine, mineNext.at),
+            mineNext.at === 'done' ? mine.completed_at || stamp : null, stamp, mine.id,
+          ],
+        );
+      }
+      await run(
+        `UPDATE work_orders
+         SET completed_qty = ?, scrap_qty = ?, status = ?,
+             started_at = ?, completed_at = ?, updated_at = ?
+         WHERE id = ?`,
+        [
+          nextCompleted, nextScrap, nextStatus, startedFor(row, nextStatus),
+          nextStatus === 'done' ? row.completed_at || stamp : row.completed_at, stamp, woId,
+        ],
+      );
+      await appendLog(woId, {
+        eventType: 'progress',
+        deltaCompleted,
+        deltaScrap,
+        note: String(body.note || ''),
+        payload: {
+          status: nextStatus,
+          completedQty: nextCompleted,
+          scrapQty: nextScrap,
+          ...(mine ? { machineId: Number(mine.machine_id), machineName: mine.machine_name } : {}),
+        },
+        actorUserId,
+        stamp,
+      });
+      await pipelines.followFloor(woId, nextStatus, { actorUserId, stamp });
     });
     return getWorkOrder(woId);
   }
@@ -685,6 +1112,9 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
       actorUserId,
       stamp,
     });
+    // It has gone out: whatever stage it was at, its pipeline is over.
+    const stages = await pipelines.stagesOf(woId);
+    await pipelines.moveTo(woId, stages.length + 1, { by: 'dispatched', actorUserId, stamp });
     return {
       workOrder: await getWorkOrder(woId),
       challanId,
@@ -712,6 +1142,12 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
     intakeOrder,
     updateDetails,
     assignMachine,
+    setMachinePieces,
+    moveToStage,
+    setPipeline,
+    skipStages,
+    startPipelines,
+    saveAsItem,
     recordProgress,
     dispatchWorkOrder,
     deleteWorkOrder,

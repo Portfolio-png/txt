@@ -402,6 +402,8 @@ function createQuotesService({ get, all, run, desk, now = () => new Date().toISO
             unitId: primaryGroup.unit_id,
             cadFileKey: line.cadFileKey || '',
             cadFileName: line.cadFileName || '',
+            // Kept for its order only until someone saves it as an item.
+            orderOnly: true,
           },
         });
         if (!itemRes.ok || !itemRes.item?.id) {

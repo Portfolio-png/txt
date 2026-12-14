@@ -61,6 +61,9 @@ class LocalLookupSearch {
       if (rows == null) continue;
       final hits = <({Map<String, dynamic> row, String label, int rank})>[];
       for (final row in rows) {
+        // A part only its order knows is not an item yet (nor does the
+        // server's search find it).
+        if (kind == 'item' && row['orderOnly'] == true) continue;
         final hay = _hay(kind, row, departmentOf).map(_squash).join(' ');
         if (!tokens.every(hay.contains)) continue;
         final label = _label(kind, row);

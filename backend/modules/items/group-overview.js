@@ -34,7 +34,7 @@ const OWNED_ITEMS_SQL = `
     SELECT item_id, COUNT(*) AS lines, COALESCE(SUM(quantity), 0) AS qty
     FROM order_items WHERE item_id IS NOT NULL GROUP BY item_id
   ) AS ordered ON ordered.item_id = items.id
-  WHERE items.group_id = ? AND items.is_archived = 0
+  WHERE items.group_id = ? AND items.is_archived = 0 AND items.order_only = 0
   ORDER BY COALESCE(ordered.lines, 0) DESC, items.created_at DESC, items.id DESC
 `;
 
@@ -54,7 +54,7 @@ const CURATED_ITEMS_SQL = `
     SELECT item_id, COUNT(*) AS lines, COALESCE(SUM(quantity), 0) AS qty
     FROM order_items WHERE item_id IS NOT NULL GROUP BY item_id
   ) AS ordered ON ordered.item_id = items.id
-  WHERE group_item_memberships.group_id = ? AND items.is_archived = 0
+  WHERE group_item_memberships.group_id = ? AND items.is_archived = 0 AND items.order_only = 0
   ORDER BY group_item_memberships.sort_order ASC, items.id ASC
 `;
 
@@ -62,7 +62,7 @@ const CHILDREN_SQL = `
   SELECT
     child.id, child.name, child.group_structure,
     (SELECT COUNT(*) FROM items
-      WHERE items.group_id = child.id AND items.is_archived = 0) AS item_count
+      WHERE items.group_id = child.id AND items.is_archived = 0 AND items.order_only = 0) AS item_count
   FROM groups AS child
   WHERE child.parent_group_id = ? AND child.is_archived = 0
   ORDER BY child.name COLLATE NOCASE

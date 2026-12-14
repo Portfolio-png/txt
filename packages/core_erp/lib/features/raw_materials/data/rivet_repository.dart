@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../../../core/widgets/length_unit_field.dart';
 import '../domain/rivet.dart';
 
 /// What the server refused, in its own words. [existing] is set when the
@@ -128,6 +129,7 @@ class ApiRivetRepository implements RivetRepository {
         rivetType: input.rivetType,
         headType: input.headType,
         dimensions: input.dimensions,
+        dimensionUnits: input.dimensionUnits,
         format: input.nameFormat,
         placeholders: false,
       ),
@@ -138,7 +140,15 @@ class ApiRivetRepository implements RivetRepository {
         for (final dim in RivetDimension.values)
           dim: (input.dimensions[dim] ?? '').trim().isEmpty
               ? null
-              : RivetLength(mm: input.dimensions[dim]!.trim(), nm: 0),
+              : (() {
+                  final text = input.dimensions[dim]!.trim();
+                  final unit = input.dimensionUnits[dim] ?? 'mm';
+                  final nm = parseLengthToNanometres(text, unit).nanometres ?? 0;
+                  final mm = unit == 'mm'
+                      ? text
+                      : formatLengthFromNanometres(nm, 'mm');
+                  return RivetLength(mm: mm, text: text, unit: unit, nm: nm);
+                })(),
       },
       nameFormat: input.nameFormat,
       vendors: input.vendors,

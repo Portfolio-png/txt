@@ -9,6 +9,7 @@
 ///   Bimetal Rivet 3.5 X 1.3 / 2.0 X 2.0 Flat (0.25)
 library;
 
+import '../../../core/widgets/length_unit_field.dart';
 import 'spring.dart' show NameSeparator, NameToken;
 
 /// The system key of the default Rivets group (backend system-groups.js).
@@ -121,17 +122,33 @@ enum RivetPriceBasis {
   }
 }
 
-/// A millimetre value as typed ("2.0"), and the exact nanometres it is.
+/// A length value as typed (in [unit]) and the exact nanometres it is.
 class RivetLength {
-  const RivetLength({required this.mm, required this.nm});
+  const RivetLength({
+    required this.mm,
+    required this.nm,
+    this.text = '',
+    this.unit = 'mm',
+  });
 
+  /// Millimetres representation (used by drawings and legacy mm callers).
   final String mm;
   final int nm;
+  final String text;
+  final String unit;
+
+  String get typedText => text.isNotEmpty ? text : mm;
+  String get display => typedText.isEmpty ? '' : '$typedText $unit';
 
   static RivetLength? fromJson(Object? json) {
     if (json is! Map) return null;
+    final mm = json['mm']?.toString() ?? '';
+    final text = json['text']?.toString() ?? '';
+    final unit = (json['unit']?.toString() ?? 'mm').trim();
     return RivetLength(
-      mm: json['mm']?.toString() ?? '',
+      mm: mm,
+      text: text,
+      unit: unit.isEmpty ? 'mm' : unit,
       nm: (json['nm'] as num?)?.toInt() ?? 0,
     );
   }
@@ -225,6 +242,7 @@ class RivetInput {
     required this.rivetType,
     required this.headType,
     required this.dimensions,
+    this.dimensionUnits = const <RivetDimension, String>{},
     required this.code,
     required this.vendors,
     this.nameFormat = defaultRivetNameFormat,
@@ -233,8 +251,9 @@ class RivetInput {
   final String rivetType;
   final RivetHeadType headType;
 
-  /// Millimetres as typed; blank is "not given".
+  /// Measurement as typed; blank is "not given".
   final Map<RivetDimension, String> dimensions;
+  final Map<RivetDimension, String> dimensionUnits;
   final String code;
   final List<RivetVendorPrice> vendors;
   final List<NameToken> nameFormat;
@@ -246,11 +265,31 @@ class RivetInput {
       // A round head has no Head Length: a left-over is not sent.
       dim.key: dim == RivetDimension.headLength && !rivetHasHeadLength(headType)
           ? ''
-          : (dimensions[dim] ?? '').trim(),
+          : _encodeLength(
+              (dimensions[dim] ?? '').trim(),
+              dimensionUnits[dim] ?? 'mm',
+            ),
     'code': code.trim(),
     'nameFormat': nameFormat.map((t) => t.toJson()).toList(growable: false),
     'vendors': vendors.map((v) => v.toJson()).toList(growable: false),
   };
+
+  static Object _encodeLength(String typed, String unit) {
+    if (typed.isEmpty || unit == 'mm') return typed;
+    return <String, dynamic>{'text': typed, 'unit': unit};
+  }
+}
+
+String? validateLengthText(String text, String unit) {
+  final trimmed = text.trim();
+  if (trimmed.isEmpty) return null;
+  if (unit == 'mm') {
+    return isValidMillimetres(trimmed) ? null : 'A number of mm, like 2.0';
+  }
+  final parsed = parseLengthToNanometres(trimmed, unit);
+  if (parsed.isFailure) return parsed.error;
+  if ((parsed.nanometres ?? 0) <= 0) return 'Must be more than 0';
+  return null;
 }
 
 /// A millimetre value the backend will take: digits, an optional point and
@@ -282,6 +321,7 @@ String rivetName({
   required String rivetType,
   required RivetHeadType? headType,
   required Map<RivetDimension, String> dimensions,
+  Map<RivetDimension, String> dimensionUnits = const <RivetDimension, String>{},
   List<NameToken> format = defaultRivetNameFormat,
   bool placeholders = true,
 }) {
@@ -302,9 +342,11 @@ String rivetName({
     }
     final typed = (dimensions[dim] ?? '').trim();
     if (typed.isEmpty) return dim.required ? missing : '';
-    final mm = _normalizeMm(typed);
-    // The silver layer reads in brackets: "Flat (0.25)".
-    return dim == RivetDimension.silverLayer ? '($mm)' : mm;
+    final normalized = _normalizeMm(typed);
+    final unit = dimensionUnits[dim] ?? 'mm';
+    final display = unit == 'mm' ? normalized : '$normalized $unit';
+    // The silver layer reads in brackets: "Flat (0.25)" or "Flat (10 thou)".
+    return dim == RivetDimension.silverLayer ? '($display)' : display;
   }
 
   var name = '';

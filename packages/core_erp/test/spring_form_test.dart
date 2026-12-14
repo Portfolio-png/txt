@@ -506,6 +506,69 @@ void main() {
       reason: 'the photo picked is now the new spring\'s',
     );
   });
+
+  testWidgets('sizes can be entered in thou and OD vs ID compares across units', (tester) async {
+    final springs = _FakeSpringRepository();
+    await _pump(
+      tester,
+      springs,
+      button: (context) => ElevatedButton(
+        onPressed: () => SpringFormDialog.open(context),
+        child: const Text('open'),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    await _type(tester, 'spring-coilNumber', '6');
+
+    await tester.ensureVisible(find.byKey(const ValueKey<String>('spring-coilLength-unit')));
+    await tester.tap(find.byKey(const ValueKey<String>('spring-coilLength-unit')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'thou');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('thou').last);
+    await tester.pumpAndSettle();
+    await _type(tester, 'spring-coilLength', '50');
+    expect(_preview(tester), 'Double Hook Spring 50 thou X 6');
+
+    // Cross-unit validation: OD = 1 in, ID = 1200 thou -> error; ID = 500 thou -> valid.
+    await tester.ensureVisible(find.byKey(const ValueKey<String>('spring-coilOd-unit')));
+    await tester.tap(find.byKey(const ValueKey<String>('spring-coilOd-unit')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'inch');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('in').last);
+    await tester.pumpAndSettle();
+    await _type(tester, 'spring-coilOd', '1');
+
+    await tester.ensureVisible(find.byKey(const ValueKey<String>('spring-coilId-unit')));
+    await tester.tap(find.byKey(const ValueKey<String>('spring-coilId-unit')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'thou');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('thou').last);
+    await tester.pumpAndSettle();
+    await _type(tester, 'spring-coilId', '1200');
+
+    await tester.ensureVisible(find.byKey(const ValueKey<String>('spring-save')));
+    await tester.tap(find.byKey(const ValueKey<String>('spring-save')));
+    await tester.pumpAndSettle();
+    expect(find.text('Smaller than Coil OD'), findsOneWidget);
+    expect(springs.created, isEmpty);
+
+    await _type(tester, 'spring-coilId', '500');
+    await tester.ensureVisible(find.byKey(const ValueKey<String>('spring-save')));
+    await tester.tap(find.byKey(const ValueKey<String>('spring-save')));
+    await tester.pumpAndSettle();
+
+    expect(springs.created, hasLength(1));
+    final sent = springs.created.single.toJson();
+    expect(sent['coilLength'], <String, dynamic>{'text': '50', 'unit': 'thou'});
+    expect(sent['coilOd'], <String, dynamic>{'text': '1', 'unit': 'in'});
+    expect(sent['coilId'], <String, dynamic>{'text': '500', 'unit': 'thou'});
+    expect(sent['coilNumber'], '6');
+  });
 }
 
 /// A 1×1 PNG.

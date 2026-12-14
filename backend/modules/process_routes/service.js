@@ -19,6 +19,8 @@
 // here: a second view cannot route around them.
 // ---------------------------------------------------------------------------
 
+const createPipelines = require('./pipelines');
+
 const STATUSES = new Set(['draft', 'active', 'retired']);
 
 /// Reads the ordered stage list out of whatever shape the caller sent.
@@ -67,10 +69,11 @@ function intOrNull(value) {
 ///
 /// `stages` is the stage master as rows: `{id, name, repeatable, active}`.
 /// Returns `{ok: true, steps}` with `seq` filled in 1..n, or `{ok: false,
-/// error, code}` naming what was wrong in words a user could act on.
-function validateRouteSteps(steps, stages) {
+/// error, code}` naming what was wrong in words a user could act on. `what` is
+/// the word for the list in them: a route, or an order's pipeline.
+function validateRouteSteps(steps, stages, { what = 'route' } = {}) {
   if (!Array.isArray(steps) || steps.length === 0) {
-    return { ok: false, code: 'route_empty', error: 'A route needs at least one step.' };
+    return { ok: false, code: 'route_empty', error: `A ${what} needs at least one step.` };
   }
 
   const byId = new Map();
@@ -118,7 +121,7 @@ function validateRouteSteps(steps, stages) {
       return {
         ok: false,
         code: 'route_stage_inactive',
-        error: `${stage.name} is no longer in use and cannot be added to a route.`,
+        error: `${stage.name} is no longer in use and cannot be added to a ${what}.`,
       };
     }
     // A stage appears at most once per route, unless that stage is flagged as
@@ -130,7 +133,7 @@ function validateRouteSteps(steps, stages) {
       return {
         ok: false,
         code: 'route_stage_repeated',
-        error: `${stage.name} is already in this route and cannot repeat.`,
+        error: `${stage.name} is already in this ${what} and cannot repeat.`,
       };
     }
     out.push({ ...step, seq: i + 1 });
@@ -153,10 +156,15 @@ function pipelineName({ group, type, partName, partCode } = {}) {
 module.exports = function createProcessRouteService({ get, all, run, desk }) {
   /// Routes still standing on a stage: drafts and active ones. A retired
   /// route is history and keeps its steps whatever happens to the stage.
-  const USES = `(SELECT COUNT(DISTINCT s.route_id)
+  /// A pipeline still offered to orders stands on it too.
+  const USES = `((SELECT COUNT(DISTINCT s.route_id)
                    FROM process_route_steps s
                    JOIN process_routes r ON r.id = s.route_id
-                  WHERE s.stage_id = g.id AND r.status <> 'retired') AS uses`;
+                  WHERE s.stage_id = g.id AND r.status <> 'retired')
+               + (SELECT COUNT(DISTINCT ps.pipeline_id)
+                   FROM stage_pipeline_steps ps
+                   JOIN stage_pipelines p ON p.id = ps.pipeline_id
+                  WHERE ps.stage_id = g.id AND p.active = 1)) AS uses`;
 
   async function listStages({ includeInactive = false } = {}) {
     const where = includeInactive ? '' : 'WHERE g.active = 1';
@@ -511,6 +519,7 @@ module.exports = function createProcessRouteService({ get, all, run, desk }) {
   }
 
   return {
+    pipelines: createPipelines({ get, all, run, createStage, validateRouteSteps }),
     partExists,
     listStages,
     createStage,

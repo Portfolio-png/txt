@@ -9,6 +9,7 @@ import '../../../core/sync/outbox.dart';
 import '../../../core/sync/pending_overlay.dart';
 import '../../../core/sync/queued_save.dart';
 import '../../../core/sync/replica_reader.dart';
+import '../../process_routes/domain/stage_pipeline.dart';
 import '../domain/work_order_models.dart';
 
 abstract class WorkOrderRepository {
@@ -42,8 +43,36 @@ abstract class WorkOrderRepository {
     String machineName = '',
   });
 
+  /// Gives [machineId] [quantity] pieces of the job: how many it holds after
+  /// this, not how many more, so saying it twice is the same as once. 0 takes
+  /// back what it has not made.
+  Future<WorkOrderRecord> setMachinePieces(
+    int id, {
+    required int machineId,
+    required String machineName,
+    required int quantity,
+  });
+
+  /// Puts the job at stage [seq] of its pipeline; one past the last finishes
+  /// it. Said as where it is to be, so saying it twice is the same as once.
+  Future<WorkOrderRecord> moveToStage(int id, int seq);
+
+  /// Gives the job [pipeline], while it is not past the first stage of the
+  /// one it has.
+  Future<WorkOrderRecord> setPipeline(int id, StagePipeline pipeline);
+
+  /// Says which stages of its pipeline the job does without: all of them each
+  /// time, so one not in [stageIds] is gone through.
+  Future<WorkOrderRecord> skipStages(int id, Set<int> stageIds);
+
+  /// Puts the part this job makes into the Items master, named [name].
+  Future<SavedItem> saveAsItem(int id, {required String name});
+
+  /// Pieces made, or a machine started or paused. [machineId] says which
+  /// machine; a job on one machine does not need it.
   Future<WorkOrderRecord> recordProgress(
     int id, {
+    int? machineId,
     int? completedDelta,
     int? scrapDelta,
     int? completedQty,
@@ -102,7 +131,7 @@ class ApiWorkOrderRepository implements WorkOrderRepository {
     if (useMockResponses) {
       return _mockOrders.where((w) {
         if (status.isNotEmpty && w.status.apiValue != status) return false;
-        if (machineId != null && w.machineId != machineId) return false;
+        if (machineId != null && w.heldBy(machineId) == null) return false;
         final needle = search.trim().toLowerCase();
         if (needle.isNotEmpty) {
           return w.woNo.toLowerCase().contains(needle) ||
@@ -208,7 +237,6 @@ class ApiWorkOrderRepository implements WorkOrderRepository {
         cadFileKey: intake.cadFileKey,
         cadFileName: intake.cadFileName,
         clientId: intake.clientId,
-        machineId: intake.machineId,
         targetQty: intake.quantity,
         programFileKey: intake.programFileKey,
         programFileName: intake.programFileName,
@@ -217,8 +245,17 @@ class ApiWorkOrderRepository implements WorkOrderRepository {
         createdAt: now,
         updatedAt: now,
       );
-      _mockOrders.insert(0, made);
-      return made;
+      final pipeline = intake.pipeline;
+      final taken = pipeline == null
+          ? made
+          : made.withPipeline(
+              pipeline,
+              skip: intake.skipStageIds,
+              start: !intake.draft,
+              updatedAt: now,
+            );
+      _mockOrders.insert(0, taken);
+      return taken;
     }
     final res = await _client.post(
       Uri.parse('$_root/api/work-orders/intake'),
@@ -281,14 +318,12 @@ class ApiWorkOrderRepository implements WorkOrderRepository {
     if (useMockResponses) {
       final idx = _mockOrders.indexWhere((w) => w.id == id);
       if (idx < 0) throw StateError('Work order not found');
-      final next = _mockOrders[idx].copyWith(
-        machineId: machineId,
-        clearMachine: machineId == null,
-        machineName: machineName,
-        updatedAt: DateTime.now().toUtc().toIso8601String(),
+      return _mockOrders[idx] = _onOneMachine(
+        _mockOrders[idx],
+        machineId,
+        machineName,
+        DateTime.now().toUtc().toIso8601String(),
       );
-      _mockOrders[idx] = next;
-      return next;
     }
 
     final res = await _client.patch(
@@ -307,8 +342,124 @@ class ApiWorkOrderRepository implements WorkOrderRepository {
   }
 
   @override
+  Future<WorkOrderRecord> setMachinePieces(
+    int id, {
+    required int machineId,
+    required String machineName,
+    required int quantity,
+  }) async {
+    if (useMockResponses) {
+      final idx = _mockOrders.indexWhere((w) => w.id == id);
+      if (idx < 0) throw StateError('Work order not found');
+      return _mockOrders[idx] = _mockOrders[idx].withMachinePieces(
+        machineId,
+        machineName: machineName,
+        quantity: quantity,
+        updatedAt: DateTime.now().toUtc().toIso8601String(),
+      );
+    }
+    final res = await _client.put(
+      Uri.parse('$_root/api/work-orders/$id/machines/$machineId'),
+      headers: const {'Content-Type': 'application/json'},
+      body: jsonEncode(<String, dynamic>{'quantity': quantity}),
+    );
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw StateError(_extractError(res, 'The pieces were not handed out'));
+    }
+    final map = _decodeJson(res.body);
+    return WorkOrderRecord.fromJson(
+      (map['workOrder'] as Map).cast<String, dynamic>(),
+    );
+  }
+
+  @override
+  Future<WorkOrderRecord> moveToStage(int id, int seq) => _putOn(
+    id,
+    'stage',
+    <String, dynamic>{'seq': seq},
+    fallback: 'The stage was not changed',
+    mock: (job, at) => job.withStage(seq, updatedAt: at),
+  );
+
+  @override
+  Future<WorkOrderRecord> setPipeline(int id, StagePipeline pipeline) => _putOn(
+    id,
+    'pipeline',
+    <String, dynamic>{'pipelineId': pipeline.id},
+    fallback: 'The pipeline was not changed',
+    mock: (job, at) => job.withPipeline(pipeline, updatedAt: at),
+  );
+
+  @override
+  Future<WorkOrderRecord> skipStages(int id, Set<int> stageIds) => _putOn(
+    id,
+    'skipped-stages',
+    <String, dynamic>{'stageIds': stageIds.toList(growable: false)},
+    fallback: 'The stages were not changed',
+    mock: (job, at) => job.withSkipped(stageIds, updatedAt: at),
+  );
+
+  Future<WorkOrderRecord> _putOn(
+    int id,
+    String what,
+    Map<String, dynamic> body, {
+    required String fallback,
+    required WorkOrderRecord Function(WorkOrderRecord job, String at) mock,
+  }) async {
+    if (useMockResponses) {
+      final idx = _mockOrders.indexWhere((w) => w.id == id);
+      if (idx < 0) throw StateError('Work order not found');
+      return _mockOrders[idx] = mock(
+        _mockOrders[idx],
+        DateTime.now().toUtc().toIso8601String(),
+      );
+    }
+    final res = await _client.put(
+      Uri.parse('$_root/api/work-orders/$id/$what'),
+      headers: const {'Content-Type': 'application/json'},
+      body: jsonEncode(body),
+    );
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw StateError(_extractError(res, fallback));
+    }
+    final map = _decodeJson(res.body);
+    return WorkOrderRecord.fromJson(
+      (map['workOrder'] as Map).cast<String, dynamic>(),
+    );
+  }
+
+  @override
+  Future<SavedItem> saveAsItem(int id, {required String name}) async {
+    if (useMockResponses) {
+      final found = _mockOrders.firstWhere(
+        (w) => w.id == id,
+        orElse: () => throw StateError('Work order not found'),
+      );
+      return SavedItem(
+        itemId: found.itemId,
+        itemName: name.trim().isEmpty ? found.itemName : name.trim(),
+      );
+    }
+    final res = await _client.post(
+      Uri.parse('$_root/api/work-orders/$id/save-as-item'),
+      headers: const {'Content-Type': 'application/json'},
+      body: jsonEncode(<String, dynamic>{'name': name.trim()}),
+    );
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw StateError(_extractError(res, 'The part was not saved as an item'));
+    }
+    final map = _decodeJson(res.body);
+    return SavedItem(
+      itemId: _int(map['itemId']) ?? 0,
+      itemName: '${map['itemName'] ?? name}',
+      alreadySaved: map['alreadySaved'] == true,
+    );
+  }
+
+  @override
   Future<WorkOrderRecord> recordProgress(
     int id, {
+    int? machineId,
     int? completedDelta,
     int? scrapDelta,
     int? completedQty,
@@ -319,31 +470,22 @@ class ApiWorkOrderRepository implements WorkOrderRepository {
     if (useMockResponses) {
       final idx = _mockOrders.indexWhere((w) => w.id == id);
       if (idx < 0) throw StateError('Work order not found');
-      final prev = _mockOrders[idx];
-      final nextComp = completedQty ??
-          (prev.completedQty + (completedDelta ?? 0)).clamp(0, 1000000);
-      final nextScrap = scrapQty ??
-          (prev.scrapQty + (scrapDelta ?? 0)).clamp(0, 1000000);
-      final nextStatus = status ??
-          (nextComp >= prev.targetQty
-              ? WorkOrderStatus.done
-              : nextComp > 0
-                  ? WorkOrderStatus.inProgress
-                  : prev.status);
-      final next = prev.copyWith(
-        completedQty: nextComp,
-        scrapQty: nextScrap,
-        status: nextStatus,
+      return _mockOrders[idx] = _mockOrders[idx].withProgress(
+        machineId: machineId,
+        completedDelta: completedDelta,
+        scrapDelta: scrapDelta,
+        completedQty: completedQty,
+        scrapQty: scrapQty,
+        status: status,
         updatedAt: DateTime.now().toUtc().toIso8601String(),
       );
-      _mockOrders[idx] = next;
-      return next;
     }
 
     final res = await _client.patch(
       Uri.parse('$_root/api/work-orders/$id/progress'),
       headers: const {'Content-Type': 'application/json'},
       body: jsonEncode(<String, dynamic>{
+        'machineId': ?machineId,
         'completedDelta': ?completedDelta,
         'scrapDelta': ?scrapDelta,
         'completedQty': ?completedQty,
@@ -379,6 +521,7 @@ class ApiWorkOrderRepository implements WorkOrderRepository {
       }
       final cId = _mockChallanId++;
       final cNo = 'DC-DEMO-$cId';
+      final now = DateTime.now().toUtc().toIso8601String();
       final qty = quantity ?? (prev.completedQty > 0 ? prev.completedQty : prev.targetQty);
       final next = prev.copyWith(
         status: WorkOrderStatus.dispatched,
@@ -386,8 +529,8 @@ class ApiWorkOrderRepository implements WorkOrderRepository {
         completedQty: prev.completedQty < qty ? qty : prev.completedQty,
         challanId: cId,
         challanNo: cNo,
-        updatedAt: DateTime.now().toUtc().toIso8601String(),
-      );
+        updatedAt: now,
+      ).withPipelineOver(updatedAt: now);
       _mockOrders[idx] = next;
       return WorkOrderDispatchResult(
         workOrder: next,
@@ -476,7 +619,7 @@ class LocalFirstWorkOrderRepository implements WorkOrderRepository {
     if (local != null) {
       return local.where((w) {
         if (status.isNotEmpty && w.status.apiValue != status) return false;
-        if (machineId != null && w.machineId != machineId) return false;
+        if (machineId != null && w.heldBy(machineId) == null) return false;
         final needle = search.trim().toLowerCase();
         if (needle.isNotEmpty) {
           return w.woNo.toLowerCase().contains(needle) ||
@@ -561,19 +704,11 @@ class LocalFirstWorkOrderRepository implements WorkOrderRepository {
       if (engine == null || !_isUnreachable(error)) rethrow;
     }
 
-    final existing = await getWorkOrder(id);
-    final updated = (existing ?? WorkOrderRecord(
-      id: id,
-      woNo: 'WO-$id',
-      orderItemId: 0,
-      orderNo: '',
-      itemId: 0,
-      itemName: '',
-    )).copyWith(
-      machineId: machineId,
-      clearMachine: machineId == null,
-      machineName: machineName,
-      updatedAt: _clock().toUtc().toIso8601String(),
+    final updated = _onOneMachine(
+      await _known(id),
+      machineId,
+      machineName,
+      _clock().toUtc().toIso8601String(),
     );
     await engine.record(
       operationType: 'work_orders.machine',
@@ -593,9 +728,148 @@ class LocalFirstWorkOrderRepository implements WorkOrderRepository {
     return updated;
   }
 
+  /// The job as this computer has it. Nothing can be worked out about one it
+  /// has never seen, so that is said instead of guessed at.
+  Future<WorkOrderRecord> _known(int id) async {
+    final WorkOrderRecord? found;
+    try {
+      found = await getWorkOrder(id);
+    } catch (error) {
+      if (!_isUnreachable(error)) rethrow;
+      throw StateError(
+        'The server could not be reached, and this job is not on this '
+        'computer yet. Check the connection and try again.',
+      );
+    }
+    if (found == null) throw StateError('Work order not found');
+    return found;
+  }
+
+  @override
+  Future<WorkOrderRecord> setMachinePieces(
+    int id, {
+    required int machineId,
+    required String machineName,
+    required int quantity,
+  }) async {
+    final engine = _outbox();
+    try {
+      final updated = await _remote.setMachinePieces(
+        id,
+        machineId: machineId,
+        machineName: machineName,
+        quantity: quantity,
+      );
+      _reader.wrote(_table);
+      return updated;
+    } catch (error) {
+      if (engine == null || !_isUnreachable(error)) rethrow;
+    }
+    final updated = (await _known(id)).withMachinePieces(
+      machineId,
+      machineName: machineName,
+      quantity: quantity,
+      updatedAt: _clock().toUtc().toIso8601String(),
+    );
+    await engine.record(
+      operationType: 'work_orders.machine_pieces',
+      method: 'PUT',
+      endpoint:
+          '/api/work-orders/$id/machines/${await engine.pathId(machineId)}',
+      body: <String, dynamic>{'quantity': quantity},
+      preview: (_) => OutboxPreview.upsert(
+        table: _table,
+        key: id,
+        row: updated.toJson(),
+        label: '${updated.itemName}: $quantity pcs on $machineName',
+      ),
+    );
+    return updated;
+  }
+
+  @override
+  Future<WorkOrderRecord> moveToStage(int id, int seq) => _orQueued(
+    id,
+    () => _remote.moveToStage(id, seq),
+    change: (job, at) => job.withStage(seq, updatedAt: at),
+    operationType: 'work_orders.stage',
+    what: 'stage',
+    body: <String, dynamic>{'seq': seq},
+    label: (job) => job.currentStage?.name ?? 'pipeline finished',
+  );
+
+  @override
+  Future<WorkOrderRecord> skipStages(int id, Set<int> stageIds) => _orQueued(
+    id,
+    () => _remote.skipStages(id, stageIds),
+    change: (job, at) => job.withSkipped(stageIds, updatedAt: at),
+    operationType: 'work_orders.skipped_stages',
+    what: 'skipped-stages',
+    body: <String, dynamic>{'stageIds': stageIds.toList(growable: false)},
+    label: (job) => 'its stages',
+  );
+
+  /// Changes a job on the server, or, with no connection, works [change] out
+  /// here and leaves the request waiting.
+  Future<WorkOrderRecord> _orQueued(
+    int id,
+    Future<WorkOrderRecord> Function() send, {
+    required WorkOrderRecord Function(WorkOrderRecord job, String at) change,
+    required String operationType,
+    required String what,
+    required Map<String, dynamic> body,
+    required String Function(WorkOrderRecord job) label,
+  }) async {
+    final engine = _outbox();
+    try {
+      final updated = await send();
+      _reader.wrote(_table);
+      return updated;
+    } catch (error) {
+      if (engine == null || !_isUnreachable(error)) rethrow;
+    }
+    final updated = change(
+      await _known(id),
+      _clock().toUtc().toIso8601String(),
+    );
+    await engine.record(
+      operationType: operationType,
+      method: 'PUT',
+      endpoint: '/api/work-orders/$id/$what',
+      body: body,
+      preview: (_) => OutboxPreview.upsert(
+        table: _table,
+        key: id,
+        row: updated.toJson(),
+        label: '${updated.itemName}: ${label(updated)}',
+      ),
+    );
+    return updated;
+  }
+
+  // The pipelines are the server's, and so is whether this one can still be
+  // given: it needs the server (as intakeOrder).
+  @override
+  Future<WorkOrderRecord> setPipeline(int id, StagePipeline pipeline) async {
+    final updated = await _remote.setPipeline(id, pipeline);
+    _reader.wrote(_table);
+    return updated;
+  }
+
+  // The item is named and filed by the server, which answers whether it was
+  // saved before: it needs the server (as intakeOrder).
+  @override
+  Future<SavedItem> saveAsItem(int id, {required String name}) async {
+    final saved = await _remote.saveAsItem(id, name: name);
+    _reader.wrote(_table);
+    _reader.wrote('local_items');
+    return saved;
+  }
+
   @override
   Future<WorkOrderRecord> recordProgress(
     int id, {
+    int? machineId,
     int? completedDelta,
     int? scrapDelta,
     int? completedQty,
@@ -607,6 +881,7 @@ class LocalFirstWorkOrderRepository implements WorkOrderRepository {
     try {
       final updated = await _remote.recordProgress(
         id,
+        machineId: machineId,
         completedDelta: completedDelta,
         scrapDelta: scrapDelta,
         completedQty: completedQty,
@@ -620,27 +895,13 @@ class LocalFirstWorkOrderRepository implements WorkOrderRepository {
       if (engine == null || !_isUnreachable(error)) rethrow;
     }
 
-    final prev = (await getWorkOrder(id)) ??
-        WorkOrderRecord(
-          id: id,
-          woNo: 'WO-$id',
-          orderItemId: 0,
-          orderNo: '',
-          itemId: 0,
-          itemName: '',
-        );
-    final nextComp = completedQty ?? (prev.completedQty + (completedDelta ?? 0)).clamp(0, 1000000);
-    final nextScrap = scrapQty ?? (prev.scrapQty + (scrapDelta ?? 0)).clamp(0, 1000000);
-    final nextStatus = status ??
-        (nextComp >= prev.targetQty
-            ? WorkOrderStatus.done
-            : nextComp > 0
-                ? WorkOrderStatus.inProgress
-                : prev.status);
-    final updated = prev.copyWith(
-      completedQty: nextComp,
-      scrapQty: nextScrap,
-      status: nextStatus,
+    final updated = (await _known(id)).withProgress(
+      machineId: machineId,
+      completedDelta: completedDelta,
+      scrapDelta: scrapDelta,
+      completedQty: completedQty,
+      scrapQty: scrapQty,
+      status: status,
       updatedAt: _clock().toUtc().toIso8601String(),
     );
     await engine.record(
@@ -648,6 +909,7 @@ class LocalFirstWorkOrderRepository implements WorkOrderRepository {
       method: 'PATCH',
       endpoint: '/api/work-orders/$id/progress',
       body: <String, dynamic>{
+        'machineId': ?machineId,
         'completedDelta': ?completedDelta,
         'scrapDelta': ?scrapDelta,
         'completedQty': ?completedQty,
@@ -659,7 +921,8 @@ class LocalFirstWorkOrderRepository implements WorkOrderRepository {
         table: _table,
         key: id,
         row: updated.toJson(),
-        label: '${updated.woNo}: $nextComp/${updated.targetQty} pcs',
+        label:
+            '${updated.woNo}: ${updated.completedQty}/${updated.targetQty} pcs',
       ),
     );
     return updated;
@@ -682,6 +945,41 @@ class LocalFirstWorkOrderRepository implements WorkOrderRepository {
     await _remote.deleteWorkOrder(id);
     _reader.wrote(_table);
   }
+}
+
+/// Every piece not made yet on one machine, or on none when [machineId] is
+/// null: what the older whole-job assignment means, as the server does it.
+WorkOrderRecord _onOneMachine(
+  WorkOrderRecord job,
+  int? machineId,
+  String machineName,
+  String stamp,
+) {
+  if (machineId != null && job.machines.length > 1) {
+    throw StateError(
+      '${job.itemName} is shared between '
+      '${job.machines.map((m) => m.machineName).join(' and ')}. Change the '
+      'pieces on each machine.',
+    );
+  }
+  var next = job;
+  for (final one in job.machines) {
+    if (one.machineId == machineId) continue;
+    next = next.withMachinePieces(
+      one.machineId,
+      machineName: one.machineName,
+      quantity: one.completedQty,
+      updatedAt: stamp,
+    );
+  }
+  if (machineId == null) return next.copyWith(updatedAt: stamp);
+  final holds = next.heldBy(machineId)?.quantity ?? 0;
+  return next.withMachinePieces(
+    machineId,
+    machineName: machineName,
+    quantity: holds + next.leftToHandOut,
+    updatedAt: stamp,
+  );
 }
 
 int? _int(Object? raw) {

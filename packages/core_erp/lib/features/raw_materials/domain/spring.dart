@@ -15,7 +15,8 @@
 /// [springName] builds it the way the backend does, for the live preview.
 library;
 
-import 'rivet.dart' show RivetVendorPrice, isValidMillimetres;
+import '../../../core/widgets/length_unit_field.dart';
+import 'rivet.dart' show RivetVendorPrice;
 
 /// The system key of the default Springs group (backend system-groups.js).
 const String springsGroupSystemKey = 'raw_materials.springs';
@@ -217,6 +218,8 @@ class SpringDefinition {
     required this.kind,
     required this.springType,
     required this.sizes,
+    this.sizeUnits = const <SpringSize, String>{},
+    this.sizeNanometres = const <SpringSize, int>{},
     required this.wireGauge,
     required this.wireGrade,
     required this.nameFormat,
@@ -232,8 +235,25 @@ class SpringDefinition {
   final SpringKind kind;
   final String springType;
 
-  /// Each size as typed: millimetres ("114") or a count ("6").
+  /// Each size as typed: measurement ("114", "50") or a count ("6").
   final Map<SpringSize, String> sizes;
+  final Map<SpringSize, String> sizeUnits;
+  final Map<SpringSize, int> sizeNanometres;
+
+  String unitOf(SpringSize size) => sizeUnits[size] ?? 'mm';
+
+  String sizeDisplay(SpringSize size) {
+    final raw = (sizes[size] ?? '').trim();
+    if (raw.isEmpty) return '';
+    if (size.count) return raw;
+    return '$raw ${unitOf(size)}';
+  }
+
+  String sizeMm(SpringSize size) {
+    final nm = sizeNanometres[size];
+    if (nm != null && nm > 0) return formatLengthFromNanometres(nm, 'mm');
+    return (sizes[size] ?? '').trim();
+  }
 
   /// As the vendor writes it ("22 SWG") — kept verbatim.
   final String wireGauge;
@@ -250,11 +270,21 @@ class SpringDefinition {
       json['kind'] as String? ?? json['coilHook'] as String?,
     );
     final sizes = <SpringSize, String>{};
+    final sizeUnits = <SpringSize, String>{};
+    final sizeNanometres = <SpringSize, int>{};
     for (final size in SpringSize.values) {
       final raw = json[size.key];
       if (raw is Map) {
-        final mm = raw['mm']?.toString() ?? '';
-        if (mm.isNotEmpty) sizes[size] = mm;
+        final unit = (raw['unit']?.toString() ?? 'mm').trim();
+        final text = (raw['text']?.toString() ?? raw['mm']?.toString() ?? '').trim();
+        final nm = (raw['nm'] as num?)?.toInt();
+        if (text.isNotEmpty) {
+          sizes[size] = text;
+          if (!size.count) {
+            sizeUnits[size] = unit.isEmpty ? 'mm' : unit;
+            if (nm != null) sizeNanometres[size] = nm;
+          }
+        }
       } else if (raw is num) {
         sizes[size] = raw.toInt().toString();
       }
@@ -270,6 +300,8 @@ class SpringDefinition {
       kind: kind,
       springType: json['springType'] as String? ?? '',
       sizes: sizes,
+      sizeUnits: sizeUnits,
+      sizeNanometres: sizeNanometres,
       wireGauge: json['wireGauge'] as String? ?? '',
       wireGrade: json['wireGrade'] as String? ?? '',
       wireThickness: json['wireThickness'] as String? ?? '',
@@ -293,6 +325,7 @@ class SpringInput {
     required this.kind,
     required this.springType,
     required this.sizes,
+    this.sizeUnits = const <SpringSize, String>{},
     required this.wireGauge,
     required this.wireGrade,
     required this.code,
@@ -304,6 +337,7 @@ class SpringInput {
   final SpringKind kind;
   final String springType;
   final Map<SpringSize, String> sizes;
+  final Map<SpringSize, String> sizeUnits;
   final String wireGauge;
   final String wireGrade;
   final String wireThickness;
@@ -316,7 +350,10 @@ class SpringInput {
     'springType': springType.trim(),
     // Only the kind's own sizes: another kind's left-overs are not sent.
     for (final size in springSizesFor(kind))
-      size.key: (sizes[size] ?? '').trim(),
+      size.key: _encodeSize(
+        (sizes[size] ?? '').trim(),
+        size.count ? 'mm' : (sizeUnits[size] ?? 'mm'),
+      ),
     if (springHasGauge(kind)) 'wireGauge': wireGauge.trim(),
     if (springHasWire(kind)) 'wireGrade': wireGrade.trim(),
     if (springHasThickness(kind)) 'wireThickness': wireThickness.trim(),
@@ -324,6 +361,11 @@ class SpringInput {
     'nameFormat': nameFormat.map((t) => t.toJson()).toList(growable: false),
     'vendors': vendors.map((v) => v.toJson()).toList(growable: false),
   };
+
+  static Object _encodeSize(String typed, String unit) {
+    if (typed.isEmpty || unit == 'mm') return typed;
+    return <String, dynamic>{'text': typed, 'unit': unit};
+  }
 }
 
 /// How many coils: a whole number above 0.
@@ -335,9 +377,17 @@ bool isValidCoilNumber(String text) {
 }
 
 /// The inner size must be under the outer, when both are given.
-bool coilIdUnderOd(String od, String id) {
-  if (!isValidMillimetres(od) || !isValidMillimetres(id)) return true;
-  return double.parse(id.trim()) < double.parse(od.trim());
+bool coilIdUnderOd(
+  String od,
+  String id, {
+  String odUnit = 'mm',
+  String idUnit = 'mm',
+}) {
+  final odRes = parseLengthToNanometres(od, odUnit);
+  final idRes = parseLengthToNanometres(id, idUnit);
+  if (odRes.nanometres == null || idRes.nanometres == null) return true;
+  if (odRes.nanometres! <= 0 || idRes.nanometres! <= 0) return true;
+  return idRes.nanometres! < odRes.nanometres!;
 }
 
 /// "double  hook" → "Double Hook", as the backend stores text it names by.
@@ -363,6 +413,7 @@ String springName({
   required SpringKind kind,
   required String springType,
   required Map<SpringSize, String> sizes,
+  Map<SpringSize, String> sizeUnits = const <SpringSize, String>{},
   required String wireGauge,
   required String wireGrade,
   required List<NameToken> format,
@@ -390,9 +441,10 @@ String springName({
     if (size == null) return '';
     final typed = (sizes[size] ?? '').trim();
     if (typed.isEmpty) return size.required ? '…' : '';
-    return size.count
-        ? (int.tryParse(typed)?.toString() ?? typed)
-        : _normalizeMm(typed);
+    if (size.count) return int.tryParse(typed)?.toString() ?? typed;
+    final normalized = _normalizeMm(typed);
+    final unit = sizeUnits[size] ?? 'mm';
+    return unit == 'mm' ? normalized : '$normalized $unit';
   }
 
   var name = '';

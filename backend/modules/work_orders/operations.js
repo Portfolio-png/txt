@@ -23,6 +23,27 @@ const workOrderStepShape = F.obj({
   clientName: F.text,
   machineId: F.int,
   machineName: F.text,
+  machines: F.list(F.obj({
+    machineId: F.int,
+    machineName: F.text,
+    quantity: F.int,
+    completedQty: F.int,
+    scrapQty: F.int,
+    status: F.text,
+    startedAt: F.text,
+    completedAt: F.text,
+  })),
+  pipelineId: F.int,
+  pipelineName: F.text,
+  stages: F.list(F.obj({
+    seq: F.int,
+    stageId: F.int,
+    code: F.text,
+    name: F.text,
+    status: F.text,
+    startedAt: F.text,
+    completedAt: F.text,
+  })),
   stepSeq: F.int,
   stageName: F.text,
   status: F.text,
@@ -84,7 +105,7 @@ function workOrdersOperations({ get, all, run, desk }) {
       run: (input, ctx) =>
         refusing(async () => {
           const workOrder = await service.createWorkOrder(input.data || {}, {
-            actorUserId: ctx?.user?.id,
+            actorUserId: ctx?.actor?.user?.id,
           });
           return { ok: true, status: 201, workOrder };
         }),
@@ -98,7 +119,7 @@ function workOrdersOperations({ get, all, run, desk }) {
       run: (input, ctx) =>
         refusing(async () => {
           const workOrders = await service.createFromOrder(input, {
-            actorUserId: ctx?.user?.id,
+            actorUserId: ctx?.actor?.user?.id,
           });
           return { ok: true, status: 201, workOrders };
         }),
@@ -112,7 +133,7 @@ function workOrdersOperations({ get, all, run, desk }) {
       run: (input, ctx) =>
         refusing(async () => {
           const workOrders = await service.intakeOrder(input.data || {}, {
-            actorUserId: ctx?.user?.id,
+            actorUserId: ctx?.actor?.user?.id,
           });
           // workOrder: the first part's, as the one-part form of this call answered.
           return { ok: true, status: 201, workOrder: workOrders[0], workOrders };
@@ -127,15 +148,98 @@ function workOrdersOperations({ get, all, run, desk }) {
       run: (input, ctx) =>
         refusing(async () => {
           const workOrder = await service.updateDetails(input.id, input.data || {}, {
-            actorUserId: ctx?.user?.id,
+            actorUserId: ctx?.actor?.user?.id,
           });
           return { ok: true, workOrder };
         }),
     },
 
+    'work_orders.setMachinePieces': {
+      permission: 'orders.update',
+      summary: 'Set how many pieces of a job a machine holds; 0 takes back what it has not made.',
+      input: { fields: { id: F.id, machineId: F.id, quantity: F.int } },
+      output: F.obj({ workOrder: workOrderStepShape }),
+      run: (input, ctx) =>
+        refusing(async () => {
+          const workOrder = await service.setMachinePieces(
+            input.id,
+            { machineId: input.machineId, quantity: input.quantity },
+            { actorUserId: ctx?.actor?.user?.id },
+          );
+          return { ok: true, workOrder };
+        }),
+    },
+
+    'work_orders.moveToStage': {
+      permission: 'orders.update',
+      summary: 'Put a job at a stage of its pipeline, by number; one past the last finishes it.',
+      input: { fields: { id: F.id, seq: F.int } },
+      output: F.obj({ workOrder: workOrderStepShape }),
+      run: (input, ctx) =>
+        refusing(async () => ({
+          ok: true,
+          workOrder: await service.moveToStage(input.id, { seq: input.seq }, { actorUserId: ctx?.actor?.user?.id }),
+        })),
+    },
+
+    'work_orders.setPipeline': {
+      permission: 'orders.update',
+      summary: 'Give a job a pipeline, or another one while it is still at the first stage.',
+      input: { fields: { id: F.id, pipelineId: F.int } },
+      output: F.obj({ workOrder: workOrderStepShape }),
+      run: (input, ctx) =>
+        refusing(async () => ({
+          ok: true,
+          workOrder: await service.setPipeline(
+            input.id,
+            { pipelineId: input.pipelineId },
+            { actorUserId: ctx?.actor?.user?.id },
+          ),
+        })),
+    },
+
+    'work_orders.skipStages': {
+      permission: 'orders.update',
+      summary: 'Say which stages of its pipeline a job does without, by stage id; the others it goes through.',
+      input: { fields: { id: F.id, stageIds: F.list(F.int) } },
+      output: F.obj({ workOrder: workOrderStepShape }),
+      run: (input, ctx) =>
+        refusing(async () => ({
+          ok: true,
+          workOrder: await service.skipStages(
+            input.id,
+            { stageIds: input.stageIds },
+            { actorUserId: ctx?.actor?.user?.id },
+          ),
+        })),
+    },
+
+    'work_orders.pipelines.start': {
+      internal: true,
+      summary: 'A draft order line was taken on: its jobs start their pipelines.',
+      input: { fields: { orderItemId: F.id, actorUserId: F.int } },
+      output: F.obj({ started: F.int }),
+      run: async (input) => ({
+        ok: true,
+        started: await service.startPipelines(Number(input.orderItemId), { actorUserId: input.actorUserId }),
+      }),
+    },
+
+    'work_orders.saveAsItem': {
+      permission: 'items.create',
+      summary: 'Save the part an order was made for as an item in the Items master.',
+      input: { fields: { id: F.id, name: F.text } },
+      output: F.obj({ workOrder: workOrderStepShape, itemId: F.int, itemName: F.text, alreadySaved: F.flag }),
+      run: (input, ctx) =>
+        refusing(async () => ({
+          ok: true,
+          ...(await service.saveAsItem(input.id, { name: input.name }, { actorUserId: ctx?.actor?.user?.id })),
+        })),
+    },
+
     'work_orders.assignMachine': {
       permission: 'orders.update',
-      summary: 'Assign or reassign a work order to a CNC machine.',
+      summary: 'Put every piece not made yet on one machine, or take them all back.',
       input: { fields: { id: F.id, machineId: F.int, machineName: F.text } },
       output: F.obj({ workOrder: workOrderStepShape }),
       run: (input, ctx) =>
@@ -143,7 +247,7 @@ function workOrdersOperations({ get, all, run, desk }) {
           const workOrder = await service.assignMachine(
             input.id,
             { machineId: input.machineId, machineName: input.machineName },
-            { actorUserId: ctx?.user?.id },
+            { actorUserId: ctx?.actor?.user?.id },
           );
           return { ok: true, workOrder };
         }),
@@ -161,13 +265,14 @@ function workOrdersOperations({ get, all, run, desk }) {
           scrapQty: F.int,
           status: F.text,
           note: F.text,
+          machineId: F.int,
         },
       },
       output: F.obj({ workOrder: workOrderStepShape }),
       run: (input, ctx) =>
         refusing(async () => {
           const workOrder = await service.recordProgress(input.id, input, {
-            actorUserId: ctx?.user?.id,
+            actorUserId: ctx?.actor?.user?.id,
           });
           return { ok: true, workOrder };
         }),
@@ -188,7 +293,7 @@ function workOrdersOperations({ get, all, run, desk }) {
           const out = await service.dispatchWorkOrder(
             input.id,
             { quantity: input.quantity, notes: input.notes },
-            { actorUserId: ctx?.user?.id },
+            { actorUserId: ctx?.actor?.user?.id },
           );
           return { ok: true, ...out };
         }),

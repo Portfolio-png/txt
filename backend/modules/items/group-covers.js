@@ -57,7 +57,7 @@ const COVER_SQL = `
       ) AS rank
     FROM items
     LEFT JOIN ordered ON ordered.item_id = items.id
-    WHERE items.is_archived = 0 AND items.group_id IS NOT NULL
+    WHERE items.is_archived = 0 AND items.order_only = 0 AND items.group_id IS NOT NULL
   )
   SELECT id, group_id, name, display_name, photo_url, order_count, order_quantity
   FROM ranked
@@ -73,7 +73,7 @@ const COVER_SQL = `
 const COUNT_SQL = `
   SELECT group_id, COUNT(*) AS item_count
   FROM items
-  WHERE is_archived = 0 AND group_id IS NOT NULL
+  WHERE is_archived = 0 AND order_only = 0 AND group_id IS NOT NULL
   GROUP BY group_id
 `;
 

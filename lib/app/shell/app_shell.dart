@@ -38,6 +38,7 @@ import 'package:core_erp/features/groups/presentation/screens/groups_screen.dart
 import 'package:core_erp/features/inventory/presentation/screens/sets_screen.dart';
 import 'package:core_erp/features/inventory/presentation/providers/inventory_create_command_provider.dart';
 import 'package:core_erp/features/orders/presentation/screens/orders_screen.dart';
+import 'package:core_erp/features/process_routes/data/process_route_service.dart';
 import 'package:core_erp/features/delivery_challans/presentation/providers/delivery_challan_provider.dart';
 import 'package:core_erp/features/items/presentation/providers/items_provider.dart';
 import 'package:core_erp/features/quotes/domain/quote_models.dart';
@@ -45,6 +46,7 @@ import 'package:core_erp/features/quotes/presentation/screens/quotes_screen.dart
 import 'package:core_erp/features/work_orders/presentation/providers/work_orders_provider.dart';
 import 'package:core_erp/features/work_orders/presentation/screens/work_orders_screen.dart';
 import 'package:core_erp/features/work_orders/presentation/widgets/cnc_order_part_panel.dart';
+import 'package:core_erp/features/work_orders/presentation/widgets/cnc_order_parts_view.dart';
 import 'package:core_erp/features/work_orders/domain/work_order_models.dart';
 import 'package:core_erp/features/quotes/presentation/providers/quotes_provider.dart';
 import '../../features/jobs/presentation/screens/jobs_screen.dart';
@@ -1212,22 +1214,9 @@ class _ShellContentSwitcher extends StatelessWidget {
                           outerContext.read<AppNavigation>().select('orders'),
                     ),
                     'work_orders' => WorkOrdersScreen(
-                      machines: context
-                          .watch<MachinesProvider>()
-                          .machines
-                          .where(
-                            (m) => m.status != MachineStatus.decommissioned,
-                          )
-                          .map((m) {
-                            final parsedId = int.tryParse(m.id.trim());
-                            if (parsedId == null) return null;
-                            return QuoteMachineOption(
-                              id: parsedId,
-                              name: m.name,
-                            );
-                          })
-                          .whereType<QuoteMachineOption>()
-                          .toList(growable: false),
+                      machines: orderMachinesOf(
+                        context.watch<MachinesProvider>(),
+                      ),
                       onDispatched: () {
                         unawaited(
                           outerContext.read<ChallanProvider>().initialize(),
@@ -1247,6 +1236,21 @@ class _ShellContentSwitcher extends StatelessWidget {
                           ? openOrderFromFile
                           : null,
                       onGoToProduction: (screenContext, orderGroup, [preselectedItem]) async {
+                        // Parts cut from files are handed out to machines;
+                        // there is no pipeline to start.
+                        if (ConfigService.instance.ordersFromFile) {
+                          // The number its jobs go by: an order's own can be
+                          // changed after they were made.
+                          final job = CncOrderPartsView.partsOf(
+                            screenContext,
+                            {for (final item in orderGroup.items) item.id},
+                          ).firstOrNull;
+                          CncOrderPartsView.openInProduction(
+                            screenContext,
+                            job?.orderNo ?? orderGroup.orderNo,
+                          );
+                          return;
+                        }
                         final stableContext = outerContext;
                         final created = await showStartProductionDialog(
                           stableContext,
@@ -1268,6 +1272,12 @@ class _ShellContentSwitcher extends StatelessWidget {
                         }
                       },
                       getProductionStatus: (orderGroup) async {
+                        if (ConfigService.instance.ordersFromFile) {
+                          return _statusFromJobs(
+                            outerContext.read<WorkOrdersProvider>(),
+                            orderGroup,
+                          );
+                        }
                         final repo = outerContext.read<PipelineRunRepository>();
                         final runs = await repo.getRunsForOrder(
                           orderGroup.orderNo,
@@ -1476,16 +1486,48 @@ class _FloatingSidebarHandle extends StatelessWidget {
   }
 }
 
-/// "New Order" where an order starts from a customer's files (owner,
-/// 2026-12-12): the normal order form, whose part is the 3D files, the CNC
-/// program, the pieces and the machine in place of lines from the items
-/// master.
-Future<void> openOrderFromFile(BuildContext context) async {
-  final quotes = context.read<QuotesProvider>();
-  final orders = context.read<OrdersProvider>();
-  final machines = context
-      .read<MachinesProvider>()
-      .machines
+/// How far an order is, read off the jobs its parts became: the order
+/// timeline's steps as pipeline runs fill them elsewhere (1 some pieces with a
+/// machine, 2 every piece, 3 its pipeline or its work has started, 4 all of it
+/// is over).
+Future<({Set<int> assignedItemIds, int activeTimelineIndex})> _statusFromJobs(
+  WorkOrdersProvider provider,
+  OrderGroup group,
+) async {
+  if (!provider.hasLoaded) await provider.loadWorkOrders();
+  final lines = {for (final item in group.items) item.id};
+  final jobs = provider.workOrders
+      .where(
+        (w) =>
+            lines.contains(w.orderItemId) &&
+            w.status != WorkOrderStatus.cancelled,
+      )
+      .toList(growable: false);
+  final int step;
+  if (jobs.isEmpty) {
+    step = 0;
+  } else if (jobs.every((w) => w.isFinished)) {
+    step = 4;
+  } else if (jobs.any((w) => w.hasStarted)) {
+    step = 3;
+  } else if (jobs.every((w) => w.leftToHandOut == 0)) {
+    step = 2;
+  } else {
+    step = jobs.any((w) => w.machines.isNotEmpty) ? 1 : 0;
+  }
+  return (
+    assignedItemIds: {
+      for (final w in jobs)
+        if (w.machines.isNotEmpty) w.orderItemId,
+    },
+    activeTimelineIndex: step,
+  );
+}
+
+/// The machines an order's parts can go to: every one in use, with whether it
+/// can be given work now.
+List<OrderMachine> orderMachinesOf(MachinesProvider machines) {
+  return machines.machines
       .where((m) => m.status != MachineStatus.decommissioned)
       .map((m) {
         final parsedId = int.tryParse(m.id.trim());
@@ -1506,10 +1548,23 @@ Future<void> openOrderFromFile(BuildContext context) async {
       })
       .whereType<OrderMachine>()
       .toList(growable: false);
+}
+
+/// "New Order" where an order starts from a customer's files (owner,
+/// 2026-12-12): the normal order form, whose part is the 3D files, the CNC
+/// program and the pieces in place of lines from the items master. Which
+/// machine cuts it is decided in Production, once the order is there.
+Future<void> openOrderFromFile(BuildContext context) async {
+  final quotes = context.read<QuotesProvider>();
+  final orders = context.read<OrdersProvider>();
+  final pipelines = context.read<ProcessRouteService>();
   await OrdersScreen.openEditor(
     context,
     null,
-    CncOrderSetup(machines: machines, uploadFile: quotes.uploadCadFile),
+    CncOrderSetup(
+      uploadFile: quotes.uploadCadFile,
+      pipelines: pipelines,
+    ),
   );
   await orders.refresh();
 }

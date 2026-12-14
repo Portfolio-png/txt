@@ -596,6 +596,42 @@
   },
   "error": "Authentication required."
  },
+ "anonymous PUT /api/work-orders/:id/machines/:machineId": {
+  "status": 401,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Authentication required."
+ },
+ "anonymous PUT /api/work-orders/:id/pipeline": {
+  "status": 401,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Authentication required."
+ },
+ "anonymous PUT /api/work-orders/:id/skipped-stages": {
+  "status": 401,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Authentication required."
+ },
+ "anonymous PUT /api/work-orders/:id/stage": {
+  "status": 401,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Authentication required."
+ },
  "anonymous PATCH /api/assets/:id/primary": {
   "status": 401,
   "type": "application/json",
@@ -1058,6 +1094,15 @@
   "error": "Authentication required."
  },
  "anonymous POST /api/work-orders/:id/dispatch": {
+  "status": 401,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Authentication required."
+ },
+ "anonymous POST /api/work-orders/:id/save-as-item": {
   "status": 401,
   "type": "application/json",
   "shape": {
@@ -1987,6 +2032,46 @@
   },
   "error": "User not found."
  },
+ "owner PUT /api/work-orders/:id/machines/:machineId": {
+  "status": 404,
+  "type": "application/json",
+  "shape": {
+   "code": "string",
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Work order not found."
+ },
+ "owner PUT /api/work-orders/:id/pipeline": {
+  "status": 404,
+  "type": "application/json",
+  "shape": {
+   "code": "string",
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Work order not found."
+ },
+ "owner PUT /api/work-orders/:id/skipped-stages": {
+  "status": 400,
+  "type": "application/json",
+  "shape": {
+   "code": "string",
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Say which stages to leave out."
+ },
+ "owner PUT /api/work-orders/:id/stage": {
+  "status": 404,
+  "type": "application/json",
+  "shape": {
+   "code": "string",
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Work order not found."
+ },
  "owner PATCH /api/assets/:id/primary": {
   "status": 404,
   "type": "application/json",
@@ -2489,6 +2574,16 @@
   "error": "orderItemId is required."
  },
  "owner POST /api/work-orders/:id/dispatch": {
+  "status": 404,
+  "type": "application/json",
+  "shape": {
+   "code": "string",
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Work order not found."
+ },
+ "owner POST /api/work-orders/:id/save-as-item": {
   "status": 404,
   "type": "application/json",
   "shape": {

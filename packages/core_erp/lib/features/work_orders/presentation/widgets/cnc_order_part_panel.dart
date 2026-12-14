@@ -10,7 +10,12 @@ import '../../../../core/media/cad_model.dart';
 import '../../../../core/media/cnc_program.dart';
 import '../../../../core/theme/soft_erp_theme.dart';
 import '../../../../core/widgets/app_toast.dart';
+import '../../../../core/widgets/labelled_field.dart';
+import '../../../process_routes/data/process_route_service.dart';
+import '../../../process_routes/domain/stage_pipeline.dart';
 import '../../domain/work_order_models.dart';
+import 'cnc_file_widgets.dart';
+import 'order_pipeline_picker.dart';
 
 /// A file a person picked for an order.
 class PickedOrderFile {
@@ -56,15 +61,16 @@ const List<String> kOrderDrawingExtensions = <String>[
 ];
 
 /// What the order form needs to take an order in from a customer's files:
-/// the machines it can go to, and where its files are kept.
+/// where its files are kept, and the pipelines it can go through.
 class CncOrderSetup {
   const CncOrderSetup({
-    required this.machines,
     required this.uploadFile,
+    required this.pipelines,
     this.pickFiles,
   });
 
-  final List<OrderMachine> machines;
+  /// Where the pipelines an order can go through are read and changed.
+  final ProcessRouteService pipelines;
   final OrderFileUpload uploadFile;
 
   /// The file dialog; the system's own when null.
@@ -72,17 +78,17 @@ class CncOrderSetup {
 }
 
 /// One part of the order being written: a 3D file the customer sent, the
-/// program that cuts it, how many, what to call it and which machine.
+/// program that cuts it, how many and what to call it. Its pieces are handed
+/// out to machines in Production, once the order is saved.
 class CncPartDraft {
   CncPartDraft({this.cadKey = '', this.cadName = '', this.model});
 
-  final String cadKey;
-  final String cadName;
-  final CadModel? model;
+  String cadKey;
+  String cadName;
+  CadModel? model;
   String programKey = '';
   String programName = '';
   CncProgram? program;
-  int? machineId;
   final TextEditingController partName = TextEditingController();
   final TextEditingController pieces = TextEditingController();
 
@@ -114,7 +120,6 @@ class CncPartDraft {
     cadFileName: cadName,
     programFileKey: programKey,
     programFileName: programName,
-    machineId: machineId,
   );
 
   void dispose() {
@@ -130,10 +135,29 @@ String _stem(String name) => name.replaceFirst(RegExp(r'\.[^.]+$'), '');
 class CncOrderDraft extends ChangeNotifier {
   final List<CncPartDraft> parts = <CncPartDraft>[];
 
-  /// The part shown big and edited on the right.
+  /// The part whose file, name, pieces and program are shown.
   int selected = 0;
   bool uploadingCad = false;
   bool uploadingProgram = false;
+
+  /// What every part of the order goes through; null until the pipelines
+  /// are read, and the server then uses the default one.
+  StagePipeline? pipeline;
+
+  /// The stages of [pipeline] this order does without.
+  Set<int> skipStageIds = const <int>{};
+
+  /// Another pipeline is gone through whole. The same one, changed, keeps
+  /// what was left out of it.
+  void choosePipeline(StagePipeline one) {
+    final ids = {for (final s in one.stages) s.stageId};
+    final still = pipeline?.id == one.id
+        ? skipStageIds.intersection(ids)
+        : const <int>{};
+    skipStageIds = still.length == ids.length ? const <int>{} : still;
+    pipeline = one;
+    notifyListeners();
+  }
 
   CncPartDraft? get current =>
       parts.isEmpty ? null : parts[selected.clamp(0, parts.length - 1)];
@@ -189,15 +213,6 @@ class CncOrderPartPanel extends StatefulWidget {
 
 class _CncOrderPartPanelState extends State<CncOrderPartPanel> {
   CncOrderDraft get _draft => widget.draft;
-
-  static TextStyle get _soft =>
-      TextStyle(fontSize: 14, height: 1.35, color: SoftErpTheme.textSecondary);
-  static TextStyle get _label => TextStyle(
-    fontSize: 13,
-    fontWeight: FontWeight.w600,
-    letterSpacing: 0.3,
-    color: SoftErpTheme.textSecondary,
-  );
 
   @override
   void initState() {
@@ -265,6 +280,25 @@ class _CncOrderPartPanelState extends State<CncOrderPartPanel> {
     }
   }
 
+  /// A 3D file read and stored; null, and why said, when it cannot be taken.
+  Future<({String key, CadModel model})?> _readCad(PickedOrderFile file) async {
+    if (file.bytes.isEmpty) {
+      showAppToast(context, '${file.name} is empty.', kind: AppToastKind.error);
+      return null;
+    }
+    if (_draft.parts.any((p) => p.cadName == file.name)) {
+      showAppToast(
+        context,
+        '${file.name} is already on this order.',
+        kind: AppToastKind.warning,
+      );
+      return null;
+    }
+    final model = CadModel.parse(file.bytes, fileName: file.name);
+    final key = await _store(file);
+    return key == null ? null : (key: key, model: model);
+  }
+
   /// Each file picked becomes a part of its own.
   Future<void> _addCad() async {
     final files = await _pick('3D files', kOrderDrawingExtensions, many: true);
@@ -273,33 +307,37 @@ class _CncOrderPartPanelState extends State<CncOrderPartPanel> {
     _draft.uploadingCad = true;
     _draft.changed();
     for (final file in files) {
-      if (file.bytes.isEmpty) {
-        showAppToast(
-          context,
-          '${file.name} is empty.',
-          kind: AppToastKind.error,
-        );
-        continue;
-      }
-      if (_draft.parts.any((p) => p.cadName == file.name)) {
-        showAppToast(
-          context,
-          '${file.name} is already on this order.',
-          kind: AppToastKind.warning,
-        );
-        continue;
-      }
-      final model = CadModel.parse(file.bytes, fileName: file.name);
-      final key = await _store(file);
+      final read = await _readCad(file);
       if (!mounted) return;
-      if (key == null) continue;
-      final part = CncPartDraft(cadKey: key, cadName: file.name, model: model);
+      if (read == null) continue;
+      final part = CncPartDraft(
+        cadKey: read.key,
+        cadName: file.name,
+        model: read.model,
+      );
       part.partName.text = _stem(file.name);
       _draft.parts.add(part);
       _draft.changed();
     }
     if (wasEmpty) _draft.selected = 0;
     _draft.uploadingCad = false;
+    _draft.changed();
+  }
+
+  /// The 3D file of a part that was started from its program.
+  Future<void> _attachCad(CncPartDraft part) async {
+    final files = await _pick('3D file', kOrderDrawingExtensions, many: false);
+    if (files.isEmpty || !mounted) return;
+    _draft.uploadingCad = true;
+    _draft.changed();
+    final read = await _readCad(files.first);
+    if (!mounted) return;
+    _draft.uploadingCad = false;
+    if (read != null) {
+      part.cadKey = read.key;
+      part.cadName = files.first.name;
+      part.model = read.model;
+    }
     _draft.changed();
   }
 
@@ -383,21 +421,32 @@ class _CncOrderPartPanelState extends State<CncOrderPartPanel> {
 
   // --- build --------------------------------------------------------------
 
+  /// As far apart as the order's own fields beside these.
+  static const double _apart = 28;
+
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, box) {
-        final wide = box.maxWidth >= 760;
-        final files = _filesArea();
-        final details = _details();
-        if (!wide) {
+        final parts = _parts();
+        final pipeline = OrderPipelinePicker(
+          service: widget.setup.pipelines,
+          chosen: _draft.pipeline,
+          onChosen: _draft.choosePipeline,
+          skipped: _draft.skipStageIds,
+          onSkipped: (ids) {
+            _draft.skipStageIds = ids;
+            _draft.changed();
+          },
+        );
+        if (box.maxWidth < 760) {
           return SingleChildScrollView(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                SizedBox(height: 420, child: files),
-                const SizedBox(height: 18),
-                details,
+                parts,
+                const SizedBox(height: _apart),
+                pipeline,
               ],
             ),
           );
@@ -405,576 +454,155 @@ class _CncOrderPartPanelState extends State<CncOrderPartPanel> {
         return Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(flex: 3, child: files),
-            const SizedBox(width: 24),
-            Expanded(flex: 2, child: SingleChildScrollView(child: details)),
+            Expanded(child: SingleChildScrollView(child: parts)),
+            const SizedBox(width: 40),
+            Expanded(child: SingleChildScrollView(child: pipeline)),
           ],
         );
       },
     );
   }
 
-  /// The part shown big, and beside it the order's other parts.
-  Widget _filesArea() {
-    final count = _draft.parts.length;
+  /// The order's parts by name, and under them the one chosen.
+  Widget _parts() {
+    final part = _draft.current;
     return Column(
       key: const ValueKey<String>('cnc_order_files'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (part != null) ...[_partsBar(part), const SizedBox(height: 18)],
+        KeyedSubtree(
+          key: ValueKey<String>('cnc_order_details_${identityHashCode(part)}'),
+          child: _details(part),
+        ),
+      ],
+    );
+  }
+
+  Widget _partsBar(CncPartDraft current) {
+    Widget add(String key, String label, String tooltip, VoidCallback onAdd) =>
+        Tooltip(
+          message: tooltip,
+          child: TextButton.icon(
+            key: ValueKey<String>(key),
+            onPressed: _draft.busy ? null : onAdd,
+            // Low enough to share its line with a field's name.
+            style: TextButton.styleFrom(
+              minimumSize: const Size(0, 28),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            icon: const Icon(Icons.add, size: 18),
+            label: Text(label, style: const TextStyle(fontSize: 14)),
+          ),
+        );
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
           children: [
             Expanded(
               child: Text(
-                count == 0 ? 'PARTS' : 'PARTS · $count',
-                style: _label,
+                'Parts · ${_draft.parts.length}',
+                style: LabelledField.labelStyle(context),
               ),
             ),
-            if (count > 0) ...[
-              Flexible(
-                child: TextButton.icon(
-                  key: const ValueKey<String>('cnc_order_add_program_part'),
-                  onPressed: _draft.busy ? null : _addProgramOnlyPart,
-                  icon: const Icon(Icons.code, size: 18),
-                  label: const Text(
-                    'From a program',
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 14),
-                  ),
-                ),
-              ),
-              Flexible(
-                child: TextButton.icon(
-                  key: const ValueKey<String>('cnc_order_add_cad'),
-                  onPressed: _draft.busy ? null : _addCad,
-                  icon: const Icon(Icons.add, size: 18),
-                  label: const Text(
-                    'Add 3D files',
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 14),
-                  ),
-                ),
-              ),
-            ],
+            add(
+              'cnc_order_add_program_part',
+              'Program',
+              'Add a part from its CNC program',
+              _addProgramOnlyPart,
+            ),
+            add(
+              'cnc_order_add_cad',
+              '3D files',
+              'Add parts from their 3D files',
+              _addCad,
+            ),
           ],
         ),
-        const SizedBox(height: 8),
-        Expanded(child: count == 0 ? _noParts() : _gallery()),
-      ],
-    );
-  }
-
-  Widget _noParts() {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: SoftErpTheme.cardSurface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: SoftErpTheme.border),
-      ),
-      child: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.view_in_ar_outlined,
-                size: 40,
-                color: SoftErpTheme.textSecondary,
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'The files the customer sent: STEP, Parasolid, STL, OBJ, 3MF, '
-                'IGES or DXF. Each file is a part of this order, with its own '
-                'program, pieces and machine. Pick several at once.',
-                textAlign: TextAlign.center,
-                style: _soft,
-              ),
-              const SizedBox(height: 16),
-              FilledButton.icon(
-                key: const ValueKey<String>('cnc_order_pick_cad'),
-                onPressed: _draft.uploadingCad ? null : _addCad,
-                icon: const Icon(Icons.upload_file_outlined, size: 20),
-                label: Text(
-                  _draft.uploadingCad ? 'Storing…' : 'Choose the 3D files',
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 15),
-                ),
-              ),
-              const SizedBox(height: 8),
-              TextButton(
-                key: const ValueKey<String>('cnc_order_program_only'),
-                onPressed: _draft.busy ? null : _addProgramOnlyPart,
-                child: const Text(
-                  'No 3D file? Start from the CNC program',
-                  style: TextStyle(fontSize: 14),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _gallery() {
-    final part = _draft.current!;
-    final others = <int>[
-      for (var i = 0; i < _draft.parts.length; i += 1)
-        if (i != _draft.selected) i,
-    ];
-    final model = part.model;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Expanded(
-          child: LayoutBuilder(
-            builder: (context, box) {
-              // The viewer's height is its drawing's alone; its header and
-              // footer sit around it.
-              final drawing = (box.maxHeight - 200).clamp(160.0, 4000.0);
-              return SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (model != null)
-                      Cad3dViewer(
-                        key: ValueKey<String>('cnc_order_main_${part.cadKey}'),
-                        model: model,
-                        height: drawing,
-                      )
-                    else
-                      SizedBox(
-                        key: const ValueKey<String>('cnc_order_main_none'),
-                        height: drawing + 110,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: SoftErpTheme.cardSurface,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: SoftErpTheme.border),
-                          ),
-                          child: Center(
-                            child: Text(
-                              'No 3D file for this part: it is cut from its '
-                              'program alone.',
-                              textAlign: TextAlign.center,
-                              style: _soft,
-                            ),
-                          ),
-                        ),
-                      ),
-                    const SizedBox(height: 6),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            others.isEmpty
-                                ? part.label
-                                : '${part.label} · click a small one to '
-                                      'work on it',
-                            overflow: TextOverflow.ellipsis,
-                            style: _soft,
-                          ),
-                        ),
-                        TextButton(
-                          key: const ValueKey<String>('cnc_order_remove_part'),
-                          onPressed: _removeCurrent,
-                          child: const Text(
-                            'Remove part',
-                            style: TextStyle(fontSize: 14),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              );
-            },
-          ),
-        ),
-        if (others.isNotEmpty) ...[
-          const SizedBox(width: 12),
-          SizedBox(
-            width: 140,
-            child: LayoutBuilder(
-              builder: (context, box) {
-                // Four fit beside the big one; more scroll.
-                final tile = ((box.maxHeight - 3 * 10) / 4).clamp(110.0, 190.0);
-                return ListView.separated(
-                  key: const ValueKey<String>('cnc_order_thumbs'),
-                  itemCount: others.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 10),
-                  itemBuilder: (context, i) =>
-                      SizedBox(height: tile, child: _thumb(others[i])),
-                );
-              },
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-
-  Widget _thumb(int index) {
-    final part = _draft.parts[index];
-    final model = part.model;
-    final pieces = part.piecesNow;
-    return Tooltip(
-      message: 'Work on ${part.label}',
-      child: Material(
-        color: SoftErpTheme.cardSurface,
-        borderRadius: BorderRadius.circular(10),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          key: ValueKey<String>('cnc_order_thumb_$index'),
-          onTap: () => _show(index),
-          child: Container(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: SoftErpTheme.border),
-            ),
-            padding: const EdgeInsets.fromLTRB(4, 4, 4, 6),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  child: model == null
-                      ? Icon(Icons.code, color: SoftErpTheme.textSecondary)
-                      : LayoutBuilder(
-                          builder: (context, box) => IgnorePointer(
-                            child: ClipRect(
-                              child: OverflowBox(
-                                alignment: Alignment.topCenter,
-                                maxHeight: double.infinity,
-                                child: Cad3dViewer(
-                                  key: ValueKey<String>(
-                                    'cnc_order_thumb_view_${part.cadKey}',
-                                  ),
-                                  model: model,
-                                  height: (box.maxHeight - 20).clamp(
-                                    40.0,
-                                    400.0,
-                                  ),
-                                  showHeader: false,
-                                  showFooter: false,
-                                  allowFullScreen: false,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  part.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: SoftErpTheme.textPrimary,
-                  ),
-                ),
-                Text(
-                  [
-                    pieces == null ? 'pieces?' : '$pieces pcs',
-                    part.programKey.isEmpty ? 'no program' : 'program ✓',
-                  ].join(' · '),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: pieces == null
-                        ? SoftErpTheme.warningText
-                        : SoftErpTheme.textSecondary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// The part shown: its program, pieces, name and machine.
-  Widget _details() {
-    final part = _draft.current;
-    if (part == null) {
-      return Padding(
-        padding: const EdgeInsets.only(top: 28),
-        child: Text(
-          'Each part\'s program, pieces and machine are set here once its '
-          '3D file is added.',
-          style: _soft,
-        ),
-      );
-    }
-    final many = _draft.parts.length > 1;
-    return Column(
-      key: ValueKey<String>('cnc_order_details_${identityHashCode(part)}'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          many
-              ? 'PART ${_draft.selected + 1} OF ${_draft.parts.length}'
-              : 'THE PART',
-          style: _label,
-        ),
-        const SizedBox(height: 8),
-        TextFormField(
-          key: const ValueKey<String>('cnc_order_part_name'),
-          controller: part.partName,
-          style: const TextStyle(fontSize: 15),
-          decoration: const InputDecoration(
-            labelText: 'What to call it',
-            border: OutlineInputBorder(),
-          ),
-          onChanged: (_) => _draft.changed(),
-        ),
-        const SizedBox(height: 14),
-        TextFormField(
-          key: const ValueKey<String>('cnc_order_pieces'),
-          controller: part.pieces,
-          keyboardType: TextInputType.number,
-          inputFormatters: <TextInputFormatter>[
-            FilteringTextInputFormatter.digitsOnly,
-          ],
-          style: const TextStyle(fontSize: 15),
-          decoration: const InputDecoration(
-            labelText: 'Number of pieces',
-            border: OutlineInputBorder(),
-          ),
-          onChanged: (_) => _draft.changed(),
-          validator: (_) => part.piecesNow == null
-              ? 'A whole number of pieces, 1 or more.'
-              : null,
-        ),
-        const SizedBox(height: 6),
-        Text(
-          'No item is made in a master for it: the order keeps its own files '
-          'and its own record.',
-          style: _soft,
-        ),
-        const SizedBox(height: 22),
-        Text('CNC PROGRAM FOR THIS PART', style: _label),
-        const SizedBox(height: 8),
-        _programCard(part),
-        const SizedBox(height: 22),
-        Text('MACHINE', style: _label),
-        const SizedBox(height: 8),
-        _machinePicker(part),
-      ],
-    );
-  }
-
-  Widget _programCard(CncPartDraft part) {
-    final program = part.program;
-    if (part.programKey.isEmpty || program == null) {
-      return DecoratedBox(
-        decoration: BoxDecoration(
-          color: SoftErpTheme.cardSurface,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: SoftErpTheme.border),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'The code the machine follows to cut this part (G-code): a '
-                'text file from the CAM software, usually ending .nc or .tap. '
-                'It can be added later.',
-                style: _soft,
-              ),
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                key: const ValueKey<String>('cnc_order_pick_program'),
-                onPressed: _draft.uploadingProgram ? null : _pickProgram,
-                icon: const Icon(Icons.code, size: 20),
-                label: Text(
-                  _draft.uploadingProgram ? 'Storing…' : 'Attach the program',
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 15),
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-    final unit = program.units.symbol;
-    final facts = <String>[
-      '${program.blockCount} lines',
-      switch (program.units) {
-        CncUnits.millimetres => 'millimetres',
-        CncUnits.inches => 'inches',
-        CncUnits.unstated => 'units not stated',
-      },
-      if (program.tools.isNotEmpty)
-        'tools ${program.tools.map((t) => 'T$t').join(', ')}',
-      if (program.maxSpindleRpm != null)
-        'up to ${CncProgram.number(program.maxSpindleRpm!)} rpm',
-      if (program.maxFeed != null && unit.isNotEmpty)
-        'feed up to ${CncProgram.number(program.maxFeed!)} $unit/min',
-    ];
-    return DecoratedBox(
-      key: const ValueKey<String>('cnc_order_program'),
-      decoration: BoxDecoration(
-        color: SoftErpTheme.cardSurface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: SoftErpTheme.border),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 8, 14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        const SizedBox(height: 4),
+        Row(
           children: [
-            Row(
-              children: [
-                Icon(Icons.code, size: 20, color: SoftErpTheme.textSecondary),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    part.programName,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: SoftErpTheme.textPrimary,
-                    ),
-                  ),
-                ),
-                TextButton(
-                  key: const ValueKey<String>('cnc_order_replace_program'),
-                  onPressed: _draft.uploadingProgram ? null : _pickProgram,
-                  child: const Text('Replace', style: TextStyle(fontSize: 14)),
-                ),
-                TextButton(
-                  key: const ValueKey<String>('cnc_order_remove_program'),
-                  onPressed: _removeProgram,
-                  child: const Text('Remove', style: TextStyle(fontSize: 14)),
-                ),
-              ],
-            ),
-            if (program.programName.isNotEmpty)
-              Text(program.programName, style: _soft),
-            const SizedBox(height: 2),
-            Text(facts.join(' · '), style: _soft),
-            if (!program.endsProperly) ...[
-              const SizedBox(height: 4),
-              Text(
-                'No end instruction (M30) found.',
-                style: TextStyle(fontSize: 14, color: SoftErpTheme.warningText),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _machinePicker(CncPartDraft part) {
-    final machines = widget.setup.machines;
-    if (machines.isEmpty) {
-      return Text(
-        'No machines yet. Add them in Masters → Machines; the part can go to '
-        'one later.',
-        style: _soft,
-      );
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _machineTile(part, null, 'No machine yet', 'Choose one later', true),
-        for (final m in machines)
-          _machineTile(
-            part,
-            m.id,
-            m.name,
-            [
-              if (m.kind.isNotEmpty) m.kind,
-              if (!m.takesWork) m.statusLabel,
-            ].join(' · '),
-            m.takesWork,
-          ),
-      ],
-    );
-  }
-
-  Widget _machineTile(
-    CncPartDraft part,
-    int? id,
-    String name,
-    String note,
-    bool enabled,
-  ) {
-    final chosen = part.machineId == id;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Material(
-        color: chosen
-            ? SoftErpTheme.accent.withValues(alpha: 0.10)
-            : SoftErpTheme.cardSurface,
-        borderRadius: BorderRadius.circular(10),
-        child: InkWell(
-          key: ValueKey<String>('cnc_order_machine_${id ?? 'none'}'),
-          borderRadius: BorderRadius.circular(10),
-          onTap: enabled
-              ? () {
-                  part.machineId = id;
-                  _draft.changed();
-                }
-              : null,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(
-                color: chosen ? SoftErpTheme.accent : SoftErpTheme.border,
-              ),
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  chosen ? Icons.radio_button_checked : Icons.radio_button_off,
-                  size: 20,
-                  color: enabled
-                      ? (chosen
-                            ? SoftErpTheme.accent
-                            : SoftErpTheme.textSecondary)
-                      : SoftErpTheme.border,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+            Expanded(
+              // Two rows of names; more are scrolled to.
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 84),
+                child: SingleChildScrollView(
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
                     children: [
-                      Text(
-                        name,
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          color: enabled
-                              ? SoftErpTheme.textPrimary
-                              : SoftErpTheme.textSecondary,
-                        ),
-                      ),
-                      if (note.isNotEmpty)
-                        Text(
-                          note,
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: enabled
-                                ? SoftErpTheme.textSecondary
-                                : SoftErpTheme.warningText,
-                          ),
-                        ),
+                      for (final (i, part) in _draft.parts.indexed)
+                        _partTab(i, part, identical(part, current)),
                     ],
                   ),
                 ),
+              ),
+            ),
+            IconButton(
+              key: const ValueKey<String>('cnc_order_remove_part'),
+              onPressed: _removeCurrent,
+              tooltip: 'Remove ${current.label}',
+              icon: Icon(
+                Icons.delete_outline_rounded,
+                size: 20,
+                color: SoftErpTheme.textSecondary,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  /// A part by its name, marked while it still needs something.
+  Widget _partTab(int index, CncPartDraft part, bool chosen) {
+    final missing = part.missing;
+    return Tooltip(
+      message: missing.isEmpty
+          ? part.label
+          : '${part.label} needs ${missing.join(' and ')}',
+      child: Material(
+        color: chosen ? SoftErpTheme.accentSurface : SoftErpTheme.cardSurface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+          side: BorderSide(
+            color: chosen ? SoftErpTheme.accent : SoftErpTheme.border,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: ValueKey<String>('cnc_order_part_tab_$index'),
+          onTap: () => _show(index),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 160),
+                  child: Text(
+                    part.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: chosen ? FontWeight.w700 : FontWeight.w500,
+                      color: chosen
+                          ? SoftErpTheme.accentInk
+                          : SoftErpTheme.textPrimary,
+                    ),
+                  ),
+                ),
+                if (missing.isNotEmpty) ...[
+                  const SizedBox(width: 6),
+                  Icon(
+                    Icons.error_outline_rounded,
+                    size: 16,
+                    color: SoftErpTheme.warningText,
+                  ),
+                ],
               ],
             ),
           ),
@@ -982,4 +610,231 @@ class _CncOrderPartPanelState extends State<CncOrderPartPanel> {
       ),
     );
   }
+
+  /// One part's fields. Before there is a part the same fields are drawn, and
+  /// its file or its program is what brings one.
+  Widget _details(CncPartDraft? part) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _cadField(part),
+        const SizedBox(height: _apart),
+        LabelledField(
+          label: 'Part Name',
+          child: TextFormField(
+            key: const ValueKey<String>('cnc_order_part_name'),
+            controller: part?.partName,
+            enabled: part != null,
+            decoration: labelledFieldDecoration(hintText: 'What to call it'),
+            onChanged: (_) => _draft.changed(),
+          ),
+        ),
+        const SizedBox(height: _apart),
+        LabelledField(
+          label: 'Number of Pieces',
+          child: TextFormField(
+            key: const ValueKey<String>('cnc_order_pieces'),
+            controller: part?.pieces,
+            enabled: part != null,
+            keyboardType: TextInputType.number,
+            inputFormatters: <TextInputFormatter>[
+              FilteringTextInputFormatter.digitsOnly,
+            ],
+            decoration: labelledFieldDecoration(hintText: 'How many'),
+            onChanged: (_) => _draft.changed(),
+            validator: (_) => part != null && part.piecesNow == null
+                ? 'A whole number, 1 or more.'
+                : null,
+          ),
+        ),
+        const SizedBox(height: _apart),
+        _programField(part),
+      ],
+    );
+  }
+
+  Widget _cadField(CncPartDraft? part) {
+    final model = part?.model;
+    final has = part != null && part.cadKey.isNotEmpty;
+    final pick = _draft.busy
+        ? null
+        : part == null
+        ? _addCad
+        : () => _attachCad(part);
+    final view = model == null
+        ? null
+        : () => unawaited(Cad3dViewer.open(context, model));
+    return _FileField(
+      label: 'Attached CAD File',
+      icon: Icons.view_in_ar_outlined,
+      name: has ? part.cadName : null,
+      hint: _draft.uploadingCad ? 'Storing…' : 'STEP, Parasolid, STL…',
+      tip: has
+          ? ''
+          : 'STEP, Parasolid, STL, OBJ, 3MF, IGES or DXF.'
+                '${part == null ? ' Pick several at once: each is a part.' : ''}',
+      onTap: has ? view : pick,
+      actions: [
+        if (has)
+          _FileAction(
+            key: const ValueKey<String>('cnc_order_view_cad'),
+            label: 'View',
+            onPressed: view,
+          )
+        else
+          _FileAction(
+            key: ValueKey<String>(
+              part == null ? 'cnc_order_pick_cad' : 'cnc_order_attach_cad',
+            ),
+            label: 'Attach',
+            onPressed: pick,
+          ),
+      ],
+    );
+  }
+
+  Widget _programField(CncPartDraft? part) {
+    final program = part?.program;
+    final has = part != null && part.programKey.isNotEmpty && program != null;
+    final pick = _draft.busy
+        ? null
+        : part == null
+        ? _addProgramOnlyPart
+        : _pickProgram;
+    return _FileField(
+      key: ValueKey<String>(has ? 'cnc_order_program' : 'cnc_order_no_program'),
+      label: 'CNC Program',
+      icon: Icons.code,
+      name: has ? part.programName : null,
+      hint: _draft.uploadingProgram ? 'Storing…' : '.nc or .tap file',
+      warning: has && !program.endsProperly ? CncProgramSummary.noEnd : null,
+      tip: has
+          ? CncProgramSummary.factsOf(program)
+          : 'The code the machine follows to cut this part, from the CAM '
+                'software. It can be added later.',
+      onTap: has ? null : pick,
+      actions: [
+        _FileAction(
+          key: ValueKey<String>(
+            has
+                ? 'cnc_order_replace_program'
+                : part == null
+                ? 'cnc_order_program_only'
+                : 'cnc_order_pick_program',
+          ),
+          label: has ? 'Replace' : 'Attach',
+          onPressed: pick,
+        ),
+        if (has)
+          IconButton(
+            key: const ValueKey<String>('cnc_order_remove_program'),
+            onPressed: _removeProgram,
+            tooltip: 'Remove the program',
+            icon: Icon(
+              Icons.close_rounded,
+              size: 18,
+              color: SoftErpTheme.textSecondary,
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// A file in a field like the others: its name, and what can be done with it
+/// at the end.
+class _FileField extends StatelessWidget {
+  const _FileField({
+    super.key,
+    required this.label,
+    required this.icon,
+    required this.name,
+    required this.hint,
+    required this.tip,
+    required this.onTap,
+    required this.actions,
+    this.warning,
+  });
+
+  final String label;
+  final IconData icon;
+
+  /// Null with no file, and [hint] is said instead.
+  final String? name;
+  final String hint;
+  final String tip;
+  final VoidCallback? onTap;
+  final List<Widget> actions;
+
+  /// Something wrong in the file, said when pointed at.
+  final String? warning;
+
+  @override
+  Widget build(BuildContext context) {
+    final name = this.name;
+    final warning = this.warning;
+    return LabelledField(
+      label: label,
+      child: Tooltip(
+        message: warning == null ? tip : '$warning $tip',
+        child: InkWell(
+          onTap: onTap,
+          canRequestFocus: false,
+          borderRadius: BorderRadius.circular(14),
+          child: InputDecorator(
+            isEmpty: name == null,
+            decoration: labelledFieldDecoration(
+              hintText: hint,
+              suffix: Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: Row(mainAxisSize: MainAxisSize.min, children: actions),
+              ),
+            ),
+            child: name == null
+                ? const SizedBox.shrink()
+                : Row(
+                    children: [
+                      Icon(
+                        warning == null ? icon : Icons.error_outline_rounded,
+                        size: 18,
+                        color: warning == null
+                            ? SoftErpTheme.textSecondary
+                            : SoftErpTheme.warningText,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 16,
+                            color: SoftErpTheme.textPrimary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FileAction extends StatelessWidget {
+  const _FileAction({super.key, required this.label, required this.onPressed});
+
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => TextButton(
+    onPressed: onPressed,
+    style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+    child: Text(
+      label,
+      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+    ),
+  );
 }

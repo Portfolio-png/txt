@@ -51,6 +51,15 @@ module.exports = function processRouteOperations({ service }) {
     };
   }
 
+  const pipelineShape = F.obj({
+    id: F.int,
+    name: F.text,
+    isDefault: F.flag,
+    stages: F.list(F.obj({ seq: F.int, stageId: F.int, code: F.text, name: F.text })),
+  });
+  // Stages by name, in order.
+  const pipelineFields = { name: F.text, stages: F.list(F.text), isDefault: F.flag };
+
   const partId = F.id;
   // Steps are a list of stage ids or of objects with stageId (or stage_id),
   // seq, notes, machineId and dieId. The validator takes both and answers a
@@ -85,6 +94,48 @@ module.exports = function processRouteOperations({ service }) {
       summary: 'Retire a stage no draft or active route stands on.',
       input: { fields: { id: F.id } },
       run: (input) => service.retireStage(input.id),
+    },
+
+    'process_routes.pipelines.list': {
+      permission: 'items.read',
+      summary: 'The pipelines an order can go through, the default first. The standard one is made if there is none.',
+      input: { fields: {} },
+      output: F.obj({ pipelines: F.list(pipelineShape) }),
+      run: async () => ({ ok: true, pipelines: await service.pipelines.list() }),
+    },
+
+    'process_routes.pipelines.create': {
+      permission: 'items.create',
+      summary: 'Make a pipeline from stage names, in order. A name the stage master lacks is added to it.',
+      input: { fields: pipelineFields },
+      output: F.obj({ pipeline: pipelineShape, created: F.flag }),
+      run: (input, ctx) => service.pipelines.save(null, input, { userId: authorOf(input, ctx) }),
+    },
+
+    'process_routes.pipelines.update': {
+      permission: 'items.update',
+      summary: 'Rename a pipeline or change its stages. Orders already running keep the stages they were given.',
+      input: { fields: { id: F.id, ...pipelineFields } },
+      // `before`: how it stood, for Track.
+      output: F.obj({ pipeline: pipelineShape, created: F.flag, before: pipelineShape }),
+      run: (input, ctx) =>
+        service.pipelines.save(Number(input.id), input, { userId: authorOf(input, ctx) }),
+    },
+
+    'process_routes.pipelines.retire': {
+      permission: 'items.delete',
+      summary: 'Take a pipeline off the list. The default one is refused.',
+      input: { fields: { id: F.id } },
+      output: F.obj({ pipeline: pipelineShape }),
+      run: (input) => service.pipelines.retire(Number(input.id)),
+    },
+
+    'process_routes.pipelines.forOrder': {
+      internal: true,
+      summary: 'The pipeline an order asked for, or the default when it asked for none; null for one that is gone.',
+      input: { fields: { pipelineId: F.int } },
+      output: F.obj({ pipeline: { ...pipelineShape, nullable: true } }),
+      run: async (input) => ({ ok: true, pipeline: await service.pipelines.forOrder(Number(input.pipelineId) || null) }),
     },
 
     'process_routes.routes.list': {

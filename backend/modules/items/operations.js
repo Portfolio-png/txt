@@ -4,6 +4,7 @@ const F = require('../../kernel/fields');
 const contracts = require('./contract');
 
 const { runMoved, joinOperations, operationsFromAsks } = require('../../kernel/desk-kit');
+const { withSavepoint } = require('../../kernel/db-kit');
 const ASKS = require('./asks');
 
 // ---------------------------------------------------------------------------
@@ -589,7 +590,7 @@ function internalOperations({ all, get, run }) {
              FROM items i
              LEFT JOIN groups g ON i.group_id = g.id
              LEFT JOIN variation_stock v ON i.id = v.item_id
-             WHERE ${conditions || '1=1'}
+             WHERE i.order_only = 0 AND ${conditions || '1=1'}
              LIMIT ${Number(input.limit) > 0 ? Number(input.limit) : 50}`,
             params,
           ),
@@ -612,6 +613,40 @@ function internalOperations({ all, get, run }) {
           nodes: await all(`SELECT id, item_id, parent_node_id, name, display_name FROM item_variation_nodes WHERE item_id IN (${qs}) AND is_archived = 0 ORDER BY position ASC`, itemIds),
           stockRows: await all(`SELECT item_id, custom_variation_values_json, variation_path_node_ids_json FROM variation_stock WHERE item_id IN (${qs})`, itemIds),
         };
+      },
+    },
+
+    'items.orderParts.saveAsItem': {
+      internal: true,
+      summary: 'Files a part kept for its order only as an item: its name, and files kept with it. One already filed is left as it is.',
+      input: {
+        fields: {
+          id: { type: 'integer', required: true, gt: 0 },
+          name: F.text,
+          files: F.list(F.obj({ label: F.text, objectKey: F.text, fileName: F.text })),
+        },
+      },
+      output: { fields: { name: { type: 'string', nullable: true }, alreadySaved: { type: 'boolean', nullable: true } } },
+      run: async (input) => {
+        const id = Number(input.id);
+        const item = await get('SELECT id, name, order_only FROM items WHERE id = ?', [id]);
+        if (!item) return { ok: false, status: 404, error: 'The order\'s part record was not found.' };
+        if (!Number(item.order_only)) return { ok: true, name: item.name, alreadySaved: true };
+        const name = String(input.name || '').trim();
+        if (!name) return { ok: false, status: 400, error: 'Give the item a name.' };
+        const stamp = new Date().toISOString();
+        await withSavepoint(run, 'save_order_part', async () => {
+          await run('UPDATE items SET name = ?, display_name = ?, order_only = 0, updated_at = ? WHERE id = ?', [name, name, stamp, id]);
+          const files = (input.files || []).filter((file) => String(file.objectKey || '').trim());
+          for (const [position, file] of files.entries()) {
+            await run(
+              `INSERT INTO item_attachments (item_id, label, object_key, file_name, position, created_at, updated_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?)`,
+              [id, file.label || '', file.objectKey, file.fileName || '', position, stamp, stamp],
+            );
+          }
+        });
+        return { ok: true, name, alreadySaved: false };
       },
     },
 

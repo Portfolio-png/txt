@@ -9,10 +9,11 @@ import '../../../core/theme/soft_erp_theme.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_toast.dart';
 import '../../../core/widgets/erp_form_dialog.dart';
+import '../../../core/widgets/length_unit_field.dart';
 import '../../../core/widgets/mini_photo.dart';
 import '../../vendors/presentation/providers/vendors_provider.dart';
 import '../data/spring_repository.dart';
-import '../domain/rivet.dart' show RivetVendorPrice, isValidMillimetres;
+import '../domain/rivet.dart' show RivetVendorPrice, validateLengthText;
 import '../domain/spring.dart';
 import 'naming_format_editor.dart';
 import 'spring_drawing.dart';
@@ -85,6 +86,9 @@ class _SpringFormDialogState extends State<SpringFormDialog> {
   /// Every kind's sizes keep their text: switching kind and back loses nothing.
   final Map<SpringSize, TextEditingController> _sizes = {
     for (final size in SpringSize.values) size: TextEditingController(),
+  };
+  final Map<SpringSize, String> _sizeUnits = {
+    for (final size in SpringSize.values) size: 'mm',
   };
   final List<VendorPriceLine> _vendors = <VendorPriceLine>[];
   late final Map<SpringMark, FocusNode> _focus = {
@@ -187,6 +191,7 @@ class _SpringFormDialogState extends State<SpringFormDialog> {
     _code.text = spring.code;
     for (final size in SpringSize.values) {
       _sizes[size]!.text = spring.sizes[size] ?? '';
+      _sizeUnits[size] = spring.unitOf(size);
     }
     for (final line in _vendors) {
       line.price.dispose();
@@ -244,6 +249,7 @@ class _SpringFormDialogState extends State<SpringFormDialog> {
     kind: _kind,
     springType: _type.text,
     sizes: _sizeTexts,
+    sizeUnits: _sizeUnits,
     wireGauge: springHasGauge(_kind) ? _gauge.text : '',
     wireGrade: springHasWire(_kind) ? _grade.text : '',
     format: _format,
@@ -306,7 +312,13 @@ class _SpringFormDialogState extends State<SpringFormDialog> {
 
   Map<SpringMark, String> get _marks => <SpringMark, String>{
     SpringMark.coilHook: _kind.label,
-    for (final size in SpringSize.values) _markOf(size): _sizes[size]!.text,
+    for (final size in SpringSize.values)
+      _markOf(size): (() {
+        final t = _sizes[size]!.text.trim();
+        if (t.isEmpty || size.count) return t;
+        final u = _sizeUnits[size] ?? 'mm';
+        return u == 'mm' ? t : '$t $u';
+      })(),
     SpringMark.wireGauge: _gauge.text,
   };
 
@@ -357,6 +369,7 @@ class _SpringFormDialogState extends State<SpringFormDialog> {
       kind: _kind,
       springType: _type.text,
       sizes: _sizeTexts,
+      sizeUnits: Map.of(_sizeUnits),
       wireGauge: _gauge.text,
       wireGrade: _grade.text,
       wireThickness: _thickness.text,
@@ -550,25 +563,57 @@ class _SpringFormDialogState extends State<SpringFormDialog> {
       SpringSize.smallOd => (SpringSize.largeOd, 'Large OD'),
       _ => (null, null),
     };
-    return _text(
-      size.key,
-      _sizes[size]!,
-      size.label,
-      mark: _markOf(size),
-      suffix: size.count ? null : 'mm',
-      hint: size.count ? 'How many coils' : null,
-      number: true,
-      check: (t) {
-        if (t.isEmpty) return size.required ? '${size.label} is needed' : null;
-        if (size.count) {
+    if (size.count) {
+      return _text(
+        size.key,
+        _sizes[size]!,
+        size.label,
+        mark: _markOf(size),
+        hint: 'How many coils',
+        number: true,
+        check: (t) {
+          if (t.isEmpty) return size.required ? '${size.label} is needed' : null;
           return isValidCoilNumber(t) ? null : 'A whole number, like 6';
-        }
-        if (!isValidMillimetres(t)) return 'A number of mm, like 114';
-        if (outer != null && !coilIdUnderOd(_sizes[outer]!.text, t)) {
+        },
+      );
+    }
+    final unit = _sizeUnits[size] ?? 'mm';
+    return FormField<String>(
+      key: ValueKey<String>('spring-${size.key}-form'),
+      initialValue: _sizes[size]!.text,
+      validator: (_) {
+        final t = _sizes[size]!.text.trim();
+        if (t.isEmpty) return size.required ? '${size.label} is needed' : null;
+        final err = validateLengthText(t, _sizeUnits[size] ?? 'mm');
+        if (err != null) return err;
+        if (outer != null &&
+            !coilIdUnderOd(
+              _sizes[outer]!.text,
+              t,
+              odUnit: _sizeUnits[outer] ?? 'mm',
+              idUnit: _sizeUnits[size] ?? 'mm',
+            )) {
           return 'Smaller than $outerLabel';
         }
         return null;
       },
+      builder: (state) => Focus(
+        key: ValueKey<String>('spring-${size.key}'),
+        focusNode: _focus[_markOf(size)],
+        child: LengthUnitField(
+          fieldKey: ValueKey<String>('spring-${size.key}-input'),
+          unitKey: ValueKey<String>('spring-${size.key}-unit'),
+          controller: _sizes[size]!,
+          label: size.label,
+          unitSymbol: unit,
+          errorText: state.errorText,
+          onChanged: () => state.didChange(_sizes[size]!.text),
+          onUnitChanged: (nextUnit) {
+            setState(() => _sizeUnits[size] = nextUnit);
+            state.didChange(_sizes[size]!.text);
+          },
+        ),
+      ),
     );
   }
 

@@ -240,6 +240,9 @@ function createDto(deps, api) {
       photoUrl: row.photo_url || null,
       cadFileKey: row.cad_file_key || '',
       cadFileName: row.cad_file_name || '',
+      // Kept for its order only: named on orders and challans, not listed in
+      // the Items master (items.order_only).
+      orderOnly: Boolean(row.order_only),
       attachments: attachmentRows.map((entry) => ({
         id: entry.id,
         label: entry.label || '',

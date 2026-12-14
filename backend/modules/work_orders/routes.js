@@ -79,6 +79,40 @@ function registerWorkOrdersRoutes({
     })),
   );
 
+  app.put(
+    '/api/work-orders/:id/machines/:machineId',
+    requirePermission('orders.update'),
+    send('work_orders.setMachinePieces', (req) => ({
+      id: req.params.id,
+      machineId: req.params.machineId,
+      quantity: req.body?.quantity,
+    })),
+  );
+
+  app.put(
+    '/api/work-orders/:id/stage',
+    requirePermission('orders.update'),
+    send('work_orders.moveToStage', (req) => ({ id: req.params.id, seq: req.body?.seq })),
+  );
+
+  app.put(
+    '/api/work-orders/:id/pipeline',
+    requirePermission('orders.update'),
+    send('work_orders.setPipeline', (req) => ({ id: req.params.id, pipelineId: req.body?.pipelineId })),
+  );
+
+  app.put(
+    '/api/work-orders/:id/skipped-stages',
+    requirePermission('orders.update'),
+    send('work_orders.skipStages', (req) => ({ id: req.params.id, stageIds: req.body?.stageIds })),
+  );
+
+  app.post(
+    '/api/work-orders/:id/save-as-item',
+    requirePermission('items.create'),
+    send('work_orders.saveAsItem', (req) => ({ id: req.params.id, name: req.body?.name })),
+  );
+
   app.patch(
     '/api/work-orders/:id/progress',
     requirePermission('orders.update'),
@@ -90,6 +124,7 @@ function registerWorkOrdersRoutes({
       scrapQty: req.body?.scrapQty,
       status: req.body?.status,
       note: req.body?.note,
+      machineId: req.body?.machineId,
     })),
   );
 

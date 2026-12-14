@@ -3,7 +3,9 @@ import '../widgets/order_insights_view.dart';
 import '../widgets/set_order_dialogs.dart';
 import '../../../work_orders/domain/work_order_models.dart';
 import '../../../work_orders/presentation/providers/work_orders_provider.dart';
+import '../../../work_orders/presentation/widgets/cnc_job_dialogs.dart';
 import '../../../work_orders/presentation/widgets/cnc_order_part_panel.dart';
+import '../../../work_orders/presentation/widgets/cnc_order_parts_view.dart';
 import '../../../inventory/domain/inventory_set_definition.dart';
 import '../../../inventory/presentation/providers/inventory_provider.dart';
 import 'package:flutter/material.dart';
@@ -25,6 +27,7 @@ import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_toast.dart';
 import '../../../../core/widgets/autofill_restore.dart';
 import '../../../../core/widgets/erp_form_dialog.dart';
+import '../../../../core/widgets/labelled_field.dart';
 import '../../../../core/widgets/page_container.dart';
 import '../../../../core/widgets/searchable_select.dart';
 import '../../../../core/widgets/soft_primitives.dart';
@@ -179,7 +182,10 @@ class OrdersScreen extends StatefulWidget {
                 builder: (ctx, constraints) {
                   return SizedBox(
                     width: math.min(1440, constraints.maxWidth),
-                    height: math.min(620, constraints.maxHeight),
+                    height: math.min(
+                      _orderDetailsHeight(ctx, group),
+                      constraints.maxHeight,
+                    ),
                     child: _OrderDetailsModal(
                       orderGroup: group,
                       onEditItem: (_) {},
@@ -623,7 +629,10 @@ class _OrdersScreenState extends State<OrdersScreen> {
                 builder: (context, constraints) {
                   return SizedBox(
                     width: math.min(1440, constraints.maxWidth),
-                    height: math.min(620, constraints.maxHeight),
+                    height: math.min(
+                      _orderDetailsHeight(context, orderGroup),
+                      constraints.maxHeight,
+                    ),
                     child: _OrderDetailsModal(
                       orderGroup: orderGroup,
                       onGoToProduction: widget.onGoToProduction,
@@ -5410,6 +5419,8 @@ class _OrderEditorSheetState extends State<_OrderEditorSheet> {
           endDate: day(_endDate),
           poDocumentIds: poDocumentIds,
           parts: parts,
+          pipeline: draft.pipeline,
+          skipStageIds: draft.skipStageIds,
         ),
       );
       if (!context.mounted) return;
@@ -5425,11 +5436,14 @@ class _OrderEditorSheetState extends State<_OrderEditorSheet> {
       final what = asDraft ? 'draft saved' : 'order created';
       showAppToast(
         context,
-        parts.length == 1
-            ? (made.machineName.isEmpty
-                  ? '${made.orderNo}: $what, no machine yet.'
-                  : '${made.orderNo}: $what, on ${made.machineName}.')
-            : '${made.orderNo}: $what with ${parts.length} parts.',
+        [
+          parts.length == 1
+              ? (made.machineName.isEmpty
+                    ? '${made.orderNo}: $what, no machine yet.'
+                    : '${made.orderNo}: $what, on ${made.machineName}.')
+              : '${made.orderNo}: $what with ${parts.length} parts.',
+          if (made.currentStage case final stage?) 'It is at ${stage.name}.',
+        ].join(' '),
         kind: AppToastKind.success,
       );
       Navigator.of(context).pop();
@@ -6056,48 +6070,12 @@ class _OrderEditorSheetState extends State<_OrderEditorSheet> {
     IconData? suffixIcon,
     VoidCallback? onSuffixTap,
   }) {
-    return InputDecoration(
+    return labelledFieldDecoration(
       hintText: hintText,
-      helperText: helperText,
-      helperStyle: TextStyle(
-        color: SoftErpTheme.accentDeeper,
-        fontSize: 11,
-        fontWeight: FontWeight.w700,
-      ),
-      hintStyle: TextStyle(
-        color: SoftErpTheme.textSecondary,
-        fontSize: 14,
-      ),
       errorText: errorText,
-      filled: true,
-      fillColor: SoftErpTheme.cardSurfaceAlt,
-      isDense: true,
-      suffixIcon: suffixIcon == null
-          ? null
-          : ExcludeFocus(
-              child: IconButton(
-                onPressed: onSuffixTap,
-                splashRadius: 18,
-                icon: Icon(
-                  suffixIcon,
-                  size: 18,
-                  color: SoftErpTheme.textSecondary,
-                ),
-              ),
-            ),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(color: SoftErpTheme.border),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(color: SoftErpTheme.border),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(color: SoftErpTheme.accent),
-      ),
+      helperText: helperText,
+      suffixIcon: suffixIcon,
+      onSuffixTap: onSuffixTap,
     );
   }
 
@@ -6397,8 +6375,19 @@ class _OrderDetailsModal extends StatefulWidget {
   State<_OrderDetailsModal> createState() => _OrderDetailsModalState();
 }
 
+/// The order details window's height: taller when the order has parts
+/// with 3D files, so the part shows big enough to inspect.
+double _orderDetailsHeight(BuildContext context, OrderGroup group) {
+  final ids = {for (final item in group.items) item.id};
+  return CncOrderPartsView.partsOf(context, ids).isEmpty ? 620 : 860;
+}
+
 class _OrderDetailsModalState extends State<_OrderDetailsModal> {
   int _selectedTab = 0;
+  // Set once someone picks a tab, so the parts tab opening by itself
+  // (when an order taken in from files finds its parts) never overrides
+  // a choice.
+  bool _tabPicked = false;
   Set<int>? _assignedItemIds;
   int? _activeTimelineIndex;
 
@@ -6406,6 +6395,9 @@ class _OrderDetailsModalState extends State<_OrderDetailsModal> {
   void initState() {
     super.initState();
     _fetchProductionStatus();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) CncOrderPartsView.loadIfEmpty(context);
+    });
   }
 
   Future<void> _fetchProductionStatus() async {
@@ -6442,7 +6434,17 @@ class _OrderDetailsModalState extends State<_OrderDetailsModal> {
     // Timeline, Track, Insights and Trace were four tabs answering one
     // question — how far has this order got, and who moved it. Track now
     // carries the whole answer in one scroll.
-    final tabs = ['Details', 'Track'];
+    // An order taken in from the customer's files shows each part's 3D
+    // file and CNC program on its own tab, opened first.
+    final orderItemIds = {for (final item in group.items) item.id};
+    final hasParts = CncOrderPartsView.partsOf(
+      context,
+      orderItemIds,
+      listen: true,
+    ).isNotEmpty;
+    final tabs = ['Details', 'Track', if (hasParts) 'Parts & files'];
+    if (hasParts && !_tabPicked) _selectedTab = 2;
+    if (!hasParts && _selectedTab > 1) _selectedTab = 0;
 
     final selectedContent = switch (_selectedTab) {
       0 => _OrderDetailsContent(
@@ -6466,6 +6468,7 @@ class _OrderDetailsModalState extends State<_OrderDetailsModal> {
         orderItems: group.items,
         getProductionRuns: widget.getProductionRuns,
       ),
+      2 => CncOrderPartsView(orderItemIds: orderItemIds),
       _ => const SizedBox.shrink(),
     };
 
@@ -6538,7 +6541,10 @@ class _OrderDetailsModalState extends State<_OrderDetailsModal> {
                       tabs: tabs,
                       selectedIndex: _selectedTab,
                       onChanged: (index) {
-                        setState(() => _selectedTab = index);
+                        setState(() {
+                          _selectedTab = index;
+                          _tabPicked = true;
+                        });
                       },
                     ),
                     const SizedBox(height: 12),
@@ -7019,6 +7025,9 @@ class _OrderItemsDetailCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final jobs = CncOrderPartsView.partsOf(context, {
+      for (final item in group.items) item.id,
+    }, listen: true);
     return Container(
       height: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
@@ -7050,7 +7059,32 @@ class _OrderItemsDetailCard extends StatelessWidget {
               itemBuilder: (context, index) {
                 final item = group.items[index];
                 final isAssigned = assignedItemIds?.contains(item.id) ?? false;
-                final prodWidget = TextButton(
+                // A part with a job is made on machines, not in a pipeline:
+                // its button says which, and goes to Production.
+                final job = jobs
+                    .where((w) => w.orderItemId == item.id)
+                    .firstOrNull;
+                final prodWidget = job != null
+                    ? TextButton(
+                        key: ValueKey<String>('order_line_machines_${item.id}'),
+                        onPressed: () => CncOrderPartsView.openInProduction(
+                          context,
+                          job.orderNo,
+                        ),
+                        child: Text(
+                          job.machines.isEmpty
+                              ? 'Hand out to machines'
+                              : [
+                                  job.machineName,
+                                  if (job.leftToHandOut > 0)
+                                    '${piecesLabel(job.leftToHandOut)} left',
+                                ].join(' · '),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 14),
+                        ),
+                      )
+                    : TextButton(
                   onPressed: () {
                     if (isAssigned && onShowPipeline != null)
                       onShowPipeline!(item);
@@ -10000,31 +10034,7 @@ class _OrderEditorFooterButton extends StatelessWidget {
   }
 }
 
-class _OrderEditorField extends StatelessWidget {
-  const _OrderEditorField({required this.label, required this.child});
-
-  final String label;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          label,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-            fontSize: 14,
-            color: SoftErpTheme.textSecondary,
-          ),
-        ),
-        const SizedBox(height: 4),
-        child,
-      ],
-    );
-  }
-}
+typedef _OrderEditorField = LabelledField;
 
 class _DateField extends StatelessWidget {
   const _DateField({

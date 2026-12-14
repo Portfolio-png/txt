@@ -59,6 +59,26 @@ class Cad3dViewer extends StatefulWidget {
       _view = view,
       _filling = true;
 
+  /// Shows [model] over the whole window until it is closed.
+  static Future<void> open(BuildContext context, CadModel model) =>
+      _openWindow(context, model, _CadView());
+
+  static Future<void> _openWindow(
+    BuildContext context,
+    CadModel model,
+    _CadView view,
+  ) => showGeneralDialog<void>(
+    context: context,
+    useRootNavigator: true,
+    barrierDismissible: false,
+    barrierColor: const Color(0x00000000),
+    transitionDuration: const Duration(milliseconds: 120),
+    pageBuilder: (context, animation, secondaryAnimation) =>
+        Cad3dViewer._window(model: model, view: view),
+    transitionBuilder: (context, animation, secondaryAnimation, child) =>
+        FadeTransition(opacity: animation, child: child),
+  );
+
   final CadModel model;
 
   /// Height of the drawing itself; the header and the summary add to it.
@@ -154,17 +174,7 @@ class _Cad3dViewerState extends State<Cad3dViewer> {
   }
 
   Future<void> _openFullScreen() async {
-    await showGeneralDialog<void>(
-      context: context,
-      useRootNavigator: true,
-      barrierDismissible: false,
-      barrierColor: const Color(0x00000000),
-      transitionDuration: const Duration(milliseconds: 120),
-      pageBuilder: (context, animation, secondaryAnimation) =>
-          Cad3dViewer._window(model: widget.model, view: _view),
-      transitionBuilder: (context, animation, secondaryAnimation, child) =>
-          FadeTransition(opacity: animation, child: child),
-    );
+    await Cad3dViewer._openWindow(context, widget.model, _view);
     // The part was turned over there: this viewer looks the same way now.
     if (mounted) setState(() {});
   }
@@ -503,7 +513,9 @@ class _Cad3dViewerState extends State<Cad3dViewer> {
           : '${model.faceCount == 1 ? '1 face' : '${model.faceCount} faces'} · '
                 '${model.edgeCount == 1 ? '1 edge' : '${model.edgeCount} edges'}';
     } else if (model.triangleCount > 0) {
-      makeup = '${model.triangleCount} triangles';
+      makeup = model.triangleCount == 1
+          ? '1 triangle'
+          : '${model.triangleCount} triangles';
     } else if (model.pointCount > 0) {
       makeup = '${model.pointCount} points';
     } else {

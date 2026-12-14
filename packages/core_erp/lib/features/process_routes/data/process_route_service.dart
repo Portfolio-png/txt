@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 
 import '../domain/part_route.dart';
 import '../domain/process_stage.dart';
+import '../domain/stage_pipeline.dart';
 
 class ProcessRouteException implements Exception {
   ProcessRouteException(this.message, {this.code = ''});
@@ -184,6 +185,113 @@ class ProcessRouteService {
     }
     if (await recordStageRetire?.call(id) == true) return;
     await _delete('/api/process-stages/$id');
+  }
+
+  // --- the pipelines an order can go through ------------------------------
+  //
+  // Read and changed on the server, like the order they are chosen for
+  // (taking an order in needs the server too).
+
+  /// The pipelines an order can be given, the default first.
+  Future<List<StagePipeline>> pipelines() async {
+    if (useMockResponses) return List.unmodifiable(_mockPipelines);
+    final payload = await _get('/api/process-stages/pipelines');
+    return [
+      for (final entry in (payload['pipelines'] as List?) ?? const [])
+        if (entry is Map<String, dynamic>) StagePipeline.fromJson(entry),
+    ];
+  }
+
+  /// Makes a pipeline, or with [id] changes that one. [stages] are names, in
+  /// order: one the factory has is that stage, a new one is added to it.
+  Future<StagePipeline> savePipeline({
+    int? id,
+    required String name,
+    required List<String> stages,
+    bool isDefault = false,
+  }) async {
+    if (useMockResponses) {
+      return _mockSavePipeline(id, name, stages, isDefault);
+    }
+    final body = <String, dynamic>{
+      'name': name,
+      'stages': stages,
+      'isDefault': isDefault,
+    };
+    final payload = id == null
+        ? await _post('/api/process-stages/pipelines', body)
+        : await _put('/api/process-stages/pipelines/$id', body);
+    final raw = payload['pipeline'];
+    if (raw is! Map<String, dynamic>) {
+      throw ProcessRouteException('The server did not send the pipeline back.');
+    }
+    return StagePipeline.fromJson(raw);
+  }
+
+  /// Takes a pipeline off the list. Orders that went through it keep their
+  /// stages. The default one is refused.
+  Future<void> retirePipeline(int id) async {
+    if (useMockResponses) {
+      _mockPipelines.removeWhere((one) => one.id == id);
+      return;
+    }
+    await _delete('/api/process-stages/pipelines/$id');
+  }
+
+  late final List<StagePipeline> _mockPipelines = [
+    StagePipeline(
+      id: 1,
+      name: 'Standard',
+      isDefault: true,
+      stages: _mockStagesNamed(const [
+        'Material processing',
+        'Pre-processing',
+        'Turning',
+        'Milling',
+        'Drilling',
+        'Polishing',
+        'Post-processing',
+      ]),
+    ),
+  ];
+
+  static List<PipelineStage> _mockStagesNamed(List<String> names) => [
+    for (var i = 0; i < names.length; i += 1)
+      PipelineStage(
+        seq: i + 1,
+        stageId: 100 + names[i].toLowerCase().hashCode % 100000,
+        code: names[i].toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-'),
+        name: names[i],
+      ),
+  ];
+
+  StagePipeline _mockSavePipeline(
+    int? id,
+    String name,
+    List<String> stages,
+    bool isDefault,
+  ) {
+    final before = _mockPipelines.where((one) => one.id == id).firstOrNull;
+    final saved = StagePipeline(
+      id:
+          id ??
+          _mockPipelines.fold<int>(0, (max, one) => one.id > max ? one.id : max) +
+              1,
+      name: name.trim(),
+      isDefault: isDefault || (before?.isDefault ?? false),
+      stages: _mockStagesNamed(stages),
+    );
+    final others = [
+      for (final one in _mockPipelines)
+        if (one.id != saved.id)
+          saved.isDefault && one.isDefault
+              ? StagePipeline(id: one.id, name: one.name, stages: one.stages)
+              : one,
+    ];
+    _mockPipelines
+      ..clear()
+      ..addAll([saved, ...others]);
+    return saved;
   }
 
   /// Every version of a part's route, active first then newest.
@@ -543,10 +651,20 @@ class ProcessRouteService {
   Future<Map<String, dynamic>> _delete(String path) =>
       _request(() => _client.delete(Uri.parse('$baseUrl$path')));
 
-  Future<Map<String, dynamic>> _post(String path, Map<String, dynamic> body) {
+  Future<Map<String, dynamic>> _post(String path, Map<String, dynamic> body) =>
+      _send('POST', path, body);
+
+  Future<Map<String, dynamic>> _put(String path, Map<String, dynamic> body) =>
+      _send('PUT', path, body);
+
+  Future<Map<String, dynamic>> _send(
+    String method,
+    String path,
+    Map<String, dynamic> body,
+  ) {
     final uri = Uri.parse('$baseUrl$path');
     return _request(() {
-      final request = http.Request('POST', uri)
+      final request = http.Request(method, uri)
         ..headers['Content-Type'] = 'application/json'
         ..body = jsonEncode(body);
       return _client.send(request).then(http.Response.fromStream);

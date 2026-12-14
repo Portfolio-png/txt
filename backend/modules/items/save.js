@@ -314,6 +314,9 @@ function createSave(deps, api) {
     // whole list in order. Absent preserves; [] clears. The first is mirrored
     // into the flat columns. With it, developedFor speaks only for the cost.
     deals,
+    // A part kept for its order only (items.order_only). Read on a create; an
+    // update never changes it.
+    orderOnly = false,
     id = null,
   }, { useTransaction = true } = {}) {
     const trimmedName = String(name || '').trim();
@@ -600,8 +603,8 @@ function createSave(deps, api) {
         const result = await run(
           `
           INSERT INTO items (
-            name, alias, display_name, quantity, group_id, unit_id, naming_format, is_archived, default_pipeline_id, base_item_id, photo_url, cad_file_key, cad_file_name, developed_for_client_id, developed_for_kind, developed_for_sub_contractor_id, developed_for_at, developed_for_quotation_amount, developed_for_cost_amount, available_for_purchase, pen_paper_baseline_json, blank_width_mm, blank_height_mm, part_no, part_no_suffix, part_code, created_at, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            name, alias, display_name, quantity, group_id, unit_id, naming_format, is_archived, default_pipeline_id, base_item_id, photo_url, cad_file_key, cad_file_name, developed_for_client_id, developed_for_kind, developed_for_sub_contractor_id, developed_for_at, developed_for_quotation_amount, developed_for_cost_amount, available_for_purchase, pen_paper_baseline_json, blank_width_mm, blank_height_mm, part_no, part_no_suffix, part_code, order_only, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
           `,
           [
             trimmedName,
@@ -636,6 +639,7 @@ function createSave(deps, api) {
             // Letters only beside a number the caller gave.
             normalizedPartNo != null ? (normalizedPartNoSuffix || '') : '',
             autoPartCode === undefined ? '' : autoPartCode,
+            orderOnly ? 1 : 0,
             now,
             now,
           ],

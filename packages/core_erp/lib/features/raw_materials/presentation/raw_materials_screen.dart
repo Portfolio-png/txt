@@ -257,8 +257,8 @@ class _Row {
     ].join(' · '),
     sizes: [
       for (final dim in RivetDimension.values)
-        if ((r.dimensions[dim]?.mm ?? '').isNotEmpty)
-          (dim.label, '${r.dimensions[dim]!.mm} mm'),
+        if ((r.dimensions[dim]?.display ?? '').isNotEmpty)
+          (dim.label, r.dimensions[dim]!.display),
     ],
     vendorCount: r.vendors.length,
     rivet: r,
@@ -274,8 +274,8 @@ class _Row {
     ].join(' · '),
     sizes: [
       for (final size in springSizesFor(s.kind))
-        if ((s.sizes[size] ?? '').trim().isNotEmpty)
-          (size.label, size.count ? s.sizes[size]!.trim() : '${s.sizes[size]!.trim()} mm'),
+        if (s.sizeDisplay(size).isNotEmpty)
+          (size.label, s.sizeDisplay(size)),
       if (springHasGauge(s.kind) && s.wireGauge.trim().isNotEmpty)
         ('Wire gauge', s.wireGauge.trim()),
       if (springHasThickness(s.kind) && s.wireThickness.trim().isNotEmpty)

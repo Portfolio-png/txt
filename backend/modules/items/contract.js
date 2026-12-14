@@ -103,6 +103,9 @@ const itemWrite = {
     // entry is shaped like developedFor without the cost; absent keeps what is
     // recorded, [] clears. Checked deal by deal in normalizeDeals.
     deals: { type: 'array', nullable: true },
+    // A part kept for its order only, out of the Items master. Said on a
+    // create; items.orderParts.saveAsItem is how it becomes an item.
+    orderOnly: { type: 'boolean', nullable: true },
   },
 };
 
@@ -131,6 +134,7 @@ const itemEgress = {
     'usageCount', 'createdAt', 'updatedAt', 'variationTree', 'propertySchema',
     'baseItemId', 'combinationGroupIds', 'photoUrl', 'availableForPurchase',
     'penPaperBaseline', 'partNo', 'partNoSuffix', 'partCode', 'developedFor', 'sectionTree',
+    'orderOnly',
   ],
 };
 

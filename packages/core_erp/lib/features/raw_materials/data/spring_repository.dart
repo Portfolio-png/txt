@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../../../core/widgets/length_unit_field.dart';
 import '../domain/spring.dart';
 
 /// What the server refused, in its own words. [existing] is set when the
@@ -123,6 +124,7 @@ class ApiSpringRepository implements SpringRepository {
         kind: input.kind,
         springType: input.springType,
         sizes: input.sizes,
+        sizeUnits: input.sizeUnits,
         wireGauge: input.wireGauge,
         wireGrade: input.wireGrade,
         format: input.nameFormat,
@@ -133,6 +135,17 @@ class ApiSpringRepository implements SpringRepository {
       kind: input.kind,
       springType: input.springType.trim(),
       sizes: Map.of(input.sizes),
+      sizeUnits: Map.of(input.sizeUnits),
+      sizeNanometres: <SpringSize, int>{
+        for (final size in springSizesFor(input.kind))
+          if (!size.count && (input.sizes[size] ?? '').trim().isNotEmpty)
+            size:
+                parseLengthToNanometres(
+                  input.sizes[size]!.trim(),
+                  input.sizeUnits[size] ?? 'mm',
+                ).nanometres ??
+                0,
+      },
       wireGauge: input.wireGauge.trim(),
       wireGrade: input.wireGrade.trim(),
       wireThickness: springHasThickness(input.kind)

@@ -245,15 +245,17 @@ test('a flat head has a Head Length; the name follows a naming format', async (t
   assert.equal(plain.body.rivet.name, 'Copper Rivet 4.0 X 2.0 / 2.0 X 3.0 Flat');
   assert.equal(plain.body.rivet.nameFormat.length, 8, 'the default format is answered');
 
-  // Another head length is another rivet — but it reads the same until the
-  // head length is in its name.
+  // Another head length is another rivet — it saves even if the default name
+  // matches, and a custom naming format can also include it.
   const taller = { ...flat, headLength: '0.8' };
-  const sameName = await api(ctx, 'POST', '/api/raw-materials/rivets', taller);
-  assert.equal(sameName.status, 409);
-  assert.equal(sameName.body.code, 'name_taken');
-  assert.match(sameName.body.error, /Head Length/);
+  const sameNameDifferentSpec = await api(ctx, 'POST', '/api/raw-materials/rivets', taller);
+  assert.equal(sameNameDifferentSpec.status, 201, JSON.stringify(sameNameDifferentSpec.body));
+  assert.equal(sameNameDifferentSpec.body.rivet.name, 'Copper Rivet 4.0 X 2.0 / 2.0 X 3.0 Flat');
+  assert.deepEqual(sameNameDifferentSpec.body.rivet.headLength, { mm: '0.8', nm: 800000 });
+
   const named = await api(ctx, 'POST', '/api/raw-materials/rivets', {
-    ...taller,
+    ...flat,
+    headLength: '0.9',
     nameFormat: [
       { block: 'rivetType', sep: ' ' },
       { block: 'rivet', sep: ' ' },
@@ -266,8 +268,8 @@ test('a flat head has a Head Length; the name follows a naming format', async (t
     ],
   });
   assert.equal(named.status, 201, JSON.stringify(named.body));
-  assert.equal(named.body.rivet.name, 'Copper Rivet 4.0 X 2.0 X 0.8 / 2.0 X 3.0 Flat');
-  assert.deepEqual(named.body.rivet.headLength, { mm: '0.8', nm: 800000 });
+  assert.equal(named.body.rivet.name, 'Copper Rivet 4.0 X 2.0 X 0.9 / 2.0 X 3.0 Flat');
+  assert.deepEqual(named.body.rivet.headLength, { mm: '0.9', nm: 900000 });
 
   // The same spec again, whatever its name, is the same rivet.
   const twin = await api(ctx, 'POST', '/api/raw-materials/rivets', { ...taller, headLength: '0.80' });
@@ -283,4 +285,42 @@ test('a flat head has a Head Length; the name follows a naming format', async (t
   });
   assert.equal(badBlock.status, 400);
   assert.equal(badBlock.body.code, 'bad_name_format');
+});
+
+test('rivet dimensions can be entered in thou and dedupe against mm by nanometres', async (t) => {
+  const ctx = await boot();
+  t.after(() => new Promise((resolve) => ctx.server.close(resolve)));
+
+  const created = await api(ctx, 'POST', '/api/raw-materials/rivets', {
+    rivetType: 'Bimetal',
+    headType: 'F',
+    headOd: '3.5',
+    headDia: '1.3',
+    shankDia: '2.0',
+    shankLength: '2.0',
+    silverLayer: { text: '50', unit: 'thou' },
+  });
+  assert.equal(created.status, 201, JSON.stringify(created.body));
+  assert.deepEqual(created.body.rivet.silverLayer, {
+    mm: '1.27',
+    text: '50',
+    unit: 'thou',
+    nm: 1270000,
+  });
+  assert.equal(
+    created.body.rivet.name,
+    'Bimetal Rivet 3.5 X 1.3 / 2.0 X 2.0 Flat (50 thou)',
+  );
+
+  const duplicateInMm = await api(ctx, 'POST', '/api/raw-materials/rivets', {
+    rivetType: 'Bimetal',
+    headType: 'F',
+    headOd: '3.5',
+    headDia: '1.3',
+    shankDia: '2.0',
+    shankLength: '2.0',
+    silverLayer: '1.27',
+  });
+  assert.equal(duplicateInMm.status, 409);
+  assert.equal(duplicateInMm.body.code, 'rivet_exists');
 });

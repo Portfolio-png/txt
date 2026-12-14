@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../../core/sync/replica_session.dart';
+import '../../../process_routes/domain/stage_pipeline.dart';
 import '../../data/work_order_repository.dart';
 import '../../domain/work_order_models.dart';
 
@@ -34,6 +35,20 @@ class WorkOrdersProvider extends ChangeNotifier {
   bool get isSaving => _isSaving;
   bool get hasLoaded => _hasLoaded;
   String? get errorMessage => _errorMessage;
+
+  String? _orderToOpen;
+
+  /// Production is about to be opened from the order [orderNo]: it starts on
+  /// that order alone.
+  void openOnOrder(String orderNo) =>
+      _orderToOpen = orderNo.trim().isEmpty ? null : orderNo;
+
+  /// The order Production was opened from, once; null when it was not.
+  String? takeOrderToOpen() {
+    final orderNo = _orderToOpen;
+    _orderToOpen = null;
+    return orderNo;
+  }
 
   Future<void> loadWorkOrders({
     String status = '',
@@ -89,30 +104,15 @@ class WorkOrdersProvider extends ChangeNotifier {
     String? programFileName,
     String? poNumber,
     String? poDate,
-  }) async {
-    _isSaving = true;
-    _errorMessage = null;
-    notifyListeners();
-    try {
-      final updated = await _repository.updateDetails(
-        id,
-        programFileKey: programFileKey,
-        programFileName: programFileName,
-        poNumber: poNumber,
-        poDate: poDate,
-      );
-      _workOrders = _workOrders
-          .map((w) => w.id == updated.id ? updated : w)
-          .toList(growable: false);
-      return updated;
-    } catch (error) {
-      _errorMessage = _said(error);
-      return null;
-    } finally {
-      _isSaving = false;
-      notifyListeners();
-    }
-  }
+  }) => _change(
+    () => _repository.updateDetails(
+      id,
+      programFileKey: programFileKey,
+      programFileName: programFileName,
+      poNumber: poNumber,
+      poDate: poDate,
+    ),
+  );
 
   /// An error as a sentence: a refusal's own words, or that the server could
   /// not be reached.
@@ -126,22 +126,76 @@ class WorkOrdersProvider extends ChangeNotifier {
     int id, {
     int? machineId,
     String machineName = '',
-  }) async {
+  }) => _change(
+    () => _repository.assignMachine(
+      id,
+      machineId: machineId,
+      machineName: machineName,
+    ),
+  );
+
+  /// Gives a machine [quantity] pieces of a job: how many it holds after
+  /// this. Null when refused; [errorMessage] says why.
+  Future<WorkOrderRecord?> setMachinePieces(
+    int id, {
+    required int machineId,
+    required String machineName,
+    required int quantity,
+  }) => _change(
+    () => _repository.setMachinePieces(
+      id,
+      machineId: machineId,
+      machineName: machineName,
+      quantity: quantity,
+    ),
+  );
+
+  /// Puts a job at stage [seq] of its pipeline; one past the last finishes
+  /// it. Null when refused; [errorMessage] says why.
+  Future<WorkOrderRecord?> moveToStage(int id, int seq) =>
+      _change(() => _repository.moveToStage(id, seq));
+
+  /// Gives a job [pipeline]. Null when refused; [errorMessage] says why.
+  Future<WorkOrderRecord?> setPipeline(int id, StagePipeline pipeline) =>
+      _change(() => _repository.setPipeline(id, pipeline));
+
+  /// Says which stages of its pipeline a job does without. Null when refused;
+  /// [errorMessage] says why.
+  Future<WorkOrderRecord?> skipStages(int id, Set<int> stageIds) =>
+      _change(() => _repository.skipStages(id, stageIds));
+
+  /// Saves the part a job makes as an item in the Items master. Null when
+  /// refused; [errorMessage] says why.
+  Future<SavedItem?> saveAsItem(int id, {required String name}) async {
     _isSaving = true;
     _errorMessage = null;
     notifyListeners();
     try {
-      final updated = await _repository.assignMachine(
-        id,
-        machineId: machineId,
-        machineName: machineName,
-      );
+      return await _repository.saveAsItem(id, name: name);
+    } catch (error) {
+      _errorMessage = _said(error);
+      return null;
+    } finally {
+      _isSaving = false;
+      notifyListeners();
+    }
+  }
+
+  /// One write to one job: the answer takes its place in the list.
+  Future<WorkOrderRecord?> _change(
+    Future<WorkOrderRecord> Function() write,
+  ) async {
+    _isSaving = true;
+    _errorMessage = null;
+    notifyListeners();
+    try {
+      final updated = await write();
       _workOrders = _workOrders
           .map((w) => w.id == updated.id ? updated : w)
           .toList(growable: false);
       return updated;
     } catch (error) {
-      _errorMessage = '$error';
+      _errorMessage = _said(error);
       return null;
     } finally {
       _isSaving = false;
@@ -151,38 +205,25 @@ class WorkOrdersProvider extends ChangeNotifier {
 
   Future<WorkOrderRecord?> recordProgress(
     int id, {
+    int? machineId,
     int? completedDelta,
     int? scrapDelta,
     int? completedQty,
     int? scrapQty,
     WorkOrderStatus? status,
     String note = '',
-  }) async {
-    _isSaving = true;
-    _errorMessage = null;
-    notifyListeners();
-    try {
-      final updated = await _repository.recordProgress(
-        id,
-        completedDelta: completedDelta,
-        scrapDelta: scrapDelta,
-        completedQty: completedQty,
-        scrapQty: scrapQty,
-        status: status,
-        note: note,
-      );
-      _workOrders = _workOrders
-          .map((w) => w.id == updated.id ? updated : w)
-          .toList(growable: false);
-      return updated;
-    } catch (error) {
-      _errorMessage = '$error';
-      return null;
-    } finally {
-      _isSaving = false;
-      notifyListeners();
-    }
-  }
+  }) => _change(
+    () => _repository.recordProgress(
+      id,
+      machineId: machineId,
+      completedDelta: completedDelta,
+      scrapDelta: scrapDelta,
+      completedQty: completedQty,
+      scrapQty: scrapQty,
+      status: status,
+      note: note,
+    ),
+  );
 
   Future<WorkOrderDispatchResult?> dispatchWorkOrder(
     int id, {
@@ -203,7 +244,7 @@ class WorkOrdersProvider extends ChangeNotifier {
           .toList(growable: false);
       return res;
     } catch (error) {
-      _errorMessage = '$error';
+      _errorMessage = _said(error);
       return null;
     } finally {
       _isSaving = false;

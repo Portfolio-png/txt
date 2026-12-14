@@ -5,6 +5,7 @@ import '../../../core/theme/soft_erp_theme.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_toast.dart';
 import '../../../core/widgets/erp_form_dialog.dart';
+import '../../../core/widgets/length_unit_field.dart';
 import '../../vendors/presentation/providers/vendors_provider.dart';
 import '../data/rivet_repository.dart';
 import '../domain/rivet.dart';
@@ -73,6 +74,9 @@ class _RivetFormDialogState extends State<RivetFormDialog> {
   RivetHeadType _headType = RivetHeadType.flat;
   List<NameToken> _format = defaultRivetNameFormat;
   RivetDimension? _focused;
+  final Map<RivetDimension, String> _dimUnits = <RivetDimension, String>{
+    for (final dim in RivetDimension.values) dim: 'mm',
+  };
   bool _saving = false;
   String? _error;
   RivetDefinition? _existing;
@@ -107,7 +111,9 @@ class _RivetFormDialogState extends State<RivetFormDialog> {
     _headType = rivet.headType;
     _format = List.of(rivet.nameFormat);
     for (final dim in RivetDimension.values) {
-      _dims[dim]!.text = rivet.dimensions[dim]?.mm ?? '';
+      final length = rivet.dimensions[dim];
+      _dims[dim]!.text = length?.typedText ?? '';
+      _dimUnits[dim] = length?.unit ?? 'mm';
     }
     for (final line in _vendors) {
       line.price.dispose();
@@ -160,10 +166,21 @@ class _RivetFormDialogState extends State<RivetFormDialog> {
     for (final dim in RivetDimension.values) dim: _dims[dim]!.text,
   };
 
+  Map<RivetDimension, String> get _drawingValues => {
+    for (final dim in RivetDimension.values)
+      dim: (() {
+        final t = _dims[dim]!.text.trim();
+        if (t.isEmpty) return '';
+        final u = _dimUnits[dim] ?? 'mm';
+        return u == 'mm' ? t : '$t $u';
+      })(),
+  };
+
   String get _name => rivetName(
     rivetType: _type.text,
     headType: _headType,
     dimensions: _values,
+    dimensionUnits: _dimUnits,
     format: _format,
   );
 
@@ -199,6 +216,7 @@ class _RivetFormDialogState extends State<RivetFormDialog> {
       rivetType: _type.text,
       headType: _headType,
       dimensions: _values,
+      dimensionUnits: Map.of(_dimUnits),
       code: _code.text,
       nameFormat: _format,
       vendors: _vendors
@@ -275,7 +293,7 @@ class _RivetFormDialogState extends State<RivetFormDialog> {
     final drawingPane = _DrawingPane(
       rivetType: _type.text,
       headType: _headType,
-      values: _values,
+      values: _drawingValues,
       focused: _focused,
       name: _name,
       code: _code.text,
@@ -473,31 +491,42 @@ class _RivetFormDialogState extends State<RivetFormDialog> {
     final why = isSilver
         ? 'Only a bimetal rivet has a silver layer.'
         : 'Only a flat head has a Head Length.';
-    final field = TextFormField(
-      key: ValueKey<String>('rivet-${dim.key}'),
-      controller: _dims[dim],
-      focusNode: _focus[dim],
-      enabled: enabled,
-      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-      textInputAction: TextInputAction.next,
-      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-      decoration: InputDecoration(
-        labelText: dim.label,
-        suffixText: 'mm',
-        helperText: enabled
-            ? (isHeadLength ? 'How tall the head is' : null)
-            : (isSilver ? 'Only a bimetal rivet has one' : 'Flat head only'),
-      ),
-      validator: (value) {
+    final unit = _dimUnits[dim] ?? 'mm';
+    final field = FormField<String>(
+      key: ValueKey<String>('rivet-${dim.key}-form'),
+      initialValue: _dims[dim]!.text,
+      validator: (_) {
         if (!enabled) return null;
-        final text = (value ?? '').trim();
+        final text = _dims[dim]!.text.trim();
         if (text.isEmpty) {
           // A bimetal rivet's silver layer is needed; Head Length may wait.
           return dim.required || isSilver ? '${dim.label} is needed' : null;
         }
-        if (!isValidMillimetres(text)) return 'A number of mm, like 2.0';
-        return null;
+        return validateLengthText(text, _dimUnits[dim] ?? 'mm');
       },
+      builder: (state) => Focus(
+        key: ValueKey<String>('rivet-${dim.key}'),
+        focusNode: _focus[dim],
+        child: LengthUnitField(
+          fieldKey: ValueKey<String>('rivet-${dim.key}-input'),
+          unitKey: ValueKey<String>('rivet-${dim.key}-unit'),
+          controller: _dims[dim]!,
+          label: dim.label,
+          unitSymbol: unit,
+          enabled: enabled,
+          errorText: state.errorText,
+          helperText: enabled
+              ? (isHeadLength ? 'How tall the head is' : null)
+              : (isSilver ? 'Only a bimetal rivet has one' : 'Flat head only'),
+          onChanged: () {
+            state.didChange(_dims[dim]!.text);
+          },
+          onUnitChanged: (nextUnit) {
+            setState(() => _dimUnits[dim] = nextUnit);
+            state.didChange(_dims[dim]!.text);
+          },
+        ),
+      ),
     );
     // Drawn disabled with the reason, never hidden.
     return enabled ? field : Tooltip(message: why, child: field);

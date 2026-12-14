@@ -134,6 +134,8 @@ class _RivetPainter extends CustomPainter {
     // Head and its silver layer.
     final head = Path();
     final silver = Path();
+    final roundTop = headTop - (headBottom - headTop) * 0.35;
+    final roundSeam = headBottom - (headBottom - headTop) * 0.50;
     if (headType == RivetHeadType.flat) {
       head
         ..moveTo(cx - headOdHalf, headBottom)
@@ -150,22 +152,24 @@ class _RivetPainter extends CustomPainter {
         ..lineTo(cx - inset, headTop + silverDepth)
         ..close();
     } else {
+      // Round head: cylindrical base up to the seam, topped by a dome.
+      // For bimetal rivets, the silver layer is the dome sitting flat on the
+      // copper collar below.
       final dome = Rect.fromLTRB(
         cx - headOdHalf,
-        headTop - (headBottom - headTop) * 0.35,
+        roundTop,
         cx + headOdHalf,
-        headBottom + (headBottom - headTop) * 1.35,
+        roundSeam + (roundSeam - roundTop),
       );
       head
         ..moveTo(cx - headOdHalf, headBottom)
-        ..arcTo(dome, 3.14159, 3.14159, false)
+        ..lineTo(cx - headOdHalf, roundSeam)
+        ..arcTo(dome, math.pi, math.pi, false)
+        ..lineTo(cx + headOdHalf, headBottom)
         ..close();
-      final inner = dome.deflate(silverDepth * 0.9);
       silver
-        ..moveTo(cx - headOdHalf, headBottom)
-        ..arcTo(dome, 3.14159, 3.14159, false)
-        ..lineTo(inner.right, headBottom)
-        ..arcTo(inner, 0, -3.14159, false)
+        ..moveTo(cx - headOdHalf, roundSeam)
+        ..arcTo(dome, math.pi, math.pi, false)
         ..close();
     }
     canvas.drawPath(head, bodyPaint);
@@ -218,9 +222,7 @@ class _RivetPainter extends CustomPainter {
     }
 
     // Head Inner Diameter — across the top face, called out from above.
-    final topY = headType == RivetHeadType.flat
-        ? headTop
-        : headTop - (headBottom - headTop) * 0.35;
+    final topY = headType == RivetHeadType.flat ? headTop : roundTop;
     _span(
       canvas,
       RivetDimension.headDia,
@@ -260,7 +262,9 @@ class _RivetPainter extends CustomPainter {
     if (_silvered) {
       final silverMid = Offset(
         cx - headTopHalf * 0.55,
-        (headType == RivetHeadType.flat ? headTop : topY) + silverDepth * 0.55,
+        headType == RivetHeadType.flat
+            ? headTop + silverDepth * 0.55
+            : (roundTop + roundSeam) / 2,
       );
       _arrow(
         canvas,
@@ -374,7 +378,9 @@ class _RivetPainter extends CustomPainter {
                 ),
               ),
               TextSpan(
-                text: value.isEmpty ? '—' : '$value mm',
+                text: value.isEmpty
+                    ? '—'
+                    : (value.contains(' ') ? value : '$value mm'),
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w800,

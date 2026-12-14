@@ -152,6 +152,7 @@ class ItemDto {
     this.dies = const <ItemDieLink>[],
     this.combinationGroupIds = const <int>[],
     this.availableForPurchase = false,
+    this.orderOnly = false,
     this.blankWidthMm = 0,
     this.blankHeightMm = 0,
     this.penPaperBaseline,
@@ -192,6 +193,7 @@ class ItemDto {
   final Map<String, String>? sectionTree;
   final List<int> combinationGroupIds;
   final bool availableForPurchase;
+  final bool orderOnly;
 
   /// The blank size this part is cut as, in millimetres.
   final double blankWidthMm;
@@ -335,6 +337,7 @@ class ItemDto {
               .map((e) => e as int)
               .toList(growable: false),
       availableForPurchase: json['availableForPurchase'] as bool? ?? false,
+      orderOnly: json['orderOnly'] as bool? ?? false,
       blankWidthMm: (json['blankWidthMm'] as num?)?.toDouble() ?? 0,
       blankHeightMm: (json['blankHeightMm'] as num?)?.toDouble() ?? 0,
       penPaperBaseline: json['penPaperBaseline'] is Map<String, dynamic>
@@ -388,6 +391,7 @@ class ItemDto {
       sectionTree: sectionTree,
       combinationGroupIds: combinationGroupIds,
       availableForPurchase: availableForPurchase,
+      orderOnly: orderOnly,
       blankWidthMm: blankWidthMm,
       blankHeightMm: blankHeightMm,
       penPaperBaseline: penPaperBaseline,

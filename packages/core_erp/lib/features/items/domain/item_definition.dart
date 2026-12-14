@@ -169,6 +169,7 @@ class ItemDefinition {
     this.dies = const <ItemDieLink>[],
     this.combinationGroupIds = const <int>[],
     this.availableForPurchase = false,
+    this.orderOnly = false,
     this.penPaperBaseline,
     this.blankWidthMm = 0,
     this.blankHeightMm = 0,
@@ -208,6 +209,11 @@ class ItemDefinition {
   final List<ItemPropertySchemaEntry> propertySchema;
   final List<String> namingFormat;
   final bool isArchived;
+
+  /// The record an order keeps of a part cut from a customer's file, which
+  /// nobody has saved as an item. The Items master and search leave it out;
+  /// "Save as item" on the order clears this.
+  final bool orderOnly;
   final int usageCount;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -333,6 +339,7 @@ class ItemDefinition {
       dies: dies,
       combinationGroupIds: combinationGroupIds,
       availableForPurchase: availableForPurchase,
+      orderOnly: orderOnly,
       penPaperBaseline: penPaperBaseline,
       blankWidthMm: blankWidthMm,
       blankHeightMm: blankHeightMm,

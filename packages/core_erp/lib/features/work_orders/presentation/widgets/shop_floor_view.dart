@@ -1,0 +1,685 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../../../core/theme/soft_erp_theme.dart';
+import '../../../../core/utils/quantity_shorthand.dart';
+import '../../../../core/widgets/app_toast.dart';
+import '../../domain/work_order_models.dart';
+import '../providers/work_orders_provider.dart';
+import 'cnc_job_dialogs.dart';
+
+/// Where orders meet machines (owner, 2026-12-13: "that order is handed out
+/// to machines in production … assign order with custom pcs to machines in
+/// shop floor").
+///
+/// Left, every part with pieces nobody has been given yet, under its order.
+/// Right, the machines. A part is dragged onto a machine — or handed out with
+/// its button — and the dialog asks how many pieces, so one part can be
+/// shared between machines. A machine shows what it holds and how far it is.
+class ShopFloorView extends StatelessWidget {
+  const ShopFloorView({super.key, required this.parts, required this.machines});
+
+  /// The jobs to show: open ones, already narrowed by search or order.
+  final List<WorkOrderRecord> parts;
+  final List<OrderMachine> machines;
+
+  static TextStyle get soft =>
+      TextStyle(fontSize: 14, height: 1.35, color: SoftErpTheme.textSecondary);
+
+  @override
+  Widget build(BuildContext context) {
+    final open = parts.where((p) => !p.isClosed).toList();
+    final waiting = open.where((p) => p.leftToHandOut > 0).toList();
+    return LayoutBuilder(
+      builder: (context, box) {
+        final left = _HandOutList(parts: waiting, machines: machines);
+        final right = _Floor(parts: open, machines: machines);
+        if (box.maxWidth < 820) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(flex: 2, child: left),
+              const SizedBox(height: 14),
+              Expanded(flex: 3, child: right),
+            ],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              width: (box.maxWidth * 0.32).clamp(320.0, 420.0),
+              child: left,
+            ),
+            const SizedBox(width: 16),
+            Expanded(child: right),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// Opens the pieces dialog and says what was done.
+Future<void> _handOut(
+  BuildContext context,
+  WorkOrderRecord part,
+  List<OrderMachine> machines, {
+  int? machineId,
+}) async {
+  final before = part.leftToHandOut;
+  final after = await showHandOutDialog(
+    context,
+    part: part,
+    machines: machines,
+    machineId: machineId,
+  );
+  if (after == null) return;
+  final left = after.leftToHandOut;
+  // Not by context: a part wholly handed out has left the list by now.
+  showGlobalToast(
+    '${piecesLabel(before - left)} of ${part.itemName} handed out. '
+    '${left == 0 ? 'None left.' : '${formatIndianNumber(left)} left.'}',
+    kind: AppToastKind.success,
+  );
+}
+
+class _HandOutList extends StatelessWidget {
+  const _HandOutList({required this.parts, required this.machines});
+
+  final List<WorkOrderRecord> parts;
+  final List<OrderMachine> machines;
+
+  @override
+  Widget build(BuildContext context) {
+    // Each order once, newest first as the jobs come; its parts in the order
+    // they were added.
+    final orders = <String, List<WorkOrderRecord>>{};
+    for (final p in parts) {
+      (orders[p.orderNo] ??= <WorkOrderRecord>[]).add(p);
+    }
+    for (final of in orders.values) {
+      of.sort((a, b) => a.id.compareTo(b.id));
+    }
+    return Container(
+      key: const ValueKey<String>('floor_to_hand_out'),
+      decoration: BoxDecoration(
+        color: SoftErpTheme.sectionSurface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: SoftErpTheme.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+            child: Text(
+              parts.isEmpty ? 'To hand out' : 'To hand out · ${parts.length}',
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+                color: SoftErpTheme.textPrimary,
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+            child: Text(
+              parts.isEmpty
+                  ? 'Every piece ordered is with a machine or made.'
+                  : 'Drag a part onto a machine, then say how many pieces.',
+              style: ShopFloorView.soft,
+            ),
+          ),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+              children: [
+                for (final MapEntry(key: no, value: of) in orders.entries) ...[
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 10, 4, 6),
+                    child: Text(
+                      [
+                        if (no.isNotEmpty) no,
+                        if (of.first.clientName.isNotEmpty) of.first.clientName,
+                      ].join(' · '),
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: SoftErpTheme.textSecondary,
+                      ),
+                    ),
+                  ),
+                  for (final p in of)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: _PartTile(part: p, machines: machines),
+                    ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PartTile extends StatelessWidget {
+  const _PartTile({required this.part, required this.machines});
+
+  final WorkOrderRecord part;
+  final List<OrderMachine> machines;
+
+  @override
+  Widget build(BuildContext context) {
+    final left = part.leftToHandOut;
+    final tile = Container(
+      padding: const EdgeInsets.fromLTRB(10, 10, 12, 10),
+      decoration: BoxDecoration(
+        color: SoftErpTheme.cardSurface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: SoftErpTheme.border),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            Icons.drag_indicator_rounded,
+            size: 22,
+            color: SoftErpTheme.textSecondary,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  part.itemName,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: SoftErpTheme.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  left == part.targetQty
+                      ? piecesLabel(left)
+                      : '${formatIndianNumber(left)} of '
+                            '${piecesLabel(part.targetQty)} left',
+                  style: ShopFloorView.soft,
+                ),
+                if (part.currentStage case final stage?)
+                  Text('At ${stage.name}', style: ShopFloorView.soft),
+                if (part.programFileKey.isEmpty)
+                  Text(
+                    'No program yet',
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: SoftErpTheme.warningText,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          OutlinedButton(
+            key: ValueKey<String>('floor_hand_out_${part.id}'),
+            onPressed: () => _handOut(context, part, machines),
+            child: const Text('Hand out', style: TextStyle(fontSize: 14)),
+          ),
+        ],
+      ),
+    );
+    return Draggable<WorkOrderRecord>(
+      key: ValueKey<String>('floor_part_${part.id}'),
+      data: part,
+      dragAnchorStrategy: pointerDragAnchorStrategy,
+      feedback: _DragChip(part: part),
+      childWhenDragging: Opacity(opacity: 0.4, child: tile),
+      child: MouseRegion(cursor: SystemMouseCursors.grab, child: tile),
+    );
+  }
+}
+
+/// What follows the pointer while a part is dragged.
+class _DragChip extends StatelessWidget {
+  const _DragChip({required this.part});
+
+  final WorkOrderRecord part;
+
+  @override
+  Widget build(BuildContext context) => Transform.translate(
+    offset: const Offset(10, 10),
+    child: Material(
+      color: SoftErpTheme.cardSurface,
+      elevation: 8,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 300),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: SoftErpTheme.accent, width: 1.5),
+        ),
+        child: Text(
+          '${part.itemName} · ${piecesLabel(part.leftToHandOut)}',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+            color: SoftErpTheme.textPrimary,
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// One machine's share of one part.
+typedef _Load = ({WorkOrderRecord part, HeldPieces held});
+
+class _Floor extends StatelessWidget {
+  const _Floor({required this.parts, required this.machines});
+
+  final List<WorkOrderRecord> parts;
+  final List<OrderMachine> machines;
+
+  @override
+  Widget build(BuildContext context) {
+    final loads = <int, List<_Load>>{};
+    for (final p in parts) {
+      for (final held in p.machines) {
+        (loads[held.machineId] ??= <_Load>[]).add((part: p, held: held));
+      }
+    }
+    // Running first, then what waits, then what is made.
+    int rank(_Load l) => l.held.isRunning
+        ? 0
+        : l.held.isDone
+        ? 2
+        : 1;
+    for (final of in loads.values) {
+      of.sort((a, b) {
+        final byState = rank(a).compareTo(rank(b));
+        return byState != 0 ? byState : a.part.id.compareTo(b.part.id);
+      });
+    }
+    // A machine taken out of use still shows while it holds pieces, so they
+    // can be taken back from it.
+    final known = {for (final m in machines) m.id};
+    final all = <OrderMachine>[
+      ...machines,
+      for (final MapEntry(key: id, value: of) in loads.entries)
+        if (!known.contains(id))
+          OrderMachine(
+            id: id,
+            name: of.first.held.machineName,
+            statusLabel: 'Not in use',
+            takesWork: false,
+          ),
+    ];
+    if (all.isEmpty) {
+      return Center(
+        child: Text(
+          'No machines yet. Add them in Masters → Machines, then hand parts '
+          'out to them here.',
+          textAlign: TextAlign.center,
+          style: ShopFloorView.soft,
+        ),
+      );
+    }
+    return LayoutBuilder(
+      builder: (context, box) {
+        const gap = 14.0;
+        final across = ((box.maxWidth + gap) / (340 + gap)).floor().clamp(1, 4);
+        final width = (box.maxWidth - gap * (across - 1)) / across;
+        // Columns, not rows: cards differ in height, and a row of them would
+        // leave holes under the short ones.
+        final columns = List.generate(across, (_) => <Widget>[]);
+        for (var i = 0; i < all.length; i += 1) {
+          columns[i % across].add(
+            Padding(
+              padding: const EdgeInsets.only(bottom: gap),
+              child: _MachineCard(
+                machine: all[i],
+                machines: machines,
+                loads: loads[all[i].id] ?? const <_Load>[],
+              ),
+            ),
+          );
+        }
+        return SingleChildScrollView(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (var i = 0; i < across; i += 1) ...[
+                if (i > 0) const SizedBox(width: gap),
+                SizedBox(
+                  width: width,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: columns[i],
+                  ),
+                ),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _MachineCard extends StatelessWidget {
+  const _MachineCard({
+    required this.machine,
+    required this.machines,
+    required this.loads,
+  });
+
+  final OrderMachine machine;
+  final List<OrderMachine> machines;
+  final List<_Load> loads;
+
+  @override
+  Widget build(BuildContext context) {
+    final running = loads.any((l) => l.held.isRunning);
+    final toMake = loads.fold<int>(0, (sum, l) => sum + l.held.remainingQty);
+    final (String state, Color ink) = !machine.takesWork
+        ? (machine.statusLabel, SoftErpTheme.warningText)
+        : running
+        ? ('Running', SoftErpTheme.successText)
+        : toMake > 0
+        ? ('Not started', SoftErpTheme.textSecondary)
+        : ('Free', SoftErpTheme.infoText);
+    return DragTarget<WorkOrderRecord>(
+      onWillAcceptWithDetails: (_) => machine.takesWork,
+      onAcceptWithDetails: (drop) =>
+          _handOut(context, drop.data, machines, machineId: machine.id),
+      builder: (context, over, refused) {
+        final here = over.isNotEmpty;
+        return Container(
+          key: ValueKey<String>('floor_machine_${machine.id}'),
+          decoration: BoxDecoration(
+            color: here
+                ? SoftErpTheme.accent.withValues(alpha: 0.08)
+                : SoftErpTheme.cardSurface,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: here
+                  ? SoftErpTheme.accent
+                  : refused.isNotEmpty
+                  ? SoftErpTheme.warningBorder
+                  : SoftErpTheme.border,
+              width: here ? 2 : 1,
+            ),
+          ),
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    Icons.precision_manufacturing_outlined,
+                    size: 22,
+                    color: SoftErpTheme.textSecondary,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      machine.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                        color: SoftErpTheme.textPrimary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 160),
+                    child: Text(
+                      state,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: ink,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (loads.isEmpty) ...[
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 22,
+                  ),
+                  decoration: BoxDecoration(
+                    color: SoftErpTheme.sectionSurface,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    machine.takesWork
+                        ? 'Drop a part here'
+                        : '${machine.statusLabel}: it cannot be given parts.',
+                    textAlign: TextAlign.center,
+                    style: ShopFloorView.soft,
+                  ),
+                ),
+              ],
+              for (final load in loads) ...[
+                const SizedBox(height: 10),
+                _LoadTile(load: load, machine: machine, machines: machines),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// A part on a machine: how far it is, and what can be done about it.
+class _LoadTile extends StatelessWidget {
+  const _LoadTile({
+    required this.load,
+    required this.machine,
+    required this.machines,
+  });
+
+  final _Load load;
+  final OrderMachine machine;
+  final List<OrderMachine> machines;
+
+  Future<void> _write(
+    BuildContext context,
+    Future<WorkOrderRecord?> Function(WorkOrdersProvider jobs) write,
+  ) async {
+    final jobs = context.read<WorkOrdersProvider>();
+    final after = await write(jobs);
+    if (after == null && context.mounted) {
+      showAppToast(
+        context,
+        jobs.errorMessage ?? 'That was not saved.',
+        kind: AppToastKind.error,
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final part = load.part;
+    final held = load.held;
+    final id = '${part.id}_${held.machineId}';
+    final saving = context.select<WorkOrdersProvider, bool>((p) => p.isSaving);
+    final paused = held.status == WorkOrderStatus.paused;
+    return Container(
+      key: ValueKey<String>('floor_load_$id'),
+      padding: const EdgeInsets.fromLTRB(12, 10, 6, 8),
+      decoration: BoxDecoration(
+        color: SoftErpTheme.sectionSurface,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      part.itemName,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: SoftErpTheme.textPrimary,
+                      ),
+                    ),
+                    Text(
+                      [
+                        if (part.orderNo.isNotEmpty) part.orderNo,
+                        if (part.clientName.isNotEmpty) part.clientName,
+                      ].join(' · '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: ShopFloorView.soft,
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                key: ValueKey<String>('floor_change_$id'),
+                tooltip: 'Change the pieces, or take them back',
+                onPressed: saving
+                    ? null
+                    : () => showHandOutDialog(
+                        context,
+                        part: part,
+                        machines: machines,
+                        machineId: held.machineId,
+                        change: true,
+                      ),
+                icon: const Icon(Icons.tune_rounded, size: 20),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: held.progressRatio,
+                minHeight: 8,
+                backgroundColor: SoftErpTheme.border,
+                valueColor: AlwaysStoppedAnimation<Color>(
+                  held.isDone
+                      ? SoftErpTheme.successText
+                      : paused
+                      ? SoftErpTheme.warningText
+                      : SoftErpTheme.accent,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            [
+              '${formatIndianNumber(held.completedQty)} of '
+                  '${piecesLabel(held.quantity)} made',
+              if (held.scrapQty > 0)
+                '${formatIndianNumber(held.scrapQty)} scrap',
+              if (held.isDone) 'Done' else if (paused) 'Paused',
+            ].join(' · '),
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: SoftErpTheme.textPrimary,
+            ),
+          ),
+          if (!held.isDone) ...[
+            const SizedBox(height: 4),
+            Wrap(
+              spacing: 4,
+              children: [
+                TextButton.icon(
+                  key: ValueKey<String>('floor_run_$id'),
+                  onPressed: saving || !machine.takesWork
+                      ? null
+                      : () => _write(
+                          context,
+                          (jobs) => jobs.recordProgress(
+                            part.id,
+                            machineId: held.machineId,
+                            status: held.isRunning
+                                ? WorkOrderStatus.paused
+                                : WorkOrderStatus.inProgress,
+                          ),
+                        ),
+                  icon: Icon(
+                    held.isRunning
+                        ? Icons.pause_rounded
+                        : Icons.play_arrow_rounded,
+                    size: 20,
+                  ),
+                  label: Text(
+                    held.isRunning
+                        ? 'Pause'
+                        : paused
+                        ? 'Resume'
+                        : 'Start',
+                    style: const TextStyle(fontSize: 14),
+                  ),
+                ),
+                TextButton(
+                  key: ValueKey<String>('floor_one_$id'),
+                  onPressed: saving
+                      ? null
+                      : () => _write(
+                          context,
+                          (jobs) => jobs.recordProgress(
+                            part.id,
+                            machineId: held.machineId,
+                            completedDelta: 1,
+                          ),
+                        ),
+                  child: const Text('+1 made', style: TextStyle(fontSize: 14)),
+                ),
+                TextButton(
+                  key: ValueKey<String>('floor_log_$id'),
+                  onPressed: saving
+                      ? null
+                      : () => showLogPiecesDialog(
+                          context,
+                          part: part,
+                          machineId: held.machineId,
+                        ),
+                  child: const Text(
+                    'Record pieces',
+                    style: TextStyle(fontSize: 14),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
