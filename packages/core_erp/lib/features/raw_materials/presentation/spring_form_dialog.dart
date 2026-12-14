@@ -573,7 +573,7 @@ class _SpringFormDialogState extends State<SpringFormDialog> {
         number: true,
         check: (t) {
           if (t.isEmpty) return size.required ? '${size.label} is needed' : null;
-          return isValidCoilNumber(t) ? null : 'A whole number, like 6';
+          return isValidCoilNumber(t) ? null : 'A number above 0, like 6 or 6.5';
         },
       );
     }

@@ -251,7 +251,8 @@ void main() {
       '114 X 6 - 22 SWG + Double Hook',
       reason: 'an empty block (no type) is left out with its separator',
     );
-    expect(isValidCoilNumber('6.5'), isFalse);
+    expect(isValidCoilNumber('6.5'), isTrue);
+    expect(isValidCoilNumber('0'), isFalse);
     expect(coilIdUnderOd('8.0', '9'), isFalse);
   });
 

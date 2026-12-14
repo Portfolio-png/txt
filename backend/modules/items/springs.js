@@ -129,8 +129,8 @@ function cleanCount(raw, label, required) {
     if (required) throw badRequest(`${label} is needed.`, 'missing_field');
     return null;
   }
-  if (!/^\d{1,4}$/.test(text) || Number(text) <= 0) {
-    throw badRequest(`${label} is how many coils: a whole number, like 6.`, 'bad_coil_number');
+  if (!/^\d{1,4}(\.\d{1,4})?$/.test(text) || Number(text) <= 0) {
+    throw badRequest(`${label} must be a number above 0, like 6 or 6.5.`, 'bad_coil_number');
   }
   return Number(text);
 }

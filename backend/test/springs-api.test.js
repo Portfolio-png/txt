@@ -160,7 +160,7 @@ test('a spring: made from its spec, named from it, priced by vendors', async (t)
   assert.equal(bare.body.spring.coilOd, null);
   for (const [body, why] of [
     [{ ...drawing, kind: '' }, /Spring Kind/],
-    [{ ...drawing, coilNumber: '6.5' }, /whole number/],
+    [{ ...drawing, coilNumber: '0' }, /above 0/],
     [{ ...drawing, coilLength: '' }, /Coil Length/],
     [{ ...drawing, coilLength: '70', coilId: '9' }, /smaller than Coil OD/],
   ]) {

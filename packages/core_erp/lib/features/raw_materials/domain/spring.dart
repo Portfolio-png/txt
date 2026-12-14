@@ -368,12 +368,13 @@ class SpringInput {
   }
 }
 
-/// How many coils: a whole number above 0.
+/// How many coils: a positive number above 0 (integers or decimals like 6.5).
 bool isValidCoilNumber(String text) {
-  final value = int.tryParse(text.trim());
+  final trimmed = text.trim();
+  final value = double.tryParse(trimmed);
   return value != null &&
       value > 0 &&
-      RegExp(r'^\d{1,4}$').hasMatch(text.trim());
+      RegExp(r'^\d{1,4}(\.\d{1,4})?$').hasMatch(trimmed);
 }
 
 /// The inner size must be under the outer, when both are given.
@@ -441,7 +442,7 @@ String springName({
     if (size == null) return '';
     final typed = (sizes[size] ?? '').trim();
     if (typed.isEmpty) return size.required ? '…' : '';
-    if (size.count) return int.tryParse(typed)?.toString() ?? typed;
+    if (size.count) return _normalizeMm(typed);
     final normalized = _normalizeMm(typed);
     final unit = sizeUnits[size] ?? 'mm';
     return unit == 'mm' ? normalized : '$normalized $unit';
