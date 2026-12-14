@@ -19,6 +19,8 @@ class NamingFormatEditor extends StatelessWidget {
     required this.labelOf,
     required this.onChanged,
     this.onReset,
+    this.lastUsedTokens,
+    this.onUseLastUsed,
   });
 
   /// The name's blocks, in order.
@@ -31,6 +33,11 @@ class NamingFormatEditor extends StatelessWidget {
 
   /// Back to the default order; null hides the button.
   final VoidCallback? onReset;
+
+  /// When editing an item whose format differs from the last order the user
+  /// saved, shows a visual preview of that last order with a one-click switch.
+  final List<NameToken>? lastUsedTokens;
+  final VoidCallback? onUseLastUsed;
 
   void _move(int from, int to) {
     final next = List<NameToken>.of(tokens);
@@ -113,6 +120,99 @@ class NamingFormatEditor extends StatelessWidget {
             'blocks (space, X, +, - or /), × takes one out.',
             style: TextStyle(fontSize: 14, color: SoftErpTheme.textSecondary),
           ),
+          if (lastUsedTokens != null &&
+              lastUsedTokens!.isNotEmpty &&
+              onUseLastUsed != null) ...<Widget>[
+            const SizedBox(height: 10),
+            Container(
+              key: const ValueKey<String>('name-last-order-banner'),
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: SoftErpTheme.accentSoft.withValues(alpha: 0.45),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: SoftErpTheme.accent.withValues(alpha: 0.35),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Row(
+                    children: <Widget>[
+                      Icon(
+                        Icons.history_rounded,
+                        size: 16,
+                        color: SoftErpTheme.accent,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          'Last naming order you used — switch this item to it?',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: SoftErpTheme.textPrimary,
+                          ),
+                        ),
+                      ),
+                      TextButton(
+                        key: const ValueKey<String>('name-use-last-order'),
+                        onPressed: onUseLastUsed,
+                        child: const Text(
+                          'Use last order',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 4,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: <Widget>[
+                      for (var i = 0; i < lastUsedTokens!.length; i++) ...<Widget>[
+                        if (i > 0)
+                          Text(
+                            lastUsedTokens![i].sep == NameSeparator.space
+                                ? '␣'
+                                : lastUsedTokens![i].sep.label,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: SoftErpTheme.accent,
+                            ),
+                          ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: SoftErpTheme.cardSurface,
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(color: SoftErpTheme.border),
+                          ),
+                          child: Text(
+                            labelOf(lastUsedTokens![i].block),
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: SoftErpTheme.textPrimary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 10),
           Container(
             width: double.infinity,

@@ -198,12 +198,18 @@ class ItemsScreen extends StatefulWidget {
         isRivet: item != null && rivetsGroupIds.contains(item.groupId),
         isSpring: item != null && springsGroupIds.contains(item.groupId),
         onClose: () => Navigator.of(hostContext).maybePop(),
-        onRivetSaved: (_) {
-          _maybeRead<ItemsProvider>(hostContext)?.refresh();
+        onRivetSaved: (saved) {
+          _maybeRead<ItemsProvider>(hostContext)?.applyRawFormSave(
+            saved.itemId,
+            saved.name,
+          );
           Navigator.of(hostContext).maybePop();
         },
-        onSpringSaved: (_) {
-          _maybeRead<ItemsProvider>(hostContext)?.refresh();
+        onSpringSaved: (saved) {
+          _maybeRead<ItemsProvider>(hostContext)?.applyRawFormSave(
+            saved.itemId,
+            saved.name,
+          );
           Navigator.of(hostContext).maybePop();
         },
       );

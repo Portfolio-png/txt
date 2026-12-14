@@ -16,6 +16,7 @@
 library;
 
 import '../../../core/widgets/length_unit_field.dart';
+import '../../items/domain/swg_gauge_table.dart';
 import 'rivet.dart' show RivetVendorPrice;
 
 /// The system key of the default Springs group (backend system-groups.js).
@@ -389,6 +390,54 @@ bool coilIdUnderOd(
   if (odRes.nanometres == null || idRes.nanometres == null) return true;
   if (odRes.nanometres! <= 0 || idRes.nanometres! <= 0) return true;
   return idRes.nanometres! < odRes.nanometres!;
+}
+
+/// Parses a wire gauge string (e.g. "22 SWG", "22", "0.8 mm", "28 thou") into
+/// physical nanometres, or null when it cannot be resolved.
+int? parseWireGaugeNanometres(String raw) {
+  final text = raw.trim().replaceAll(RegExp(r'\s+'), ' ');
+  if (text.isEmpty) return null;
+
+  final swgMatch = RegExp(
+    r'^(\d+)\s*(?:swg|ga|gauge|g)?$',
+    caseSensitive: false,
+  ).firstMatch(text);
+  if (swgMatch != null) {
+    final gauge = int.tryParse(swgMatch.group(1)!);
+    final entry = gauge == null ? null : swgEntryForGauge(gauge);
+    if (entry != null) return (entry.mm * 1000000).round();
+  }
+
+  final lenMatch = RegExp(
+    r'^([0-9]+(?:\.[0-9]+)?)\s*(mm|cm|m|µm|um|in|inch|inches|thou|mil)$',
+    caseSensitive: false,
+  ).firstMatch(text);
+  if (lenMatch != null) {
+    final rawUnit = lenMatch.group(2)!.toLowerCase();
+    final unit = switch (rawUnit) {
+      'inch' || 'inches' => 'in',
+      'um' => 'µm',
+      'mil' => 'thou',
+      _ => rawUnit,
+    };
+    return parseLengthToNanometres(lenMatch.group(1)!, unit).nanometres;
+  }
+
+  return null;
+}
+
+/// Calculates Coil ID in nanometres as `Coil OD - 2 * Wire Gauge`, or null if
+/// either input cannot be parsed or the result would not be positive.
+int? calculateCoilIdNanometres({
+  required String odText,
+  required String odUnit,
+  required String gaugeText,
+}) {
+  final odNm = parseLengthToNanometres(odText, odUnit).nanometres;
+  final gaugeNm = parseWireGaugeNanometres(gaugeText);
+  if (odNm == null || gaugeNm == null) return null;
+  final idNm = odNm - 2 * gaugeNm;
+  return idNm > 0 ? idNm : null;
 }
 
 /// "double  hook" → "Double Hook", as the backend stores text it names by.

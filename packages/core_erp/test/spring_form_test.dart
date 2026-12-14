@@ -6,6 +6,7 @@ import 'package:core_erp/features/groups/domain/group_definition.dart';
 import 'package:core_erp/features/groups/domain/group_overview.dart';
 import 'package:core_erp/features/groups/presentation/providers/groups_provider.dart';
 import 'package:core_erp/features/groups/presentation/widgets/group_view_dialog.dart';
+import 'package:core_erp/features/raw_materials/data/naming_format_memory.dart';
 import 'package:core_erp/features/raw_materials/data/rivet_repository.dart';
 import 'package:core_erp/features/raw_materials/data/spring_repository.dart';
 import 'package:core_erp/features/raw_materials/domain/rivet.dart';
@@ -20,6 +21,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Raw Materials › Springs, from the owner's drawing (2026-11-25): Coil Length
 /// 114, Coil Number 6, Coil Hook Double Hook → "Double Hook Spring 114 X 6".
@@ -220,6 +222,11 @@ Future<void> _openForm(WidgetTester tester, _FakeSpringRepository springs) async
 }
 
 void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    NamingFormatMemory.clearCache();
+  });
+
   test('the name rule matches the drawing, and follows a naming format', () {
     final sizes = <SpringSize, String>{SpringSize.coilLength: '114', SpringSize.coilNumber: '6'};
     expect(
@@ -569,6 +576,102 @@ void main() {
     expect(sent['coilOd'], <String, dynamic>{'text': '1', 'unit': 'in'});
     expect(sent['coilId'], <String, dynamic>{'text': '500', 'unit': 'thou'});
     expect(sent['coilNumber'], '6');
+  });
+
+  testWidgets('Coil ID calculates from Coil OD and Wire Gauge when linked, and stops when unlinked', (tester) async {
+    final springs = _FakeSpringRepository();
+    await _openForm(tester, springs);
+
+    // Linked by default: 10 mm OD and 22 SWG (0.711 mm) -> 10 - 2*0.711 = 8.578 mm.
+    expect(find.byIcon(Icons.link), findsOneWidget);
+    await _type(tester, 'spring-coilOd', '10');
+    await _type(tester, 'spring-wireGauge', '22 SWG');
+    await tester.pump();
+
+    TextField coilIdField() => tester.widget<TextField>(
+      find.byKey(const ValueKey<String>('spring-coilId-input')),
+    );
+    expect(coilIdField().controller!.text, '8.578');
+
+    // Clicking the link icon unlinks Coil ID; changing OD no longer overwrites it.
+    await tester.ensureVisible(find.byKey(const ValueKey<String>('spring-coilId-link')));
+    await tester.tap(find.byKey(const ValueKey<String>('spring-coilId-link')));
+    await tester.pump();
+    expect(find.byIcon(Icons.link_off), findsOneWidget);
+
+    await _type(tester, 'spring-coilOd', '12');
+    await tester.pump();
+    expect(coilIdField().controller!.text, '8.578');
+
+    // Re-linking recalculates immediately: 12 - 2*0.711 = 10.578.
+    await tester.tap(find.byKey(const ValueKey<String>('spring-coilId-link')));
+    await tester.pump();
+    expect(find.byIcon(Icons.link), findsOneWidget);
+    expect(coilIdField().controller!.text, '10.578');
+  });
+
+  testWidgets('naming format order is retained for new springs and offered when editing', (tester) async {
+    NamingFormatMemory.clearCache();
+    addTearDown(NamingFormatMemory.clearCache);
+
+    final springs = _FakeSpringRepository();
+    await _openForm(tester, springs);
+
+    await _type(tester, 'spring-coilLength', '114');
+    await _type(tester, 'spring-coilNumber', '6');
+    await _type(tester, 'spring-wireGauge', '22 SWG');
+    await tester.ensureVisible(find.byKey(const ValueKey<String>('name-add-wireGauge')));
+    await tester.tap(find.byKey(const ValueKey<String>('name-add-wireGauge')));
+    await tester.pump();
+
+    await tester.ensureVisible(find.byKey(const ValueKey<String>('spring-save')));
+    await tester.tap(find.byKey(const ValueKey<String>('spring-save')));
+    await tester.pumpAndSettle();
+
+    // Next new spring form retains Wire Gauge in the naming format.
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await _type(tester, 'spring-coilLength', '50');
+    await _type(tester, 'spring-coilNumber', '8');
+    await _type(tester, 'spring-wireGauge', '24 SWG');
+    expect(_preview(tester), 'Double Hook Spring 50 X 8 24 SWG');
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
+    // Editing an older spring with the default format asks if we want the last order.
+    final older = _saved(
+      SpringInput(
+        kind: SpringKind.doubleHook,
+        springType: '',
+        sizes: const <SpringSize, String>{
+          SpringSize.coilLength: '90',
+          SpringSize.coilNumber: '5',
+        },
+        wireGauge: '20 SWG',
+        wireGrade: '',
+        code: '',
+        vendors: const <RivetVendorPrice>[],
+        nameFormat: defaultSpringNameFormat(SpringKind.doubleHook),
+      ),
+      88,
+    );
+    await _pump(
+      tester,
+      springs,
+      button: (context) => ElevatedButton(
+        onPressed: () => SpringFormDialog.open(context, spring: older),
+        child: const Text('edit'),
+      ),
+    );
+    await tester.tap(find.text('edit'));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey<String>('name-last-order-banner')), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey<String>('name-use-last-order')));
+    await tester.tap(find.byKey(const ValueKey<String>('name-use-last-order')));
+    await tester.pump();
+    expect(_preview(tester), 'Double Hook Spring 90 X 5 20 SWG');
+    expect(find.byKey(const ValueKey<String>('name-last-order-banner')), findsNothing);
   });
 }
 

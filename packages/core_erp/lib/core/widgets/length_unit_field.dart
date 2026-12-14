@@ -157,6 +157,7 @@ class LengthUnitField extends StatelessWidget {
             controller: controller,
             enabled: enabled,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            textInputAction: TextInputAction.next,
             onChanged: (_) => onChanged?.call(),
             style: const TextStyle(fontSize: 14),
             decoration: (decoration ??

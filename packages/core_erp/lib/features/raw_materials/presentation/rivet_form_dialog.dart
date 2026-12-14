@@ -1,12 +1,17 @@
+import 'dart:async' show unawaited;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/theme/soft_erp_theme.dart';
 import '../../../core/widgets/app_button.dart';
+import '../../../core/widgets/enter_chain_scope.dart';
 import '../../../core/widgets/app_toast.dart';
 import '../../../core/widgets/erp_form_dialog.dart';
 import '../../../core/widgets/length_unit_field.dart';
+import '../../items/presentation/providers/items_provider.dart';
 import '../../vendors/presentation/providers/vendors_provider.dart';
+import '../data/naming_format_memory.dart';
 import '../data/rivet_repository.dart';
 import '../domain/rivet.dart';
 import '../domain/spring.dart' show NameToken;
@@ -60,6 +65,8 @@ class RivetFormDialog extends StatefulWidget {
 
 class _RivetFormDialogState extends State<RivetFormDialog> {
   final _formKey = GlobalKey<FormState>();
+  final _chainKey = GlobalKey<EnterChainScopeState>();
+  bool _enterSaves = false;
   final _type = TextEditingController();
   final _code = TextEditingController();
   final Map<RivetDimension, TextEditingController> _dims = {
@@ -80,11 +87,23 @@ class _RivetFormDialogState extends State<RivetFormDialog> {
   bool _saving = false;
   String? _error;
   RivetDefinition? _existing;
+  List<NameToken>? _lastFormat;
+  bool _formatTouched = false;
 
   @override
   void initState() {
     super.initState();
+    _lastFormat = NamingFormatMemory.cached('rivet');
     _fill(widget.rivet);
+    NamingFormatMemory.load('rivet').then((loaded) {
+      if (!mounted || loaded == null) return;
+      setState(() {
+        _lastFormat = loaded;
+        if (_isNew && !_formatTouched) {
+          _format = List.of(loaded);
+        }
+      });
+    });
     for (final entry in _focus.entries) {
       entry.value.addListener(() {
         if (!mounted) return;
@@ -105,7 +124,10 @@ class _RivetFormDialogState extends State<RivetFormDialog> {
 
   void _fill(RivetDefinition? rivet) {
     _editing = rivet;
-    if (rivet == null) return;
+    if (rivet == null) {
+      _format = List.of(_lastFormat ?? defaultRivetNameFormat);
+      return;
+    }
     _type.text = rivet.rivetType;
     _code.text = rivet.code;
     _headType = rivet.headType;
@@ -141,6 +163,14 @@ class _RivetFormDialogState extends State<RivetFormDialog> {
   VendorsProvider? get _vendorsProvider {
     try {
       return context.read<VendorsProvider>();
+    } on ProviderNotFoundException {
+      return null;
+    }
+  }
+
+  ItemsProvider? get _itemsProvider {
+    try {
+      return context.read<ItemsProvider>();
     } on ProviderNotFoundException {
       return null;
     }
@@ -184,13 +214,15 @@ class _RivetFormDialogState extends State<RivetFormDialog> {
     format: _format,
   );
 
-  bool get _formatIsDefault {
-    if (_format.length != defaultRivetNameFormat.length) return false;
-    for (var i = 0; i < _format.length; i++) {
-      if (_format[i] != defaultRivetNameFormat[i]) return false;
+  bool _sameFormat(List<NameToken> a, List<NameToken> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
     }
     return true;
   }
+
+  bool get _formatIsDefault => _sameFormat(_format, defaultRivetNameFormat);
 
   bool get _hasSilver => rivetHasSilverLayer(_type.text);
 
@@ -231,7 +263,10 @@ class _RivetFormDialogState extends State<RivetFormDialog> {
       final saved = targetId == null
           ? await repository.create(input)
           : await repository.update(targetId, input);
+      unawaited(NamingFormatMemory.save('rivet', _format));
+      _lastFormat = List.of(_format);
       if (!mounted) return;
+      _itemsProvider?.applyRawFormSave(saved.itemId, saved.name);
       showAppToast(
         context,
         editing == null ? 'Added ${saved.name}' : 'Saved ${saved.name}',
@@ -267,6 +302,14 @@ class _RivetFormDialogState extends State<RivetFormDialog> {
   }
 
   /// New: neither a rivet being edited nor an item to give a spec to.
+  List<String> get _chainFields => <String>[
+    for (final dim in RivetDimension.values) ...<String>[
+      'rivet-${dim.key}-input',
+      'rivet-${dim.key}-unit',
+    ],
+    'rivet-code',
+  ];
+
   bool get _isNew => _editing == null && widget.attachToItemId == null;
 
   void _close() {
@@ -299,15 +342,32 @@ class _RivetFormDialogState extends State<RivetFormDialog> {
       code: _code.text,
     );
     final fieldsPane = _fields(context);
+    final showLastOrder =
+        !_isNew &&
+        _lastFormat != null &&
+        !_sameFormat(_lastFormat!, _format);
     final naming = NamingFormatEditor(
       key: const ValueKey<String>('rivet-naming-format'),
       tokens: _format,
       blocks: rivetNameBlocks,
       labelOf: rivetBlockLabel,
-      onChanged: (next) => setState(() => _format = next),
+      onChanged: (next) => setState(() {
+        _formatTouched = true;
+        _format = next;
+      }),
       onReset: _formatIsDefault
           ? null
-          : () => setState(() => _format = defaultRivetNameFormat),
+          : () => setState(() {
+              _formatTouched = true;
+              _format = defaultRivetNameFormat;
+            }),
+      lastUsedTokens: showLastOrder ? _lastFormat : null,
+      onUseLastUsed: showLastOrder
+          ? () => setState(() {
+              _formatTouched = true;
+              _format = List.of(_lastFormat!);
+            })
+          : null,
     );
     final vendors = VendorPricesEditor(
       lines: _vendors,
@@ -329,32 +389,55 @@ class _RivetFormDialogState extends State<RivetFormDialog> {
               ),
         // The naming format runs the full width, from under the drawing to
         // above the vendors, where it is easy to see (owner, 2026-12-07).
-        body: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            if (isWide)
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  SizedBox(width: 440, child: drawingPane),
-                  const SizedBox(width: 28),
-                  Expanded(child: fieldsPane),
-                ],
-              )
-            else ...<Widget>[
-              drawingPane,
-              const SizedBox(height: 20),
-              fieldsPane,
+        body: EnterChainScope(
+          key: _chainKey,
+          fieldKeys: () => _chainFields,
+          inReadingOrder: true,
+          onEnd: () {
+            if (_enterSaves) {
+              if (!_saving) _save();
+              return;
+            }
+            setState(() => _enterSaves = true);
+            _chainKey.currentState?.hold();
+          },
+          onHoldChanged: (holding) {
+            if (!holding && _enterSaves) setState(() => _enterSaves = false);
+          },
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              if (isWide)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    SizedBox(width: 440, child: drawingPane),
+                    const SizedBox(width: 28),
+                    Expanded(child: fieldsPane),
+                  ],
+                )
+              else ...<Widget>[
+                drawingPane,
+                const SizedBox(height: 20),
+                fieldsPane,
+              ],
+              const SizedBox(height: 24),
+              naming,
+              const SizedBox(height: 24),
+              vendors,
             ],
-            const SizedBox(height: 24),
-            naming,
-            const SizedBox(height: 24),
-            vendors,
-          ],
+          ),
         ),
         footer: Row(
           children: <Widget>[
             const Spacer(),
+            if (_enterSaves) ...<Widget>[
+              Text(
+                'Enter saves',
+                style: TextStyle(fontSize: 13, color: SoftErpTheme.textSecondary),
+              ),
+              const SizedBox(width: 12),
+            ],
             AppButton(
               label: 'Cancel',
               variant: AppButtonVariant.secondary,

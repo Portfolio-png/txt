@@ -247,6 +247,41 @@ class ItemsProvider extends ChangeNotifier {
     _sortItems();
   }
 
+  /// Reflects a raw-form (Rivet / Spring) create or rename on the Items screen
+  /// immediately without waiting for the local replica changelog to catch up.
+  void applyRawFormSave(int itemId, String name, {DateTime? updatedAt}) {
+    final existing =
+        _items.where((i) => i.id == itemId).firstOrNull ??
+        _writtenHere[itemId];
+    if (existing != null) {
+      _recordWrite(
+        existing.renamed(
+          name: name,
+          displayName: name,
+          updatedAt: updatedAt ?? DateTime.now(),
+        ),
+      );
+      notifyListeners();
+      return;
+    }
+    unawaited(_fetchCreatedRawFormItem(itemId));
+  }
+
+  Future<void> _fetchCreatedRawFormItem(int itemId) async {
+    try {
+      final fresh = await _repository.getItemFresh(itemId);
+      if (_disposed) return;
+      if (fresh == null) {
+        await refresh();
+        return;
+      }
+      _recordWrite(fresh);
+      notifyListeners();
+    } catch (_) {
+      await refresh();
+    }
+  }
+
   /// Lays what this session wrote over a list read, and forgets the ones the
   /// read has caught up with.
   ///

@@ -3,6 +3,7 @@ import 'package:core_erp/features/groups/domain/group_definition.dart';
 import 'package:core_erp/features/groups/domain/group_overview.dart';
 import 'package:core_erp/features/groups/presentation/providers/groups_provider.dart';
 import 'package:core_erp/features/groups/presentation/widgets/group_view_dialog.dart';
+import 'package:core_erp/features/raw_materials/data/naming_format_memory.dart';
 import 'package:core_erp/features/raw_materials/data/rivet_repository.dart';
 import 'package:core_erp/features/raw_materials/domain/rivet.dart';
 import 'package:core_erp/features/raw_materials/domain/spring.dart' show NameSeparator, NameToken;
@@ -15,6 +16,7 @@ import 'package:core_erp/features/vendors/presentation/providers/vendors_provide
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Raw Materials › Rivets: the Add rivet button, and the form built on the
 /// owner's drawing — Bimetal, Head Outer Diameter 3.5, Head Inner Diameter 1.3, Shank Diameter
@@ -170,6 +172,11 @@ String _preview(WidgetTester tester) => tester
     .data!;
 
 void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    NamingFormatMemory.clearCache();
+  });
+
   test('the name rule matches the drawing', () {
     expect(
       rivetName(
@@ -695,5 +702,86 @@ void main() {
     final sent = rivets.created.single.toJson();
     expect(sent['silverLayer'], <String, dynamic>{'text': '50', 'unit': 'thou'});
     expect(sent['headOd'], '3.5');
+  });
+
+  testWidgets('naming format order is retained for new forms and offered when editing', (tester) async {
+    NamingFormatMemory.clearCache();
+    addTearDown(NamingFormatMemory.clearCache);
+
+    final rivets = _FakeRivetRepository();
+    await _pump(
+      tester,
+      rivets,
+      button: (context) => ElevatedButton(
+        onPressed: () => RivetFormDialog.open(context),
+        child: const Text('open'),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey<String>('rivet-type-Copper')));
+    await tester.pump();
+    await _type(tester, 'rivet-headOd', '4.0');
+    await _type(tester, 'rivet-headDia', '2.0');
+    await _type(tester, 'rivet-shankDia', '2.0');
+    await _type(tester, 'rivet-shankLength', '3.0');
+    await _type(tester, 'rivet-headLength', '0.8');
+
+    await tester.ensureVisible(find.byKey(const ValueKey<String>('name-add-headLength')));
+    await tester.tap(find.byKey(const ValueKey<String>('name-add-headLength')));
+    await tester.pump();
+    await tester.ensureVisible(find.byKey(const ValueKey<String>('rivet-save')));
+    await tester.tap(find.byKey(const ValueKey<String>('rivet-save')));
+    await tester.pumpAndSettle();
+
+    // Next new rivet form retains Head Length in the naming format.
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey<String>('rivet-type-Copper')));
+    await tester.pump();
+    await _type(tester, 'rivet-headOd', '4.0');
+    await _type(tester, 'rivet-headDia', '2.0');
+    await _type(tester, 'rivet-shankDia', '2.0');
+    await _type(tester, 'rivet-shankLength', '3.0');
+    await _type(tester, 'rivet-headLength', '0.9');
+    expect(_preview(tester), 'Copper Rivet 4.0 X 2.0 / 2.0 X 3.0 Flat 0.9');
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
+    // Editing an older rivet with the default format asks if we want the last order.
+    final older = RivetDefinition(
+      itemId: 99,
+      name: 'Copper Rivet 4.0 X 2.0 / 2.0 X 3.0 Flat',
+      rivetType: 'Copper',
+      headType: RivetHeadType.flat,
+      dimensions: const <RivetDimension, RivetLength>{
+        RivetDimension.headOd: RivetLength(mm: '4.0', nm: 4000000),
+        RivetDimension.headDia: RivetLength(mm: '2.0', nm: 2000000),
+        RivetDimension.shankDia: RivetLength(mm: '2.0', nm: 2000000),
+        RivetDimension.shankLength: RivetLength(mm: '3.0', nm: 3000000),
+        RivetDimension.headLength: RivetLength(mm: '0.8', nm: 800000),
+      },
+      code: '',
+      vendors: const <RivetVendorPrice>[],
+      nameFormat: defaultRivetNameFormat,
+    );
+    await _pump(
+      tester,
+      rivets,
+      button: (context) => ElevatedButton(
+        onPressed: () => RivetFormDialog.open(context, rivet: older),
+        child: const Text('edit'),
+      ),
+    );
+    await tester.tap(find.text('edit'));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey<String>('name-last-order-banner')), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey<String>('name-use-last-order')));
+    await tester.tap(find.byKey(const ValueKey<String>('name-use-last-order')));
+    await tester.pump();
+    expect(_preview(tester), 'Copper Rivet 4.0 X 2.0 / 2.0 X 3.0 Flat 0.8');
+    expect(find.byKey(const ValueKey<String>('name-last-order-banner')), findsNothing);
   });
 }

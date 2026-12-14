@@ -1,3 +1,4 @@
+import 'dart:async' show unawaited;
 import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
@@ -7,11 +8,14 @@ import 'package:provider/provider.dart';
 import '../../../core/services/entity_photos.dart';
 import '../../../core/theme/soft_erp_theme.dart';
 import '../../../core/widgets/app_button.dart';
+import '../../../core/widgets/enter_chain_scope.dart';
 import '../../../core/widgets/app_toast.dart';
 import '../../../core/widgets/erp_form_dialog.dart';
 import '../../../core/widgets/length_unit_field.dart';
 import '../../../core/widgets/mini_photo.dart';
+import '../../items/presentation/providers/items_provider.dart';
 import '../../vendors/presentation/providers/vendors_provider.dart';
+import '../data/naming_format_memory.dart';
 import '../data/spring_repository.dart';
 import '../domain/rivet.dart' show RivetVendorPrice, validateLengthText;
 import '../domain/spring.dart';
@@ -77,6 +81,8 @@ SpringMark _markOf(SpringSize size) =>
 
 class _SpringFormDialogState extends State<SpringFormDialog> {
   final _formKey = GlobalKey<FormState>();
+  final _chainKey = GlobalKey<EnterChainScopeState>();
+  bool _enterSaves = false;
   final _type = TextEditingController();
   final _gauge = TextEditingController();
   final _grade = TextEditingController();
@@ -102,6 +108,26 @@ class _SpringFormDialogState extends State<SpringFormDialog> {
   bool _saving = false;
   String? _error;
   SpringDefinition? _existing;
+  bool _coilIdLinked = true;
+  bool _syncingCoilId = false;
+  List<NameToken>? _lastFormat;
+  bool _formatTouched = false;
+
+  String _formatMemoryKey(SpringKind kind) => 'spring:${kind.label}';
+
+  void _loadLastFormat(SpringKind kind) {
+    final key = _formatMemoryKey(kind);
+    _lastFormat = NamingFormatMemory.cached(key);
+    NamingFormatMemory.load(key).then((loaded) {
+      if (!mounted || loaded == null || _kind != kind) return;
+      setState(() {
+        _lastFormat = loaded;
+        if (_isNew && !_formatTouched) {
+          _format = List.of(loaded);
+        }
+      });
+    });
+  }
 
   /// An Other spring's photo, picked before the spring exists.
   XFile? _stagedPhoto;
@@ -110,7 +136,9 @@ class _SpringFormDialogState extends State<SpringFormDialog> {
   @override
   void initState() {
     super.initState();
+    _lastFormat = NamingFormatMemory.cached(_formatMemoryKey(_kind));
     _fill(widget.spring);
+    _loadLastFormat(_kind);
     for (final entry in _focus.entries) {
       entry.value.addListener(() {
         if (!mounted) return;
@@ -133,6 +161,9 @@ class _SpringFormDialogState extends State<SpringFormDialog> {
     ]) {
       c.addListener(() => setState(() {}));
     }
+    _sizes[SpringSize.coilOd]!.addListener(_onOdOrGaugeChanged);
+    _gauge.addListener(_onOdOrGaugeChanged);
+    _sizes[SpringSize.coilId]!.addListener(_onCoilIdTyped);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadVendors();
       _loadTypes();
@@ -181,7 +212,10 @@ class _SpringFormDialogState extends State<SpringFormDialog> {
 
   void _fill(SpringDefinition? spring) {
     _editing = spring;
-    if (spring == null) return;
+    if (spring == null) {
+      _format = List.of(_lastFormat ?? defaultSpringNameFormat(_kind));
+      return;
+    }
     _kind = spring.kind;
     _format = List.of(spring.nameFormat);
     _type.text = spring.springType;
@@ -192,6 +226,24 @@ class _SpringFormDialogState extends State<SpringFormDialog> {
     for (final size in SpringSize.values) {
       _sizes[size]!.text = spring.sizes[size] ?? '';
       _sizeUnits[size] = spring.unitOf(size);
+    }
+    final existingId = (spring.sizes[SpringSize.coilId] ?? '').trim();
+    if (existingId.isEmpty) {
+      _coilIdLinked = true;
+    } else {
+      final calcNm = calculateCoilIdNanometres(
+        odText: _sizes[SpringSize.coilOd]!.text,
+        odUnit: _sizeUnits[SpringSize.coilOd] ?? 'mm',
+        gaugeText: _gauge.text,
+      );
+      final actualNm = parseLengthToNanometres(
+        existingId,
+        _sizeUnits[SpringSize.coilId] ?? 'mm',
+      ).nanometres;
+      _coilIdLinked =
+          calcNm != null &&
+          actualNm != null &&
+          (calcNm - actualNm).abs() <= 1000;
     }
     for (final line in _vendors) {
       line.price.dispose();
@@ -239,6 +291,57 @@ class _SpringFormDialogState extends State<SpringFormDialog> {
     super.dispose();
   }
 
+  void _onOdOrGaugeChanged() {
+    if (!_coilIdLinked || _syncingCoilId) return;
+    _syncCoilIdFromOdAndGauge();
+  }
+
+  void _onCoilIdTyped() {
+    if (_syncingCoilId || !_coilIdLinked) return;
+    setState(() => _coilIdLinked = false);
+  }
+
+  void _syncCoilIdFromOdAndGauge() {
+    final idNm = calculateCoilIdNanometres(
+      odText: _sizes[SpringSize.coilOd]!.text,
+      odUnit: _sizeUnits[SpringSize.coilOd] ?? 'mm',
+      gaugeText: _gauge.text,
+    );
+    if (idNm == null) return;
+    final formatted = formatLengthFromNanometres(
+      idNm,
+      _sizeUnits[SpringSize.coilId] ?? 'mm',
+    );
+    if (_sizes[SpringSize.coilId]!.text == formatted) return;
+    _syncingCoilId = true;
+    try {
+      _sizes[SpringSize.coilId]!.text = formatted;
+    } finally {
+      _syncingCoilId = false;
+    }
+  }
+
+  void _toggleCoilIdLink() {
+    setState(() {
+      _coilIdLinked = !_coilIdLinked;
+      if (_coilIdLinked) {
+        _syncCoilIdFromOdAndGauge();
+      }
+    });
+  }
+
+  List<String> get _chainFields => <String>[
+    'spring-type',
+    'spring-code',
+    for (final size in SpringSize.values) ...<String>[
+      size.count ? 'spring-${size.key}' : 'spring-${size.key}-input',
+      if (!size.count) 'spring-${size.key}-unit',
+    ],
+    'spring-wireGauge',
+    'spring-wireGrade',
+    'spring-wireThickness',
+  ];
+
   bool get _isNew => _editing == null && widget.attachToItemId == null;
 
   Map<SpringSize, String> get _sizeTexts => {
@@ -260,6 +363,14 @@ class _SpringFormDialogState extends State<SpringFormDialog> {
   EntityPhotosProvider? get _photos {
     try {
       return context.read<EntityPhotosProvider>();
+    } on ProviderNotFoundException {
+      return null;
+    }
+  }
+
+  ItemsProvider? get _itemsProvider {
+    try {
+      return context.read<ItemsProvider>();
     } on ProviderNotFoundException {
       return null;
     }
@@ -326,19 +437,24 @@ class _SpringFormDialogState extends State<SpringFormDialog> {
   /// nobody arranged follows the new kind's default.
   void _pickKind(SpringKind kind) {
     setState(() {
-      final untouched = _sameFormat(_format, defaultSpringNameFormat(_kind));
+      final untouched =
+          !_formatTouched || _sameFormat(_format, defaultSpringNameFormat(_kind));
       _kind = kind;
+      _lastFormat = NamingFormatMemory.cached(_formatMemoryKey(kind));
       if (untouched) {
-        _format = defaultSpringNameFormat(kind);
+        _format = List.of(_lastFormat ?? defaultSpringNameFormat(kind));
       } else {
         final allowed = springNameBlocks(kind).toSet();
         _format = [
           for (final t in _format)
             if (allowed.contains(t.block)) t,
         ];
-        if (_format.isEmpty) _format = defaultSpringNameFormat(kind);
+        if (_format.isEmpty) {
+          _format = List.of(_lastFormat ?? defaultSpringNameFormat(kind));
+        }
       }
     });
+    _loadLastFormat(kind);
   }
 
   static bool _sameFormat(List<NameToken> a, List<NameToken> b) {
@@ -386,7 +502,10 @@ class _SpringFormDialogState extends State<SpringFormDialog> {
       final saved = targetId == null
           ? await repository.create(input)
           : await repository.update(targetId, input);
+      unawaited(NamingFormatMemory.save(_formatMemoryKey(_kind), _format));
+      _lastFormat = List.of(_format);
       if (!mounted) return;
+      _itemsProvider?.applyRawFormSave(saved.itemId, saved.name);
       await _uploadStagedPhoto(saved);
       if (!mounted) return;
       showAppToast(
@@ -453,15 +572,32 @@ class _SpringFormDialogState extends State<SpringFormDialog> {
           : null,
     );
     final fieldsPane = _fields();
+    final showLastOrder =
+        !_isNew &&
+        _lastFormat != null &&
+        !_sameFormat(_lastFormat!, _format);
     final naming = NamingFormatEditor(
       key: const ValueKey<String>('spring-naming-format'),
       tokens: _format,
       blocks: springNameBlocks(_kind),
       labelOf: springBlockLabel,
-      onChanged: (next) => setState(() => _format = next),
+      onChanged: (next) => setState(() {
+        _formatTouched = true;
+        _format = next;
+      }),
       onReset: _sameFormat(_format, defaultSpringNameFormat(_kind))
           ? null
-          : () => setState(() => _format = defaultSpringNameFormat(_kind)),
+          : () => setState(() {
+              _formatTouched = true;
+              _format = defaultSpringNameFormat(_kind);
+            }),
+      lastUsedTokens: showLastOrder ? _lastFormat : null,
+      onUseLastUsed: showLastOrder
+          ? () => setState(() {
+              _formatTouched = true;
+              _format = List.of(_lastFormat!);
+            })
+          : null,
     );
     final vendors = VendorPricesEditor(
       lines: _vendors,
@@ -483,32 +619,55 @@ class _SpringFormDialogState extends State<SpringFormDialog> {
               ),
         // The naming format runs the full width, from under the drawing to
         // above the vendors, where it is easy to see (owner, 2026-12-07).
-        body: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            if (isWide)
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  SizedBox(width: 440, child: drawingPane),
-                  const SizedBox(width: 28),
-                  Expanded(child: fieldsPane),
-                ],
-              )
-            else ...<Widget>[
-              drawingPane,
-              const SizedBox(height: 20),
-              fieldsPane,
+        body: EnterChainScope(
+          key: _chainKey,
+          fieldKeys: () => _chainFields,
+          inReadingOrder: true,
+          onEnd: () {
+            if (_enterSaves) {
+              if (!_saving) _save();
+              return;
+            }
+            setState(() => _enterSaves = true);
+            _chainKey.currentState?.hold();
+          },
+          onHoldChanged: (holding) {
+            if (!holding && _enterSaves) setState(() => _enterSaves = false);
+          },
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              if (isWide)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    SizedBox(width: 440, child: drawingPane),
+                    const SizedBox(width: 28),
+                    Expanded(child: fieldsPane),
+                  ],
+                )
+              else ...<Widget>[
+                drawingPane,
+                const SizedBox(height: 20),
+                fieldsPane,
+              ],
+              const SizedBox(height: 24),
+              naming,
+              const SizedBox(height: 24),
+              vendors,
             ],
-            const SizedBox(height: 24),
-            naming,
-            const SizedBox(height: 24),
-            vendors,
-          ],
+          ),
         ),
         footer: Row(
           children: <Widget>[
             const Spacer(),
+            if (_enterSaves) ...<Widget>[
+              Text(
+                'Enter saves',
+                style: TextStyle(fontSize: 13, color: SoftErpTheme.textSecondary),
+              ),
+              const SizedBox(width: 12),
+            ],
             AppButton(
               label: 'Cancel',
               variant: AppButtonVariant.secondary,
@@ -597,10 +756,8 @@ class _SpringFormDialogState extends State<SpringFormDialog> {
         }
         return null;
       },
-      builder: (state) => Focus(
-        key: ValueKey<String>('spring-${size.key}'),
-        focusNode: _focus[_markOf(size)],
-        child: LengthUnitField(
+      builder: (state) {
+        final field = LengthUnitField(
           fieldKey: ValueKey<String>('spring-${size.key}-input'),
           unitKey: ValueKey<String>('spring-${size.key}-unit'),
           controller: _sizes[size]!,
@@ -610,10 +767,43 @@ class _SpringFormDialogState extends State<SpringFormDialog> {
           onChanged: () => state.didChange(_sizes[size]!.text),
           onUnitChanged: (nextUnit) {
             setState(() => _sizeUnits[size] = nextUnit);
+            if (_coilIdLinked &&
+                (size == SpringSize.coilOd || size == SpringSize.coilId)) {
+              _syncCoilIdFromOdAndGauge();
+            }
             state.didChange(_sizes[size]!.text);
           },
-        ),
-      ),
+        );
+        return Focus(
+          key: ValueKey<String>('spring-${size.key}'),
+          focusNode: _focus[_markOf(size)],
+          child: size == SpringSize.coilId
+              ? Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Expanded(child: field),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6, left: 4),
+                      child: IconButton(
+                        key: const ValueKey<String>('spring-coilId-link'),
+                        icon: Icon(
+                          _coilIdLinked ? Icons.link : Icons.link_off,
+                          size: 20,
+                          color: _coilIdLinked
+                              ? SoftErpTheme.accent
+                              : SoftErpTheme.textSecondary,
+                        ),
+                        tooltip: _coilIdLinked
+                            ? 'Calculated from Coil OD − 2 × Wire Gauge (click to unlink)'
+                            : 'Unlinked from Coil OD & Wire Gauge (click to link)',
+                        onPressed: _toggleCoilIdLink,
+                      ),
+                    ),
+                  ],
+                )
+              : field,
+        );
+      },
     );
   }
 

@@ -296,7 +296,11 @@ class ItemDefinition {
   /// The same item under a new name pair. A variant's name is derived from its
   /// values, so changing a value has to show up before the save round-trips —
   /// this is what the screen puts on the list while the update is in flight.
-  ItemDefinition renamed({String? name, String? displayName}) {
+  ItemDefinition renamed({
+    String? name,
+    String? displayName,
+    DateTime? updatedAt,
+  }) {
     return ItemDefinition(
       id: id,
       name: name ?? this.name,
@@ -315,7 +319,7 @@ class ItemDefinition {
       isArchived: isArchived,
       usageCount: usageCount,
       createdAt: createdAt,
-      updatedAt: updatedAt,
+      updatedAt: updatedAt ?? this.updatedAt,
       variationTree: variationTree,
       defaultPipelineId: defaultPipelineId,
       defaultPipelineName: defaultPipelineName,
