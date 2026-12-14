@@ -154,9 +154,9 @@ List<RawSheetReviewSection> rawSheetReviewSections({
           'Balance',
           // The tolerance the balance strip in Material data uses.
           row.balanceDeltaKg.abs() < 0.05
-              ? 'Balances'
-              : '${kg(row.balanceDeltaKg.abs())} '
-                    '${row.balanceDeltaKg > 0 ? 'unaccounted' : 'over'}',
+              ? 'Tally'
+              : 'Difference ${kg(row.balanceDeltaKg.abs())} '
+                    '(${row.balanceDeltaKg > 0 ? 'unaccounted' : 'over'})',
         ),
     ];
     if (lines.isNotEmpty) inOutSections.add((of, lines));
