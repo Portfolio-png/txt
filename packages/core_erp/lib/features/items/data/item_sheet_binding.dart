@@ -976,12 +976,12 @@ class ItemSheetBinding extends SheetBinding<ItemDefinition> {
     // it: sent alone, the server kept the old code beside the new number.
     // A code the sheet left alone is the stored one, unchanged.
     final shown = (codeCell?.textValue ?? '').trim();
-    return (
-      no: no,
-      suffix: suffix,
-      code: shown.isEmpty ? existing.partCode : shown,
-      both: true,
-    );
+    final kept = shown.isEmpty ? existing.partCode : shown;
+    if (kept.isEmpty && no != null) {
+      // No code here to send: the server builds one for the number.
+      return (no: no, suffix: suffix, code: null, both: false);
+    }
+    return (no: no, suffix: suffix, code: kept, both: true);
   }
 
   /// The group this row's part belongs to: the Type when there is one, else the

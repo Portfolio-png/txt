@@ -5071,28 +5071,36 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
 
       case ExistingPartConflictAction.useNextPartNo:
         if (nextPartNo != null) {
-          final seqCol = sheet.sheetDef.columns
-              .where((c) => c.kind == ColumnKind.seq)
-              .firstOrNull;
-          if (seqCol != null) {
+          final def = sheet.sheetDef;
+          // A code typed for the old number makes way for the new one's.
+          final codeCol = def.columnBoundTo(SheetBindsTo.partCode);
+          final code = codeCol == null ? null : draft.get(codeCol.id);
+          if (code != null && code.mode == ValueMode.edit) {
             sheet.updateValue(
-              seqCol.id,
-              CellValue(
-                columnId: seqCol.id,
-                intValue: nextPartNo,
-                textValue: '$nextPartNo',
-                mode: ValueMode.auto,
-              ),
+              codeCol!.id,
+              code.copyWith(mode: ValueMode.auto),
               row: row,
             );
           }
-          final codeCol = sheet.sheetDef.columnBoundTo(SheetBindsTo.partCode);
-          if (codeCol != null) {
-            final currentVal = draft.get(codeCol.id);
-            if (currentVal != null && currentVal.mode == ValueMode.edit) {
+          final seqCol = def.columns
+              .where((c) => c.kind == ColumnKind.seq)
+              .firstOrNull;
+          if (seqCol != null) {
+            if (draft.entityId != null) {
+              // A part on file: as if typed, so it is sent and the code
+              // follows it. As a suggestion it was on screen only — No. 10
+              // shown, No. 9 kept.
+              sheet.updateTextValue(seqCol.id, '$nextPartNo', row: row);
+            } else {
+              // A new part's number is the server's to stamp.
               sheet.updateValue(
-                codeCol.id,
-                currentVal.copyWith(mode: ValueMode.auto),
+                seqCol.id,
+                CellValue(
+                  columnId: seqCol.id,
+                  intValue: nextPartNo,
+                  textValue: '$nextPartNo',
+                  mode: ValueMode.auto,
+                ),
                 row: row,
               );
             }

@@ -288,53 +288,13 @@ abstract final class SheetEngine {
       if (col.kind == ColumnKind.code) {
         final mode = cellVal?.mode ?? ValueMode.auto;
         if (mode == ValueMode.auto) {
-          // The trunk is the identity chain — the group levels and the part
-          // name — read off the sheet rather than by column kind and position.
-          // Position was never the right test: the code column moved to the
-          // end of Properties, which put every property column "before" it and
-          // would have folded Finish's full initials into the trunk while a
-          // Material or Gauge column contributed nothing at all.
-          final nameColumn =
-              sheet.columnBoundTo(SheetBindsTo.name) ?? sheet.itemColumn;
-          final chain = <ColumnDef>[
-            if (nameColumn != null) ...sheet.ancestors(nameColumn.id),
-            if (nameColumn != null) nameColumn,
-          ];
-
-          final buffer = StringBuffer();
-          for (final link in chain) {
-            final value = draft.get(link.id);
-            final label = value?.optionLabel ?? value?.textValue;
-            if (label != null && label.isNotEmpty) {
-              buffer.write(partCodeInitials(label));
-            }
-          }
-
-          // Then one code per top-level property, in column order: numbers
-          // whole, letters first, so 22 Gauge and 24 Gauge stay apart.
-          final values = StringBuffer();
-          for (final property in sheet.variationColumns) {
-            final value = draft.get(property.id);
-            final label = value?.optionLabel ?? value?.textValue;
-            if (label != null && label.isNotEmpty) {
-              values.write(partPropertyCode(label));
-            }
-          }
-
-          // The same 12-letter cap the server applies to the trunk, so the
-          // preview cannot claim a code the server would shorten. The value
-          // codes are deliberately NOT capped — clipping one makes two parts
-          // that differ only by a property share a code.
-          final rawTrunk = buffer.toString();
-          final prefix = rawTrunk.length <= kMaxPartCodeLetters
-              ? rawTrunk
-              : rawTrunk.substring(0, kMaxPartCodeLetters);
-          // No prefix means nothing on the group path is filled in, and a bare
+          final stem = codeStem(sheet, draft);
+          // No stem means nothing on the group path is filled in, and a bare
           // running number is not a part code — an untouched sheet derived the
           // code "1" and offered it as one. A code needs a path to come from.
-          final fullCode = prefix.isEmpty
+          final fullCode = stem.isEmpty
               ? ''
-              : '$prefix$values${currentSeq == null ? '' : '$currentSeq$seqSuffix'}';
+              : '$stem${currentSeq == null ? '' : '$currentSeq$seqSuffix'}';
 
           draft.set(
             col.id,
@@ -346,6 +306,53 @@ abstract final class SheetEngine {
         }
       }
     }
+  }
+
+  /// The code a row's group, name and properties build, with no number on it
+  /// — '' until something on the group path is filled in.
+  static String codeStem(SheetDef sheet, SheetDraft draft) {
+    // The trunk is the identity chain — the group levels and the part
+    // name — read off the sheet rather than by column kind and position.
+    // Position was never the right test: the code column moved to the
+    // end of Properties, which put every property column "before" it and
+    // would have folded Finish's full initials into the trunk while a
+    // Material or Gauge column contributed nothing at all.
+    final nameColumn =
+        sheet.columnBoundTo(SheetBindsTo.name) ?? sheet.itemColumn;
+    final chain = <ColumnDef>[
+      if (nameColumn != null) ...sheet.ancestors(nameColumn.id),
+      if (nameColumn != null) nameColumn,
+    ];
+
+    final buffer = StringBuffer();
+    for (final link in chain) {
+      final value = draft.get(link.id);
+      final label = value?.optionLabel ?? value?.textValue;
+      if (label != null && label.isNotEmpty) {
+        buffer.write(partCodeInitials(label));
+      }
+    }
+
+    // Then one code per top-level property, in column order: numbers
+    // whole, letters first, so 22 Gauge and 24 Gauge stay apart.
+    final values = StringBuffer();
+    for (final property in sheet.variationColumns) {
+      final value = draft.get(property.id);
+      final label = value?.optionLabel ?? value?.textValue;
+      if (label != null && label.isNotEmpty) {
+        values.write(partPropertyCode(label));
+      }
+    }
+
+    // The same 12-letter cap the server applies to the trunk, so the
+    // preview cannot claim a code the server would shorten. The value
+    // codes are deliberately NOT capped — clipping one makes two parts
+    // that differ only by a property share a code.
+    final rawTrunk = buffer.toString();
+    final prefix = rawTrunk.length <= kMaxPartCodeLetters
+        ? rawTrunk
+        : rawTrunk.substring(0, kMaxPartCodeLetters);
+    return prefix.isEmpty ? '' : '$prefix$values';
   }
 
   /// Validates a draft against all business rules.

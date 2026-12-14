@@ -274,6 +274,62 @@ test('identity is cleared only when the save speaks about it', async () => {
   }
 });
 
+// Owner, 2026-12-14, Action › Dolly › Patti 10: "part no. is also not saving
+// and part code is also not being generated automatically". A die attached to a
+// part the Mac had not got the code for yet sent the part back with a blank
+// one, and this server cleared the code it had just given.
+test('a part with a number always has a code: a blank one is not a clear', async () => {
+  const ctx = await boot('paper-part-blank-', 'part-blank@paper.local');
+  try {
+    const sample = (await fetch(`${ctx.baseUrl}/api/items`, { headers: ctx.headers })
+      .then((r) => r.json())).items[0];
+    const base = {
+      name: 'Blank Patti', displayName: 'Blank Patti',
+      groupId: sample.groupId, unitId: sample.unitId,
+    };
+    const save = async (method, url, body) => {
+      const r = await fetch(`${ctx.baseUrl}${url}`, {
+        method, headers: ctx.headers, body: JSON.stringify({ ...base, ...body }),
+      });
+      const json = await r.json();
+      assert.ok(r.ok, JSON.stringify(json));
+      return json.item;
+    };
+
+    const first = await save('POST', '/api/items', {});
+    assert.equal(first.partNo, 1);
+    assert.match(first.partCode, /1$/);
+
+    // What linking a die sent, before and after the Mac knew the number.
+    for (const body of [{ partCode: '' }, { partNo: 1, partNoSuffix: '', partCode: '' }]) {
+      const kept = await save('PATCH', `/api/items/${first.id}`, body);
+      assert.equal(kept.partCode, first.partCode, JSON.stringify(body));
+      assert.equal(kept.partNo, 1);
+    }
+
+    // Renumbered with no code said, or a part that has none: built, as on a create.
+    const ten = await save('PATCH', `/api/items/${first.id}`, { partNo: 10, partCode: '' });
+    assert.equal(ten.partNo, 10);
+    assert.equal(ten.partCode, first.partCode.replace(/1$/, '10'));
+    await ctx.backend.run('UPDATE items SET part_code = ? WHERE id = ?', ['', first.id]);
+    const healed = await save('PATCH', `/api/items/${first.id}`, {});
+    assert.equal(healed.partCode, ten.partCode, 'the next save gives it one');
+
+    // A create sent again after a refusal carries the blank code too.
+    const made = await save('POST', '/api/items', { partCode: '' });
+    assert.equal(made.partNo, 11);
+    assert.match(made.partCode, /11$/);
+
+    // Both taken off is still how a part loses its identity.
+    const cleared = await save('PATCH', `/api/items/${made.id}`, { partNo: null, partCode: '' });
+    assert.equal(cleared.partNo, null);
+    assert.equal(cleared.partCode, '');
+  } finally {
+    await closeServer(ctx.server);
+    await ctx.backend.closeDb();
+  }
+});
+
 test('a refused part code costs the user nothing else in that save', async () => {
   const ctx = await boot('paper-part-atomic-', 'part-atomic@paper.local');
   try {

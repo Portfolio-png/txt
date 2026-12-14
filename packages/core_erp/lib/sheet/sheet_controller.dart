@@ -724,6 +724,13 @@ class SheetController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The code and number each saved row held before its number was typed over,
+  /// so every keystroke starts from them. A save replaces the row's draft, and
+  /// the next change starts from what that save wrote.
+  final Expando<({String code, String no})> _savedIdentity = Expando(
+    'savedIdentity',
+  );
+
   void updateTextValue(int columnId, String text, {int? row}) {
     final col = _sheetDef.getColumn(columnId);
     if (col == null) return;
@@ -751,27 +758,30 @@ class SheetController extends ChangeNotifier {
         : existing.mode;
 
     // A saved part's code ends in its number. Type another number and the
-    // code follows — unless the code was typed too, or never ended in the
-    // number (a code of the shop's own), which is left as it is. A new row
-    // needs none of this: its code is derived whole.
+    // code follows (renumberedPartCode) — unless the code was typed too. A new
+    // row needs none of this: its code is derived whole.
     if (col.kind == ColumnKind.seq && target.entityId != null) {
       final codeColumn = _sheetDef.columnBoundTo(SheetBindsTo.partCode);
-      final code = codeColumn == null ? null : target.get(codeColumn.id);
-      final stored = code?.textValue ?? '';
-      if (code != null && code.mode != ValueMode.edit && stored.isNotEmpty) {
-        // As written, letters and all: 7B.
-        final before = SheetEngine.seqLabel(existing);
-        final trunk = before.isEmpty
-            ? stored
-            : stored.endsWith(before)
-            ? stored.substring(0, stored.length - before.length)
-            : null;
-        if (trunk != null && trunk.isNotEmpty) {
+      if (codeColumn != null) {
+        final code =
+            target.get(codeColumn.id) ?? CellValue(columnId: codeColumn.id);
+        if (code.mode != ValueMode.edit) {
+          final saved = _savedIdentity[target] ??= (
+            code: code.textValue ?? '',
+            // As written, letters and all: 7B.
+            no: SheetEngine.seqLabel(existing),
+          );
           target.set(
-            codeColumn!.id,
+            codeColumn.id,
             code.copyWith(
-              textValue:
-                  '$trunk${SheetEngine.seqLabel(CellValue(columnId: columnId, textValue: text))}',
+              textValue: renumberedPartCode(
+                code: saved.code,
+                before: saved.no,
+                after: SheetEngine.seqLabel(
+                  CellValue(columnId: columnId, textValue: text),
+                ),
+                stem: SheetEngine.codeStem(_sheetDef, target),
+              ),
             ),
           );
         }

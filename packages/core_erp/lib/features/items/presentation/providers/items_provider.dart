@@ -1002,7 +1002,7 @@ class ItemsProvider extends ChangeNotifier {
       dieIds:
           dieIds ?? current.dies.map((die) => die.id).toList(growable: false),
       developedForClientId: current.developedForClientId,
-      // Carried for the same reason as partNo/partCode below: this input is
+      // Carried: this input is
       // rebuilt wholesale by every preserving save, and a block that fell out
       // here would take who the part was made for with it.
       //
@@ -1013,13 +1013,10 @@ class ItemsProvider extends ChangeNotifier {
       penPaperBaseline: penPaperBaseline ?? current.penPaperBaseline,
       blankWidthMm: current.blankWidthMm,
       blankHeightMm: current.blankHeightMm,
-      // Carried, not defaulted. The request omits these when they are null, so
-      // this is belt and braces — but it is the layer that would notice if
-      // that omission ever regressed, and a wiped part code is a code already
-      // printed on a drawing that no longer matches the catalogue.
-      partNo: current.partNo,
-      partNoSuffix: current.partNoSuffix,
-      partCode: current.partCode,
+      // partNo, partNoSuffix and partCode are left out on purpose: not said,
+      // the server keeps what it stamped. They were carried here, and a part
+      // the server had not numbered yet carried a blank code — so attaching a
+      // die to a new Patti erased the code it had just been given.
       variationTree: variationTree,
     );
   }

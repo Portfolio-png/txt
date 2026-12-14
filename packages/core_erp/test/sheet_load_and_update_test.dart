@@ -749,6 +749,55 @@ void main() {
       expect(sent.partIdentitySpecified, isTrue);
     });
 
+    // Owner, 2026-12-14: "why is there a part code glitch happening again".
+    // Patti Sinkage was saved as No. 1 (…1), renumbered 7 by a version that
+    // left the code alone, then retyped 7B a key at a time: …17B.
+    test('a code that does not end in its number is put right, not added to, '
+        'when the number is typed again', () async {
+      final stored = _item(
+        id: 325,
+        name: 'Patti',
+        groupId: 10,
+        partNo: 7,
+        partCode: 'PGP1',
+      );
+      final c = await sheetWith(stored: [stored]);
+      final sheet = c.groupItemController;
+      c.loadItems(<ItemDefinition>[stored]);
+      final row = sheet.row;
+      final noColumn = sheet.sheetDef.columnBoundTo(SheetBindsTo.partNo)!.id;
+      final codeColumn = sheet.sheetDef
+          .columnBoundTo(SheetBindsTo.partCode)!
+          .id;
+      for (final typed in ['', '7', '7B']) {
+        sheet.updateTextValue(noColumn, typed, row: row);
+      }
+      expect(sheet.draftAt(row).get(codeColumn)!.textValue, 'PGP7B');
+    });
+
+    test('a part that was saved with no code gets one with its next number',
+        () async {
+      final stored = _item(
+        id: 349,
+        name: 'Patti',
+        groupId: 10,
+        partNo: 9,
+        partCode: '',
+      );
+      final c = await sheetWith(stored: [stored]);
+      final sheet = c.groupItemController;
+      c.loadItems(<ItemDefinition>[stored]);
+      final row = sheet.row;
+      final noColumn = sheet.sheetDef.columnBoundTo(SheetBindsTo.partNo)!.id;
+      final codeColumn = sheet.sheetDef
+          .columnBoundTo(SheetBindsTo.partCode)!
+          .id;
+      for (final typed in ['', '1', '10']) {
+        sheet.updateTextValue(noColumn, typed, row: row);
+      }
+      expect(sheet.draftAt(row).get(codeColumn)!.textValue, 'PGP10');
+    });
+
     // Owner, 2026-12-11: "part no should hold letters like 7B".
     test('a Part No holds letters: 7B shows in the code and is saved as '
         'number 7 with the letters B', () async {

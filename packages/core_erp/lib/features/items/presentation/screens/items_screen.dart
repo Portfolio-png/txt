@@ -6333,6 +6333,10 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
     });
 
     final wasCreate = _item == null;
+    final saysNo = _typedPartNo != null || _item?.partNo != null;
+    final saysCode =
+        _partCodeController.text.trim().isNotEmpty ||
+        (_item?.partCode.trim().isNotEmpty ?? false);
     final result = wasCreate
         ? await itemsProvider.createItem(
             CreateItemInput(
@@ -6410,13 +6414,15 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
               blankHeightMm: _blankHeightMm,
               penPaperBaseline: _hasPenPaperBaseline ? _penPaperBaseline : null,
               // This form owns the part's identity, including the right to
-              // clear it — which an absent key cannot say, so an edit always
-              // sends both. The create branch above sends them only when they
-              // were typed, so an untouched pair still lets the server stamp.
+              // clear it — which an absent key cannot say, so an edit sends
+              // both. Not what was blank when the form opened and still is:
+              // the part may have been saved here before the server numbered
+              // it, and a blank sent back took the number and code off again.
               partNo: _typedPartNo?.no,
-              partNoSuffix: _typedPartNo?.suffix ?? '',
-              partCode: _partCodeController.text.trim(),
-              partIdentitySpecified: true,
+              partNoSuffix: saysNo ? _typedPartNo?.suffix ?? '' : null,
+              partCode: saysCode ? _partCodeController.text.trim() : null,
+              // A number taken off can only be said in the explicit form.
+              partIdentitySpecified: saysNo && (saysCode || _typedPartNo == null),
             ),
           );
 
@@ -6996,9 +7002,8 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
             },
             onChanged: (_) {
               _handleChange();
-              // Typing a number re-derives the code, unless the code is the
-              // user's own.
-              if (!_partCodePinned) _rederivePartCode();
+              // The code follows the number, unless the code is the user's own.
+              if (!_partCodePinned) _renumberPartCode();
             },
           ),
           second: TextFormField(
@@ -7076,29 +7081,79 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
     );
   }
 
-  /// Re-derives the code from the group, the set and the name.
+  /// What the code is built from before its number, as the server stamps it:
+  /// every group the part sits under, its set, its name, then its properties.
   ///
-  /// Suppressed while the membership is unknown: without it the code loses the
-  /// set's letter and comes out looking perfectly plausible. With several sets
-  /// there is no fact of the matter about which lends its letter, so it is left
-  /// alone and the helper text says so.
-  void _rederivePartCode() {
-    if (_partCodePinned || _isReadOnly) return;
+  /// '' while the membership is unknown: without it the code loses the set's
+  /// letter and comes out looking perfectly plausible. With several sets there
+  /// is no fact of the matter about which lends its letter, so it is '' then
+  /// too, and the helper text says so.
+  String _partCodeStem() {
     final membership = _membership;
-    if (membership == null || _membershipFailed) return;
-    if (membership.length > 1) return;
+    if (membership == null || _membershipFailed) return '';
+    if (membership.length > 1) return '';
 
-    final groupName = context
-        .read<GroupsProvider>()
-        .findById(_selectedGroupId)
-        ?.name;
-    final derived = buildPartCode(
-      groupName: groupName,
+    final groups = context.read<GroupsProvider>();
+    final lineage = <String>[];
+    var group = groups.findById(_selectedGroupId);
+    while (group != null && lineage.length < 10) {
+      lineage.insert(0, group.name);
+      group = groups.findById(group.parentGroupId);
+    }
+    // The root every group is filed under, not a name chosen for the part —
+    // groupLineage in backend/modules/items/part-identity.js.
+    if (lineage.length > 1 &&
+        lineage.first.trim().toLowerCase() == 'primary group') {
+      lineage.removeAt(0);
+    }
+    return buildVariantPartCode(
+      groupName: lineage.join(' '),
       setName: membership.length == 1 ? membership.first.setName : '',
       itemName: _nameController.text.trim(),
-      partNo: _typedPartNo?.no,
-      partNoSuffix: _typedPartNo?.suffix ?? '',
+      valueCodes: [
+        for (final property in _variationTreeInputs)
+          if (property.kind == ItemVariationNodeKind.property &&
+              property.children.isNotEmpty)
+            property.children.first.code.trim().isNotEmpty
+                ? property.children.first.code
+                : partPropertyCode(property.children.first.name),
+      ],
     );
+  }
+
+  /// The number was typed: a saved part's code changes its number and nothing
+  /// else. Rebuilt whole, it lost the groups above its own and every property
+  /// — ADPB23G2NFH9 became DP10.
+  void _renumberPartCode() {
+    final item = _item;
+    if (item == null || item.groupId != _selectedGroupId) {
+      _rederivePartCode();
+      return;
+    }
+    if (_isReadOnly) return;
+    final typed = _typedPartNo;
+    _setDerivedPartCode(
+      renumberedPartCode(
+        code: item.partCode,
+        before: item.partNoLabel,
+        after: typed == null ? '' : '${typed.no}${typed.suffix}',
+        stem: _partCodeStem(),
+      ),
+    );
+  }
+
+  /// Re-derives the whole code: the part is new, or moved to another group.
+  void _rederivePartCode() {
+    if (_partCodePinned || _isReadOnly) return;
+    final stem = _partCodeStem();
+    if (stem.isEmpty) return;
+    final typed = _typedPartNo;
+    _setDerivedPartCode(
+      '$stem${typed == null ? '' : '${typed.no}${typed.suffix}'}',
+    );
+  }
+
+  void _setDerivedPartCode(String derived) {
     if (derived == _partCodeController.text) return;
     setState(() {
       _partCodeController.text = derived;

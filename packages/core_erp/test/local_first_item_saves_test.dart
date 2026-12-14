@@ -13,6 +13,7 @@ import 'package:core_erp/features/items/data/repositories/local_first_item_repos
 import 'package:core_erp/features/items/domain/developed_for.dart';
 import 'package:core_erp/features/items/domain/item_definition.dart';
 import 'package:core_erp/features/items/domain/item_inputs.dart';
+import 'package:core_erp/features/items/presentation/providers/items_provider.dart';
 import 'package:core_erp/features/process_routes/data/process_route_service.dart';
 import 'package:core_erp/features/process_routes/domain/part_route.dart';
 import 'package:core_erp/features/production_pipelines/domain/pen_paper_baseline.dart';
@@ -100,6 +101,9 @@ class _Server {
         ...items[id]!,
         if (body.containsKey('name')) 'name': body['name'],
         if (body.containsKey('tree')) 'sectionTree': body['tree'],
+        // As backend/modules/items/save.js: a code said is stored, blank too.
+        if (body.containsKey('partNo')) 'partNo': body['partNo'],
+        if (body.containsKey('partCode')) 'partCode': body['partCode'],
       };
       return answer({'success': true, 'item': items[id]});
     }
@@ -349,6 +353,37 @@ void main() {
     final numbered = await items.getItemFresh(created.id);
     expect(numbered!.id, 501);
     expect(numbered.partCode, isNot(''), reason: 'the code arrived');
+  });
+
+  // Owner, 2026-12-14, Action › Dolly › Patti 10: "part no. is also not saving
+  // and part code is also not being generated automatically". A die attached
+  // before the server had numbered the part sent the part's own blank code
+  // back with it, and the server cleared the code it had just given.
+  test('a die, a machine or a raw plan put on a part the server has not '
+      'numbered yet leaves its number and code to the server', () async {
+    final provider = ItemsProvider(repository: items);
+    addTearDown(provider.dispose);
+    final part = await provider.createItem(
+      const CreateItemInput(
+        name: 'Patti',
+        displayName: 'Patti',
+        groupId: 2,
+        unitId: 1,
+      ),
+    );
+    expect(part!.id, isNegative);
+    await provider.setItemLinks(part.id, dieIds: const ['4']);
+    await provider.setItemLinks(part.id, machineIds: const ['9']);
+    await provider.setItemPenPaperBaseline(part.id, PenPaperBaseline.blank());
+
+    server.reachable = true;
+    await engine.flushNow();
+    for (final r in server.received) {
+      final body = jsonDecode(r.body) as Map;
+      expect(body.containsKey('partNo'), isFalse, reason: '${r.method} ${r.body}');
+      expect(body.containsKey('partCode'), isFalse, reason: r.method);
+    }
+    expect(server.items[501]!['partCode'], 'SADP501');
   });
 
   test('a part naming a Group, a company and a die made in the same Save '

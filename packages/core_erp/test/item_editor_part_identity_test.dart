@@ -60,12 +60,12 @@ final _unit = UnitDefinition(
   updatedAt: DateTime(2026),
 );
 
-GroupDefinition _group(int id, String name) => GroupDefinition(
+GroupDefinition _group(int id, String name, {int? parent}) => GroupDefinition(
   id: id,
   name: name,
   groupType: 'item',
   groupStructure: 'hierarchical',
-  parentGroupId: null,
+  parentGroupId: parent,
   unitId: 1,
   isArchived: false,
   usageCount: 0,
@@ -118,6 +118,74 @@ final _patti = ItemDefinition(
   developedFor: _developedForGoldMadel,
   namingFormat: const <String>[],
   variationTree: const <ItemVariationNodeDefinition>[],
+  usageCount: 0,
+  isArchived: false,
+  createdAt: DateTime(2026, 5, 15, 10, 5),
+  updatedAt: DateTime(2026, 5, 15, 10, 5),
+);
+
+// Filed as the shop files it: Primary Group › Action › Dolly.
+final _primary = _group(20, 'Primary Group');
+final _action = _group(21, 'Action', parent: 20);
+final _dolly = _group(22, 'Dolly', parent: 21);
+
+ItemVariationNodeDefinition _property(
+  int id,
+  String name,
+  String value, {
+  String code = '',
+}) {
+  ItemVariationNodeDefinition node(
+    int id,
+    String name,
+    ItemVariationNodeKind kind,
+    int? parent, {
+    String code = '',
+    List<ItemVariationNodeDefinition> children = const [],
+  }) => ItemVariationNodeDefinition(
+    id: id,
+    itemId: 102,
+    parentNodeId: parent,
+    kind: kind,
+    name: name,
+    code: code,
+    displayName: name,
+    position: id,
+    isArchived: false,
+    createdAt: DateTime(2026),
+    updatedAt: DateTime(2026),
+    children: children,
+  );
+  return node(
+    id,
+    name,
+    ItemVariationNodeKind.property,
+    null,
+    children: [
+      node(id + 1, value, ItemVariationNodeKind.value, id, code: code),
+    ],
+  );
+}
+
+/// [coded]: the Code the editor asks for on every value before it saves.
+ItemDefinition _brassPatti({
+  required String partCode,
+  bool coded = false,
+}) => ItemDefinition(
+  id: 102,
+  name: 'Patti',
+  displayName: 'Patti',
+  alias: '',
+  groupId: _dolly.id,
+  unitId: _unit.id,
+  quantity: 0,
+  partNo: 9,
+  partCode: partCode,
+  namingFormat: const <String>[],
+  variationTree: [
+    _property(1, 'Alloy', 'Brass', code: coded ? 'B' : ''),
+    _property(3, 'Thickness', '23 Gauge', code: coded ? '23G' : ''),
+  ],
   usageCount: 0,
   isArchived: false,
   createdAt: DateTime(2026, 5, 15, 10, 5),
@@ -204,7 +272,7 @@ class _FakeGroupRepository implements GroupRepository {
 
   @override
   Future<List<GroupDefinition>> getGroups({bool withCovers = false}) async =>
-      <GroupDefinition>[_switchAction, _steelAngle];
+      <GroupDefinition>[_switchAction, _steelAngle, _primary, _action, _dolly];
 
   @override
   noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -637,6 +705,55 @@ void main() {
       isFalse,
       reason: 'an empty code must be absent, never an empty string',
     );
+  });
+
+  // Owner, 2026-12-14: "why is there a part code glitch happening again".
+  // Retyping the number rebuilt the whole code from the last group and the
+  // name, so ADPB23G2NFH9 became DP10.
+  testWidgets('a Part No typed on a saved part changes only the number in its '
+      'code', (tester) async {
+    final part = _brassPatti(partCode: 'ADPB23G9', coded: true);
+    final repo = await _open(tester, item: part, server: part);
+
+    await tester.enterText(_field('item-part-no'), '');
+    await tester.enterText(_field('item-part-no'), '1');
+    await tester.enterText(_field('item-part-no'), '10');
+    await tester.pumpAndSettle();
+    expect(_textIn(tester, 'item-part-code'), 'ADPB23G10');
+
+    await _save(tester);
+    expect(repo.lastUpdate!.partNo, 10);
+    expect(repo.lastUpdate!.partCode, 'ADPB23G10');
+  });
+
+  testWidgets('a part saved with no code gets a whole one with its number', (
+    tester,
+  ) async {
+    final part = _brassPatti(partCode: '');
+    await _open(tester, item: part, server: part);
+
+    await tester.enterText(_field('item-part-no'), '10');
+    await tester.pumpAndSettle();
+    expect(_textIn(tester, 'item-part-code'), 'ADPB23G10');
+  });
+
+  // Owner, 2026-12-14, Patti 10: a part edited here before the server had
+  // numbered it was sent back with neither, and lost both.
+  testWidgets('a part with no number or code yet is not sent back with blanks', (
+    tester,
+  ) async {
+    final repo = await _open(tester, item: _unstamped, server: _unstamped);
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Base Name').first,
+      'Older Part L',
+    );
+    await tester.pumpAndSettle();
+    await _save(tester);
+    final json = UpdateItemRequest.fromInput(repo.lastUpdate!).toJson();
+    expect(json['name'], 'Older Part L');
+    expect(json.containsKey('partNo'), isFalse);
+    expect(json.containsKey('partNoSuffix'), isFalse);
+    expect(json.containsKey('partCode'), isFalse);
   });
 
   testWidgets('moving the part to another group re-derives its code', (
@@ -1119,7 +1236,11 @@ void _developedForTests() {
     final input = repo.lastUpdate!;
     expect(input.defaultPipelineId, 'pipeline-7');
     expect(input.developedFor, _developedForGoldMadel);
-    expect(input.partCode, 'SADP48', reason: 'the neighbour it sits beside');
+    expect(
+      UpdateItemRequest.fromInput(input).toJson().containsKey('partCode'),
+      isFalse,
+      reason: 'not said, so the server keeps the code it stamped',
+    );
   });
 }
 

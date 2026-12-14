@@ -144,6 +144,41 @@ String variantCodeFromPartCode(
   return '$trunk$values$number';
 }
 
+/// A saved part's code with its Part No typed again: the [code] and number it
+/// was saved with ([before], as written: '9', '7B') and the number typed now
+/// ([after], '' when the field is empty).
+///
+/// Always worked out from what was SAVED, never from the half-typed value of
+/// the keystroke before: emptying the field and typing again used to add the
+/// new number to a code that had never lost its old one (…1 → …17B).
+///
+/// [stem] is the code the part's group, name and properties build, with no
+/// number on it. A code that is that stem and any number takes the new number,
+/// even when the two had drifted apart; a part saved with no code gets one.
+/// Any other code changes only where it ends in the part's own number — a
+/// code of the shop's own is left as it is.
+String renumberedPartCode({
+  required String code,
+  required String before,
+  required String after,
+  String stem = '',
+}) {
+  if (code.isEmpty) return after.isEmpty || stem.isEmpty ? '' : '$stem$after';
+  if (stem.isNotEmpty &&
+      code.startsWith(stem) &&
+      RegExp(
+        r'^(\d+[A-Z]{0,3})?$',
+      ).hasMatch(code.substring(stem.length))) {
+    return '$stem$after';
+  }
+  if (before.isNotEmpty &&
+      code.length > before.length &&
+      code.endsWith(before)) {
+    return '${code.substring(0, code.length - before.length)}$after';
+  }
+  return code;
+}
+
 /// A code derived from a variation value's name, for values nobody has coded.
 ///
 /// The same rule as `generatedCodeForText` in `variation_code.dart`, which is

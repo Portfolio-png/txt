@@ -4888,6 +4888,53 @@ void main() {
       },
     );
 
+    // Owner, 2026-12-14, Action › Dolly › Patti 10: "part no. is also not
+    // saving and part code is also not being generated". The next number the
+    // dialog offers was put in the box as a suggestion, and a saved part's
+    // suggestions are never sent: No. 10 on screen, No. 9 on file.
+    testWidgets('Use Next Part No on a saved part is saved, with its code', (
+      tester,
+    ) async {
+      final first = _item(id: 500, name: 'Patti', groupId: 11);
+      final second = _item(id: 501, name: 'Patti', groupId: 11, partCode: '');
+      final repo = _FakeItemRepository([first, second]);
+      await _pumpScreen(
+        tester,
+        initialItems: [first, second],
+        repository: repo,
+        size: const Size(1700, 3200),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+      final sheet = tester
+          .widget<PartRowsForm>(find.byType(PartRowsForm))
+          .sheet;
+      final at = [
+        for (var i = 0; i < sheet.rowCount; i += 1) sheet.draftAt(i).entityId,
+      ].indexOf(501);
+      expect(at, isNonNegative);
+      sheet.selectRow(at);
+      sheet.setRowLocked(at, false);
+      await tester.pump();
+
+      Future<void> tap(Key key) async {
+        await tester.runAsync(() async {
+          await tester.tap(find.byKey(key));
+          await Future<void>.delayed(const Duration(milliseconds: 80));
+        });
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+      }
+
+      await tap(ValueKey('row_save_$at'));
+      expect(find.byType(ExistingPartConflictDialog), findsOneWidget);
+      await tap(const ValueKey('conflict_use_next_no_btn'));
+
+      final sent = repo.updated.last;
+      expect(sent.id, 501);
+      expect(sent.partNo, 49);
+      expect(sent.partCode, 'SADP49');
+    });
+
     testWidgets('the same through the keyboard\'s save (commitRow)', (
       tester,
     ) async {

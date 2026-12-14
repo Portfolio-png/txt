@@ -1674,8 +1674,10 @@ void _selectedPartTests() {
     expect(input.developedFor!.clientId, _goldMadel.id);
     // One PATCH, carrying everything the part already had.
     expect(input.name, 'Cone 90mm');
-    expect(input.partNo, 9);
-    expect(input.partCode, 'ATC9');
+    // Except its number and code: not said, so the server keeps its own.
+    expect(input.partIdentitySpecified, isFalse);
+    expect(input.partNo, isNull);
+    expect(input.partCode, isNull);
     expect(harness.itemRepo.created, isEmpty);
 
     // Spent: the part carries it now, so the panel stops offering to save it.
