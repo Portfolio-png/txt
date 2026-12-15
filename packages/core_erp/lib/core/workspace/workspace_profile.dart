@@ -17,6 +17,7 @@ class WorkspaceProfile {
     this.modules = const <String, bool>{},
     this.replicaTables = const <String>{},
     this.ordersFromFile = false,
+    this.mastersOrder = const <String>[],
   });
 
   /// The name the server stores: `manufacturing`, `cnc`.
@@ -45,6 +46,7 @@ class WorkspaceProfile {
   static const Set<String> allOptInNavKeys = <String>{
     'quotes',
     'work_orders',
+    'configurator_pipelines',
   };
 
   /// Module switches this type sets over the built-in ones. Empty: the
@@ -66,6 +68,11 @@ class WorkspaceProfile {
   /// Order" then opens that in place of the order editor.
   final bool ordersFromFile;
 
+  /// The order Masters is listed in, by destination; one not named comes after
+  /// them in its usual place. Empty: the usual order. A person who rearranged
+  /// their own sidebar keeps that.
+  final List<String> mastersOrder;
+
   bool hides(String navKey) => hiddenNavKeys.contains(navKey);
 
   /// Sheet-metal and general manufacturing: every screen, as the app was
@@ -79,21 +86,36 @@ class WorkspaceProfile {
         'Every screen is shown.',
   );
 
-  /// A CNC job shop: a customer sends a drawing, the owner quotes, cuts a few
-  /// pieces on one of a handful of machines and hands them over. Stock,
+  /// A CNC job shop: a customer sends a drawing, an order is made from it, a
+  /// few pieces are cut on a handful of machines and handed over. Stock,
   /// pipelines, dies and the sheet-metal masters stay out of the way.
+  ///
+  /// Quotes is not shown (owner, 2026-12-14: "remove quotes tab"): work starts
+  /// at the order. Its screen and its records are kept; naming `'quotes'` in
+  /// [optInNavKeys] and [replicaTables] brings them back.
   ///
   /// Stock keeping stays ON underneath (see [modules]); only its screen goes.
   static const WorkspaceProfile cnc = WorkspaceProfile(
     mode: 'cnc',
     label: 'CNC job shop',
     summary:
-        'Quote from a customer\'s file, cut a few pieces on a fixed set of '
-        'machines, hand them over. Stock, pipelines and dies are hidden.',
-    landingKey: 'quotes',
-    optInNavKeys: <String>{'quotes', 'work_orders'},
+        'Orders from a customer\'s file, a few pieces cut on a fixed set of '
+        'machines, handed over. Stock and dies are hidden.',
+    landingKey: 'orders',
+    optInNavKeys: <String>{'work_orders', 'configurator_pipelines'},
+    // Owner, 2026-12-15: "pipeline be the first tab … below a pipeline add
+    // machine, then workforce", clients, vendors, items, units.
+    mastersOrder: <String>[
+      'configurator_pipelines',
+      'configurator_machines',
+      'configurator_employees',
+      'configurator_clients',
+      'configurator_vendors',
+      'configurator_items',
+      'configurator_units',
+    ],
     ordersFromFile: true,
-    replicaTables: <String>{'quotes', 'work_orders'},
+    replicaTables: <String>{'work_orders'},
     hiddenNavKeys: <String>{
       'inventory',
       'inventory_scan',

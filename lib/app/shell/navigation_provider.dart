@@ -31,6 +31,7 @@ const List<String> kSidebarNavigationOrder = <String>[
   'configurator_machines',
   'configurator_dies',
   'production_pipelines',
+  'configurator_pipelines',
 ];
 
 const Set<String> kConfiguratorNavigationKeys = <String>{
@@ -49,6 +50,7 @@ const Set<String> kConfiguratorNavigationKeys = <String>{
   'configurator_machine_groups',
   'configurator_dies',
   'production_pipelines',
+  'configurator_pipelines',
 };
 
 const List<String> kPrimaryTabNavigationKeys = <String>[
@@ -165,22 +167,26 @@ class NavigationProvider extends ChangeNotifier implements AppNavigation {
     notifyListeners();
   }
 
+  /// The sidebar's buttons top to bottom, as this person arranged them; set
+  /// by the sidebar as it draws. Kept while the sidebar is hidden.
+  List<String> sidebarOrder = kSidebarNavigationOrder;
+
+  /// Ctrl+Tab: the button below the one selected, Ctrl+Shift+Tab the one
+  /// above, round again at the ends.
   void selectRelativeSidebarItem({bool reverse = false}) {
-    const order = kSidebarNavigationOrder;
-    final currentIndex = order.indexOf(_selectedKey);
-    final safeCurrentIndex = currentIndex == -1 ? 0 : currentIndex;
-    final delta = reverse ? -1 : 1;
     // Skips what this workspace has switched off, the way the sidebar hides
     // it — landing there showed the Dashboard under a tile nobody could see.
-    for (var step = 1; step <= order.length; step += 1) {
-      final key =
-          order[(safeCurrentIndex + delta * step + order.length * step) %
-              order.length];
-      if (ConfigService.instance.isNavKeyAllowed(key)) {
-        select(key, skipTransition: true);
-        return;
-      }
-    }
+    final order = [
+      for (final key in sidebarOrder)
+        if (ConfigService.instance.isNavKeyAllowed(key)) key,
+    ];
+    if (order.isEmpty) return;
+    final at = order.indexOf(_selectedKey);
+    // A screen with no button of its own: from the end being walked away from.
+    final next = at < 0
+        ? (reverse ? order.length - 1 : 0)
+        : (at + (reverse ? -1 : 1)) % order.length;
+    select(order[next], skipTransition: true);
   }
 
   void setTab(int index, {bool skipTransition = false}) {

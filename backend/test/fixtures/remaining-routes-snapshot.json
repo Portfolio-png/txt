@@ -542,6 +542,33 @@
   },
   "error": "Authentication required."
  },
+ "anonymous GET /api/work-orders/benches": {
+  "status": 401,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Authentication required."
+ },
+ "anonymous GET /api/work-orders/file-sections": {
+  "status": 401,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Authentication required."
+ },
+ "anonymous GET /api/work-orders/files": {
+  "status": 401,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Authentication required."
+ },
  "anonymous GET /api/workspace": {
   "status": 401,
   "type": "application/json",
@@ -768,6 +795,24 @@
   "error": "Authentication required."
  },
  "anonymous PATCH /api/work-orders/:id/progress": {
+  "status": 401,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Authentication required."
+ },
+ "anonymous PATCH /api/work-orders/file-sections/:id": {
+  "status": 401,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Authentication required."
+ },
+ "anonymous PATCH /api/work-orders/files/:id": {
   "status": 401,
   "type": "application/json",
   "shape": {
@@ -1111,6 +1156,33 @@
   },
   "error": "Authentication required."
  },
+ "anonymous POST /api/work-orders/:id/scrap": {
+  "status": 401,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Authentication required."
+ },
+ "anonymous POST /api/work-orders/benches": {
+  "status": 401,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Authentication required."
+ },
+ "anonymous POST /api/work-orders/file-sections": {
+  "status": 401,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Authentication required."
+ },
  "anonymous POST /api/work-orders/from-order": {
   "status": 401,
   "type": "application/json",
@@ -1238,6 +1310,33 @@
   "error": "Authentication required."
  },
  "anonymous DELETE /api/work-orders/:id": {
+  "status": 401,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Authentication required."
+ },
+ "anonymous DELETE /api/work-orders/:id/scrap/:scrapId": {
+  "status": 401,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Authentication required."
+ },
+ "anonymous DELETE /api/work-orders/benches/:id": {
+  "status": 401,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Authentication required."
+ },
+ "anonymous DELETE /api/work-orders/file-sections/:id": {
   "status": 401,
   "type": "application/json",
   "shape": {
@@ -1969,6 +2068,32 @@
   },
   "error": "Work order not found."
  },
+ "owner GET /api/work-orders/benches": {
+  "status": 200,
+  "type": "application/json",
+  "shape": {
+   "benches": [],
+   "success": "boolean"
+  }
+ },
+ "owner GET /api/work-orders/file-sections": {
+  "status": 200,
+  "type": "application/json",
+  "shape": {
+   "sections": [
+    "{…}"
+   ],
+   "success": "boolean"
+  }
+ },
+ "owner GET /api/work-orders/files": {
+  "status": 200,
+  "type": "application/json",
+  "shape": {
+   "files": [],
+   "success": "boolean"
+  }
+ },
  "owner GET /api/workspace": {
   "status": 200,
   "type": "application/json",
@@ -2227,6 +2352,26 @@
    "success": "boolean"
   },
   "error": "Work order not found."
+ },
+ "owner PATCH /api/work-orders/file-sections/:id": {
+  "status": 404,
+  "type": "application/json",
+  "shape": {
+   "code": "string",
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "That folder is not there any more."
+ },
+ "owner PATCH /api/work-orders/files/:id": {
+  "status": 404,
+  "type": "application/json",
+  "shape": {
+   "code": "string",
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "That file is not there any more."
  },
  "owner POST /api/admins": {
   "status": 400,
@@ -2593,6 +2738,36 @@
   },
   "error": "Work order not found."
  },
+ "owner POST /api/work-orders/:id/scrap": {
+  "status": 404,
+  "type": "application/json",
+  "shape": {
+   "code": "string",
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Work order not found."
+ },
+ "owner POST /api/work-orders/benches": {
+  "status": 400,
+  "type": "application/json",
+  "shape": {
+   "code": "string",
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "A bench needs a name."
+ },
+ "owner POST /api/work-orders/file-sections": {
+  "status": 400,
+  "type": "application/json",
+  "shape": {
+   "code": "string",
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "A folder needs a name."
+ },
  "owner POST /api/work-orders/from-order": {
   "status": 400,
   "type": "application/json",
@@ -2726,5 +2901,35 @@
    "success": "boolean"
   },
   "error": "Work order not found."
+ },
+ "owner DELETE /api/work-orders/:id/scrap/:scrapId": {
+  "status": 404,
+  "type": "application/json",
+  "shape": {
+   "code": "string",
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Work order not found."
+ },
+ "owner DELETE /api/work-orders/benches/:id": {
+  "status": 404,
+  "type": "application/json",
+  "shape": {
+   "code": "string",
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "That bench is not there any more."
+ },
+ "owner DELETE /api/work-orders/file-sections/:id": {
+  "status": 404,
+  "type": "application/json",
+  "shape": {
+   "code": "string",
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "That folder is not there any more."
  }
 }

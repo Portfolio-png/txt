@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:core_erp/core/media/cnc_program.dart';
@@ -13,10 +12,12 @@ import 'package:core_erp/features/items/data/repositories/api_item_repository.da
 import 'package:core_erp/features/items/presentation/providers/items_provider.dart';
 import 'package:core_erp/features/orders/data/repositories/api_order_repository.dart';
 import 'package:core_erp/features/orders/presentation/providers/orders_provider.dart';
-import 'package:core_erp/features/orders/presentation/screens/orders_screen.dart';
 import 'package:core_erp/features/units/data/repositories/api_unit_repository.dart';
 import 'package:core_erp/features/units/presentation/providers/units_provider.dart';
+import 'package:core_erp/features/work_orders/presentation/widgets/cnc_order_form.dart';
 import 'package:core_erp/features/work_orders/presentation/widgets/cnc_order_part_panel.dart';
+import 'package:core_erp/features/work_orders/presentation/widgets/order_files.dart';
+import 'package:core_erp/core/utils/typed_date.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -62,6 +63,49 @@ class _Repo implements WorkOrderRepository {
   final List<(int, int?)> moved = <(int, int?)>[];
   final List<(int, String?)> programs = <(int, String?)>[];
   String? refuse;
+  final List<OrderFileSection> sections = <OrderFileSection>[
+    const OrderFileSection(id: 1, name: '3D files'),
+    const OrderFileSection(id: 2, name: '2D files'),
+    const OrderFileSection(id: 3, name: 'G code'),
+  ];
+
+  @override
+  Future<List<OrderFileSection>> fileSections() async => List.of(sections);
+
+  @override
+  Future<OrderFileSection> createFileSection(String name) async {
+    if (sections.any((s) => s.name.toLowerCase() == name.toLowerCase())) {
+      throw StateError('There is already a section called "$name".');
+    }
+    final made = OrderFileSection(id: sections.length + 10, name: name);
+    sections.add(made);
+    return made;
+  }
+
+  @override
+  Future<OrderFileSection> renameFileSection(int id, String name) async {
+    if (sections.any((s) => s.id != id && s.name == name)) {
+      throw StateError('There is already a folder called "$name".');
+    }
+    final at = sections.indexWhere((s) => s.id == id);
+    return sections[at] = OrderFileSection(id: id, name: name);
+  }
+
+  final List<OrderBench> benchList = <OrderBench>[];
+
+  @override
+  Future<List<OrderBench>> benches() async => List.of(benchList);
+
+  @override
+  Future<OrderBench> createBench(String name) async {
+    final made = OrderBench(id: benchList.length + 1, name: name);
+    benchList.add(made);
+    return made;
+  }
+
+  @override
+  Future<void> deleteFileSection(int id) async =>
+      sections.removeWhere((s) => s.id == id);
 
   @override
   Future<List<WorkOrderRecord>> listWorkOrders({
@@ -175,33 +219,54 @@ void main() {
   });
 
   test('what is missing names the part when an order has several', () {
+    OrderFile file(String name) =>
+        OrderFile(sectionId: 1, name: name, size: 1, key: 'key/$name');
     final draft = CncOrderDraft();
-    expect(draft.missing, ['the customer\'s 3D files or a CNC program']);
-    final one = CncPartDraft(cadKey: 'k/housing.stl', cadName: 'housing.stl')
-      ..pieces.text = '200';
-    draft.parts.add(one);
+    expect(draft.missing, ['a part']);
+    draft.startParts();
+    expect(draft.missing, ['the part name', 'the number of pieces']);
+    // A drawing and a program are files only; a 3D file is a part, in place
+    // of the one nothing was said of.
+    draft.addFile(file('housing.dxf'));
+    draft.addFile(file('housing.nc'));
+    expect(draft.parts.single.isBlank, isTrue);
+    draft.addFile(file('housing.STEP'));
+    final one = draft.parts.single;
+    expect(one.partName.text, 'housing');
+    expect(draft.missing, ['the number of pieces']);
+    one.pieces.text = '200';
     expect(draft.missing, isEmpty);
-    draft.parts.add(CncPartDraft(cadKey: 'k/lid.stl', cadName: 'lid.stl'));
+    draft.addFile(file('lid.stl'));
     expect(draft.missing, ['lid: the number of pieces']);
     one.pieces.text = '2.5';
     expect(draft.missing, [
       'housing: the number of pieces',
       'lid: the number of pieces',
     ]);
+    // Taken off again, a file takes its part along unless it was filled in.
+    draft.removeFile(draft.files.last);
+    expect(draft.parts, [one]);
+    draft.removeFile(draft.files.last);
+    expect(draft.parts, [one]);
+    expect(one.file, isNull);
+    expect(one.label, 'housing');
+    expect(draft.files.map((f) => f.name), ['housing.dxf', 'housing.nc']);
     draft.dispose();
   });
 
-  group('New Order from the customer\'s files: the normal order form', () {
-    setUp(() {
-      // The form lists recently used PO files from a folder of its own.
-      final temp = Directory.systemTemp.createTempSync('cnc_order_form_');
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(
-            const MethodChannel('plugins.flutter.io/path_provider'),
-            (call) async => temp.path,
-          );
-    });
+  test('a day is typed as it is written here, or as how long after', () {
+    final from = DateTime(2026, 12, 15);
+    expect(parseTypedDay('5-1-2027', from: from), DateTime(2027, 1, 5));
+    expect(parseTypedDay('05 / 01 / 2027', from: from), DateTime(2027, 1, 5));
+    expect(parseTypedDay('14d', from: from), DateTime(2026, 12, 29));
+    expect(parseTypedDay('1.5M', from: from), DateTime(2027, 1, 29));
+    for (final wrong in ['', '31-2-2027', '0d', 'soon', '12-2027']) {
+      expect(parseTypedDay(wrong, from: from), isNull, reason: wrong);
+    }
+    expect(formatDay(DateTime(2027, 1, 5)), '05-01-2027');
+  });
 
+  group('New Order from the customer\'s files: one column after another', () {
     late _Repo repo;
     late Map<String, Uint8List> stored;
 
@@ -210,8 +275,11 @@ void main() {
       bytes: Uint8List.fromList(utf8.encode(_triangle)),
     );
 
-    Future<void> open(WidgetTester tester) async {
-      tester.view.physicalSize = const Size(1700, 1000);
+    Future<void> open(
+      WidgetTester tester, [
+      Size screen = const Size(1700, 1000),
+    ]) async {
+      tester.view.physicalSize = screen;
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       stored = <String, Uint8List>{};
@@ -223,6 +291,15 @@ void main() {
       addTearDown(workOrders.dispose);
       final setup = CncOrderSetup(
         pipelines: ProcessRouteService(baseUrl: '', useMockResponses: true),
+        machines: () => const [
+          OrderMachine(id: 4, name: 'VMC 1', kind: 'VMC-1'),
+          OrderMachine(
+            id: 5,
+            name: 'VMC 2',
+            statusLabel: 'Under maintenance',
+            takesWork: false,
+          ),
+        ],
         uploadFile:
             ({
               required Uint8List bytes,
@@ -233,7 +310,7 @@ void main() {
               return 'key/$fileName';
             },
         pickFiles: (label, extensions, {bool many = false}) async =>
-            label == 'CNC program'
+            label == 'G code'
             ? <PickedOrderFile>[
                 PickedOrderFile(
                   name: 'bracket.nc',
@@ -272,8 +349,7 @@ void main() {
               body: Builder(
                 builder: (context) => TextButton(
                   key: const ValueKey<String>('new_order'),
-                  onPressed: () =>
-                      OrdersScreen.openEditor(context, null, setup),
+                  onPressed: () => CncOrderForm.open(context, setup),
                   child: const Text('New Order'),
                 ),
               ),
@@ -302,7 +378,7 @@ void main() {
 
     Future<void> pickClient(WidgetTester tester) async {
       final name = tester
-          .element(find.byType(CncOrderPartPanel))
+          .element(find.byType(CncOrderForm))
           .read<ClientsProvider>()
           .clients
           .first
@@ -322,214 +398,663 @@ void main() {
       }
     }
 
-    Future<void> pieces(WidgetTester tester, String n) async {
-      await tester.enterText(
-        find.byKey(const ValueKey<String>('cnc_order_pieces')),
-        n,
-      );
+    Finder key(String name) => find.byKey(ValueKey<String>(name));
+
+    Future<void> settle(WidgetTester tester) async {
+      for (var i = 0; i < 12; i += 1) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    Future<void> type(WidgetTester tester, String field, String text) async {
+      await tester.enterText(key(field), text);
       await tester.pump();
     }
 
-    /// Titles, what is in the fields and what is on the buttons: nothing on
-    /// the parts side is a sentence (owner, 2026-12-14: "this side looks so
-    /// text heavy, show only titles and in-field text").
+    /// Past the first two columns, with the client chosen and no files.
+    Future<void> toParts(WidgetTester tester) async {
+      await pickClient(tester);
+      await tapAsync(tester, 'cnc_order_next');
+      await settle(tester);
+      await tapAsync(tester, 'cnc_order_next');
+      await settle(tester);
+    }
+
+    double width(WidgetTester tester) =>
+        tester.getSize(key('cnc_order_form')).width;
+
+    /// Titles, what is in the fields and what is on the buttons: nothing in
+    /// the window is a sentence (owner, 2026-12-14: "show only titles and
+    /// in-field text").
     void onlyTitles(WidgetTester tester) {
       final said = tester
           .widgetList<Text>(
             find.descendant(
-              of: find.byType(CncOrderPartPanel),
+              of: find.byType(CncOrderForm),
               matching: find.byType(Text),
             ),
           )
           .map((t) => t.data ?? '')
-          .where((t) => t.length > 28);
+          .where((t) => t.length > 34);
       expect(said, isEmpty);
     }
 
-    testWidgets(
-      'each 3D file is its own part, with its own program and pieces, shown '
-      'one at a time, and no item is made',
-      (tester) async {
-        repo = _Repo();
-        await open(tester);
+    testWidgets('the order first, then its files, then its parts, the window '
+        'wider each time, by Enter alone', (tester) async {
+      repo = _Repo();
+      await open(tester);
+      expect(find.text('Create New Order'), findsOneWidget);
+      onlyTitles(tester);
 
-        // The normal form: its order details, and the parts in place of lines.
-        expect(find.text('Create New Order'), findsOneWidget);
-        // …and the pipeline it goes through, the standard one chosen.
-        expect(find.text('Standard · 7 stages'), findsOneWidget);
-        onlyTitles(tester);
-        // …less a stage this order does not need.
-        await tapAsync(tester, 'order_pipeline_stage_Polishing');
-        onlyTitles(tester);
-        expect(find.text('Standard · 6 of 7 stages'), findsOneWidget);
-        expect(
-          find.byKey(const ValueKey<String>('orders-editor-po-number-field')),
-          findsOneWidget,
-        );
+      // One column, in the order it is asked for.
+      final tops = [
+        for (final title in const [
+          'Order Date',
+          'Client Name',
+          'PO Number',
+          'Completion Date',
+          'Order Code',
+        ])
+          tester.getTopLeft(find.text(title)),
+      ];
+      for (var i = 1; i < tops.length; i += 1) {
+        expect(tops[i].dy, greaterThan(tops[i - 1].dy));
+        expect(tops[i].dx, tops[0].dx);
+      }
+      expect(key('order_files_panel'), findsNothing);
+      final one = width(tester);
 
-        // Three files, three parts: the first one's fields, the others a click
-        // away.
-        await tapAsync(tester, 'cnc_order_pick_cad');
-        expect(find.text('Parts · 3'), findsOneWidget);
-        expect(find.text('housing.stl'), findsOneWidget);
-        for (final i in [0, 1, 2]) {
-          expect(
-            find.byKey(ValueKey<String>('cnc_order_part_tab_$i')),
-            findsOneWidget,
-          );
+      // The cursor is in the date; Next does not open without a client.
+      final today = find.descendant(
+        of: key('orders-editor-start-date-field'),
+        matching: find.byType(EditableText),
+      );
+      expect(tester.widget<EditableText>(today).focusNode.hasFocus, isTrue);
+      expect(
+        tester.widget<EditableText>(today).controller.text,
+        formatDay(DateTime.now()),
+      );
+      await tapAsync(tester, 'cnc_order_next');
+      expect(find.text('Whose order is it?'), findsOneWidget);
+      expect(key('order_files_panel'), findsNothing);
+
+      await pickClient(tester);
+      await type(tester, 'orders-editor-po-number-field', 'PO-7781');
+      Future<void> enterTwice() async {
+        for (var i = 0; i < 2; i += 1) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+          await tester.pump();
         }
+      }
 
-        // Its 3D file is a field; View shows it over the whole window.
-        final canvas = find.byKey(const ValueKey<String>('cad-3d-canvas'));
-        expect(canvas, findsNothing);
-        await tapAsync(tester, 'cnc_order_view_cad');
-        await tester.pump(const Duration(milliseconds: 400));
-        expect(canvas, findsOneWidget);
-        await tapAsync(tester, 'cad-3d-exit-fullscreen');
-        await tester.pump(const Duration(milliseconds: 400));
-        expect(canvas, findsNothing);
+      await enterTwice();
+      tester.testTextInput.enterText('14d');
+      await tester.pump();
+      await enterTwice();
+      tester.testTextInput.enterText('CNC-0042');
+      await tester.pump();
+      await enterTwice();
+      await settle(tester);
+      final two = width(tester);
+      expect(two, greaterThan(one + 300));
+      for (final section in const ['3D files', '2D files', 'G code']) {
+        expect(find.text(section), findsOneWidget);
+      }
+      expect(find.byType(CncOrderPartPanel), findsNothing);
+      onlyTitles(tester);
 
-        // Part 1: its program and pieces. Which machine cuts it is not asked
-        // here: the pieces are handed out in Production.
-        await tapAsync(tester, 'cnc_order_pick_program');
-        expect(
-          find.byKey(const ValueKey<String>('cnc_order_program')),
-          findsOneWidget,
-        );
-        await pieces(tester, '200');
-        expect(find.text('Machine'), findsNothing);
-        onlyTitles(tester);
+      // Enter picks the first section's files: each 3D file is a part, and
+      // the parts open by themselves.
+      await tester.runAsync(() async {
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await Future<void>.delayed(const Duration(milliseconds: 80));
+      });
+      await settle(tester);
+      expect(width(tester), greaterThan(two + 300));
+      expect(find.text('Parts · 3'), findsOneWidget);
+      expect(find.text('Files · 3'), findsOneWidget);
+      expect(find.text('Standard · 7 stages'), findsOneWidget);
+      onlyTitles(tester);
+      // The first two columns are still there to go back to.
+      expect(find.text('PO-7781'), findsOneWidget);
 
-        // Part 2: its own file, and its own blank program and pieces.
-        await tapAsync(tester, 'cnc_order_part_tab_1');
-        expect(find.text('lid.stl'), findsOneWidget);
-        expect(find.text('housing.stl'), findsNothing);
-        expect(
-          find.byKey(const ValueKey<String>('cnc_order_program')),
-          findsNothing,
-          reason: 'part 1\'s program is part 1\'s',
-        );
-        await pieces(tester, '500');
-
-        await pickClient(tester);
-        await tester.enterText(
-          find.byKey(const ValueKey<String>('orders-editor-order-no-field')),
-          'CNC-0042',
-        );
-        await tester.enterText(
-          find.byKey(const ValueKey<String>('orders-editor-po-number-field')),
-          'PO-7781',
-        );
+      // Its name is the file's, so the cursor waits for the pieces.
+      for (final n in ['200', '500', '50']) {
+        tester.testTextInput.enterText(n);
         await tester.pump();
+        // Past the pieces, and past the next part's name.
+        await enterTwice();
+        if (n != '50') await enterTwice();
+      }
+      expect(repo.taken, isEmpty);
+      expect(find.text('Enter again creates'), findsOneWidget);
+      await tester.runAsync(() async {
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await settle(tester);
 
-        // Part 3 has no pieces yet: nothing is saved.
-        await tapAsync(tester, 'orders-editor-create-order');
-        expect(repo.taken, isEmpty);
+      final sent = repo.taken.single.toJson();
+      final day = DateTime.now();
+      String iso(DateTime d) => d.toIso8601String().substring(0, 10);
+      expect(sent['orderNo'], 'CNC-0042');
+      expect(sent['poNumber'], 'PO-7781');
+      expect(sent['startDate'], iso(day));
+      expect(sent['endDate'], iso(DateTime(day.year, day.month, day.day + 14)));
+      expect(sent.containsKey('status'), isFalse);
+      expect(sent['parts'], [
+        for (final (name, n) in const [
+          ('housing', 200),
+          ('lid', 500),
+          ('cover', 50),
+        ])
+          {
+            'quantity': n,
+            'partName': name,
+            'cadFileKey': 'key/$name.stl',
+            'cadFileName': '$name.stl',
+          },
+      ]);
+      expect((sent['files'] as List).first, {
+        'sectionId': 1,
+        'fileKey': 'key/housing.stl',
+        'fileName': 'housing.stl',
+        'sizeBytes': _triangle.length,
+      });
+      expect(find.byType(CncOrderForm), findsNothing, reason: 'closed');
+      expect(tester.takeException(), isNull);
+    });
 
-        await tapAsync(tester, 'cnc_order_part_tab_2');
-        expect(find.text('cover.stl'), findsOneWidget);
-        await pieces(tester, '50');
-        // Back on part 1, what was typed for it is still there.
-        await tapAsync(tester, 'cnc_order_part_tab_0');
-        expect(find.text('200'), findsOneWidget);
-
-        await tapAsync(tester, 'orders-editor-create-order');
-        await tester.pump(const Duration(milliseconds: 400));
-
-        final sent = repo.taken.single;
-        expect(sent.orderNo, 'CNC-0042');
-        expect(sent.poNumber, 'PO-7781');
-        expect(sent.draft, isFalse);
-        expect(sent.pipeline!.name, 'Standard', reason: 'nobody chose one');
-        expect(sent.toJson()['pipelineId'], sent.pipeline!.id);
-        expect(sent.toJson()['skipStageIds'], [
-          sent.pipeline!.stages
-              .firstWhere((s) => s.name == 'Polishing')
-              .stageId,
-        ]);
-        expect(sent.parts.map((p) => p.cadFileName).toList(), [
-          'housing.stl',
-          'lid.stl',
-          'cover.stl',
-        ]);
-        expect(sent.parts.map((p) => p.partName).toList(), [
-          'housing',
-          'lid',
-          'cover',
-        ]);
-        expect(sent.parts.map((p) => p.quantity).toList(), [200, 500, 50]);
-        expect(sent.parts.map((p) => p.programFileName).toList(), [
-          'bracket.nc',
-          '',
-          '',
-        ]);
-        expect(find.byType(CncOrderPartPanel), findsNothing, reason: 'closed');
-        expect(tester.takeException(), isNull);
-      },
-    );
-
-    testWidgets('with no file it says what is missing; a part can start from '
-        'a program alone, as a draft', (tester) async {
+    testWidgets('a file is looked at among the others, not over the window, '
+        'and a program stays a file', (tester) async {
       repo = _Repo();
       await open(tester);
       await pickClient(tester);
-      await tapAsync(tester, 'orders-editor-create-order');
-      expect(repo.taken, isEmpty);
+      await tapAsync(tester, 'cnc_order_next');
+      await settle(tester);
+      await tapAsync(tester, 'order_section_add_G code');
+      await settle(tester);
+      expect(find.text('Files · 1'), findsOneWidget);
       expect(
         find.byType(CncOrderPartPanel),
-        findsOneWidget,
-        reason: 'still open',
-      );
-
-      await tapAsync(tester, 'cnc_order_program_only');
-      expect(
-        find.byKey(const ValueKey<String>('cnc_order_view_cad')),
         findsNothing,
+        reason: 'a program is no part',
       );
+      await tapAsync(tester, 'order_section_add_3D files');
+      await settle(tester);
+
+      // Beside each other.
+      final tiles = [
+        for (final name in const ['housing.stl', 'lid.stl', 'cover.stl'])
+          tester.getRect(key('order_file_$name')),
+      ];
+      expect(tiles.map((t) => t.top).toSet(), hasLength(1));
+
+      final column = tester.getRect(key('order_files_panel'));
+      final form = tester.getRect(key('cnc_order_form'));
+      await tapAsync(tester, 'order_file_lid.stl');
+      final preview = tester.getRect(key('order_file_preview'));
+      expect(preview.width, closeTo(column.width, 1));
+      expect(preview.height, 190, reason: 'kept small');
+      expect(preview.left, closeTo(column.left, 1));
+      expect(tester.getRect(key('cnc_order_form')), form);
+      // The others are there to go on with, and the next takes its place.
+      await tapAsync(tester, 'order_file_bracket.nc');
+      expect(key('order_file_preview'), findsOneWidget);
       expect(
-        find.byKey(const ValueKey<String>('cnc_order_program')),
+        find.descendant(
+          of: key('order_file_preview'),
+          matching: find.textContaining('O1001'),
+        ),
         findsOneWidget,
       );
-      await pieces(tester, '50');
+      await tapAsync(tester, 'order_file_preview_close');
+      expect(key('order_file_preview'), findsNothing);
+
+      // The same file again is refused; one taken off takes its part.
+      await tapAsync(tester, 'order_section_add_3D files');
+      expect(find.text('Files · 4'), findsOneWidget);
+      await tapAsync(tester, 'order_file_remove_cover.stl');
+      expect(find.text('Parts · 2'), findsOneWidget);
+
+      await type(tester, 'cnc_order_pieces_0', '5');
+      await type(tester, 'cnc_order_pieces_1', '6');
       await tapAsync(tester, 'orders-editor-save-draft');
-      await tester.pump(const Duration(milliseconds: 400));
+      await settle(tester);
       final sent = repo.taken.single;
       expect(sent.draft, isTrue);
-      expect(sent.parts.single.cadFileKey, isEmpty);
-      expect(sent.parts.single.programFileName, 'bracket.nc');
-      expect(
-        sent.parts.single.partName,
-        'bracket',
-        reason: 'named after the program',
-      );
+      expect(sent.files.map((f) => (f.sectionId, f.fileName)), [
+        (3, 'bracket.nc'),
+        (1, 'housing.stl'),
+        (1, 'lid.stl'),
+      ]);
+      expect(sent.parts.every((p) => p.programFileKey.isEmpty), isTrue);
+      // The refusals are still being said.
+      await tester.pump(const Duration(seconds: 5));
+      expect(tester.takeException(), isNull);
     });
 
-    testWidgets('a part started from its program is given its 3D file after', (
+    testWidgets('sections are made and deleted where the files are', (
       tester,
     ) async {
       repo = _Repo();
       await open(tester);
-      // Before there is a part its fields are there, and wait.
-      expect(
-        tester
-            .widget<TextFormField>(
-              find.byKey(const ValueKey<String>('cnc_order_pieces')),
-            )
-            .enabled,
-        isFalse,
-      );
-      await tapAsync(tester, 'cnc_order_program_only');
-      await pieces(tester, '50');
-      await tapAsync(tester, 'cnc_order_attach_cad');
-      expect(find.text('housing.stl'), findsOneWidget);
-      expect(find.text('Parts · 1'), findsOneWidget);
-      expect(find.text('bracket'), findsNWidgets(2), reason: 'keeps its name');
       await pickClient(tester);
+      await tapAsync(tester, 'cnc_order_next');
+      await settle(tester);
+
+      await tapAsync(tester, 'order_section_new');
+      await type(tester, 'order_section_name', 'G code');
+      await tapAsync(tester, 'order_section_save');
+      expect(
+        find.text('There is already a section called "G code".'),
+        findsOneWidget,
+      );
+      await type(tester, 'order_section_name', 'Inspection');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await settle(tester);
+      expect(find.text('Inspection'), findsOneWidget);
+      expect(key('order_section_name'), findsNothing);
+      expect(find.byType(Dialog), findsOneWidget, reason: 'the order alone');
+
+      await tapAsync(tester, 'order_section_delete_2D files');
+      await settle(tester);
+      expect(find.text('2D files'), findsNothing);
+      expect(repo.sections.map((s) => s.name), [
+        '3D files',
+        'G code',
+        'Inspection',
+      ]);
+
+      // One that holds files says why it cannot be.
+      await tapAsync(tester, 'order_section_add_G code');
+      await settle(tester);
+      final delete = tester.widget<IconButton>(
+        key('order_section_delete_G code'),
+      );
+      expect(delete.onPressed, isNull);
+      expect(delete.tooltip, 'Take its files off first');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a part is a name and how many, with no file at all', (
+      tester,
+    ) async {
+      repo = _Repo();
+      await open(tester);
+      await toParts(tester);
+      expect(find.text('Parts · 1'), findsOneWidget);
+      await tapAsync(tester, 'orders-editor-create-order');
+      expect(repo.taken, isEmpty);
+      expect(find.text('What is this part?'), findsOneWidget);
+      await type(tester, 'cnc_order_part_name_0', 'Spacer');
+      await type(tester, 'cnc_order_pieces_0', '50');
+      await tapAsync(tester, 'cnc_order_add_part');
+      // Asked for again it is the same blank one, not a third.
+      await tapAsync(tester, 'cnc_order_add_part');
+      expect(find.text('Parts · 2'), findsOneWidget);
+      await tapAsync(tester, 'cnc_order_remove_part_1');
+      await tapAsync(tester, 'orders-editor-create-order');
+      await settle(tester);
+      expect(repo.taken.single.parts.map((p) => p.toJson()), [
+        {'quantity': 50, 'partName': 'Spacer'},
+      ]);
+      expect(repo.taken.single.files, isEmpty);
+    });
+
+    testWidgets('a smaller screen still reaches every column', (tester) async {
+      repo = _Repo();
+      await open(tester, const Size(1180, 720));
+      await toParts(tester);
+      expect(tester.takeException(), isNull);
+      final form = tester.getRect(key('cnc_order_form'));
+      expect(form.right, lessThanOrEqualTo(1180));
+      final pieces = tester.getRect(key('cnc_order_pieces_0'));
+      expect(pieces.right, lessThan(form.right));
+      expect(
+        tester.getRect(key('order_files_panel')).left,
+        greaterThanOrEqualTo(form.left),
+      );
+    });
+
+    testWidgets('an order goes through what an earlier one did, chosen by its '
+        'number', (tester) async {
+      final standard = (await ProcessRouteService(
+        baseUrl: '',
+        useMockResponses: true,
+      ).pipelines()).first;
+      int id(String name) =>
+          standard.stages.firstWhere((s) => s.name == name).stageId;
+      repo = _Repo();
+      for (final (i, (no, part, out)) in [
+        (
+          'CNC-0007',
+          'Flange',
+          {id('Turning'), id('Drilling'), id('Polishing')},
+        ),
+        ('CNC-0008', 'Bracket', <int>{}),
+      ].indexed) {
+        repo.orders.add(
+          WorkOrderRecord(
+            id: 31 + i,
+            woNo: 'WO-${31 + i}',
+            orderItemId: 81 + i,
+            orderNo: no,
+            itemId: 91 + i,
+            itemName: part,
+            clientName: 'Atlas Pumps',
+            targetQty: 5,
+            machines: [
+              HeldPieces(
+                machineId: 3 + i,
+                machineName: i == 0 ? 'Haas VF2' : 'Doosan Lynx',
+                quantity: 5,
+              ),
+            ],
+          ).withPipeline(standard, skip: out),
+        );
+      }
+      await open(tester);
+      await toParts(tester);
+      await tapAsync(tester, 'order_pipeline_field');
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Pipelines'), findsOneWidget);
+      expect(find.text('Orders'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('CNC-0008 · Atlas Pumps')).dy,
+        lessThan(tester.getTopLeft(find.text('CNC-0007 · Atlas Pumps')).dy),
+        reason: 'newest first',
+      );
+      expect(find.text('Standard, all 7 stages'), findsOneWidget);
+      expect(
+        find.text('Standard without Turning, Drilling, Polishing'),
+        findsOneWidget,
+      );
+      expect(find.text('Flange · Haas VF2'), findsOneWidget);
+
+      // By its part, its machine, its number, or a word of each.
+      for (final (typed, found) in [
+        ('bracket', 'CNC-0008'),
+        ('haas', 'CNC-0007'),
+        ('atlas lynx', 'CNC-0008'),
+        ('0007', 'CNC-0007'),
+      ]) {
+        await tester.enterText(
+          find.byKey(const ValueKey<String>('searchable_select_search')),
+          typed,
+        );
+        await tester.pump();
+        for (final no in const ['CNC-0007', 'CNC-0008']) {
+          expect(
+            find.text('$no · Atlas Pumps'),
+            no == found ? findsOneWidget : findsNothing,
+            reason: typed,
+          );
+        }
+        expect(find.textContaining('New pipeline "'), findsNothing);
+      }
+      await tester.enterText(
+        find.byKey(const ValueKey<String>('searchable_select_search')),
+        '',
+      );
+      await tester.pump();
+
+      // Or by its machine alone. Nobody is recorded on an order yet, so
+      // Worker says why it cannot be used.
+      final worker = find.byKey(
+        const ValueKey<String>('searchable_select_filter_Worker'),
+      );
+      expect(
+        find.descendant(
+          of: worker,
+          matching: find.byTooltip(
+            'Workers show here once they scan the machines they work on',
+          ),
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(
+        find.byKey(const ValueKey<String>('searchable_select_filter_Machine')),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Doosan Lynx'), findsOneWidget);
+      await tester.runAsync(() async {
+        await tester.tap(find.text('Haas VF2'));
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('CNC-0008 · Atlas Pumps'), findsNothing);
+      expect(find.text('Pipelines'), findsNothing);
+      await tester.runAsync(() async {
+        await tester.tap(find.text('CNC-0007 · Atlas Pumps'));
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('CNC-0007 · 4 of 7 stages'), findsOneWidget);
+
+      // One more left out, on this order alone.
+      await tapAsync(tester, 'order_pipeline_skip_Pre-processing');
+      expect(find.text('CNC-0007 · 3 of 7 stages'), findsOneWidget);
+
+      await type(tester, 'cnc_order_part_name_0', 'Flange');
+      await type(tester, 'cnc_order_pieces_0', '5');
       await tapAsync(tester, 'orders-editor-create-order');
       await tester.pump(const Duration(milliseconds: 400));
-      final sent = repo.taken.single.parts.single;
-      expect(sent.cadFileKey, 'key/housing.stl');
-      expect(sent.programFileName, 'bracket.nc');
+      final sent = repo.taken.single.toJson();
+      expect(sent['pipelineFromWorkOrderId'], 31);
+      expect(sent.containsKey('pipelineId'), isFalse);
+      expect((sent['skipStageIds'] as List).toSet(), {
+        id('Turning'),
+        id('Drilling'),
+        id('Polishing'),
+        id('Pre-processing'),
+      });
+    });
+
+    testWidgets('two dots under a stage give it a machine and a bench, each on '
+        'a branch of its own', (tester) async {
+      repo = _Repo();
+      await open(tester);
+      await toParts(tester);
+      Future<void> pick(String what) async {
+        await tester.runAsync(() async {
+          await tester.tap(find.text(what).last);
+          await Future<void>.delayed(const Duration(milliseconds: 80));
+        });
+        await settle(tester);
+      }
+
+      Future<void> dot(String name) async {
+        await tapAsync(tester, name);
+        await settle(tester);
+      }
+
+      // A click leaves nothing out any more: it gives the two dots.
+      expect(key('order_pipeline_machine_Milling'), findsNothing);
+      await tapAsync(tester, 'order_pipeline_stage_Milling');
+      expect(find.text('Standard · 7 stages'), findsOneWidget);
+      final name = tester.getRect(find.text('Milling'));
+      final first = tester.getRect(key('order_pipeline_machine_Milling'));
+      final second = tester.getRect(key('order_pipeline_bench_Milling'));
+      expect(first.top, greaterThanOrEqualTo(name.bottom));
+      expect(second.left, greaterThanOrEqualTo(first.right));
+      for (final (dot, says) in [('machine', 'Machine'), ('bench', 'Bench')]) {
+        expect(
+          find.descendant(
+            of: key('order_pipeline_${dot}_Milling'),
+            matching: find.text(says),
+          ),
+          findsOneWidget,
+        );
+      }
+
+      // Put away unchosen, the list leaves no branch behind.
+      await dot('order_pipeline_machine_Milling');
+      expect(find.text('VMC 1'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await settle(tester);
+      expect(key('order_pipeline_machine_of_Milling'), findsNothing);
+
+      // One that is down cannot be given work.
+      await dot('order_pipeline_machine_Milling');
+      await pick('VMC 2');
+      expect(key('order_pipeline_machine_of_Milling'), findsNothing);
+      expect(find.text('VMC 2: under maintenance.'), findsOneWidget);
+
+      await dot('order_pipeline_machine_Milling');
+      await pick('VMC 1');
+      final on = tester.getRect(key('order_pipeline_machine_of_Milling'));
+      expect(on.top, greaterThan(name.bottom), reason: 'below its stage');
+      expect(on.left, greaterThan(name.left), reason: 'further in');
+
+      // There is no bench yet: typing its name makes it.
+      await dot('order_pipeline_bench_Milling');
+      await tester.enterText(find.byType(TextField).last, 'Deburr bench');
+      await tester.pump();
+      await pick('New bench "Deburr bench"');
+      expect(repo.benchList.single.name, 'Deburr bench');
+      expect(key('order_pipeline_bench_of_Milling'), findsOneWidget);
+
+      // Opening another stage keeps the branches; a stage left out has none.
+      await tapAsync(tester, 'order_pipeline_stage_Polishing');
+      expect(key('order_pipeline_machine_Milling'), findsNothing);
+      expect(key('order_pipeline_machine_of_Milling'), findsOneWidget);
+      await dot('order_pipeline_bench_Polishing');
+      await pick('Deburr bench');
+      await tapAsync(tester, 'order_pipeline_skip_Polishing');
+      expect(key('order_pipeline_bench_of_Polishing'), findsNothing);
+      onlyTitles(tester);
+
+      // Where the material comes in: who brings it, at one click.
+      const material = 'Material processing';
+      await tapAsync(tester, 'order_pipeline_stage_$material');
+      expect(key('order_pipeline_machine_$material'), findsNothing);
+      expect(find.text('Self'), findsOneWidget);
+      expect(find.text('Client Procured'), findsOneWidget);
+      await tapAsync(tester, 'order_pipeline_self_$material');
+      await tapAsync(tester, 'order_pipeline_client_$material');
+      await tapAsync(tester, 'order_pipeline_stage_$material');
+      expect(find.text('Self'), findsNothing, reason: 'one or the other');
+      expect(
+        find.descendant(
+          of: key('order_pipeline_material_of_$material'),
+          matching: find.text('Client Procured'),
+        ),
+        findsOneWidget,
+      );
+
+      await type(tester, 'cnc_order_part_name_0', 'Flange');
+      await type(tester, 'cnc_order_pieces_0', '5');
+      await tapAsync(tester, 'orders-editor-create-order');
+      await settle(tester);
+      final firstStage = repo.taken.single.pipeline!.stages.first;
+      final stage = repo.taken.single.pipeline!.stages.firstWhere(
+        (s) => s.name == 'Milling',
+      );
+      expect(repo.taken.single.toJson()['stagePlaces'], [
+        {'stageId': firstStage.stageId, 'materialFrom': 'client'},
+        {'stageId': stage.stageId, 'machineId': 4, 'benchId': 1},
+      ]);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a folder and a file are renamed where they stand', (
+      tester,
+    ) async {
+      repo = _Repo();
+      await open(tester);
+      await pickClient(tester);
+      await tapAsync(tester, 'cnc_order_next');
+      await settle(tester);
+
+      Future<void> rename(String what, String to) async {
+        await tester.tap(key(what));
+        await tester.pump();
+        await tester.pump();
+        await tester.enterText(key('rename_field'), to);
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await settle(tester);
+      }
+
+      await rename('order_section_rename_3D files', 'Models');
+      expect(repo.sections.first.name, 'Models');
+      expect(find.text('Models'), findsOneWidget);
+      // Refused, it stays open to be put right; Esc leaves it as it was.
+      await rename('order_section_rename_Models', 'G code');
+      expect(
+        find.text('There is already a folder called "G code".'),
+        findsOneWidget,
+      );
+      expect(key('rename_field'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await settle(tester);
+      expect(find.text('Models'), findsOneWidget);
+      expect(find.byType(CncOrderForm), findsOneWidget);
+
+      await tapAsync(tester, 'order_section_add_Models');
+      await settle(tester);
+      // The part started from a file is called what the file is.
+      await rename('order_file_name_housing.stl', 'Left half');
+      expect(key('order_file_Left half.stl'), findsOneWidget);
+      expect(find.text('Left half'), findsOneWidget, reason: 'the part');
+      await rename('order_file_name_Left half.stl', 'LID');
+      expect(find.text('LID.stl is in that folder already.'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await settle(tester);
+
+      // The preview is small, with what it is looked at with in its corner.
+      await tapAsync(tester, 'order_file_Left half.stl');
+      expect(tester.getSize(key('order_file_preview')).height, 190);
+      for (final tool in ['zoom-in', 'zoom-out', 'turn-back', 'lines']) {
+        await tester.tap(key('cad-3d-$tool'));
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+      await tester.tap(key('order_file_preview_close'));
+      await settle(tester);
+      expect(key('order_file_preview'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a pipeline is made in the form, which stays its size however '
+        'many stages it has, and saving the order keeps it', (tester) async {
+      repo = _Repo();
+      await open(tester);
+      await toParts(tester);
+      final form = tester.getRect(find.byType(CncOrderPartPanel));
+      await tapAsync(tester, 'order_pipeline_new');
+      await tester.enterText(
+        find.byKey(const ValueKey<String>('pipeline_name')),
+        'Dies',
+      );
+      for (var i = 1; i <= 16; i += 1) {
+        await tester.enterText(
+          find.byKey(const ValueKey<String>('pipeline_new_stage')),
+          'Stage $i',
+        );
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pump();
+        await tester.pump();
+      }
+      expect(find.byType(Dialog), findsOneWidget, reason: 'the order alone');
+      expect(tester.getRect(find.byType(CncOrderPartPanel)), form);
+      // The stage being typed is in sight, under the name that stays put.
+      for (final key in ['pipeline_name', 'pipeline_new_stage']) {
+        final at = tester.getRect(find.byKey(ValueKey<String>(key)));
+        expect(at.top, greaterThanOrEqualTo(form.top), reason: key);
+        expect(at.bottom, lessThanOrEqualTo(form.bottom), reason: key);
+      }
+      expect(tester.takeException(), isNull);
+
+      await type(tester, 'cnc_order_part_name_0', 'Flange');
+      await type(tester, 'cnc_order_pieces_0', '5');
+      await tapAsync(tester, 'orders-editor-create-order');
+      await tester.pump(const Duration(milliseconds: 400));
+      final sent = repo.taken.single;
+      expect(sent.pipeline!.name, 'Dies');
+      expect(sent.pipeline!.stages, hasLength(16));
+      expect(sent.toJson()['pipelineId'], sent.pipeline!.id);
     });
   });
 }

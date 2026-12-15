@@ -93,6 +93,10 @@ void main() {
     test('the CNC type lands on a screen it shows', () {
       const profile = WorkspaceProfile.cnc;
       expect(profile.hides(profile.landingKey), isFalse);
+      expect(
+        WorkspaceProfile.allOptInNavKeys.difference(profile.optInNavKeys),
+        isNot(contains(profile.landingKey)),
+      );
       // Stock keeping stays on underneath: with it off the server drops the
       // order link from every challan line.
       expect(profile.modules.containsKey('inventory'), isFalse);
@@ -140,8 +144,9 @@ void main() {
       }
       expect(after['inventory'], isFalse);
       expect(after['orders'], isTrue);
-      expect(ConfigService.instance.isNavKeyAllowed('quotes'), isTrue);
-      expect(ConfigService.instance.landingKey, 'quotes');
+      expect(ConfigService.instance.isNavKeyAllowed('work_orders'), isTrue);
+      expect(ConfigService.instance.isNavKeyAllowed('quotes'), isFalse);
+      expect(ConfigService.instance.landingKey, 'orders');
       // Hidden, not switched off.
       expect(ConfigService.instance.isModuleEnabled('inventory'), isTrue);
       expect(ConfigService.instance.isModuleEnabled('production'), isTrue);

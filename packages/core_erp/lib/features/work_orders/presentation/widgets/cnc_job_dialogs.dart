@@ -42,7 +42,7 @@ Future<WorkOrderRecord?> showHandOutDialog(
   );
 }
 
-/// Asks how many good and scrap pieces were made, and records them. Asks
+/// Asks how many good and rejected pieces were made, and records them. Asks
 /// which machine made them when the part is shared and [machineId] is not
 /// given.
 Future<WorkOrderRecord?> showLogPiecesDialog(
@@ -624,7 +624,7 @@ class _LogPiecesDialogState extends State<_LogPiecesDialog> {
           children: [
             Expanded(child: field('Good', _good, 'log_good')),
             const SizedBox(width: 12),
-            Expanded(child: field('Scrap', _scrap, 'log_scrap')),
+            Expanded(child: field('Rejected', _scrap, 'log_scrap')),
           ],
         ),
         const SizedBox(height: 16),

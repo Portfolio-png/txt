@@ -290,6 +290,12 @@ class _AppSidebarState extends State<AppSidebar> {
       'Pipelines',
       Icons.account_tree_outlined,
     ),
+    // The stages an order goes through, where a workspace has those.
+    _SidebarItemData(
+      'configurator_pipelines',
+      'Pipelines',
+      Icons.account_tree_outlined,
+    ),
   ];
 
   @override
@@ -314,13 +320,24 @@ class _AppSidebarState extends State<AppSidebar> {
   /// Production, so with Production off its tile highlighted while the content
   /// showed the Dashboard.
   static List<_SidebarItemData> get _visibleConfiguratorItems => [
-    for (final item in _configuratorItems)
+    for (final item in _inWorkspaceOrder(_configuratorItems))
       if (ConfigService.instance.isNavKeyAllowed(item.key))
         // An entry's children are destinations too (Item Sets under Items).
         item.keepingChildren(
           (child) => ConfigService.instance.isNavKeyAllowed(child.key),
         ),
   ];
+
+  static List<_SidebarItemData> _inWorkspaceOrder(
+    List<_SidebarItemData> items,
+  ) {
+    final order =
+        ConfigService.instance.workspace?.mastersOrder ?? const <String>[];
+    return [
+      for (final key in order) ...items.where((item) => item.key == key),
+      ...items.where((item) => !order.contains(item.key)),
+    ];
+  }
 
   List<String> _visibleSidebarKeys({required bool isConfiguratorExpanded}) {
     final mastersOn = ConfigService.instance.isModuleEnabled('masters');
@@ -465,11 +482,10 @@ class _AppSidebarState extends State<AppSidebar> {
     );
     final isReverse = HardwareKeyboard.instance.isShiftPressed;
     if (HardwareKeyboard.instance.isControlPressed) {
-      _selectRelativeSidebarItem(
-        visibleKeys: visibleKeys,
-        selectedKey: selectedKey,
-        reverse: isReverse,
-      );
+      // The same walk as from anywhere else in the shell.
+      final navigation = context.read<NavigationProvider>()
+        ..selectRelativeSidebarItem(reverse: isReverse);
+      _requestFocus(navigation.selectedKey);
       return KeyEventResult.handled;
     }
 
@@ -494,6 +510,17 @@ class _AppSidebarState extends State<AppSidebar> {
     _openParentOfNewSelection(selectedKey);
     final mastersOn = ConfigService.instance.isModuleEnabled('masters');
     final isConfiguratorExpanded = _isConfiguratorExpanded;
+    // Ctrl+Tab from any screen walks these. Entries folded away are walked
+    // too: arriving at one opens what it is under.
+    context.read<NavigationProvider>().sidebarOrder = <String>[
+      for (final item in _shownModules) item.key,
+      if (mastersOn)
+        for (final item in _shownMasters(canOpenSheet: false))
+          if (item.key != _onboardingKey) ...[
+            item.key,
+            for (final child in item.children) child.key,
+          ],
+    ];
 
     return FocusScope(
       node: _focusScopeNode,

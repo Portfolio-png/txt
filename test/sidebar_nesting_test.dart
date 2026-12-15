@@ -300,6 +300,28 @@ void main() {
     expect(navigation.selectedKey, 'configurator_groups');
   });
 
+  testWidgets('Ctrl+Tab follows the order the buttons were arranged in', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'sidebar_order.modules.local': ['orders', 'inventory', 'dashboard'],
+    });
+    final navigation = await _pumpSidebar(tester, keepPrefs: true);
+    final keys = navigation.sidebarOrder;
+    final tops = [
+      for (final key in ['orders', 'inventory', 'dashboard'])
+        tester.getRect(_byTileKey('sidebar_tile_$key')).top,
+    ];
+    expect(tops, [...tops]..sort());
+    expect(keys.indexOf('orders'), lessThan(keys.indexOf('inventory')));
+
+    navigation.selectRelativeSidebarItem(reverse: true);
+    expect(navigation.selectedKey, keys[keys.indexOf('inventory') - 1]);
+    navigation.selectRelativeSidebarItem();
+    navigation.selectRelativeSidebarItem();
+    expect(navigation.selectedKey, keys[keys.indexOf('inventory') + 1]);
+  });
+
   group('Onboarding', () {
     // Owner, 2026-12-01: "move sheet to below pipeline and change its name to
     // Onboarding" — the item sheet's door, once a pill in the Masters header.

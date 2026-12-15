@@ -130,9 +130,85 @@ async function createSchema({ run, all }) {
       status TEXT NOT NULL DEFAULT 'waiting' CHECK (status IN ('waiting', 'in_progress', 'done', 'skipped')),
       started_at TEXT,
       completed_at TEXT,
+      machine_id INTEGER,
+      machine_name TEXT NOT NULL DEFAULT '',
+      bench_id INTEGER,
+      bench_name TEXT NOT NULL DEFAULT '',
+      material_from TEXT NOT NULL DEFAULT '' CHECK (material_from IN ('', 'self', 'client')),
       PRIMARY KEY (work_order_id, seq)
     )
   `);
+  // Where a stage is done, said as the order is taken (owner, 2026-12-15:
+  // "first … assign a machine … second is assigning a bench"). Which machine
+  // holds which pieces is work_order_machines' alone. The stage the material
+  // comes in at says instead who brings it: the shop, or the client.
+  for (const [column, definition] of [
+    ['machine_id', 'INTEGER'],
+    ['machine_name', "TEXT NOT NULL DEFAULT ''"],
+    ['bench_id', 'INTEGER'],
+    ['bench_name', "TEXT NOT NULL DEFAULT ''"],
+    ['material_from', "TEXT NOT NULL DEFAULT '' CHECK (material_from IN ('', 'self', 'client'))"],
+  ]) {
+    await ensureColumnExists({ run, all }, 'work_order_stages', column, definition);
+  }
+  await run(`
+    CREATE TABLE IF NOT EXISTS work_benches (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL COLLATE NOCASE UNIQUE,
+      retired_at TEXT,
+      created_at TEXT NOT NULL
+    )
+  `);
+
+  // The metal a job left behind, by weight: chips and offcuts, sold on (owner,
+  // 2026-12-14: "every machine will have their scrap and every order will have
+  // their scrap … the nodes will make their scrap"). Not scrap_qty, which
+  // counts pieces that came out bad. Rows are only added: one entered wrongly
+  // is taken back by a row of the opposite weight that names it, so a plain
+  // sum is always what is really there. occurred_at is when it was weighed,
+  // recorded_at when the server heard of it.
+  await run(`
+    CREATE TABLE IF NOT EXISTS work_order_scrap (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      work_order_id INTEGER NOT NULL REFERENCES work_orders(id) ON DELETE CASCADE,
+      stage_id INTEGER,
+      stage_name TEXT NOT NULL DEFAULT '',
+      machine_id INTEGER,
+      machine_name TEXT NOT NULL DEFAULT '',
+      weight_mg INTEGER NOT NULL,
+      cancels_id INTEGER UNIQUE REFERENCES work_order_scrap(id),
+      created_by INTEGER,
+      occurred_at TEXT NOT NULL,
+      recorded_at TEXT NOT NULL,
+      CHECK ((cancels_id IS NULL AND weight_mg > 0) OR (cancels_id IS NOT NULL AND weight_mg < 0))
+    )
+  `);
+  await run(`CREATE INDEX IF NOT EXISTS idx_work_order_scrap_wo ON work_order_scrap (work_order_id)`);
+
+  // The customer's files on an order, and the sections they are kept in (see
+  // files.js). A section is only ever retired, so a file always has its name.
+  await run(`
+    CREATE TABLE IF NOT EXISTS order_file_sections (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL COLLATE NOCASE UNIQUE,
+      position INTEGER NOT NULL DEFAULT 0,
+      retired_at TEXT,
+      created_at TEXT NOT NULL
+    )
+  `);
+  await run(`
+    CREATE TABLE IF NOT EXISTS order_files (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      order_no TEXT NOT NULL,
+      section_id INTEGER NOT NULL REFERENCES order_file_sections(id),
+      file_key TEXT NOT NULL,
+      file_name TEXT NOT NULL,
+      size_bytes INTEGER NOT NULL DEFAULT 0 CHECK (size_bytes >= 0),
+      created_by INTEGER,
+      created_at TEXT NOT NULL
+    )
+  `);
+  await run(`CREATE INDEX IF NOT EXISTS idx_order_files_order ON order_files (order_no)`);
 
   // A job placed on a machine before its table existed holds all its pieces
   // there. A job that has any row is left alone.

@@ -13,6 +13,7 @@ import 'package:core_erp/features/work_orders/presentation/widgets/cnc_order_par
 import 'package:core_erp/features/work_orders/presentation/widgets/job_pipeline.dart';
 import 'package:core_erp/features/work_orders/presentation/widgets/order_pipeline_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -414,6 +415,71 @@ void main() {
     expect(find.text('Finish Material processing'), findsOneWidget);
   });
 
+  test('what earlier orders go through is read off their jobs', () {
+    WorkOrderRecord job(
+      int id,
+      String orderNo,
+      String part,
+      List<String> out, {
+      Map<int, String> on = const {},
+    }) => WorkOrderRecord(
+      id: id,
+      woNo: 'WO-$id',
+      orderItemId: id,
+      orderNo: orderNo,
+      itemId: id,
+      itemName: part,
+      clientName: 'Atlas',
+      targetQty: 1,
+      machines: [
+        for (final MapEntry(:key, :value) in on.entries)
+          HeldPieces(machineId: key, machineName: value, quantity: 1),
+      ],
+    ).withPipeline(_standard, skip: _ids(out));
+    final read = OrderPipeline.of([
+      // Two parts taken together, going the same way: said once, wherever
+      // each of them has got to.
+      job(5, 'ORD-5', 'Lid', ['Turning'], on: {3: 'Haas VF2'}).withStage(4),
+      job(4, 'ORD-5', 'Base', ['Turning'], on: {3: 'Haas VF2', 4: 'Doosan'}),
+      // Set apart later: said once for each way, with the parts that go it.
+      job(7, 'ORD-6', 'Pin', ['Milling'], on: {4: 'Doosan'}),
+      job(6, 'ORD-6', 'Cap', const []),
+      // With no pipeline there is nothing to choose.
+      _bare,
+      job(8, 'ORD-7', 'Rod', [
+        'Material processing',
+        'Pre-processing',
+        'Drilling',
+        'Polishing',
+        'Post-processing',
+      ]),
+    ]);
+    expect(read.map((o) => '${o.jobId} ${o.label}: ${o.made}: ${o.summary}'), [
+      '8 ORD-7 · Atlas: Rod: Standard, only Turning, Milling',
+      '7 ORD-6 · Atlas: Pin · Doosan: Standard without Milling',
+      '6 ORD-6 · Atlas: Cap: Standard, all 7 stages',
+      '4 ORD-5 · Atlas: Base, Lid · Haas VF2, Doosan: '
+          'Standard without Turning',
+    ]);
+    expect(read.last.searchText, 'ORD-5 Atlas Base Lid Haas VF2 Doosan');
+    expect(read.last.pipeline.stages.map((s) => s.name), [
+      for (final s in _standard.stages) s.name,
+    ]);
+
+    // A pipeline chosen after an order's is whole; chosen again it keeps what
+    // was left out of it since.
+    final draft = CncOrderDraft();
+    addTearDown(draft.dispose);
+    draft.chooseOrder(read.last);
+    expect(draft.skipStageIds, _ids(['Turning']));
+    draft.choosePipeline(_standard);
+    expect(draft.likeOrder, isNull);
+    expect(draft.skipStageIds, isEmpty);
+    draft.skipStageIds = _ids(['Milling']);
+    draft.choosePipeline(_standard);
+    expect(draft.skipStageIds, _ids(['Milling']));
+  });
+
   testWidgets('an order\'s pipeline: the standard one is chosen, and another '
       'can be made and changed on the spot', (tester) async {
     tester.view.physicalSize = const Size(1500, 1000);
@@ -427,16 +493,8 @@ void main() {
         home: Scaffold(
           body: ListenableBuilder(
             listenable: draft,
-            builder: (_, _) => OrderPipelinePicker(
-              service: service,
-              chosen: draft.pipeline,
-              onChosen: draft.choosePipeline,
-              skipped: draft.skipStageIds,
-              onSkipped: (ids) {
-                draft.skipStageIds = ids;
-                draft.changed();
-              },
-            ),
+            builder: (_, _) =>
+                OrderPipelinePicker(service: service, draft: draft),
           ),
         ),
       ),
@@ -446,8 +504,9 @@ void main() {
     expect(draft.pipeline!.stages, hasLength(7));
     expect(find.text('Standard · 7 stages'), findsOneWidget);
 
-    // Under the field, each stage in a line down, and what comes out. A stage this order does not need is unticked there.
-    Finder tick(String name) => _key('order_pipeline_stage_$name');
+    // Under the field, each stage in a line down, and what comes out. The ×
+    // of one this order does not need leaves it out; its + puts it back.
+    Finder tick(String name) => _key('order_pipeline_skip_$name');
     Future<void> tap(Finder what) async {
       await tester.tap(what);
       await tester.pumpAndSettle();
@@ -461,6 +520,14 @@ void main() {
     expect(line, [...line]..sort());
     await tap(tick('Material processing'));
     await tap(tick('Milling'));
+    expect(
+      find.descendant(
+        of: _key('order_pipeline_section'),
+        matching: find.byType(Checkbox),
+      ),
+      findsNothing,
+    );
+    expect(find.byTooltip('Put back'), findsNWidgets(2));
     // Left out it keeps its place, and is put back from there.
     expect(tester.getCenter(find.text('Milling')).dy, line[3]);
     await tap(tick('Milling'));
@@ -485,61 +552,184 @@ void main() {
     );
     expect(find.text('Standard · 1 of 7 stages'), findsOneWidget);
 
-    // A new one: named, its stages typed one after another.
-    await tester.tap(_key('order_pipeline_new'));
-    await tester.pumpAndSettle();
-    FilledButton save() => tester.widget(_key('pipeline_save'));
-    expect(save().onPressed, isNull);
-    expect(find.text('Give the pipeline a name.'), findsOneWidget);
-    await tester.enterText(_key('pipeline_name'), 'Turned');
-    for (final stage in ['Setup', 'Turning', 'setup', 'Anodising']) {
-      await tester.enterText(_key('pipeline_new_stage'), stage);
+    // A new one is made right there: the field is its name and the line its
+    // stages, typed one after another. No window opens over the form.
+    await tap(_key('order_pipeline_new'));
+    expect(find.byType(Dialog), findsNothing);
+    expect(_key('order_pipeline_field'), findsNothing);
+    expect(find.text('Post-processing'), findsNothing);
+    expect(find.text('End product'), findsOneWidget);
+    TextButton button(String key) => tester.widget(
+      find.descendant(of: _key(key), matching: find.byType(TextButton)),
+    );
+    TextField field(String key) => tester.widget(_key(key));
+    expect(field('pipeline_name').focusNode!.hasFocus, isTrue);
+    expect(button('pipeline_save').onPressed, isNull);
+    expect(
+      find.byTooltip('Add a name for the pipeline and a stage to the pipeline'),
+      findsOneWidget,
+    );
+    Future<void> enter(String key, String text) async {
+      await tester.enterText(_key(key), text);
       await tester.testTextInput.receiveAction(TextInputAction.done);
-      await tester.pump();
-      if (stage == 'setup') {
-        expect(
-          find.text('setup is already a stage of this pipeline.'),
-          findsOneWidget,
-        );
-      }
+      await tester.pumpAndSettle();
     }
-    await tester.tap(_key('pipeline_save'));
+
+    await enter('pipeline_name', 'Turned');
+    expect(field('pipeline_new_stage').focusNode!.hasFocus, isTrue);
+    for (final stage in ['Setup', 'Anodising', 'setup']) {
+      await enter('pipeline_new_stage', stage);
+      expect(field('pipeline_new_stage').focusNode!.hasFocus, isTrue);
+    }
+    expect(find.text('setup is already there'), findsOneWidget);
+    await enter('pipeline_new_stage', 'Turning');
+    expect(find.text('setup is already there'), findsNothing);
+
+    // Dragged to another place.
+    final drag = await tester.startGesture(
+      tester.getCenter(find.text('Turning')),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    await drag.moveBy(const Offset(0, -20));
+    await tester.pump(const Duration(milliseconds: 100));
+    await drag.moveBy(const Offset(0, -25));
+    await tester.pump(const Duration(milliseconds: 400));
+    await drag.up();
     await tester.pumpAndSettle();
+
+    // The one typed and not added yet was meant to be a stage too.
+    await tester.enterText(_key('pipeline_new_stage'), ' Final   check ');
+    await tap(_key('pipeline_save'));
+    expect(draft.writing, isNull);
     expect(draft.pipeline!.name, 'Turned');
     expect(draft.skipStageIds, isEmpty, reason: 'another one is whole');
     expect(draft.pipeline!.stages.map((s) => s.name), [
       'Setup',
       'Turning',
       'Anodising',
+      'Final check',
     ]);
     expect(draft.pipeline!.isDefault, isFalse);
+    expect(find.text('Turned · 4 stages'), findsOneWidget);
+
+    // One can be made from the search too, called what was typed.
+    await tap(_key('order_pipeline_field'));
+    await tester.enterText(_key('searchable_select_search'), 'Ground');
+    await tester.pump();
+    await tap(find.text('New pipeline "Ground"'));
+    expect(_key('searchable_select_search'), findsNothing);
+    expect(field('pipeline_name').controller!.text, 'Ground');
+    expect(field('pipeline_new_stage').focusNode!.hasFocus, isTrue);
+    await enter('pipeline_new_stage', 'Grinding');
+    await tap(_key('pipeline_save'));
+    expect(draft.pipeline!.name, 'Ground');
+    expect(find.text('Ground · 1 stage'), findsOneWidget);
+    await tap(_key('order_pipeline_field'));
+    await tap(find.text('Turned'));
+    expect(draft.pipeline!.name, 'Turned');
+
+    // Put away unsaved, by its button or Esc, it leaves the one chosen.
+    await tap(tick('Setup'));
+    await tap(_key('order_pipeline_new'));
+    await enter('pipeline_name', 'Never');
+    await tap(_key('pipeline_cancel'));
+    expect(find.text('Turned · 3 of 4 stages'), findsOneWidget);
+    await tap(_key('order_pipeline_edit'));
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(draft.writing, isNull);
+    expect(find.text('Turned · 3 of 4 stages'), findsOneWidget);
 
     // Changed: one taken out, and it becomes the one new orders use.
-    await tester.tap(_key('order_pipeline_edit'));
-    await tester.pumpAndSettle();
-    await tester.tap(_key('pipeline_remove_Setup'));
-    await tester.pump();
-    await tester.tap(_key('pipeline_default'));
-    await tester.pump();
-    await tester.tap(_key('pipeline_save'));
-    await tester.pumpAndSettle();
-    expect(draft.pipeline!.stages.map((s) => s.name), ['Turning', 'Anodising']);
+    await tap(_key('order_pipeline_edit'));
+    expect(field('pipeline_name').controller!.text, 'Turned');
+    await tap(_key('pipeline_remove_Final check'));
+    await tap(_key('pipeline_remove_Anodising'));
+    await tap(_key('pipeline_default'));
+    await tap(_key('pipeline_save'));
+    expect(draft.pipeline!.stages.map((s) => s.name), ['Setup', 'Turning']);
     expect(draft.pipeline!.isDefault, isTrue);
+    expect(find.text('Turned · 1 of 2 stages'), findsOneWidget);
 
-    // The one new orders use cannot be deleted; the other can.
-    await tester.tap(_key('order_pipeline_edit'));
-    await tester.pumpAndSettle();
-    expect(
-      tester.widget<TextButton>(_key('pipeline_delete')).onPressed,
-      isNull,
-    );
-    await tester.tap(find.text('Cancel'));
-    await tester.pumpAndSettle();
+    // The one new orders use cannot be deleted; another can, asked twice in
+    // its own button.
+    await tap(_key('order_pipeline_edit'));
+    expect(button('pipeline_delete').onPressed, isNull);
+    await tap(_key('pipeline_cancel'));
+    await tap(_key('order_pipeline_field'));
+    await tap(find.text('Ground'));
+    await tap(_key('order_pipeline_edit'));
+    await tap(_key('pipeline_delete'));
+    expect(find.text('Delete it?'), findsOneWidget);
+    expect(await service.pipelines(), hasLength(3));
+    await tap(_key('pipeline_delete'));
+    expect(draft.pipeline!.name, 'Turned', reason: 'the one orders use');
     expect((await service.pipelines()).map((p) => p.name), [
       'Turned',
       'Standard',
     ]);
     expect(tester.takeException(), isNull);
+  });
+
+  test('a pipeline the server refuses says why and stays; two waiting for one '
+      'save make one', () async {
+    final asked = <String>[];
+    var refuse = true;
+    final service = ProcessRouteService(
+      baseUrl: 'http://server',
+      client: MockClient((request) async {
+        asked.add(request.method);
+        if (refuse) {
+          return http.Response(
+            jsonEncode({
+              'success': false,
+              'code': 'pipeline_exists',
+              'error': 'There is already a pipeline called Dies.',
+            }),
+            409,
+          );
+        }
+        return http.Response(
+          jsonEncode({
+            'success': true,
+            'pipeline': {
+              'id': 7,
+              'name': 'Dies 2',
+              'isDefault': false,
+              'stages': [
+                {'seq': 1, 'stageId': 3, 'code': 'setup', 'name': 'Setup'},
+              ],
+            },
+          }),
+          200,
+        );
+      }),
+    );
+    final draft = CncOrderDraft();
+    addTearDown(draft.dispose);
+    draft.choosePipeline(_standard);
+    draft.write(null, name: 'Dies');
+    expect(draft.missing.last, 'a stage to the pipeline');
+    draft.writing!.newStage.text = 'Setup';
+    expect(draft.missing, ['a part'], reason: 'only the part is unfinished');
+    expect(await draft.keepWritten(service), isFalse);
+    expect(draft.writing!.error, 'There is already a pipeline called Dies.');
+    expect(draft.writing!.busy, isFalse);
+    expect(draft.pipeline, _standard);
+
+    refuse = false;
+    draft.writing!.name.text = 'Dies 2';
+    expect(draft.writing!.error, isNull);
+    expect(
+      await Future.wait([
+        draft.keepWritten(service),
+        draft.keepWritten(service),
+      ]),
+      [true, true],
+    );
+    expect(asked, ['POST', 'POST']);
+    expect(draft.writing, isNull);
+    expect(draft.pipeline!.id, 7);
   });
 
   testWidgets('with the pipelines unread the order still goes through the '
@@ -574,16 +764,8 @@ void main() {
         home: Scaffold(
           body: ListenableBuilder(
             listenable: draft,
-            builder: (_, _) => OrderPipelinePicker(
-              service: service,
-              chosen: draft.pipeline,
-              onChosen: draft.choosePipeline,
-              skipped: draft.skipStageIds,
-              onSkipped: (ids) {
-                draft.skipStageIds = ids;
-                draft.changed();
-              },
-            ),
+            builder: (_, _) =>
+                OrderPipelinePicker(service: service, draft: draft),
           ),
         ),
       ),

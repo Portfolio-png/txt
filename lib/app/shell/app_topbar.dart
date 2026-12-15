@@ -22,6 +22,7 @@ import 'package:core_erp/features/units/presentation/providers/units_provider.da
 import 'package:core_erp/features/delivery_challans/presentation/widgets/company_profile_dialog.dart';
 import 'package:core_erp/features/auth/presentation/widgets/my_account_dialog.dart';
 import 'package:core_erp/features/search/presentation/providers/search_provider.dart';
+import 'package:core_erp/features/work_orders/presentation/providers/work_orders_provider.dart';
 import '../../features/machines/presentation/providers/machine_provider.dart';
 import '../../features/dies/presentation/providers/die_provider.dart';
 import 'navigation_provider.dart';
@@ -83,7 +84,14 @@ ShellTopStripConfig resolveTopStrip(String selectedKey, BuildContext context) {
     case 'quotes':
       return const ShellTopStripConfig(title: 'CNC Quotes');
     case 'work_orders':
-      return const ShellTopStripConfig(title: 'Production');
+      final provider = context.watch<WorkOrdersProvider>();
+      return ShellTopStripConfig(
+        search: ShellTopStripSearchConfig(
+          placeholder: 'Search orders, parts, clients, or machines',
+          initialValue: provider.searchQuery,
+          onChanged: provider.setSearchQuery,
+        ),
+      );
     case 'orders':
       final provider = context.watch<OrdersProvider>();
       return ShellTopStripConfig(
@@ -195,6 +203,9 @@ ShellTopStripConfig resolveTopStrip(String selectedKey, BuildContext context) {
       return const ShellTopStripConfig(title: 'Production');
     case 'production_pipelines':
       return const ShellTopStripConfig(title: 'Pipelines');
+    case 'configurator_pipelines':
+      // The page says its own name.
+      return const ShellTopStripConfig();
     case 'configurator':
       return const ShellTopStripConfig(title: 'Configurator');
     case 'configurator_vendors':

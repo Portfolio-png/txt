@@ -1,11 +1,10 @@
 import 'package:core_erp/core/utils/quantity_shorthand.dart';
 import '../widgets/order_insights_view.dart';
 import '../widgets/set_order_dialogs.dart';
-import '../../../work_orders/domain/work_order_models.dart';
-import '../../../work_orders/presentation/providers/work_orders_provider.dart';
+import '../../../quotes/presentation/providers/quotes_provider.dart';
 import '../../../work_orders/presentation/widgets/cnc_job_dialogs.dart';
-import '../../../work_orders/presentation/widgets/cnc_order_part_panel.dart';
 import '../../../work_orders/presentation/widgets/cnc_order_parts_view.dart';
+import '../../../work_orders/presentation/widgets/order_files_panel.dart';
 import '../../../inventory/domain/inventory_set_definition.dart';
 import '../../../inventory/presentation/providers/inventory_provider.dart';
 import 'package:flutter/material.dart';
@@ -125,13 +124,9 @@ class OrdersScreen extends StatefulWidget {
   )?
   onShowPipeline;
 
-  /// The order form. With [fromFile], the order's part is the customer's
-  /// files — 3D files, the CNC program, pieces and machine — in place of
-  /// order lines picked from the items master.
   static Future<void> openEditor(
     BuildContext context, [
     OrderGroup? initialOrderGroup,
-    CncOrderSetup? fromFile,
   ]) {
     return showErpFormDialog<void>(
       context,
@@ -139,7 +134,6 @@ class OrdersScreen extends StatefulWidget {
       maxHeight: 873,
       child: _OrderEditorSheet(
         initialOrderGroup: initialOrderGroup,
-        fromFile: initialOrderGroup == null ? fromFile : null,
       ),
       desktopInsetPadding: const EdgeInsets.symmetric(
         horizontal: 16,
@@ -229,6 +223,42 @@ class _OrdersScreenState extends State<OrdersScreen> {
   String _orderSearchQuery = '';
   String _clientSearchQuery = '';
   String _poSearchQuery = '';
+
+  @override
+  void initState() {
+    super.initState();
+    final line = context.read<OrdersProvider>().takeLineToOpen();
+    if (line == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _openOnLine(line));
+  }
+
+  /// Opens the order line [orderItemId] is in, reading the orders again when
+  /// it is not among those held.
+  Future<void> _openOnLine(int orderItemId) async {
+    if (!mounted) return;
+    final provider = context.read<OrdersProvider>();
+    OrderGroup? find() {
+      for (final order in provider.orders) {
+        if (order.id == orderItemId) {
+          return provider.findGroupByOrderNo(order.orderNo);
+        }
+      }
+      return null;
+    }
+
+    if (find() == null) await provider.refresh();
+    if (!mounted) return;
+    final group = find();
+    if (group == null) {
+      showAppToast(
+        context,
+        'That order is not there any more.',
+        kind: AppToastKind.error,
+      );
+      return;
+    }
+    await _openLifecycleEditor(context, group);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -3127,13 +3157,9 @@ class _OrdersTableLayout {
 }
 
 class _OrderEditorSheet extends StatefulWidget {
-  const _OrderEditorSheet({this.initialOrderGroup, this.fromFile});
+  const _OrderEditorSheet({this.initialOrderGroup});
 
   final OrderGroup? initialOrderGroup;
-
-  /// A new order whose part is the customer's files (CNC); null: lines
-  /// picked from the items master.
-  final CncOrderSetup? fromFile;
 
   @override
   State<_OrderEditorSheet> createState() => _OrderEditorSheetState();
@@ -3166,17 +3192,9 @@ class _OrderEditorSheetState extends State<_OrderEditorSheet> {
   bool _isUploadingPoDocuments = false;
   bool _isSaving = false;
 
-  /// The parts of an order taken in from the customer's files.
-  CncOrderDraft? _cncDraft;
-
   @override
   void initState() {
     super.initState();
-    if (widget.fromFile != null) {
-      _cncDraft = CncOrderDraft();
-      // The order's completion date stands for every part.
-      _itemWiseCompletionDate = false;
-    }
     final group = widget.initialOrderGroup;
     _orderNoController = TextEditingController(text: group?.orderNo ?? '');
     _poNumberController = TextEditingController(text: group?.poNumber ?? '');
@@ -3228,7 +3246,6 @@ class _OrderEditorSheetState extends State<_OrderEditorSheet> {
     for (final line in _lines) {
       line.dispose();
     }
-    _cncDraft?.dispose();
     super.dispose();
   }
 
@@ -3246,10 +3263,8 @@ class _OrderEditorSheetState extends State<_OrderEditorSheet> {
         .toList(growable: false);
     final units = context.watch<UnitsProvider>().activeUnits;
     final ordersProvider = context.watch<OrdersProvider>();
-    final fromFile = widget.fromFile;
-    final canSubmit = fromFile != null
-        ? clients.isNotEmpty
-        : clients.isNotEmpty && items.isNotEmpty && units.isNotEmpty;
+    final canSubmit =
+        clients.isNotEmpty && items.isNotEmpty && units.isNotEmpty;
     final canUseFooterActions = canSubmit && !_isUploadingPoDocuments;
 
     return CallbackShortcuts(
@@ -3258,9 +3273,7 @@ class _OrderEditorSheetState extends State<_OrderEditorSheet> {
           _submit(context, clients, items);
         } else {
           showGlobalToast(
-            fromFile != null
-                ? 'Add a client before creating an order.'
-                : 'Add a client, an item, and a unit before creating an order.',
+            'Add a client, an item, and a unit before creating an order.',
             kind: AppToastKind.warning,
           );
         }
@@ -3315,8 +3328,8 @@ class _OrderEditorSheetState extends State<_OrderEditorSheet> {
               body: !canSubmit
                   ? _DependencyMessage(
                       hasClients: clients.isNotEmpty,
-                      hasItems: fromFile != null || items.isNotEmpty,
-                      hasUnits: fromFile != null || units.isNotEmpty,
+                      hasItems: items.isNotEmpty,
+                      hasUnits: units.isNotEmpty,
                     )
                   : LayoutBuilder(
                       builder: (context, constraints) {
@@ -3325,21 +3338,11 @@ class _OrderEditorSheetState extends State<_OrderEditorSheet> {
                           context,
                           clients,
                         );
-                        final itemsPanel = fromFile != null
-                            ? _OrderEditorPanel(
-                                child: SizedBox(
-                                  height: isCompact ? 760 : null,
-                                  child: CncOrderPartPanel(
-                                    setup: fromFile,
-                                    draft: _cncDraft!,
-                                  ),
-                                ),
-                              )
-                            : _buildOrderItemsPanel(
-                                context,
-                                items,
-                                isCompact: isCompact,
-                              );
+                        final itemsPanel = _buildOrderItemsPanel(
+                          context,
+                          items,
+                          isCompact: isCompact,
+                        );
                         final uploadPanel = _OrderUploadPanel(
                           onClose: _toggleUploadPanel,
                           onAddDocument: _handleAddDocument,
@@ -3808,7 +3811,6 @@ class _OrderEditorSheetState extends State<_OrderEditorSheet> {
               ),
             ),
           ),
-          if (widget.fromFile == null) ...[
           const SizedBox(height: 22),
           FocusTraversalOrder(
             order: const NumericFocusOrder(5),
@@ -3832,7 +3834,6 @@ class _OrderEditorSheetState extends State<_OrderEditorSheet> {
               },
             ),
           ),
-          ],
         ],
       ),
     );
@@ -5061,14 +5062,6 @@ class _OrderEditorSheetState extends State<_OrderEditorSheet> {
     String successMessage = 'Order created successfully.',
   }) async {
     if (_isSaving) return;
-    if (widget.fromFile != null) {
-      return _submitFromFile(
-        context,
-        clients,
-        asDraft: statusOverride == OrderStatus.draft,
-        successMessage: successMessage,
-      );
-    }
 
     if (!_formKey.currentState!.validate()) {
       showGlobalToast(
@@ -5346,109 +5339,6 @@ class _OrderEditorSheetState extends State<_OrderEditorSheet> {
       if (mounted) {
         setState(() => _isSaving = false);
       }
-    }
-  }
-
-  /// Saves an order whose parts are the customer's files: one call makes,
-  /// for each part, its own part record, order line and machine job (CNC).
-  Future<void> _submitFromFile(
-    BuildContext context,
-    List<ClientDefinition> clients, {
-    required bool asDraft,
-    required String successMessage,
-  }) async {
-    final draft = _cncDraft!;
-    if (!_formKey.currentState!.validate()) {
-      showGlobalToast(
-        'Please fix the highlighted fields before saving.',
-        kind: AppToastKind.error,
-      );
-      return;
-    }
-    if (!_normalizeCompletionDateInputs()) {
-      showGlobalToast(
-        'Check the completion date before saving.',
-        kind: AppToastKind.error,
-      );
-      return;
-    }
-    final client = _selectedClient(clients);
-    if (client == null) {
-      showGlobalToast(
-        'Select a client before saving.',
-        kind: AppToastKind.error,
-      );
-      return;
-    }
-    if (draft.busy) {
-      showGlobalToast(
-        'Wait for the files to finish storing.',
-        kind: AppToastKind.warning,
-      );
-      return;
-    }
-    final missing = draft.missing;
-    if (missing.isNotEmpty) {
-      showGlobalToast(
-        'Add ${missing.join(' and ')} first.',
-        kind: AppToastKind.error,
-      );
-      return;
-    }
-    setState(() => _isSaving = true);
-    try {
-      final poDocumentIds = _poDocuments.isEmpty
-          ? const <int>[]
-          : await _ensurePoDocumentsUploaded();
-      if (!context.mounted || poDocumentIds == null) return;
-      String? day(DateTime? d) => d == null
-          ? null
-          : '${d.year.toString().padLeft(4, '0')}-'
-                '${d.month.toString().padLeft(2, '0')}-'
-                '${d.day.toString().padLeft(2, '0')}';
-      final parts = draft.intakeParts;
-      final workOrders = context.read<WorkOrdersProvider>();
-      final made = await workOrders.intakeOrder(
-        WorkOrderIntake(
-          clientId: client.id,
-          quantity: parts.first.quantity,
-          poNumber: _poNumberController.text,
-          orderNo: _orderNoController.text,
-          draft: asDraft,
-          startDate: day(_startDate),
-          endDate: day(_endDate),
-          poDocumentIds: poDocumentIds,
-          parts: parts,
-          pipeline: draft.pipeline,
-          skipStageIds: draft.skipStageIds,
-        ),
-      );
-      if (!context.mounted) return;
-      if (made == null) {
-        showAppToast(
-          context,
-          workOrders.errorMessage ??
-              'Unable to create order. Please try again.',
-          kind: AppToastKind.error,
-        );
-        return;
-      }
-      final what = asDraft ? 'draft saved' : 'order created';
-      showAppToast(
-        context,
-        [
-          parts.length == 1
-              ? (made.machineName.isEmpty
-                    ? '${made.orderNo}: $what, no machine yet.'
-                    : '${made.orderNo}: $what, on ${made.machineName}.')
-              : '${made.orderNo}: $what with ${parts.length} parts.',
-          if (made.currentStage case final stage?) 'It is at ${stage.name}.',
-        ].join(' '),
-        kind: AppToastKind.success,
-      );
-      Navigator.of(context).pop();
-    } finally {
-      if (mounted) setState(() => _isSaving = false);
     }
   }
 
@@ -6442,7 +6332,7 @@ class _OrderDetailsModalState extends State<_OrderDetailsModal> {
       orderItemIds,
       listen: true,
     ).isNotEmpty;
-    final tabs = ['Details', 'Track', if (hasParts) 'Parts & files'];
+    final tabs = ['Details', 'Track', if (hasParts) ...['Parts', 'Files']];
     if (hasParts && !_tabPicked) _selectedTab = 2;
     if (!hasParts && _selectedTab > 1) _selectedTab = 0;
 
@@ -6469,6 +6359,11 @@ class _OrderDetailsModalState extends State<_OrderDetailsModal> {
         getProductionRuns: widget.getProductionRuns,
       ),
       2 => CncOrderPartsView(orderItemIds: orderItemIds),
+      3 => SavedOrderFiles(
+        orderNo: group.orderNo,
+        fetch: (key) =>
+            context.read<QuotesProvider>().fetchCadBytes(objectKey: key),
+      ),
       _ => const SizedBox.shrink(),
     };
 

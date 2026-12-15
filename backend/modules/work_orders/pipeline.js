@@ -23,6 +23,12 @@
 /// through follows its machines.
 const CUTTING = new Set(['machining', 'turning', 'milling', 'drilling']);
 
+/// The stages the material comes in at. They are not done on a machine or a
+/// bench: they say who brings it (owner, 2026-12-15: "one is self and second
+/// is client procured").
+const MATERIAL = new Set(['material-processing']);
+const MATERIAL_FROM = Object.freeze({ self: 'Self', client: 'Client Procured' });
+
 function rowToStageDto(row) {
   return {
     seq: Number(row.seq),
@@ -32,7 +38,24 @@ function rowToStageDto(row) {
     status: row.status,
     startedAt: row.started_at || null,
     completedAt: row.completed_at || null,
+    machineId: row.machine_id != null ? Number(row.machine_id) : null,
+    machineName: row.machine_name || '',
+    benchId: row.bench_id != null ? Number(row.bench_id) : null,
+    benchName: row.bench_name || '',
+    materialFrom: row.material_from || '',
   };
+}
+
+/// The machine a job's pieces go to, of the ones its stages are done on
+/// ([places], by stage id): the first cutting stage's, as that is the one its
+/// machines move (followFloor); the first there is in a pipeline that cuts
+/// nothing. Null when no stage has one.
+function machineOfPlaces(stages, places) {
+  const on = stages.filter((stage) => places.get(Number(stage.stageId))?.machineId);
+  const first = on.find((stage) => CUTTING.has(stage.code)) || on[0];
+  if (!first) return null;
+  const { machineId, machineName } = places.get(Number(first.stageId));
+  return { machineId, machineName };
 }
 
 /// The stage a job is at: 0 before its pipeline starts, one past the last
@@ -74,15 +97,30 @@ function createJobPipeline({ all, run, appendLog }) {
     });
 
   /// Gives a job the stages of [pipeline], none of them started, without the
-  /// ones in [skip] (stage ids).
-  async function give(woId, pipeline, { skip = new Set(), actorUserId = null, stamp }) {
+  /// ones in [skip] (stage ids), each where [places] says it is done.
+  async function give(woId, pipeline, { skip = new Set(), places = new Map(), actorUserId = null, stamp }) {
     await run('DELETE FROM work_order_stages WHERE work_order_id = ?', [woId]);
     for (const stage of pipeline.stages) {
+      const { machineId = null, machineName = '', benchId = null, benchName = '', materialFrom = '' } =
+        places.get(Number(stage.stageId)) || {};
       await run(
-        `INSERT INTO work_order_stages (work_order_id, seq, stage_id, stage_code, stage_name)
-         VALUES (?, ?, ?, ?, ?)`,
-        [woId, stage.seq, stage.stageId, stage.code, stage.name],
+        `INSERT INTO work_order_stages
+           (work_order_id, seq, stage_id, stage_code, stage_name, machine_id, machine_name, bench_id, bench_name, material_from)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [woId, stage.seq, stage.stageId, stage.code, stage.name, machineId, machineName, benchId, benchName, materialFrom],
       );
+      if (machineId || benchId || materialFrom) {
+        await appendLog(woId, {
+          eventType: 'stage_placed',
+          note: `${stage.name}: ${[machineName, benchName, MATERIAL_FROM[materialFrom]].filter(Boolean).join(', ')}`,
+          payload: {
+            seq: Number(stage.seq), stageId: Number(stage.stageId), machineId, benchId,
+            ...(materialFrom ? { materialFrom } : {}),
+          },
+          actorUserId,
+          stamp,
+        });
+      }
     }
     await run(
       `UPDATE work_orders
@@ -157,4 +195,4 @@ function createJobPipeline({ all, run, appendLog }) {
   return { stagesOf, give, setSkipped, moveTo, followFloor };
 }
 
-module.exports = { changedBy, createJobPipeline, landingAt, rowToStageDto, stageAt };
+module.exports = { MATERIAL, MATERIAL_FROM, changedBy, createJobPipeline, landingAt, machineOfPlaces, rowToStageDto, stageAt };

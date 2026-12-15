@@ -530,6 +530,12 @@
     },
     {
       "type": "index",
+      "name": "idx_order_files_order",
+      "table": "order_files",
+      "sql": "CREATE INDEX idx_order_files_order ON order_files (order_no)"
+    },
+    {
+      "type": "index",
       "name": "idx_order_items_item_id",
       "table": "order_items",
       "sql": "CREATE INDEX idx_order_items_item_id ON order_items(item_id)"
@@ -851,6 +857,12 @@
       "name": "idx_work_order_machines_machine",
       "table": "work_order_machines",
       "sql": "CREATE INDEX idx_work_order_machines_machine ON work_order_machines (machine_id)"
+    },
+    {
+      "type": "index",
+      "name": "idx_work_order_scrap_wo",
+      "table": "work_order_scrap",
+      "sql": "CREATE INDEX idx_work_order_scrap_wo ON work_order_scrap (work_order_id)"
     },
     {
       "type": "index",
@@ -1376,6 +1388,18 @@
     },
     {
       "type": "table",
+      "name": "order_file_sections",
+      "table": "order_file_sections",
+      "sql": "CREATE TABLE order_file_sections ( id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL COLLATE NOCASE UNIQUE, position INTEGER NOT NULL DEFAULT 0, retired_at TEXT, created_at TEXT NOT NULL )"
+    },
+    {
+      "type": "table",
+      "name": "order_files",
+      "table": "order_files",
+      "sql": "CREATE TABLE order_files ( id INTEGER PRIMARY KEY AUTOINCREMENT, order_no TEXT NOT NULL, section_id INTEGER NOT NULL REFERENCES order_file_sections(id), file_key TEXT NOT NULL, file_name TEXT NOT NULL, size_bytes INTEGER NOT NULL DEFAULT 0 CHECK (size_bytes >= 0), created_by INTEGER, created_at TEXT NOT NULL )"
+    },
+    {
+      "type": "table",
       "name": "order_headers",
       "table": "order_headers",
       "sql": "CREATE TABLE order_headers ( order_no TEXT PRIMARY KEY, client_id INTEGER NOT NULL REFERENCES clients(id), sub_contractor_id INTEGER REFERENCES sub_contractors(id), po_number TEXT DEFAULT '', created_at TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT '' , created_by_portal_user_id INTEGER REFERENCES portal_users(id))"
@@ -1772,6 +1796,12 @@
     },
     {
       "type": "table",
+      "name": "work_benches",
+      "table": "work_benches",
+      "sql": "CREATE TABLE work_benches ( id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL COLLATE NOCASE UNIQUE, retired_at TEXT, created_at TEXT NOT NULL )"
+    },
+    {
+      "type": "table",
       "name": "work_order_logs",
       "table": "work_order_logs",
       "sql": "CREATE TABLE work_order_logs ( id INTEGER PRIMARY KEY AUTOINCREMENT, work_order_id INTEGER NOT NULL REFERENCES work_orders(id) ON DELETE CASCADE, event_type TEXT NOT NULL, delta_completed INTEGER NOT NULL DEFAULT 0, delta_scrap INTEGER NOT NULL DEFAULT 0, note TEXT NOT NULL DEFAULT '', payload_json TEXT NOT NULL DEFAULT '{}', actor_user_id INTEGER, created_at TEXT NOT NULL )"
@@ -1784,9 +1814,15 @@
     },
     {
       "type": "table",
+      "name": "work_order_scrap",
+      "table": "work_order_scrap",
+      "sql": "CREATE TABLE work_order_scrap ( id INTEGER PRIMARY KEY AUTOINCREMENT, work_order_id INTEGER NOT NULL REFERENCES work_orders(id) ON DELETE CASCADE, stage_id INTEGER, stage_name TEXT NOT NULL DEFAULT '', machine_id INTEGER, machine_name TEXT NOT NULL DEFAULT '', weight_mg INTEGER NOT NULL, cancels_id INTEGER UNIQUE REFERENCES work_order_scrap(id), created_by INTEGER, occurred_at TEXT NOT NULL, recorded_at TEXT NOT NULL, CHECK ((cancels_id IS NULL AND weight_mg > 0) OR (cancels_id IS NOT NULL AND weight_mg < 0)) )"
+    },
+    {
+      "type": "table",
       "name": "work_order_stages",
       "table": "work_order_stages",
-      "sql": "CREATE TABLE work_order_stages ( work_order_id INTEGER NOT NULL REFERENCES work_orders(id) ON DELETE CASCADE, seq INTEGER NOT NULL CHECK (seq > 0), stage_id INTEGER NOT NULL, stage_code TEXT NOT NULL DEFAULT '', stage_name TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'waiting' CHECK (status IN ('waiting', 'in_progress', 'done', 'skipped')), started_at TEXT, completed_at TEXT, PRIMARY KEY (work_order_id, seq) )"
+      "sql": "CREATE TABLE work_order_stages ( work_order_id INTEGER NOT NULL REFERENCES work_orders(id) ON DELETE CASCADE, seq INTEGER NOT NULL CHECK (seq > 0), stage_id INTEGER NOT NULL, stage_code TEXT NOT NULL DEFAULT '', stage_name TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'waiting' CHECK (status IN ('waiting', 'in_progress', 'done', 'skipped')), started_at TEXT, completed_at TEXT, machine_id INTEGER, machine_name TEXT NOT NULL DEFAULT '', bench_id INTEGER, bench_name TEXT NOT NULL DEFAULT '', material_from TEXT NOT NULL DEFAULT '' CHECK (material_from IN ('', 'self', 'client')), PRIMARY KEY (work_order_id, seq) )"
     },
     {
       "type": "table",
@@ -3220,6 +3256,12 @@
     },
     {
       "type": "index",
+      "name": "idx_order_files_order",
+      "table": "order_files",
+      "sql": "CREATE INDEX idx_order_files_order ON order_files (order_no)"
+    },
+    {
+      "type": "index",
       "name": "idx_order_items_item_id",
       "table": "order_items",
       "sql": "CREATE INDEX idx_order_items_item_id ON order_items(item_id)"
@@ -3481,6 +3523,12 @@
       "name": "idx_work_order_machines_machine",
       "table": "work_order_machines",
       "sql": "CREATE INDEX idx_work_order_machines_machine ON work_order_machines (machine_id)"
+    },
+    {
+      "type": "index",
+      "name": "idx_work_order_scrap_wo",
+      "table": "work_order_scrap",
+      "sql": "CREATE INDEX idx_work_order_scrap_wo ON work_order_scrap (work_order_id)"
     },
     {
       "type": "index",
@@ -3892,6 +3940,18 @@
     },
     {
       "type": "table",
+      "name": "order_file_sections",
+      "table": "order_file_sections",
+      "sql": "CREATE TABLE order_file_sections ( id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL COLLATE NOCASE UNIQUE, position INTEGER NOT NULL DEFAULT 0, retired_at TEXT, created_at TEXT NOT NULL )"
+    },
+    {
+      "type": "table",
+      "name": "order_files",
+      "table": "order_files",
+      "sql": "CREATE TABLE order_files ( id INTEGER PRIMARY KEY AUTOINCREMENT, order_no TEXT NOT NULL, section_id INTEGER NOT NULL REFERENCES order_file_sections(id), file_key TEXT NOT NULL, file_name TEXT NOT NULL, size_bytes INTEGER NOT NULL DEFAULT 0 CHECK (size_bytes >= 0), created_by INTEGER, created_at TEXT NOT NULL )"
+    },
+    {
+      "type": "table",
       "name": "order_headers",
       "table": "order_headers",
       "sql": "CREATE TABLE order_headers ( order_no TEXT PRIMARY KEY, client_id INTEGER NOT NULL REFERENCES clients(id), sub_contractor_id INTEGER REFERENCES sub_contractors(id), po_number TEXT DEFAULT '', created_at TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT '' )"
@@ -4192,6 +4252,12 @@
     },
     {
       "type": "table",
+      "name": "work_benches",
+      "table": "work_benches",
+      "sql": "CREATE TABLE work_benches ( id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL COLLATE NOCASE UNIQUE, retired_at TEXT, created_at TEXT NOT NULL )"
+    },
+    {
+      "type": "table",
       "name": "work_order_logs",
       "table": "work_order_logs",
       "sql": "CREATE TABLE work_order_logs ( id INTEGER PRIMARY KEY AUTOINCREMENT, work_order_id INTEGER NOT NULL REFERENCES work_orders(id) ON DELETE CASCADE, event_type TEXT NOT NULL, delta_completed INTEGER NOT NULL DEFAULT 0, delta_scrap INTEGER NOT NULL DEFAULT 0, note TEXT NOT NULL DEFAULT '', payload_json TEXT NOT NULL DEFAULT '{}', actor_user_id INTEGER, created_at TEXT NOT NULL )"
@@ -4204,9 +4270,15 @@
     },
     {
       "type": "table",
+      "name": "work_order_scrap",
+      "table": "work_order_scrap",
+      "sql": "CREATE TABLE work_order_scrap ( id INTEGER PRIMARY KEY AUTOINCREMENT, work_order_id INTEGER NOT NULL REFERENCES work_orders(id) ON DELETE CASCADE, stage_id INTEGER, stage_name TEXT NOT NULL DEFAULT '', machine_id INTEGER, machine_name TEXT NOT NULL DEFAULT '', weight_mg INTEGER NOT NULL, cancels_id INTEGER UNIQUE REFERENCES work_order_scrap(id), created_by INTEGER, occurred_at TEXT NOT NULL, recorded_at TEXT NOT NULL, CHECK ((cancels_id IS NULL AND weight_mg > 0) OR (cancels_id IS NOT NULL AND weight_mg < 0)) )"
+    },
+    {
+      "type": "table",
       "name": "work_order_stages",
       "table": "work_order_stages",
-      "sql": "CREATE TABLE work_order_stages ( work_order_id INTEGER NOT NULL REFERENCES work_orders(id) ON DELETE CASCADE, seq INTEGER NOT NULL CHECK (seq > 0), stage_id INTEGER NOT NULL, stage_code TEXT NOT NULL DEFAULT '', stage_name TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'waiting' CHECK (status IN ('waiting', 'in_progress', 'done', 'skipped')), started_at TEXT, completed_at TEXT, PRIMARY KEY (work_order_id, seq) )"
+      "sql": "CREATE TABLE work_order_stages ( work_order_id INTEGER NOT NULL REFERENCES work_orders(id) ON DELETE CASCADE, seq INTEGER NOT NULL CHECK (seq > 0), stage_id INTEGER NOT NULL, stage_code TEXT NOT NULL DEFAULT '', stage_name TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'waiting' CHECK (status IN ('waiting', 'in_progress', 'done', 'skipped')), started_at TEXT, completed_at TEXT, machine_id INTEGER, machine_name TEXT NOT NULL DEFAULT '', bench_id INTEGER, bench_name TEXT NOT NULL DEFAULT '', material_from TEXT NOT NULL DEFAULT '' CHECK (material_from IN ('', 'self', 'client')), PRIMARY KEY (work_order_id, seq) )"
     },
     {
       "type": "table",

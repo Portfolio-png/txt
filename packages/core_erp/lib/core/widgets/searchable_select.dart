@@ -13,12 +13,18 @@ class SearchableSelectOption<T> {
     required this.value,
     required this.label,
     this.subtitle,
+    this.detail,
     this.searchText,
     this.highlightColor,
+    this.section,
   });
 
   final T value;
   final String label;
+
+  /// The heading this row stands under, said once above the first of the
+  /// rows that share it. Rows of one section are handed over together.
+  final String? section;
 
   /// A second line under the label — what this row is, beyond its name: a
   /// part's code and stamp, a die's rack, why a row cannot be used.
@@ -27,6 +33,10 @@ class SearchableSelectOption<T> {
   /// and invisible. It is not searched unless [searchText] says so, because
   /// the two answer different questions.
   final String? subtitle;
+
+  /// A third line, where one under the label cannot say it all. Both may then
+  /// run on to a second line, and the row's tip says everything in full.
+  final String? detail;
   final String? searchText;
   final Color? highlightColor;
 
@@ -49,6 +59,26 @@ class SearchableSelectOption<T> {
     }
     return true;
   }
+}
+
+/// A way to narrow the list besides searching it: a button under the search
+/// box ("Machine") that offers everything the rows have of it. Several narrow
+/// it together.
+class SearchableSelectFilter<T> {
+  const SearchableSelectFilter({
+    required this.name,
+    required this.of,
+    required this.whyNone,
+  });
+
+  final String name;
+
+  /// What a row has of it, by id, and what each is called. A row with none is
+  /// left out while the filter is on.
+  final Map<Object, String> Function(T value) of;
+
+  /// Said by the button, drawn disabled, while no row has any.
+  final String whyNone;
 }
 
 typedef SearchableSelectCanCreateOption<T> =
@@ -118,6 +148,8 @@ Future<SearchableSelectOption<T>?> showSearchableSelectDialog<T>({
   SearchableSelectDeleteBlocked<T>? deleteBlockedReason,
   String initialQuery = '',
   ValueChanged<bool>? onTabOut,
+  List<SearchableSelectFilter<T>> filters = const [],
+  double? minWidth,
 }) {
   if (!context.mounted) return Future.value(null);
   final overlayState = Overlay.maybeOf(context, rootOverlay: true);
@@ -166,6 +198,8 @@ Future<SearchableSelectOption<T>?> showSearchableSelectDialog<T>({
           deleteBlockedReason: deleteBlockedReason,
           initialQuery: initialQuery,
           onTabOut: onTabOut,
+          filters: filters,
+          minWidth: minWidth,
         ),
     transitionBuilder: (dialogContext, animation, secondaryAnimation, child) {
       final curvedAnimation = CurvedAnimation(
@@ -196,6 +230,13 @@ void _closeMenu(BuildContext context, [Object? result]) {
   Navigator.of(context).pop(result);
 }
 
+/// Whether the search takes the keyboard as the list opens: not on a phone,
+/// where it would cover the rows.
+bool _takesKeyboard(BuildContext context) => switch (Theme.of(context).platform) {
+  TargetPlatform.android || TargetPlatform.iOS => false,
+  _ => true,
+};
+
 class SearchableSelectField<T> extends FormField<T> {
   SearchableSelectField({
     super.key,
@@ -217,6 +258,8 @@ class SearchableSelectField<T> extends FormField<T> {
     this.keyboardType,
     this.onDeleteOption,
     this.deleteBlockedReason,
+    this.fieldText,
+    this.filters = const [],
     super.validator,
   }) : super(
          initialValue: value,
@@ -316,7 +359,7 @@ class SearchableSelectField<T> extends FormField<T> {
                      child: selected == null
                          ? const SizedBox.shrink()
                          : Text(
-                             selected.label,
+                             widget.fieldText ?? selected.label,
                              maxLines: 1,
                              overflow: TextOverflow.ellipsis,
                              style: TextStyle(
@@ -358,6 +401,13 @@ class SearchableSelectField<T> extends FormField<T> {
 
   /// Why a row's × cannot be used now, drawn disabled with the reason.
   final SearchableSelectDeleteBlocked<T>? deleteBlockedReason;
+
+  /// What the closed field says in place of the picked row's label, where the
+  /// host knows more about it than the row does.
+  final String? fieldText;
+
+  /// What the open list can be narrowed by, besides its search.
+  final List<SearchableSelectFilter<T>> filters;
 
   @override
   FormFieldState<T> createState() => _SearchableSelectFieldState<T>();
@@ -405,6 +455,7 @@ class _SearchableSelectFieldState<T> extends FormFieldState<T> {
       onDeleteOption: widget.onDeleteOption,
       deleteBlockedReason: widget.deleteBlockedReason,
       onTabOut: (back) => tabbedBack = back,
+      filters: widget.filters,
     );
     // Back on the field, picked or not, so Tab goes on from here. A click
     // never focused it, and a keyboard pick left focus wherever the route
@@ -442,7 +493,14 @@ class _SearchableSelectDialog<T> extends StatefulWidget {
     this.deleteBlockedReason,
     this.initialQuery = '',
     this.onTabOut,
+    this.filters = const [],
+    this.minWidth,
   });
+
+  final List<SearchableSelectFilter<T>> filters;
+
+  /// How narrow the list may be, where its field is narrower still.
+  final double? minWidth;
 
   /// The search, started with what was typed at the closed field.
   final String initialQuery;
@@ -475,6 +533,7 @@ class _SearchableSelectDialog<T> extends StatefulWidget {
 class _SearchableSelectDialogState<T>
     extends State<_SearchableSelectDialog<T>> {
   final TextEditingController _searchController = TextEditingController();
+  final FocusNode _searchFocus = FocusNode(debugLabel: 'searchable_select_search');
 
   /// Rows deleted while the picker is open: gone from it at once, without
   /// waiting for the caller to hand over a new list.
@@ -485,6 +544,17 @@ class _SearchableSelectDialogState<T>
   static const double _preferredWidth = 300;
   static const double _minHeight = 180;
   static const double _maxHeight = 420;
+
+  /// A field this far down the window opens its list upwards (owner,
+  /// 2026-12-15: "below 3/4 of the screen … open it up rather than down";
+  /// the one shown was at 73%).
+  static const double _upFrom = 0.7;
+
+  /// With filters above its rows, so as many of them still show.
+  static const double _maxHeightFiltered = 560;
+
+  /// What each filter that is on is set to, by the filter's name.
+  final Map<String, Object> _narrowed = <String, Object>{};
 
   /// The row Enter takes, moved with ↑ and ↓; null means the best row for
   /// what is typed (see [_SearchableSelectMenu]).
@@ -504,8 +574,55 @@ class _SearchableSelectDialogState<T>
   @override
   void dispose() {
     _searchController.dispose();
+    _searchFocus.dispose();
     super.dispose();
   }
+
+  /// A click on a filter takes the keyboard off the search. It goes back, so
+  /// ↑ ↓ and Enter work on the rows left; a phone's stays down.
+  void _backToSearch() {
+    if (mounted && _takesKeyboard(context)) _searchFocus.requestFocus();
+  }
+
+  bool _keeps(SearchableSelectOption<T> option) => widget.filters.every((f) {
+    final wanted = _narrowed[f.name];
+    return wanted == null || f.of(option.value).containsKey(wanted);
+  });
+
+  /// The filters' buttons. Each offers what is found among [options], under
+  /// the name it has on the first row that has it.
+  Widget _filterBar(List<SearchableSelectOption<T>> options) => Padding(
+    padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+    child: Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final filter in widget.filters)
+          _SearchableSelectFilterButton(
+            key: ValueKey<String>('searchable_select_filter_${filter.name}'),
+            name: filter.name,
+            whyNone: filter.whyNone,
+            choices: {
+              for (final option in options.reversed)
+                ...filter.of(option.value),
+            },
+            chosen: _narrowed[filter.name],
+            onChosen: (choice) {
+              if (!mounted) return;
+              setState(() {
+                _highlight = null;
+                if (choice == null) {
+                  _narrowed.remove(filter.name);
+                } else {
+                  _narrowed[filter.name] = choice;
+                }
+              });
+            },
+            onClosed: _backToSearch,
+          ),
+      ],
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -515,7 +632,7 @@ class _SearchableSelectDialogState<T>
         if (!_deleted.contains(option.value)) option,
     ];
     final visibleOptions = options
-        .where((option) => option.matchesQuery(query))
+        .where((option) => option.matchesQuery(query) && _keeps(option))
         .toList(growable: false);
     final onDelete = widget.onDeleteOption;
     return Material(
@@ -539,7 +656,9 @@ class _SearchableSelectDialogState<T>
               _highlight = ((_highlight ?? best) + step).clamp(0, rows - 1);
             }),
             searchController: _searchController,
+            searchFocus: _searchFocus,
             onTabOut: widget.onTabOut,
+            filterBar: widget.filters.isEmpty ? null : _filterBar(options),
             maxHeight: layout.maxHeight,
             canCreateOption: widget.canCreateOption,
             onCreateOption: widget.onCreateOption,
@@ -598,7 +717,8 @@ class _SearchableSelectDialogState<T>
     }
 
     final isTablet = overlaySize.width >= 600;
-    final preferredWidth = isTablet ? 400.0 : _preferredWidth;
+    final preferredWidth =
+        widget.minWidth ?? (isTablet ? 400.0 : _preferredWidth);
     final width = math.min(
       overlaySize.width - (_screenPadding * 2),
       math.max(anchorRect.width, preferredWidth),
@@ -610,11 +730,16 @@ class _SearchableSelectDialogState<T>
     final availableBelow =
         overlaySize.height - anchorRect.bottom - _verticalGap - _screenPadding;
     final availableAbove = anchorRect.top - _verticalGap - _screenPadding;
+    final low = anchorRect.center.dy >= overlaySize.height * _upFrom;
     final placeBelow =
-        availableBelow >= _minHeight || availableBelow >= availableAbove;
+        availableBelow >= availableAbove ||
+        (!low && availableBelow >= _minHeight);
     final maxHeight = math.max(
       _minHeight,
-      math.min(placeBelow ? availableBelow : availableAbove, _maxHeight),
+      math.min(
+        placeBelow ? availableBelow : availableAbove,
+        widget.filters.isEmpty ? _maxHeight : _maxHeightFiltered,
+      ),
     );
 
     if (placeBelow) {
@@ -646,6 +771,7 @@ class _SearchableSelectMenu<T> extends StatelessWidget {
     required this.selectedValue,
     required this.allOptions,
     required this.searchController,
+    required this.searchFocus,
     required this.onQueryChanged,
     required this.searchHintText,
     required this.emptyText,
@@ -661,7 +787,11 @@ class _SearchableSelectMenu<T> extends StatelessWidget {
     this.onDeleteOption,
     this.deleteBlockedReason,
     this.onTabOut,
+    this.filterBar,
   });
+
+  /// Drawn between the search and the rows.
+  final Widget? filterBar;
 
   final ValueChanged<bool>? onTabOut;
 
@@ -678,6 +808,7 @@ class _SearchableSelectMenu<T> extends StatelessWidget {
   final T? selectedValue;
   final List<SearchableSelectOption<T>> allOptions;
   final TextEditingController searchController;
+  final FocusNode searchFocus;
   final ValueChanged<String> onQueryChanged;
   final String searchHintText;
   final String emptyText;
@@ -860,6 +991,7 @@ class _SearchableSelectMenu<T> extends StatelessWidget {
                     child: TextField(
                     key: const ValueKey<String>('searchable_select_search'),
                     controller: searchController,
+                    focusNode: searchFocus,
                     keyboardType: keyboardType,
                     // An input method's "done" is Enter too.
                     onSubmitted: (_) {
@@ -869,9 +1001,7 @@ class _SearchableSelectMenu<T> extends StatelessWidget {
                         _closeMenu(context);
                       }
                     },
-                    autofocus:
-                        Theme.of(context).platform != TargetPlatform.android &&
-                        Theme.of(context).platform != TargetPlatform.iOS,
+                    autofocus: _takesKeyboard(context),
                     textInputAction: TextInputAction.done,
                     onChanged: onQueryChanged,
                     style: TextStyle(
@@ -920,6 +1050,7 @@ class _SearchableSelectMenu<T> extends StatelessWidget {
                   ),
                 ),
               ),
+              ?filterBar,
               // Flexible has to be a direct child of the Column, so the panel
               // is built above rather than inside a Builder here.
               if (inlinePanel != null)
@@ -981,7 +1112,7 @@ class _SearchableSelectMenu<T> extends StatelessWidget {
 
                           final optionIndex = index - createOptionsCount;
                           final option = options[optionIndex];
-                          return _SearchableSelectOptionTile<T>(
+                          final tile = _SearchableSelectOptionTile<T>(
                             highlighted: index == highlighted,
                             option: option,
                             isSelected: option.value == selectedValue,
@@ -992,10 +1123,165 @@ class _SearchableSelectMenu<T> extends StatelessWidget {
                               option,
                             ),
                           );
+                          final section = option.section;
+                          if (section == null ||
+                              (optionIndex > 0 &&
+                                  options[optionIndex - 1].section ==
+                                      section)) {
+                            return tile;
+                          }
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Padding(
+                                padding: EdgeInsets.fromLTRB(
+                                  8,
+                                  optionIndex == 0 ? 0 : 10,
+                                  8,
+                                  4,
+                                ),
+                                child: Text(
+                                  section,
+                                  style: TextStyle(
+                                    color: SoftErpTheme.textSecondary,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                              tile,
+                            ],
+                          );
                         },
                       ),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One filter of the list: its name, or what it is set to with a × to take it
+/// off. It opens a list of its own, the same as any other.
+class _SearchableSelectFilterButton extends StatelessWidget {
+  const _SearchableSelectFilterButton({
+    super.key,
+    required this.name,
+    required this.whyNone,
+    required this.choices,
+    required this.chosen,
+    required this.onChosen,
+    required this.onClosed,
+  });
+
+  final String name;
+  final String whyNone;
+  final Map<Object, String> choices;
+  final Object? chosen;
+
+  /// Null takes the filter off.
+  final ValueChanged<Object?> onChosen;
+
+  /// Its list has closed, or the filter was taken off.
+  final VoidCallback onClosed;
+
+  Future<void> _choose(BuildContext context) async {
+    final sorted = choices.entries.toList()
+      ..sort((a, b) => a.value.toLowerCase().compareTo(b.value.toLowerCase()));
+    final picked = await showSearchableSelectDialog<Object>(
+      context: context,
+      title: name,
+      searchHintText: 'Search ${name.toLowerCase()}',
+      selectedValue: chosen,
+      // Inside the list it narrows.
+      minWidth: 280,
+      options: [
+        for (final one in sorted)
+          SearchableSelectOption<Object>(value: one.key, label: one.value),
+      ],
+    );
+    if (picked != null) onChosen(picked.value);
+    onClosed();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final on = chosen != null;
+    final ink = on ? SoftErpTheme.accentInk : SoftErpTheme.textPrimary;
+    final shape = BorderRadius.circular(999);
+    return Tooltip(
+      message: choices.isEmpty
+          ? whyNone
+          : on
+          ? '$name: ${choices[chosen]}'
+          : 'Choose a ${name.toLowerCase()}',
+      child: Opacity(
+        opacity: choices.isEmpty ? 0.5 : 1,
+        child: Material(
+          color: on ? SoftErpTheme.accentSurface : SoftErpTheme.cardSurfaceAlt,
+          shape: RoundedRectangleBorder(
+            borderRadius: shape,
+            side: BorderSide(
+              color: on ? SoftErpTheme.accent : SoftErpTheme.border,
+            ),
+          ),
+          child: InkWell(
+            // The search keeps the keyboard.
+            canRequestFocus: false,
+            borderRadius: shape,
+            onTap: choices.isEmpty ? null : () => _choose(context),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 0, 8, 0),
+              child: SizedBox(
+                height: 34,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        on ? choices[chosen] ?? name : name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: ink,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    if (on)
+                      InkWell(
+                        key: ValueKey<String>(
+                          'searchable_select_filter_off_$name',
+                        ),
+                        canRequestFocus: false,
+                        customBorder: const CircleBorder(),
+                        onTap: () {
+                          onChosen(null);
+                          onClosed();
+                        },
+                        child: Tooltip(
+                          message: 'Any ${name.toLowerCase()}',
+                          child: Padding(
+                            padding: const EdgeInsets.all(4),
+                            child: Icon(Icons.close_rounded, size: 18, color: ink),
+                          ),
+                        ),
+                      )
+                    else
+                      Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        size: 20,
+                        color: ink,
+                      ),
+                  ],
+                ),
+              ),
+            ),
           ),
         ),
       ),
@@ -1129,7 +1415,13 @@ class _SearchableSelectOptionTileState<T>
                 ],
                 Expanded(
                   child: Tooltip(
-                    message: widget.option.label,
+                    message: widget.option.detail == null
+                        ? widget.option.label
+                        : [
+                            widget.option.label,
+                            widget.option.subtitle ?? '',
+                            widget.option.detail!,
+                          ].where((line) => line.isNotEmpty).join('\n'),
                     waitDuration: const Duration(milliseconds: 400),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1149,10 +1441,13 @@ class _SearchableSelectOptionTileState<T>
                                 : FontWeight.w500,
                           ),
                         ),
-                        if ((widget.option.subtitle ?? '').trim().isNotEmpty)
+                        for (final line in [
+                          widget.option.subtitle ?? '',
+                          widget.option.detail ?? '',
+                        ].where((line) => line.trim().isNotEmpty))
                           Text(
-                            widget.option.subtitle!,
-                            maxLines: 1,
+                            line,
+                            maxLines: widget.option.detail == null ? 1 : 2,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               color: SoftErpTheme.adaptInk(const Color(0xFF7B8494)),

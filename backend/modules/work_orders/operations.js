@@ -43,6 +43,20 @@ const workOrderStepShape = F.obj({
     status: F.text,
     startedAt: F.text,
     completedAt: F.text,
+    machineId: F.int,
+    machineName: F.text,
+    benchId: F.int,
+    benchName: F.text,
+  })),
+  // Weights are whole milligrams.
+  scrap: F.list(F.obj({
+    id: F.int,
+    stageId: F.int,
+    stageName: F.text,
+    machineId: F.int,
+    machineName: F.text,
+    weightMg: F.int,
+    occurredAt: F.text,
   })),
   stepSeq: F.int,
   stageName: F.text,
@@ -62,6 +76,9 @@ const workOrderStepShape = F.obj({
   createdAt: F.text,
   updatedAt: F.text,
 });
+
+const fileSectionShape = F.obj({ id: F.int, name: F.text });
+const benchShape = F.obj({ id: F.int, name: F.text });
 
 function workOrdersOperations({ get, all, run, desk }) {
   const service = createWorkOrdersService({ get, all, run, desk });
@@ -138,6 +155,104 @@ function workOrdersOperations({ get, all, run, desk }) {
           // workOrder: the first part's, as the one-part form of this call answered.
           return { ok: true, status: 201, workOrder: workOrders[0], workOrders };
         }),
+    },
+
+    'work_orders.fileSections.list': {
+      permission: 'orders.read',
+      summary: 'The sections an order\'s files are kept in.',
+      input: { fields: {} },
+      output: F.obj({ sections: F.list(fileSectionShape) }),
+      run: async () => ({ ok: true, sections: await service.orderFiles.listSections() }),
+    },
+
+    'work_orders.fileSections.create': {
+      permission: 'orders.create',
+      summary: 'Add a section for orders\' files. Names are unique, ignoring case.',
+      input: { fields: { name: F.text } },
+      output: F.obj({ section: fileSectionShape }),
+      run: (input) =>
+        refusing(async () => ({ ok: true, section: await service.orderFiles.createSection(input.name) })),
+    },
+
+    'work_orders.fileSections.rename': {
+      permission: 'orders.create',
+      summary: 'Rename a section, for every order with files in it.',
+      input: { fields: { id: F.id, name: F.text } },
+      output: F.obj({ section: fileSectionShape }),
+      run: (input) =>
+        refusing(async () => ({ ok: true, section: await service.orderFiles.renameSection(input.id, input.name) })),
+    },
+
+    'work_orders.fileSections.delete': {
+      permission: 'orders.create',
+      summary: 'Delete a section. Orders with files in it keep them, under its name.',
+      input: { fields: { id: F.id } },
+      output: F.obj({ section: fileSectionShape }),
+      run: (input) =>
+        refusing(async () => ({ ok: true, section: await service.orderFiles.deleteSection(input.id) })),
+    },
+
+    'work_orders.files.list': {
+      permission: 'orders.read',
+      summary: 'The customer\'s files on an order, by section.',
+      input: { fields: { orderNo: F.text } },
+      output: F.obj({
+        files: F.list(F.obj({
+          id: F.int,
+          sectionId: F.int,
+          sectionName: F.text,
+          fileKey: F.text,
+          fileName: F.text,
+          sizeBytes: F.int,
+          createdAt: F.text,
+        })),
+      }),
+      run: async (input) => ({ ok: true, files: await service.orderFiles.filesOf(input.orderNo) }),
+    },
+
+    'work_orders.files.rename': {
+      permission: 'orders.update',
+      summary: 'Rename a file of an order. It keeps its extension.',
+      input: { fields: { id: F.id, name: F.text } },
+      output: F.obj({ orderFile: F.obj({ id: F.int, fileName: F.text }) }),
+      run: (input) =>
+        refusing(async () => ({ ok: true, orderFile: await service.orderFiles.renameFile(input.id, input.name) })),
+    },
+
+    'work_orders.benches.list': {
+      permission: 'orders.read',
+      summary: 'The benches a stage can be done at.',
+      input: { fields: {} },
+      output: F.obj({ benches: F.list(benchShape) }),
+      run: async () => ({ ok: true, benches: await service.benches.list() }),
+    },
+
+    'work_orders.benches.create': {
+      permission: 'orders.create',
+      summary: 'Add a bench. Names are unique, ignoring case.',
+      input: { fields: { name: F.text } },
+      output: F.obj({ bench: benchShape }),
+      run: (input) => refusing(async () => ({ ok: true, bench: await service.benches.create(input.name) })),
+    },
+
+    'work_orders.benches.delete': {
+      permission: 'orders.create',
+      summary: 'Delete a bench. Jobs already at it keep its name.',
+      input: { fields: { id: F.id } },
+      output: F.obj({ bench: benchShape }),
+      run: (input) => refusing(async () => ({ ok: true, bench: await service.benches.remove(input.id) })),
+    },
+
+    'work_orders.files.forget': {
+      internal: true,
+      joinsCallerTransaction: true,
+      summary: 'The last line of an order was deleted: its files go with it.',
+      input: { fields: { orderNo: F.text } },
+      output: F.obj({}),
+      run: async (input) => {
+        await service.orderFiles.forget(input.orderNo);
+        return { ok: true };
+      },
     },
 
     'work_orders.updateDetails': {
@@ -276,6 +391,30 @@ function workOrdersOperations({ get, all, run, desk }) {
           });
           return { ok: true, workOrder };
         }),
+    },
+
+    'work_orders.addScrap': {
+      permission: 'orders.update',
+      summary: 'Record the scrap weighed for a job, in milligrams, at a stage and on a machine.',
+      input: { fields: { id: F.id, weightMg: F.int, stageId: F.int, machineId: F.int, occurredAt: F.text } },
+      output: F.obj({ workOrder: workOrderStepShape }),
+      run: (input, ctx) =>
+        refusing(async () => ({
+          ok: true,
+          workOrder: await service.addScrap(input.id, input, { actorUserId: ctx?.actor?.user?.id }),
+        })),
+    },
+
+    'work_orders.takeBackScrap': {
+      permission: 'orders.update',
+      summary: 'Take back scrap recorded by mistake; the entry and its taking back are both kept.',
+      input: { fields: { id: F.id, scrapId: F.id } },
+      output: F.obj({ workOrder: workOrderStepShape }),
+      run: (input, ctx) =>
+        refusing(async () => ({
+          ok: true,
+          workOrder: await service.takeBackScrap(input.id, input.scrapId, { actorUserId: ctx?.actor?.user?.id }),
+        })),
     },
 
     'work_orders.dispatch': {

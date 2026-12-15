@@ -168,6 +168,19 @@ class OrdersProvider extends ChangeNotifier {
     );
   }
 
+  int? _lineToOpen;
+
+  /// Orders is about to be opened from a part in Production: it starts with
+  /// the window of the order that line [orderItemId] is in.
+  void openOnLine(int orderItemId) => _lineToOpen = orderItemId;
+
+  /// The line Orders was opened on, once; null when it was not.
+  int? takeLineToOpen() {
+    final line = _lineToOpen;
+    _lineToOpen = null;
+    return line;
+  }
+
   void setSearchQuery(String value) {
     _searchQuery = value;
     notifyListeners();

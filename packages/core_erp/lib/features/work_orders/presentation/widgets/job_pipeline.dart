@@ -5,6 +5,7 @@ import '../../../../core/theme/soft_erp_theme.dart';
 import '../../../../core/widgets/app_toast.dart';
 import '../../../process_routes/data/process_route_service.dart';
 import '../../../process_routes/domain/stage_pipeline.dart';
+import '../../../units/domain/mass.dart';
 import '../../domain/work_order_models.dart';
 import '../providers/work_orders_provider.dart';
 
@@ -44,6 +45,7 @@ class PipelineStages extends StatefulWidget {
     required this.stages,
     required this.onSkipped,
     this.locked,
+    this.scrapMg = const <int, int>{},
   });
 
   /// What its parts are found by, when several are on one screen.
@@ -55,6 +57,9 @@ class PipelineStages extends StatefulWidget {
 
   /// Why nothing can be changed, or null when it can.
   final String? locked;
+
+  /// The scrap made at each stage, by stage id, in milligrams.
+  final Map<int, int> scrapMg;
 
   @override
   State<PipelineStages> createState() => _PipelineStagesState();
@@ -87,6 +92,8 @@ class _PipelineStagesState extends State<PipelineStages> {
                   name: stage.name,
                   isDone: stage.isDone,
                   isCurrent: stage.isCurrent,
+                  place: stage.place.label,
+                  scrapMg: widget.scrapMg[stage.stageId] ?? 0,
                 ),
     ];
     final end = _StagePill(name: kEndProduct, isDone: over, isCurrent: false);
@@ -235,8 +242,14 @@ class _StagePill extends StatelessWidget {
     required this.name,
     required this.isDone,
     required this.isCurrent,
+    this.place = '',
+    this.scrapMg = 0,
   });
 
+  /// The machine and the bench it is done at.
+  final String place;
+
+  final int scrapMg;
   final String name;
   final bool isDone;
   final bool isCurrent;
@@ -250,7 +263,7 @@ class _StagePill extends StatelessWidget {
               ? 'now'
               : isDone
               ? 'finished'
-              : 'to come'}',
+              : 'to come'}${place.isEmpty ? '' : ', $place'}${scrapMg > 0 ? ', ${kilogramsText(scrapMg)} scrap' : ''}',
       child: ExcludeSemantics(
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
@@ -292,6 +305,29 @@ class _StagePill extends StatelessWidget {
                   ),
                 ),
               ),
+              if (place.isNotEmpty) ...[
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    place,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: SoftErpTheme.textSecondary,
+                    ),
+                  ),
+                ),
+              ],
+              if (scrapMg > 0) ...[
+                const SizedBox(width: 6),
+                Text(
+                  '${kilogramsText(scrapMg)} scrap',
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: SoftErpTheme.textSecondary,
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -438,6 +474,10 @@ class JobPipelineView extends StatelessWidget {
           key: ValueKey<int>(job.id),
           name: 'job_pipeline_${job.id}',
           stages: job.stages,
+          scrapMg: {
+            for (final stage in job.stages)
+              stage.stageId: job.scrapMgAt(stage.stageId),
+          },
           locked: job.isClosed
               ? 'This job is ${job.status.label.toLowerCase()}, so its stages '
                     'stay as they were.'

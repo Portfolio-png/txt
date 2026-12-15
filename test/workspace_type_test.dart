@@ -155,22 +155,23 @@ void main() {
       final navigation = NavigationProvider();
       addTearDown(navigation.dispose);
       // Lands where this type lands.
-      expect(navigation.selectedKey, 'quotes');
+      expect(navigation.selectedKey, 'orders');
       var told = 0;
       navigation.addListener(() => told += 1);
 
-      for (final key in WorkspaceProfile.cnc.hiddenNavKeys) {
+      // Quotes too (owner, 2026-12-14: 'remove quotes tab').
+      for (final key in <String>{...WorkspaceProfile.cnc.hiddenNavKeys, 'quotes'}) {
         navigation.select(key);
-        expect(navigation.selectedKey, 'quotes', reason: key);
+        expect(navigation.selectedKey, 'orders', reason: key);
       }
       // Ctrl+4 is Inventory, Ctrl+5 Production.
       navigation.setTab(3);
       navigation.setTab(4);
-      expect(navigation.selectedKey, 'quotes');
+      expect(navigation.selectedKey, 'orders');
       // What Action Center links and screen-to-screen jumps go through.
       AppNavigationWrapper(navigation).select('inventory');
       AppNavigationWrapper(navigation).select('production');
-      expect(navigation.selectedKey, 'quotes');
+      expect(navigation.selectedKey, 'orders');
       expect(told, 0, reason: 'a refused move redraws nothing');
 
       navigation.setTab(2);
@@ -188,8 +189,8 @@ void main() {
         navigation.selectRelativeSidebarItem();
         seen.add(navigation.selectedKey);
       }
-      expect(seen.intersection(WorkspaceProfile.cnc.hiddenNavKeys), isEmpty);
-      expect(seen, containsAll(<String>['quotes', 'work_orders', 'orders', 'delivery_challans', 'configurator_items', 'configurator_machines']));
+      expect(seen.intersection(<String>{...WorkspaceProfile.cnc.hiddenNavKeys, 'quotes'}), isEmpty);
+      expect(seen, containsAll(<String>['work_orders', 'orders', 'delivery_challans', 'configurator_items', 'configurator_machines']));
     });
 
     test('someone standing on a screen the new type lacks is moved to its landing', () {
@@ -201,7 +202,7 @@ void main() {
       navigation.addListener(() => told += 1);
 
       WorkspaceStore.instance.apply(_cnc);
-      expect(navigation.selectedKey, 'quotes');
+      expect(navigation.selectedKey, 'orders');
       expect(told, 1);
 
       // On a screen both types have, nobody is moved.
@@ -244,14 +245,22 @@ void main() {
           ...WorkspaceProfile.cnc.optInNavKeys,
         },
       );
-      expect(after, containsAll(<String>['quotes', 'work_orders', 'orders', 'delivery_challans', 'action_center', 'configurator_items', 'configurator_groups']));
+      expect(after, containsAll(<String>['work_orders', 'orders', 'delivery_challans', 'action_center', 'configurator_items', 'configurator_groups']));
       expect(after.intersection(<String>{'inventory', 'production', 'insights', 'jobs', 'configurator_sets', 'configurator_dies'}), isEmpty);
       // The PM tab shows other ways to lay a CNC order out (owner,
       // 2026-12-12: "make a PM tab for this as well"). Taking an order in
       // is New Order on the Orders screen, not a screen of its own.
       expect(after, contains('pm'));
       expect(after, isNot(contains('order_intake')));
-      expect(shell.navigation.selectedKey, 'quotes', reason: 'moved off Inventory');
+      expect(after, isNot(contains('quotes')));
+      expect(shell.navigation.selectedKey, 'orders', reason: 'moved off Inventory');
+      // Owner, 2026-12-15: pipelines first, then machines, then the workforce.
+      double top(String key) => tester
+          .getTopLeft(find.byKey(ValueKey<String>('sidebar_tile_$key')))
+          .dy;
+      final tops = WorkspaceProfile.cnc.mastersOrder.map(top).toList();
+      expect(tops, List<double>.of(tops)..sort());
+      expect(top('configurator_pipelines'), lessThan(top('configurator_materials')));
 
       // And back: nothing was removed, only not drawn.
       WorkspaceStore.instance.apply(<String, dynamic>{..._manufacturing, 'version': 3});

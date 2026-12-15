@@ -123,6 +123,79 @@ class HeldPieces {
   );
 }
 
+/// Who brings the material of an order (owner, 2026-12-15: "one is self and
+/// second is client procured").
+enum MaterialFrom {
+  self('Self'),
+  client('Client Procured');
+
+  const MaterialFrom(this.label);
+  final String label;
+
+  static MaterialFrom? fromApi(Object? value) =>
+      values.where((one) => one.name == value).firstOrNull;
+}
+
+/// Where a stage is done: a machine, a bench, both or neither (owner,
+/// 2026-12-15: "first … is to assign a machine … second is assigning a
+/// bench"). Called what they were when the order was taken. The stage the
+/// material comes in at says instead who brings it.
+@immutable
+class StagePlace {
+  const StagePlace({
+    this.machineId,
+    this.machineName = '',
+    this.benchId,
+    this.benchName = '',
+    this.material,
+  });
+
+  factory StagePlace.fromJson(Map<String, dynamic> json) => StagePlace(
+    machineId: _int(json['machineId']),
+    machineName: '${json['machineName'] ?? ''}',
+    benchId: _int(json['benchId']),
+    benchName: '${json['benchName'] ?? ''}',
+    material: MaterialFrom.fromApi(json['materialFrom']),
+  );
+
+  final int? machineId;
+  final String machineName;
+  final int? benchId;
+  final String benchName;
+  final MaterialFrom? material;
+
+  bool get isEmpty => machineId == null && benchId == null && material == null;
+
+  /// "VMC 1 · Deburr bench" or "Client Procured"; empty when nothing is said.
+  String get label => [
+    machineName,
+    benchName,
+    material?.label ?? '',
+  ].where((name) => name.isNotEmpty).join(' · ');
+
+  StagePlace onMachine(int? id, String name) => StagePlace(
+    machineId: id,
+    machineName: name,
+    benchId: benchId,
+    benchName: benchName,
+  );
+
+  StagePlace atBench(int? id, String name) => StagePlace(
+    machineId: machineId,
+    machineName: machineName,
+    benchId: id,
+    benchName: name,
+  );
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'machineId': machineId,
+    'machineName': machineName,
+    'benchId': benchId,
+    'benchName': benchName,
+    'materialFrom': material?.name ?? '',
+  };
+}
+
 /// One stage of the pipeline a job goes through, and how far it has got
 /// (server: `work_order_stages`). The job's own copy: changing the pipeline
 /// later leaves it as it was.
@@ -138,8 +211,14 @@ class JobStage {
     this.isSkipped = false,
     this.startedAt,
     this.completedAt,
+    this.place = const StagePlace(),
   });
 
+  final StagePlace place;
+
+  /// The material comes in here: it is asked who brings it, not a machine or a
+  /// bench (server: `MATERIAL` in pipeline.js).
+  bool get takesMaterial => code == 'material-processing';
   final int seq;
   final int stageId;
   final String code;
@@ -171,6 +250,7 @@ class JobStage {
     'status': _status,
     'startedAt': startedAt,
     'completedAt': completedAt,
+    ...place.toJson(),
   };
 
   factory JobStage.fromJson(Map<String, dynamic> json) => JobStage(
@@ -183,13 +263,15 @@ class JobStage {
     isSkipped: json['status'] == 'skipped',
     startedAt: json['startedAt'] as String?,
     completedAt: json['completedAt'] as String?,
+    place: StagePlace.fromJson(json),
   );
 
   /// [pipeline]'s stages as a job is given them, none started, without the
-  /// ones in [skip] (stage ids).
+  /// ones in [skip] (stage ids), each done where [places] says.
   static List<JobStage> of(
     StagePipeline pipeline, {
     Set<int> skip = const <int>{},
+    Map<int, StagePlace> places = const <int, StagePlace>{},
   }) => [
     for (final s in pipeline.stages)
       JobStage(
@@ -198,6 +280,7 @@ class JobStage {
         code: s.code,
         name: s.name,
         isSkipped: skip.contains(s.stageId),
+        place: places[s.stageId] ?? const StagePlace(),
       ),
   ];
 
@@ -211,6 +294,53 @@ class JobStage {
         ? stages.length + 1
         : 0;
   }
+}
+
+/// Scrap weighed for a job: the metal it left behind, not the pieces that came
+/// out bad (server: `work_order_scrap`). [weightMg] is whole milligrams.
+@immutable
+class ScrapEntry {
+  const ScrapEntry({
+    required this.id,
+    required this.weightMg,
+    this.stageId,
+    this.stageName = '',
+    this.machineId,
+    this.machineName = '',
+    this.occurredAt = '',
+  });
+
+  /// 0 while it waits on this computer to be sent.
+  final int id;
+  final int weightMg;
+  final int? stageId;
+  final String stageName;
+  final int? machineId;
+  final String machineName;
+  final String occurredAt;
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'id': id,
+    'weightMg': weightMg,
+    'stageId': stageId,
+    'stageName': stageName,
+    'machineId': machineId,
+    'machineName': machineName,
+    'occurredAt': occurredAt,
+  };
+
+  factory ScrapEntry.fromJson(Map<String, dynamic> json) => ScrapEntry(
+    id: _int(json['id']) ?? 0,
+    weightMg: _int(json['weightMg']) ?? 0,
+    stageId: _int(json['stageId']),
+    stageName: '${json['stageName'] ?? ''}',
+    machineId: _int(json['machineId']),
+    machineName: '${json['machineName'] ?? ''}',
+    occurredAt: '${json['occurredAt'] ?? ''}',
+  );
+
+  static int totalMg(Iterable<ScrapEntry> entries) =>
+      entries.fold(0, (sum, one) => sum + one.weightMg);
 }
 
 @immutable
@@ -234,6 +364,7 @@ class WorkOrderRecord {
     this.pipelineId,
     this.pipelineName = '',
     this.stages = const <JobStage>[],
+    this.scrap = const <ScrapEntry>[],
     this.stepSeq = 1,
     this.stageName = 'CNC Machining',
     this.status = WorkOrderStatus.queued,
@@ -281,6 +412,9 @@ class WorkOrderRecord {
   final int? pipelineId;
   final String pipelineName;
   final List<JobStage> stages;
+
+  /// The scrap weighed for this job, oldest first.
+  final List<ScrapEntry> scrap;
   final int stepSeq;
   final String stageName;
   final WorkOrderStatus status;
@@ -303,6 +437,14 @@ class WorkOrderRecord {
   final String createdAt;
   final String updatedAt;
   final List<WorkOrderLog> logs;
+
+  /// All its scrap, and what came off one machine or at one stage, in
+  /// milligrams.
+  int get scrapMg => ScrapEntry.totalMg(scrap);
+  int scrapMgOn(int machineId) =>
+      ScrapEntry.totalMg(scrap.where((one) => one.machineId == machineId));
+  int scrapMgAt(int stageId) =>
+      ScrapEntry.totalMg(scrap.where((one) => one.stageId == stageId));
 
   int get remainingQty => (targetQty - completedQty).clamp(0, targetQty);
   double get progressRatio =>
@@ -387,6 +529,7 @@ class WorkOrderRecord {
               stageId: s.stageId,
               code: s.code,
               name: s.name,
+              place: s.place,
               isDone: s.seq < to,
               isCurrent: s.seq == to,
               startedAt: s.seq < to
@@ -439,6 +582,7 @@ class WorkOrderRecord {
               stageId: s.stageId,
               code: s.code,
               name: s.name,
+              place: s.place,
               isSkipped: !s.isSkipped,
             ),
       ],
@@ -675,6 +819,7 @@ class WorkOrderRecord {
     int? pipelineId,
     String? pipelineName,
     List<JobStage>? stages,
+    List<ScrapEntry>? scrap,
     WorkOrderStatus? status,
     int? completedQty,
     int? scrapQty,
@@ -705,6 +850,7 @@ class WorkOrderRecord {
     pipelineId: pipelineId ?? this.pipelineId,
     pipelineName: pipelineName ?? this.pipelineName,
     stages: stages ?? this.stages,
+    scrap: scrap ?? this.scrap,
     stepSeq: stepSeq,
     stageName: stageName,
     status: status ?? this.status,
@@ -744,6 +890,7 @@ class WorkOrderRecord {
     'pipelineId': pipelineId,
     'pipelineName': pipelineName,
     'stages': stages.map((s) => s.toJson()).toList(growable: false),
+    'scrap': scrap.map((s) => s.toJson()).toList(growable: false),
     'stepSeq': stepSeq,
     'stageName': stageName,
     'status': status.apiValue,
@@ -786,6 +933,10 @@ class WorkOrderRecord {
       stages: [
         for (final stage in (json['stages'] as List?) ?? const [])
           if (stage is Map) JobStage.fromJson(stage.cast<String, dynamic>()),
+      ],
+      scrap: [
+        for (final one in (json['scrap'] as List?) ?? const [])
+          if (one is Map) ScrapEntry.fromJson(one.cast<String, dynamic>()),
       ],
       stepSeq: _int(json['stepSeq'] ?? json['step_seq']) ?? 1,
       stageName: '${json['stageName'] ?? json['stage_name'] ?? 'CNC Machining'}',
@@ -874,6 +1025,72 @@ class OrderMachine {
   final bool takesWork;
 }
 
+/// A section the shop keeps its orders' files in: 3D files, 2D files, G code,
+/// or one of its own (owner, 2026-12-15).
+@immutable
+class OrderFileSection {
+  const OrderFileSection({required this.id, required this.name});
+
+  factory OrderFileSection.fromJson(Map<String, dynamic> json) =>
+      OrderFileSection(
+        id: (json['id'] as num?)?.toInt() ?? 0,
+        name: '${json['name'] ?? ''}',
+      );
+
+  final int id;
+  final String name;
+}
+
+/// A bench a stage is done at by hand. Not a machine: it holds no pieces.
+@immutable
+class OrderBench {
+  const OrderBench({required this.id, required this.name});
+
+  factory OrderBench.fromJson(Map<String, dynamic> json) =>
+      OrderBench(id: _int(json['id']) ?? 0, name: '${json['name'] ?? ''}');
+
+  final int id;
+  final String name;
+}
+
+/// One of the customer's files on an order, kept as it came.
+@immutable
+class OrderFileRecord {
+  const OrderFileRecord({
+    required this.sectionId,
+    required this.fileKey,
+    required this.fileName,
+    this.id = 0,
+    this.sectionName = '',
+    this.sizeBytes = 0,
+  });
+
+  factory OrderFileRecord.fromJson(Map<String, dynamic> json) =>
+      OrderFileRecord(
+        id: (json['id'] as num?)?.toInt() ?? 0,
+        sectionId: (json['sectionId'] as num?)?.toInt() ?? 0,
+        sectionName: '${json['sectionName'] ?? ''}',
+        fileKey: '${json['fileKey'] ?? ''}',
+        fileName: '${json['fileName'] ?? ''}',
+        sizeBytes: (json['sizeBytes'] as num?)?.toInt() ?? 0,
+      );
+
+  /// 0 until the order it is on is taken.
+  final int id;
+  final int sectionId;
+  final String sectionName;
+  final String fileKey;
+  final String fileName;
+  final int sizeBytes;
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'sectionId': sectionId,
+    'fileKey': fileKey,
+    'fileName': fileName,
+    'sizeBytes': sizeBytes,
+  };
+}
+
 /// One part of an order taken in from files: each 3D file the customer sent
 /// is its own part, with its own program, pieces and machine.
 @immutable
@@ -905,6 +1122,130 @@ class WorkOrderIntakePart {
   };
 }
 
+/// The pipeline an earlier order goes through, to give another order the same
+/// (owner, 2026-12-14: it is kept "according to the order ID", to be selected
+/// "rather than manually unchecking every node"). Read off the order's own
+/// jobs, which keep their copy whatever happens to the pipeline later.
+@immutable
+class OrderPipeline {
+  const OrderPipeline({
+    required this.jobId,
+    required this.orderNo,
+    required this.pipeline,
+    this.clientName = '',
+    this.parts = const <String>[],
+    this.machines = const <int, String>{},
+    this.skipped = const <int>{},
+  });
+
+  /// The job it is read off; the server copies it from there.
+  final int jobId;
+  final String orderNo;
+  final String clientName;
+
+  /// The parts of the order that go this way, by name. An order whose parts go
+  /// different ways is here once for each way.
+  final List<String> parts;
+
+  /// The machines those parts have been handed out to, by id, called what they
+  /// were then. Empty until they are.
+  final Map<int, String> machines;
+
+  /// The stages as the order has them, all of them.
+  final StagePipeline pipeline;
+
+  /// The ones it leaves out, by id.
+  final Set<int> skipped;
+
+  /// What it is called in a list.
+  String get label => [
+    orderNo,
+    clientName,
+  ].where((part) => part.trim().isNotEmpty).join(' · ');
+
+  /// What was made, and on which machines.
+  String get made => [
+    parts.join(', '),
+    machines.values.join(', '),
+  ].where((part) => part.isNotEmpty).join(' · ');
+
+  /// All it can be found by (owner, 2026-12-14: "through the part name, or …
+  /// the order ID, or … by the machine he has entered for it").
+  String get searchText =>
+      [orderNo, clientName, ...parts, ...machines.values].join(' ');
+
+  /// Which stages those are, said by the shorter list.
+  String get summary {
+    final out = [
+      for (final s in pipeline.stages)
+        if (skipped.contains(s.stageId)) s.name,
+    ];
+    if (out.isEmpty) {
+      return '${pipeline.name}, all ${pipeline.stages.length} stages';
+    }
+    final going = [
+      for (final s in pipeline.stages)
+        if (!skipped.contains(s.stageId)) s.name,
+    ];
+    return going.length < out.length
+        ? '${pipeline.name}, only ${going.join(', ')}'
+        : '${pipeline.name} without ${out.join(', ')}';
+  }
+
+  /// One for each order among [jobs], newest first; more than one for an
+  /// order whose parts were set apart after it was taken.
+  static List<OrderPipeline> of(Iterable<WorkOrderRecord> jobs) {
+    final byOrder = <String, Map<String, List<WorkOrderRecord>>>{};
+    final inOrder = [
+      for (final job in jobs)
+        if (job.stages.isNotEmpty && job.orderNo.trim().isNotEmpty) job,
+    ]..sort((a, b) => a.id.compareTo(b.id));
+    for (final job in inOrder) {
+      final way = [
+        for (final s in job.stages) '${s.stageId}${s.isSkipped ? '-' : ''}',
+      ].join(',');
+      ((byOrder[job.orderNo] ??= {})[way] ??= []).add(job);
+    }
+    final out = <OrderPipeline>[
+      for (final ways in byOrder.values)
+        for (final jobs in ways.values)
+          OrderPipeline(
+            jobId: jobs.first.id,
+            orderNo: jobs.first.orderNo,
+            clientName: jobs.first.clientName,
+            parts: {
+              for (final job in jobs)
+                if (job.itemName.trim().isNotEmpty) job.itemName.trim(),
+            }.toList(),
+            machines: {
+              for (final job in jobs)
+                for (final held in job.machines)
+                  if (held.machineName.trim().isNotEmpty)
+                    held.machineId: held.machineName.trim(),
+            },
+            pipeline: StagePipeline(
+              id: jobs.first.pipelineId ?? 0,
+              name: jobs.first.pipelineName,
+              stages: [
+                for (final s in jobs.first.stages)
+                  PipelineStage(
+                    seq: s.seq,
+                    stageId: s.stageId,
+                    code: s.code,
+                    name: s.name,
+                  ),
+              ],
+            ),
+            skipped: {
+              for (final s in jobs.first.stages)
+                if (s.isSkipped) s.stageId,
+            },
+          ),
+    ];
+    return out..sort((a, b) => b.jobId.compareTo(a.jobId));
+  }
+}
+
 /// An order taken in straight from a customer's files. No item is made in a
 /// master first: the server keeps the order's own record of each part.
 @immutable
@@ -922,12 +1263,18 @@ class WorkOrderIntake {
     this.parts = const <WorkOrderIntakePart>[],
     this.pipeline,
     this.skipStageIds = const <int>{},
+    this.stagePlaces = const <int, StagePlace>{},
+    this.pipelineFromJob,
     this.orderNo = '',
     this.draft = false,
     this.startDate,
     this.endDate,
     this.poDocumentIds = const <int>[],
+    this.files = const <OrderFileRecord>[],
   });
+
+  /// The customer's files, kept on the order by section.
+  final List<OrderFileRecord> files;
 
   /// The order's parts, each its own line and job. When not empty they are
   /// sent in place of the single part's fields ([quantity], [cadFileKey] …).
@@ -938,6 +1285,13 @@ class WorkOrderIntake {
 
   /// The stages of [pipeline] this order does without.
   final Set<int> skipStageIds;
+
+  /// Where the stages are done, by stage id.
+  final Map<int, StagePlace> stagePlaces;
+
+  /// The job of an earlier order that [pipeline] is the copy of, or null when
+  /// it is one of the pipelines.
+  final int? pipelineFromJob;
 
   /// The order form's own order code; the server numbers it when blank.
   final String orderNo;
@@ -964,6 +1318,61 @@ class WorkOrderIntake {
   final String programFileKey;
   final String programFileName;
 
+  /// The keys every file of the order is under.
+  Iterable<(String key, String name)> get fileKeys => [
+    (cadFileKey, cadFileName),
+    (programFileKey, programFileName),
+    for (final p in parts) ...[
+      (p.cadFileKey, p.cadFileName),
+      (p.programFileKey, p.programFileName),
+    ],
+    for (final f in files) (f.fileKey, f.fileName),
+  ].where((f) => f.$1.isNotEmpty);
+
+  /// The same order with its files under the keys [keyOf] gives.
+  WorkOrderIntake withFileKeys(String Function(String key) keyOf) =>
+      WorkOrderIntake(
+        clientId: clientId,
+        quantity: quantity,
+        partName: partName,
+        poNumber: poNumber,
+        poDate: poDate,
+        cadFileKey: keyOf(cadFileKey),
+        cadFileName: cadFileName,
+        programFileKey: keyOf(programFileKey),
+        programFileName: programFileName,
+        parts: [
+          for (final p in parts)
+            WorkOrderIntakePart(
+              quantity: p.quantity,
+              partName: p.partName,
+              cadFileKey: keyOf(p.cadFileKey),
+              cadFileName: p.cadFileName,
+              programFileKey: keyOf(p.programFileKey),
+              programFileName: p.programFileName,
+            ),
+        ],
+        pipeline: pipeline,
+        skipStageIds: skipStageIds,
+        stagePlaces: stagePlaces,
+        pipelineFromJob: pipelineFromJob,
+        orderNo: orderNo,
+        draft: draft,
+        startDate: startDate,
+        endDate: endDate,
+        poDocumentIds: poDocumentIds,
+        files: [
+          for (final f in files)
+            OrderFileRecord(
+              sectionId: f.sectionId,
+              sectionName: f.sectionName,
+              fileKey: keyOf(f.fileKey),
+              fileName: f.fileName,
+              sizeBytes: f.sizeBytes,
+            ),
+        ],
+      );
+
   Map<String, dynamic> toJson() => <String, dynamic>{
     'clientId': clientId,
     'quantity': quantity,
@@ -976,9 +1385,26 @@ class WorkOrderIntake {
     if (programFileName.isNotEmpty) 'programFileName': programFileName,
     if (parts.isNotEmpty)
       'parts': parts.map((p) => p.toJson()).toList(growable: false),
-    if (pipeline != null) 'pipelineId': pipeline!.id,
-    if (pipeline != null && skipStageIds.isNotEmpty)
+    if (files.isNotEmpty)
+      'files': files.map((f) => f.toJson()).toList(growable: false),
+    if (pipelineFromJob != null)
+      'pipelineFromWorkOrderId': pipelineFromJob
+    else if (pipeline != null)
+      'pipelineId': pipeline!.id,
+    // Said even when empty for an earlier order's: nothing said is what that
+    // order leaves out.
+    if (pipeline != null && (skipStageIds.isNotEmpty || pipelineFromJob != null))
       'skipStageIds': skipStageIds.toList(growable: false),
+    if (stagePlaces.isNotEmpty)
+      'stagePlaces': [
+        for (final MapEntry(key: stageId, value: place) in stagePlaces.entries)
+          <String, dynamic>{
+            'stageId': stageId,
+            'machineId': ?place.machineId,
+            'benchId': ?place.benchId,
+            'materialFrom': ?place.material?.name,
+          },
+      ],
     if (orderNo.trim().isNotEmpty) 'orderNo': orderNo.trim(),
     if (draft) 'status': 'draft',
     if (startDate != null) 'startDate': startDate,

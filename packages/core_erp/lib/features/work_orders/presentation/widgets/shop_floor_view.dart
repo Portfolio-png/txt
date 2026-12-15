@@ -4,9 +4,12 @@ import 'package:provider/provider.dart';
 import '../../../../core/theme/soft_erp_theme.dart';
 import '../../../../core/utils/quantity_shorthand.dart';
 import '../../../../core/widgets/app_toast.dart';
+import '../../../units/domain/mass.dart';
 import '../../domain/work_order_models.dart';
 import '../providers/work_orders_provider.dart';
 import 'cnc_job_dialogs.dart';
+import 'order_link.dart';
+import 'scrap_dialog.dart';
 
 /// Where orders meet machines (owner, 2026-12-13: "that order is handed out
 /// to machines in production … assign order with custom pcs to machines in
@@ -17,11 +20,20 @@ import 'cnc_job_dialogs.dart';
 /// its button — and the dialog asks how many pieces, so one part can be
 /// shared between machines. A machine shows what it holds and how far it is.
 class ShopFloorView extends StatelessWidget {
-  const ShopFloorView({super.key, required this.parts, required this.machines});
+  const ShopFloorView({
+    super.key,
+    required this.parts,
+    required this.machines,
+    this.scrapMg = const <int, int>{},
+  });
 
   /// The jobs to show: open ones, already narrowed by search or order.
   final List<WorkOrderRecord> parts;
   final List<OrderMachine> machines;
+
+  /// All the scrap each machine has made, by its id, in milligrams: of every
+  /// job, also those not shown here.
+  final Map<int, int> scrapMg;
 
   static TextStyle get soft =>
       TextStyle(fontSize: 14, height: 1.35, color: SoftErpTheme.textSecondary);
@@ -33,7 +45,7 @@ class ShopFloorView extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, box) {
         final left = _HandOutList(parts: waiting, machines: machines);
-        final right = _Floor(parts: open, machines: machines);
+        final right = _Floor(parts: open, machines: machines, scrapMg: scrapMg);
         if (box.maxWidth < 820) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -137,17 +149,30 @@ class _HandOutList extends StatelessWidget {
               children: [
                 for (final MapEntry(key: no, value: of) in orders.entries) ...[
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(4, 10, 4, 6),
-                    child: Text(
-                      [
-                        if (no.isNotEmpty) no,
-                        if (of.first.clientName.isNotEmpty) of.first.clientName,
-                      ].join(' · '),
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: SoftErpTheme.textSecondary,
-                      ),
+                    padding: const EdgeInsets.fromLTRB(4, 6, 0, 2),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            [
+                              if (no.isNotEmpty) no,
+                              if (of.first.clientName.isNotEmpty)
+                                of.first.clientName,
+                            ].join(' · '),
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: SoftErpTheme.textSecondary,
+                            ),
+                          ),
+                        ),
+                        OrderLink(
+                          key: ValueKey<String>(
+                            'floor_waiting_order_${of.first.id}',
+                          ),
+                          part: of.first,
+                        ),
+                      ],
                     ),
                   ),
                   for (final p in of)
@@ -283,8 +308,13 @@ class _DragChip extends StatelessWidget {
 typedef _Load = ({WorkOrderRecord part, HeldPieces held});
 
 class _Floor extends StatelessWidget {
-  const _Floor({required this.parts, required this.machines});
+  const _Floor({
+    required this.parts,
+    required this.machines,
+    required this.scrapMg,
+  });
 
+  final Map<int, int> scrapMg;
   final List<WorkOrderRecord> parts;
   final List<OrderMachine> machines;
 
@@ -348,6 +378,7 @@ class _Floor extends StatelessWidget {
                 machine: all[i],
                 machines: machines,
                 loads: loads[all[i].id] ?? const <_Load>[],
+                scrapMg: scrapMg[all[i].id] ?? 0,
               ),
             ),
           );
@@ -379,8 +410,10 @@ class _MachineCard extends StatelessWidget {
     required this.machine,
     required this.machines,
     required this.loads,
+    required this.scrapMg,
   });
 
+  final int scrapMg;
   final OrderMachine machine;
   final List<OrderMachine> machines;
   final List<_Load> loads;
@@ -458,6 +491,18 @@ class _MachineCard extends StatelessWidget {
                   ),
                 ],
               ),
+              if (scrapMg > 0)
+                Padding(
+                  padding: const EdgeInsets.only(left: 32, top: 2),
+                  child: Tooltip(
+                    message: 'All the scrap weighed from this machine',
+                    child: Text(
+                      'Scrap ${kilogramsText(scrapMg)}',
+                      key: ValueKey<String>('floor_scrap_${machine.id}'),
+                      style: ShopFloorView.soft,
+                    ),
+                  ),
+                ),
               if (loads.isEmpty) ...[
                 const SizedBox(height: 12),
                 Container(
@@ -524,6 +569,19 @@ class _LoadTile extends StatelessWidget {
     final id = '${part.id}_${held.machineId}';
     final saving = context.select<WorkOrdersProvider, bool>((p) => p.isSaving);
     final paused = held.status == WorkOrderStatus.paused;
+    final scrapMg = part.scrapMgOn(held.machineId);
+    final addScrap = TextButton(
+      key: ValueKey<String>('floor_add_scrap_$id'),
+      onPressed: saving
+          ? null
+          : () => showScrapDialog(
+              context,
+              machines: machines,
+              part: part,
+              machineId: held.machineId,
+            ),
+      child: const Text('Add scrap', style: TextStyle(fontSize: 14)),
+    );
     return Container(
       key: ValueKey<String>('floor_load_$id'),
       padding: const EdgeInsets.fromLTRB(12, 10, 6, 8),
@@ -562,6 +620,10 @@ class _LoadTile extends StatelessWidget {
                     ),
                   ],
                 ),
+              ),
+              OrderLink(
+                key: ValueKey<String>('floor_order_$id'),
+                part: part,
               ),
               IconButton(
                 key: ValueKey<String>('floor_change_$id'),
@@ -604,7 +666,8 @@ class _LoadTile extends StatelessWidget {
               '${formatIndianNumber(held.completedQty)} of '
                   '${piecesLabel(held.quantity)} made',
               if (held.scrapQty > 0)
-                '${formatIndianNumber(held.scrapQty)} scrap',
+                '${formatIndianNumber(held.scrapQty)} rejected',
+              if (scrapMg > 0) '${kilogramsText(scrapMg)} scrap',
               if (held.isDone) 'Done' else if (paused) 'Paused',
             ].join(' · '),
             style: TextStyle(
@@ -675,9 +738,11 @@ class _LoadTile extends StatelessWidget {
                     style: TextStyle(fontSize: 14),
                   ),
                 ),
+                addScrap,
               ],
             ),
-          ],
+          ] else
+            Align(alignment: Alignment.centerLeft, child: addScrap),
         ],
       ),
     );

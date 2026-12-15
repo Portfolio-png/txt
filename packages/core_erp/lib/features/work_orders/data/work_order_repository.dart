@@ -10,6 +10,7 @@ import '../../../core/sync/pending_overlay.dart';
 import '../../../core/sync/queued_save.dart';
 import '../../../core/sync/replica_reader.dart';
 import '../../process_routes/domain/stage_pipeline.dart';
+import '../../units/domain/mass.dart';
 import '../domain/work_order_models.dart';
 
 abstract class WorkOrderRepository {
@@ -26,6 +27,31 @@ abstract class WorkOrderRepository {
   /// Takes an order in from a customer's file: the server makes its part
   /// record, order line and job together.
   Future<WorkOrderRecord> intakeOrder(WorkOrderIntake intake);
+
+  /// The sections orders' files are kept in, as the shop made them.
+  Future<List<OrderFileSection>> fileSections();
+
+  Future<OrderFileSection> createFileSection(String name);
+
+  Future<OrderFileSection> renameFileSection(int id, String name);
+
+  /// Gives a file of an order that was taken another name, and answers with
+  /// it: the extension is kept.
+  Future<String> renameOrderFile(int id, String name);
+
+  /// The benches a stage can be done at.
+  Future<List<OrderBench>> benches();
+
+  Future<OrderBench> createBench(String name);
+
+  /// Takes a bench off the list; jobs already at it keep its name.
+  Future<void> deleteBench(int id);
+
+  /// Takes a section off the list; orders with files in it keep them.
+  Future<void> deleteFileSection(int id);
+
+  /// The customer's files on an order, by section.
+  Future<List<OrderFileRecord>> orderFiles(String orderNo);
 
   /// Attaches or replaces the CNC program, or corrects the PO. A field left
   /// null is kept as it is.
@@ -81,6 +107,12 @@ abstract class WorkOrderRepository {
     String note = '',
   });
 
+  /// Records scrap weighed for a job; [entry]'s id is the server's to give.
+  Future<WorkOrderRecord> addScrap(int id, ScrapEntry entry);
+
+  /// Takes back scrap recorded by mistake.
+  Future<WorkOrderRecord> takeBackScrap(int id, int scrapId);
+
   Future<WorkOrderDispatchResult> dispatchWorkOrder(
     int id, {
     int? quantity,
@@ -103,6 +135,15 @@ class ApiWorkOrderRepository implements WorkOrderRepository {
 
   static final List<WorkOrderRecord> _mockOrders = <WorkOrderRecord>[];
   static int _mockChallanId = 500;
+  static final List<OrderFileSection> _mockSections = <OrderFileSection>[
+    const OrderFileSection(id: 1, name: '3D files'),
+    const OrderFileSection(id: 2, name: '2D files'),
+    const OrderFileSection(id: 3, name: 'G code'),
+  ];
+  static int _mockSectionId = 3;
+  static final List<OrderBench> _mockBenches = <OrderBench>[];
+  static final Map<String, List<OrderFileRecord>> _mockFiles =
+      <String, List<OrderFileRecord>>{};
 
   String get _root => baseUrl.replaceFirst(RegExp(r'/$'), '');
 
@@ -162,6 +203,133 @@ class ApiWorkOrderRepository implements WorkOrderRepository {
         .whereType<Map>()
         .map((e) => WorkOrderRecord.fromJson(e.cast<String, dynamic>()))
         .toList(growable: false);
+  }
+
+  Map<String, dynamic> _answer(http.Response res, String fallback) {
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw StateError(_extractError(res, fallback));
+    }
+    return _decodeJson(res.body);
+  }
+
+  static List<Map<String, dynamic>> _rows(Object? raw) => [
+    if (raw is List)
+      for (final one in raw)
+        if (one is Map) one.cast<String, dynamic>(),
+  ];
+
+  @override
+  Future<List<OrderFileSection>> fileSections() async {
+    if (useMockResponses) return List.of(_mockSections);
+    final res = await _client.get(
+      Uri.parse('$_root/api/work-orders/file-sections'),
+    );
+    final map = _answer(res, 'The folders could not be read.');
+    return _rows(map['sections']).map(OrderFileSection.fromJson).toList();
+  }
+
+  @override
+  Future<OrderFileSection> createFileSection(String name) async {
+    if (useMockResponses) {
+      final made = OrderFileSection(id: _mockSectionId += 1, name: name.trim());
+      _mockSections.add(made);
+      return made;
+    }
+    final res = await _client.post(
+      Uri.parse('$_root/api/work-orders/file-sections'),
+      headers: const {'Content-Type': 'application/json'},
+      body: jsonEncode(<String, dynamic>{'name': name}),
+    );
+    final map = _answer(res, 'The folder could not be made.');
+    return OrderFileSection.fromJson(
+      (map['section'] as Map).cast<String, dynamic>(),
+    );
+  }
+
+  @override
+  Future<OrderFileSection> renameFileSection(int id, String name) async {
+    if (useMockResponses) {
+      final at = _mockSections.indexWhere((s) => s.id == id);
+      return _mockSections[at] = OrderFileSection(id: id, name: name.trim());
+    }
+    final res = await _client.patch(
+      Uri.parse('$_root/api/work-orders/file-sections/$id'),
+      headers: const {'Content-Type': 'application/json'},
+      body: jsonEncode(<String, dynamic>{'name': name}),
+    );
+    final map = _answer(res, 'The folder could not be renamed.');
+    return OrderFileSection.fromJson(
+      (map['section'] as Map).cast<String, dynamic>(),
+    );
+  }
+
+  @override
+  Future<String> renameOrderFile(int id, String name) async {
+    if (useMockResponses) return name.trim();
+    final res = await _client.patch(
+      Uri.parse('$_root/api/work-orders/files/$id'),
+      headers: const {'Content-Type': 'application/json'},
+      body: jsonEncode(<String, dynamic>{'name': name}),
+    );
+    final map = _answer(res, 'The file could not be renamed.');
+    return '${(map['orderFile'] as Map)['fileName']}';
+  }
+
+  @override
+  Future<List<OrderBench>> benches() async {
+    if (useMockResponses) return List.of(_mockBenches);
+    final res = await _client.get(Uri.parse('$_root/api/work-orders/benches'));
+    final map = _answer(res, 'The benches could not be read.');
+    return _rows(map['benches']).map(OrderBench.fromJson).toList();
+  }
+
+  @override
+  Future<OrderBench> createBench(String name) async {
+    if (useMockResponses) {
+      final made = OrderBench(id: _mockBenches.length + 1, name: name.trim());
+      _mockBenches.add(made);
+      return made;
+    }
+    final res = await _client.post(
+      Uri.parse('$_root/api/work-orders/benches'),
+      headers: const {'Content-Type': 'application/json'},
+      body: jsonEncode(<String, dynamic>{'name': name}),
+    );
+    final map = _answer(res, 'The bench could not be made.');
+    return OrderBench.fromJson((map['bench'] as Map).cast<String, dynamic>());
+  }
+
+  @override
+  Future<void> deleteBench(int id) async {
+    if (useMockResponses) return _mockBenches.removeWhere((b) => b.id == id);
+    final res = await _client.delete(
+      Uri.parse('$_root/api/work-orders/benches/$id'),
+    );
+    _answer(res, 'The bench could not be deleted.');
+  }
+
+  @override
+  Future<void> deleteFileSection(int id) async {
+    if (useMockResponses) {
+      _mockSections.removeWhere((s) => s.id == id);
+      return;
+    }
+    final res = await _client.delete(
+      Uri.parse('$_root/api/work-orders/file-sections/$id'),
+    );
+    _answer(res, 'The folder could not be deleted.');
+  }
+
+  @override
+  Future<List<OrderFileRecord>> orderFiles(String orderNo) async {
+    if (useMockResponses) return List.of(_mockFiles[orderNo] ?? const []);
+    final res = await _client.get(
+      Uri.parse(
+        '$_root/api/work-orders/files',
+      ).replace(queryParameters: <String, String>{'orderNo': orderNo}),
+    );
+    final map = _answer(res, 'The files could not be read.');
+    return _rows(map['files']).map(OrderFileRecord.fromJson).toList();
   }
 
   @override
@@ -255,6 +423,7 @@ class ApiWorkOrderRepository implements WorkOrderRepository {
               updatedAt: now,
             );
       _mockOrders.insert(0, taken);
+      _mockFiles[taken.orderNo] = intake.files;
       return taken;
     }
     final res = await _client.post(
@@ -399,10 +568,50 @@ class ApiWorkOrderRepository implements WorkOrderRepository {
     mock: (job, at) => job.withSkipped(stageIds, updatedAt: at),
   );
 
+  static Map<String, dynamic> _scrapBody(ScrapEntry entry) => <String, dynamic>{
+    'weightMg': entry.weightMg,
+    'stageId': ?entry.stageId,
+    'machineId': ?entry.machineId,
+    'occurredAt': entry.occurredAt,
+  };
+
+  @override
+  Future<WorkOrderRecord> addScrap(int id, ScrapEntry entry) => _putOn(
+    id,
+    'scrap',
+    _scrapBody(entry),
+    method: 'POST',
+    fallback: 'The scrap was not recorded',
+    mock: (job, at) => job.copyWith(
+      scrap: [
+        ...job.scrap,
+        ScrapEntry.fromJson({...entry.toJson(), 'id': job.scrap.length + 1}),
+      ],
+      updatedAt: at,
+    ),
+  );
+
+  @override
+  Future<WorkOrderRecord> takeBackScrap(int id, int scrapId) => _putOn(
+    id,
+    'scrap/$scrapId',
+    const <String, dynamic>{},
+    method: 'DELETE',
+    fallback: 'The scrap was not taken back',
+    mock: (job, at) => job.copyWith(
+      scrap: [
+        for (final one in job.scrap)
+          if (one.id != scrapId) one,
+      ],
+      updatedAt: at,
+    ),
+  );
+
   Future<WorkOrderRecord> _putOn(
     int id,
     String what,
     Map<String, dynamic> body, {
+    String method = 'PUT',
     required String fallback,
     required WorkOrderRecord Function(WorkOrderRecord job, String at) mock,
   }) async {
@@ -414,11 +623,11 @@ class ApiWorkOrderRepository implements WorkOrderRepository {
         DateTime.now().toUtc().toIso8601String(),
       );
     }
-    final res = await _client.put(
-      Uri.parse('$_root/api/work-orders/$id/$what'),
-      headers: const {'Content-Type': 'application/json'},
-      body: jsonEncode(body),
-    );
+    final request =
+        http.Request(method, Uri.parse('$_root/api/work-orders/$id/$what'))
+          ..headers['Content-Type'] = 'application/json'
+          ..body = jsonEncode(body);
+    final res = await http.Response.fromStream(await _client.send(request));
     if (res.statusCode < 200 || res.statusCode >= 300) {
       throw StateError(_extractError(res, fallback));
     }
@@ -598,6 +807,78 @@ class LocalFirstWorkOrderRepository implements WorkOrderRepository {
   final DateTime Function() _clock;
   static const String _table = 'local_work_orders';
 
+  /// Where each of [files] still in the queue was stored, by the key it goes by
+  /// on this computer. A save that goes straight to the server must name the
+  /// file as the server knows it, or nobody else can ever open it: so what is
+  /// waiting is sent first, and the save is refused when it cannot be.
+  Future<Map<String, String>> _storedKeys(
+    Iterable<(String key, String name)> files,
+  ) async {
+    final waiting = {
+      for (final (key, name) in files)
+        if (OutboxSyncEngine.isLocalFile(key)) key: name,
+    };
+    if (waiting.isEmpty) return const <String, String>{};
+    final engine = _outbox();
+    await engine?.flushNow();
+    final stored = <String, String>{};
+    for (final MapEntry(:key, value: name) in waiting.entries) {
+      final id = key.substring(key.indexOf(':') + 1);
+      final entry = await engine?.store.entry(id);
+      if (entry?.status == OutboxStatus.conflict) {
+        throw StateError(
+          'The server did not take $name: '
+          '${entry!.lastError ?? 'no reason was given'}.',
+        );
+      }
+      final answer = entry?.status == OutboxStatus.synced
+          ? jsonDecode(entry!.serverResponseJson ?? 'null')
+          : null;
+      final kept = answer is Map ? answer['objectKey'] : null;
+      if (kept is! String || kept.isEmpty) {
+        throw StateError(
+          '$name has not reached the server yet. Check the connection and '
+          'save again.',
+        );
+      }
+      stored[key] = kept;
+    }
+    return stored;
+  }
+
+  // The files of an order, and the sections they are in, are the server's, as
+  // taking the order in is.
+  @override
+  Future<List<OrderFileSection>> fileSections() => _remote.fileSections();
+
+  @override
+  Future<OrderFileSection> createFileSection(String name) =>
+      _remote.createFileSection(name);
+
+  @override
+  Future<OrderFileSection> renameFileSection(int id, String name) =>
+      _remote.renameFileSection(id, name);
+
+  @override
+  Future<String> renameOrderFile(int id, String name) =>
+      _remote.renameOrderFile(id, name);
+
+  @override
+  Future<List<OrderBench>> benches() => _remote.benches();
+
+  @override
+  Future<OrderBench> createBench(String name) => _remote.createBench(name);
+
+  @override
+  Future<void> deleteBench(int id) => _remote.deleteBench(id);
+
+  @override
+  Future<void> deleteFileSection(int id) => _remote.deleteFileSection(id);
+
+  @override
+  Future<List<OrderFileRecord>> orderFiles(String orderNo) =>
+      _remote.orderFiles(orderNo);
+
   static bool _isUnreachable(Object error) =>
       error is SocketException ||
       error is http.ClientException ||
@@ -661,7 +942,10 @@ class LocalFirstWorkOrderRepository implements WorkOrderRepository {
   // numbers only the server gives: it needs the server (as createFromOrder).
   @override
   Future<WorkOrderRecord> intakeOrder(WorkOrderIntake intake) async {
-    final created = await _remote.intakeOrder(intake);
+    final keys = await _storedKeys(intake.fileKeys);
+    final created = await _remote.intakeOrder(
+      intake.withFileKeys((key) => keys[key] ?? key),
+    );
     _reader.wrote(_table);
     return created;
   }
@@ -674,9 +958,12 @@ class LocalFirstWorkOrderRepository implements WorkOrderRepository {
     String? poNumber,
     String? poDate,
   }) async {
+    final keys = await _storedKeys([
+      if (programFileKey != null) (programFileKey, programFileName ?? ''),
+    ]);
     final updated = await _remote.updateDetails(
       id,
-      programFileKey: programFileKey,
+      programFileKey: keys[programFileKey] ?? programFileKey,
       programFileName: programFileName,
       poNumber: poNumber,
       poDate: poDate,
@@ -809,6 +1096,27 @@ class LocalFirstWorkOrderRepository implements WorkOrderRepository {
     label: (job) => 'its stages',
   );
 
+  @override
+  Future<WorkOrderRecord> addScrap(int id, ScrapEntry entry) => _orQueued(
+    id,
+    () => _remote.addScrap(id, entry),
+    change: (job, at) =>
+        job.copyWith(scrap: [...job.scrap, entry], updatedAt: at),
+    operationType: 'work_orders.scrap',
+    method: 'POST',
+    what: 'scrap',
+    body: ApiWorkOrderRepository._scrapBody(entry),
+    label: (_) => '${kilogramsText(entry.weightMg)} scrap',
+  );
+
+  // Which entry it is, is the server's to say: it needs the server.
+  @override
+  Future<WorkOrderRecord> takeBackScrap(int id, int scrapId) async {
+    final updated = await _remote.takeBackScrap(id, scrapId);
+    _reader.wrote(_table);
+    return updated;
+  }
+
   /// Changes a job on the server, or, with no connection, works [change] out
   /// here and leaves the request waiting.
   Future<WorkOrderRecord> _orQueued(
@@ -819,6 +1127,7 @@ class LocalFirstWorkOrderRepository implements WorkOrderRepository {
     required String what,
     required Map<String, dynamic> body,
     required String Function(WorkOrderRecord job) label,
+    String method = 'PUT',
   }) async {
     final engine = _outbox();
     try {
@@ -834,7 +1143,7 @@ class LocalFirstWorkOrderRepository implements WorkOrderRepository {
     );
     await engine.record(
       operationType: operationType,
-      method: 'PUT',
+      method: method,
       endpoint: '/api/work-orders/$id/$what',
       body: body,
       preview: (_) => OutboxPreview.upsert(

@@ -4216,6 +4216,27 @@ void main() {
     expect(chevronRotation.turns, 0.5);
   });
 
+  testWidgets('ctrl+n on a screen that makes nothing opens a new order', (
+    tester,
+  ) async {
+    await pumpApp(tester, viewSize: const Size(1440, 900));
+    final context = tester.element(find.byType(Scaffold).first);
+    context.read<NavigationProvider>().select('dashboard');
+    await tester.pumpAndSettle();
+
+    for (var times = 0; times < 2; times += 1) {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyN);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Create New Order'),
+        findsOneWidget,
+        reason: 'and never a second one over it',
+      );
+    }
+  });
+
   testWidgets('ctrl+tab cycles sidebar navigation forward', (tester) async {
     await pumpApp(tester, viewSize: const Size(1440, 900));
 

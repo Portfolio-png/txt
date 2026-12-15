@@ -456,6 +456,8 @@ desk.register('orders', {
     'items.resolveSelection',
     // A draft that is taken on starts its pipeline.
     'work_orders.pipelines.start',
+    // and an order's last line deleted takes its files with it.
+    'work_orders.files.forget',
   ],
 });
 // A die may belong to a client; a machine is numbered after its type.
@@ -6742,6 +6744,10 @@ const ALLOWED_GENERIC_EXTENSIONS = new Set([
   '.step', '.stp', '.iges', '.igs', '.stl', '.obj', '.3mf', '.glb', '.gltf',
   // Parasolid, what SolidWorks, NX and Solid Edge keep their parts in.
   '.x_t', '.x_b', '.xmt_txt', '.xmt_bin',
+  // CNC programs (the app's CncProgram.extensions).
+  '.nc', '.tap', '.gcode', '.gc', '.ngc', '.cnc', '.mpf', '.eia', '.min',
+  // What a customer writes his order in.
+  '.doc', '.docx', '.xls', '.xlsx',
 ]);
 
 function isDocumentObjectKey(objectKey) {

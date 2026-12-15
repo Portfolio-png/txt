@@ -5,12 +5,17 @@ import 'package:provider/provider.dart';
 
 import '../../../../core/theme/soft_erp_theme.dart';
 import '../../../../core/utils/quantity_shorthand.dart';
+import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_toast.dart';
 import '../../../../core/widgets/confirm_dialog.dart';
+import '../../../../core/widgets/soft_master_data.dart';
+import '../../../units/domain/mass.dart';
 import '../../domain/work_order_models.dart';
 import '../providers/work_orders_provider.dart';
 import '../widgets/cnc_job_dialogs.dart';
 import '../widgets/job_pipeline.dart';
+import '../widgets/order_link.dart';
+import '../widgets/scrap_dialog.dart';
 import '../widgets/shop_floor_view.dart';
 
 /// Production in a shop that cuts parts from customers' files: the orders
@@ -35,7 +40,6 @@ class WorkOrdersScreen extends StatefulWidget {
 enum _ProductionView { floor, jobs }
 
 class _WorkOrdersScreenState extends State<WorkOrdersScreen> {
-  final TextEditingController _searchController = TextEditingController();
   _ProductionView _view = _ProductionView.floor;
   String _statusFilter = '';
 
@@ -45,17 +49,17 @@ class _WorkOrdersScreenState extends State<WorkOrdersScreen> {
   @override
   void initState() {
     super.initState();
-    _onlyOrder = context.read<WorkOrdersProvider>().takeOrderToOpen();
+    final jobs = context.read<WorkOrdersProvider>();
+    _onlyOrder = jobs.takeOrderToOpen();
+    // An order that has gone out has nothing on the floor: its jobs say so.
+    final parts = jobs.workOrders.where((w) => w.orderNo == _onlyOrder);
+    if (parts.isNotEmpty && parts.every((w) => w.isClosed)) {
+      _view = _ProductionView.jobs;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       unawaited(context.read<WorkOrdersProvider>().loadWorkOrders());
     });
-  }
-
-  @override
-  void dispose() {
-    _searchController.dispose();
-    super.dispose();
   }
 
   void _say(String message, {AppToastKind kind = AppToastKind.info}) =>
@@ -110,10 +114,21 @@ class _WorkOrdersScreenState extends State<WorkOrdersScreen> {
     );
   }
 
+  static Map<int, int> _scrapByMachine(List<WorkOrderRecord> jobs) {
+    final total = <int, int>{};
+    for (final job in jobs) {
+      for (final one in job.scrap) {
+        final id = one.machineId;
+        if (id != null) total[id] = (total[id] ?? 0) + one.weightMg;
+      }
+    }
+    return total;
+  }
+
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<WorkOrdersProvider>();
-    final needle = _searchController.text.trim().toLowerCase();
+    final needle = provider.searchQuery.trim().toLowerCase();
     final only = _onlyOrder;
     final found = provider.workOrders
         .where((w) {
@@ -149,6 +164,7 @@ class _WorkOrdersScreenState extends State<WorkOrdersScreen> {
           key: const ValueKey<String>('production_floor'),
           parts: found,
           machines: widget.machines,
+          scrapMg: _scrapByMachine(provider.workOrders),
         ),
         _ProductionView.jobs => _jobs(found, saving: provider.isSaving),
       };
@@ -161,57 +177,63 @@ class _WorkOrdersScreenState extends State<WorkOrdersScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Wrap(
-              spacing: 12,
-              runSpacing: 10,
-              crossAxisAlignment: WrapCrossAlignment.center,
+            Row(
               children: [
-                SegmentedButton<_ProductionView>(
+                SoftSegmentedFilter<_ProductionView>(
                   key: const ValueKey<String>('production_view'),
-                  showSelectedIcon: false,
-                  segments: const [
-                    ButtonSegment(
+                  options: const [
+                    SoftSegmentOption(
                       value: _ProductionView.floor,
-                      label: Text('Shop floor', style: TextStyle(fontSize: 15)),
+                      label: 'Shop floor',
                     ),
-                    ButtonSegment(
+                    SoftSegmentOption(
                       value: _ProductionView.jobs,
-                      label: Text('All jobs', style: TextStyle(fontSize: 15)),
+                      label: 'All jobs',
                     ),
                   ],
-                  selected: {_view},
-                  onSelectionChanged: (to) => setState(() => _view = to.first),
+                  selected: _view,
+                  onChanged: (to) => setState(() => _view = to),
                 ),
-                SizedBox(
-                  width: 300,
-                  child: TextField(
-                    controller: _searchController,
-                    onChanged: (_) => setState(() {}),
-                    style: const TextStyle(fontSize: 15),
-                    decoration: const InputDecoration(
-                      prefixIcon: Icon(Icons.search_rounded, size: 20),
-                      hintText: 'Order, part, client or machine',
-                      border: OutlineInputBorder(),
-                      isDense: true,
-                    ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: only == null
+                        ? null
+                        : InputChip(
+                            key: const ValueKey<String>(
+                              'production_only_order',
+                            ),
+                            label: Text(
+                              'Only $only',
+                              style: const TextStyle(fontSize: 14),
+                            ),
+                            deleteButtonTooltipMessage: 'Show every order',
+                            onDeleted: () => setState(() => _onlyOrder = null),
+                          ),
                   ),
                 ),
-                if (only != null)
-                  InputChip(
-                    key: const ValueKey<String>('production_only_order'),
-                    label: Text(
-                      'Only $only',
-                      style: const TextStyle(fontSize: 14),
-                    ),
-                    deleteButtonTooltipMessage: 'Show every order',
-                    onDeleted: () => setState(() => _onlyOrder = null),
-                  ),
                 IconButton(
                   tooltip: 'Read again',
                   onPressed: provider.isLoading
                       ? null
                       : () => provider.loadWorkOrders(),
-                  icon: const Icon(Icons.refresh_rounded),
+                  color: SoftErpTheme.textSecondary,
+                  icon: const Icon(Icons.refresh_rounded, size: 22),
+                ),
+                const SizedBox(width: 8),
+                AppButton(
+                  key: const ValueKey<String>('production_add_scrap'),
+                  label: 'Add scrap',
+                  icon: Icons.add_rounded,
+                  dense: true,
+                  onPressed: provider.workOrders.isEmpty
+                      ? null
+                      : () => showScrapDialog(
+                          context,
+                          machines: widget.machines,
+                          part: only == null ? null : found.firstOrNull,
+                        ),
                 ),
               ],
             ),
@@ -269,6 +291,11 @@ class _WorkOrdersScreenState extends State<WorkOrdersScreen> {
                       ),
                       onAddOne: () => _addOne(wo),
                       onLog: () => showLogPiecesDialog(context, part: wo),
+                      onScrap: () => showScrapDialog(
+                        context,
+                        machines: widget.machines,
+                        part: wo,
+                      ),
                       onDispatch: () => _dispatch(wo),
                       openChallans: widget.openChallansNavigation,
                     );
@@ -288,6 +315,7 @@ class _JobCard extends StatelessWidget {
     required this.onHandOut,
     required this.onAddOne,
     required this.onLog,
+    required this.onScrap,
     required this.onDispatch,
     this.openChallans,
   });
@@ -297,6 +325,7 @@ class _JobCard extends StatelessWidget {
   final VoidCallback onHandOut;
   final VoidCallback onAddOne;
   final VoidCallback onLog;
+  final VoidCallback onScrap;
   final VoidCallback onDispatch;
   final VoidCallback? openChallans;
 
@@ -314,6 +343,11 @@ class _JobCard extends StatelessWidget {
     };
     final left = wo.leftToHandOut;
     final shared = wo.machines.length > 1;
+    final scrap = OutlinedButton(
+      key: ValueKey<String>('job_scrap_${wo.id}'),
+      onPressed: isSaving ? null : onScrap,
+      child: const Text('Add scrap', style: _button),
+    );
     final one = OutlinedButton(
       onPressed: isSaving || shared ? null : onAddOne,
       child: const Text('+1 made', style: _button),
@@ -384,7 +418,9 @@ class _JobCard extends StatelessWidget {
             [
               '${formatIndianNumber(wo.completedQty)} of '
                   '${piecesLabel(wo.targetQty)} made',
-              if (wo.scrapQty > 0) '${formatIndianNumber(wo.scrapQty)} scrap',
+              if (wo.scrapQty > 0)
+                '${formatIndianNumber(wo.scrapQty)} rejected',
+              if (wo.scrapMg > 0) '${kilogramsText(wo.scrapMg)} scrap',
             ].join(' · '),
             style: TextStyle(
               fontSize: 15,
@@ -409,6 +445,11 @@ class _JobCard extends StatelessWidget {
             runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
+              OrderLink(
+                key: ValueKey<String>('job_order_${wo.id}'),
+                part: wo,
+                outlined: true,
+              ),
               if (!wo.isClosed) ...[
                 Tooltip(
                   message: left > 0
@@ -434,17 +475,20 @@ class _JobCard extends StatelessWidget {
                   onPressed: isSaving ? null : onLog,
                   child: const Text('Record pieces', style: _button),
                 ),
+                scrap,
                 FilledButton(
                   key: ValueKey<String>('job_dispatch_${wo.id}'),
                   onPressed: isSaving ? null : onDispatch,
                   child: const Text('Dispatch', style: _button),
                 ),
-              ] else if (wo.challanNo.isNotEmpty)
-                ActionChip(
+              ] else ...[
+                scrap,
+                if (wo.challanNo.isNotEmpty) ActionChip(
                   avatar: const Icon(Icons.local_shipping_outlined, size: 18),
                   label: Text('Challan ${wo.challanNo}', style: _button),
                   onPressed: openChallans,
                 ),
+              ],
             ],
           ),
         ],

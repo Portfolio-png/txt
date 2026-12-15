@@ -707,3 +707,342 @@ test('An order leaves out the stages it does not need, and the pipeline stays as
     await ctx.close();
   }
 });
+
+// Owner, 2026-12-14: an order's pipeline is kept "according to the order ID",
+// so that the next one is given it "rather than manually unchecking every node".
+test('An order is given the pipeline of an earlier one, as that order has it', async () => {
+  const ctx = await boot({ workspaceMode: 'cnc' });
+  try {
+    const cRes = await ctx.call('POST', '/api/clients', { name: 'Atlas Pumps' });
+    const clientId = cRes.body.client?.id || cRes.body.id;
+    await ctx.call('GET', '/api/process-stages/pipelines'); // the standard one is there
+    const turned = (await ctx.call('POST', '/api/process-stages/pipelines', {
+      name: 'Turned', stages: ['Cutting off', 'Turning', 'Anodising', 'Packing'],
+    })).body.pipeline;
+    const id = Object.fromEntries(turned.stages.map((s) => [s.name, s.stageId]));
+    const take = (orderNo, more) =>
+      ctx.call('POST', '/api/work-orders/intake', {
+        // Neither a 3D file nor a program: a name and how many is a part.
+        clientId, orderNo, parts: [{ partName: 'Flange', quantity: 10 }], ...more,
+      });
+    const said = (wo) => wo.stages.map((s) => `${s.name} ${s.status}`);
+
+    const first = (await take('LIKE-1', { pipelineId: turned.id, skipStageIds: [id.Anodising] })).body.workOrder;
+    assert.equal(first.cadFileKey, '');
+    assert.equal(first.programFileKey, '');
+    assert.equal(first.itemName, 'Flange');
+
+    // The pipeline is changed, and then deleted: the order has its own copy.
+    const changed = await ctx.call('PUT', `/api/process-stages/pipelines/${turned.id}`, { name: 'Turned', stages: ['Turning'] });
+    assert.equal(changed.status, 200, JSON.stringify(changed.body));
+    await ctx.call('PUT', `/api/work-orders/${first.id}/stage`, { seq: 4 });
+    let res = await take('LIKE-2', { pipelineFromWorkOrderId: first.id });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    const like = ['Cutting off in_progress', 'Turning waiting', 'Anodising skipped', 'Packing waiting'];
+    assert.deepEqual(said(res.body.workOrder), like, 'from its first stage, wherever the other one is');
+    assert.equal(res.body.workOrder.pipelineName, 'Turned');
+    const gone = await ctx.call('DELETE', `/api/process-stages/pipelines/${turned.id}`);
+    assert.equal(gone.status, 200, JSON.stringify(gone.body));
+    res = await take('LIKE-3', { pipelineFromWorkOrderId: first.id, pipelineId: turned.id });
+    assert.deepEqual(said(res.body.workOrder), like);
+
+    // Other stages can be left out of it, and the first order stays as it is.
+    res = await take('LIKE-4', { pipelineFromWorkOrderId: first.id, skipStageIds: [id['Cutting off']] });
+    assert.deepEqual(said(res.body.workOrder), [
+      'Cutting off skipped', 'Turning in_progress', 'Anodising waiting', 'Packing waiting',
+    ]);
+    const now = (await ctx.call('GET', `/api/work-orders/${first.id}`)).body.workOrder;
+    assert.deepEqual(said(now), ['Cutting off done', 'Turning done', 'Anodising skipped', 'Packing in_progress']);
+
+    // An order that is not there makes nothing.
+    res = await take('LIKE-5', { pipelineFromWorkOrderId: 999999 });
+    assert.equal(res.status, 400);
+    assert.equal(res.body.code, 'pipeline_invalid');
+    assert.ok(!(await ctx.call('GET', '/api/orders')).body.orders.some((o) => o.orderNo === 'LIKE-5'));
+  } finally {
+    await ctx.close();
+  }
+});
+
+// Owner, 2026-12-15: under a stage "first … is to assign a machine … second is
+// assigning a bench", and "once a machine is attached, we already have scrap
+// and pieces and all that mechanism in place".
+test('Work Orders: a stage is given a machine and a bench as the order is taken', async () => {
+  const ctx = await boot({ workspaceMode: 'cnc' });
+  try {
+    const cRes = await ctx.call('POST', '/api/clients', { name: 'Atlas Pumps' });
+    const clientId = cRes.body.client?.id || cRes.body.id;
+    const machine = async (name, status = 'active') => {
+      const res = await ctx.call('POST', '/api/machines', { name, assetId: name, status });
+      return Number(res.body.machine?.id || res.body.id);
+    };
+    const saw = await machine('Saw');
+    const vmc = await machine('VMC 1');
+    const down = await machine('Lathe', 'maintenance');
+
+    const bench = (name) => ctx.call('POST', '/api/work-orders/benches', { name });
+    const benches = async () => (await ctx.call('GET', '/api/work-orders/benches')).body.benches.map((b) => b.name);
+    const deburr = (await bench(' Deburr  bench ')).body.bench;
+    assert.equal(deburr.name, 'Deburr bench');
+    assert.equal((await bench('DEBURR BENCH')).body.code, 'bench_exists');
+    assert.equal((await bench('')).status, 400);
+
+    const standard = (await ctx.call('GET', '/api/process-stages/pipelines')).body.pipelines[0];
+    const id = Object.fromEntries(standard.stages.map((s) => [s.name, s.stageId]));
+    const take = (orderNo, stagePlaces, more) =>
+      ctx.call('POST', '/api/work-orders/intake', {
+        clientId, orderNo, pipelineId: standard.id, stagePlaces,
+        parts: [{ partName: 'Flange', quantity: 10 }, { partName: 'Lid', quantity: 4 }], ...more,
+      });
+
+    let res = await take('P-1', [
+      { stageId: id['Pre-processing'], machineId: saw },
+      { stageId: id.Milling, machineId: vmc, benchId: deburr.id },
+      { stageId: id.Turning, machineId: saw },
+      { stageId: id.Polishing, benchId: deburr.id },
+    ], { skipStageIds: [id.Turning] });
+    assert.equal(res.body.success, true, JSON.stringify(res.body));
+    const [flange, lid] = res.body.workOrders;
+    const placed = (wo) => wo.stages
+      .filter((s) => s.machineId || s.benchId)
+      .map((s) => [s.name, s.machineName, s.benchName]);
+    assert.deepEqual(placed(flange), [
+      ['Pre-processing', 'Saw', ''],
+      ['Milling', 'VMC 1', 'Deburr bench'],
+      ['Polishing', '', 'Deburr bench'],
+    ], 'a stage left out is done nowhere');
+    assert.deepEqual(placed(lid), placed(flange), 'every part of the order goes the same way');
+
+    // The cutting stage's machine has the pieces, as if handed out there.
+    const holds = (wo) => wo.machines.map((m) => [m.machineName, m.quantity, m.status]);
+    assert.deepEqual(holds(flange), [['VMC 1', 10, 'queued']]);
+    assert.deepEqual(holds(lid), [['VMC 1', 4, 'queued']]);
+    res = await ctx.call('PATCH', `/api/work-orders/${flange.id}/progress`, { machineId: vmc, completedDelta: 3 });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.equal(res.body.workOrder.stages.find((s) => s.status === 'in_progress').name, 'Milling');
+
+    // A bench alone hands nothing out; a machine on another stage takes the
+    // pieces when no cutting stage has one.
+    res = await take('P-2', [{ stageId: id.Polishing, benchId: deburr.id }]);
+    assert.deepEqual(res.body.workOrders[0].machines, []);
+    res = await take('P-3', [{ stageId: id['Pre-processing'], machineId: saw }]);
+    assert.deepEqual(holds(res.body.workOrders[0]), [['Saw', 10, 'queued']]);
+
+    // Where the material comes in is asked who brings it, not a machine.
+    const material = id['Material processing'];
+    for (const from of ['self', 'client']) {
+      res = await take(`P-${from}`, [{ stageId: material, materialFrom: from }]);
+      assert.equal(res.body.success, true, JSON.stringify(res.body));
+      assert.deepEqual(
+        res.body.workOrders.map((wo) => wo.stages.map((s) => s.materialFrom).join('')),
+        [from, from],
+      );
+      assert.deepEqual(res.body.workOrders[0].machines, []);
+    }
+
+    // Nothing is made from a place that cannot be.
+    for (const [place, code] of [
+      [{ stageId: id.Milling, machineId: down }, 'machine_not_available'],
+      [{ stageId: id.Milling, machineId: 9999 }, 'machine_invalid'],
+      [{ stageId: id.Milling, benchId: 9999 }, 'bench_not_found'],
+      [{ stageId: 9999, machineId: vmc }, 'stage_invalid'],
+      [{ stageId: material, materialFrom: 'both' }, 'material_from_invalid'],
+      [{ stageId: material, machineId: vmc }, 'stage_takes_material'],
+      [{ stageId: id.Milling, materialFrom: 'self' }, 'stage_takes_no_material'],
+    ]) {
+      assert.equal((await take('P-4', [place])).body.code, code);
+    }
+    assert.ok(!(await ctx.call('GET', '/api/orders')).body.orders.some((o) => o.orderNo === 'P-4'));
+
+    // A deleted bench is not offered; the job still says where it was done.
+    assert.equal((await ctx.call('DELETE', `/api/work-orders/benches/${deburr.id}`)).status, 200);
+    assert.deepEqual(await benches(), []);
+    const after = (await ctx.call('GET', `/api/work-orders/${lid.id}`)).body.workOrder;
+    assert.deepEqual(placed(after), placed(lid));
+    assert.equal((await bench('Deburr bench')).body.bench.id, deburr.id);
+  } finally {
+    await ctx.close();
+  }
+});
+
+// Owner, 2026-12-14: "every machine will have their scrap and every order will
+// have their scrap … the nodes will make their scrap".
+test('Scrap is weighed at a stage and on a machine, and an entry can be taken back', async () => {
+  const ctx = await boot({ workspaceMode: 'cnc' });
+  try {
+    const cRes = await ctx.call('POST', '/api/clients', { name: 'Atlas Pumps' });
+    const clientId = cRes.body.client?.id || cRes.body.id;
+    const mRes = await ctx.call('POST', '/api/machines', { name: 'Lathe 1', assetId: 'LATHE 1', status: 'active' });
+    const lathe = Number(mRes.body.machine?.id || mRes.body.id);
+    const [standard] = (await ctx.call('GET', '/api/process-stages/pipelines')).body.pipelines;
+    const id = Object.fromEntries(standard.stages.map((s) => [s.name, s.stageId]));
+    let res = await ctx.call('POST', '/api/work-orders/intake', {
+      clientId, orderNo: 'SC-1', skipStageIds: [id.Drilling], parts: [{ partName: 'Shaft', quantity: 10 }],
+    });
+    const wo = res.body.workOrder;
+    assert.deepEqual(wo.scrap, []);
+    const add = (body) => ctx.call('POST', `/api/work-orders/${wo.id}/scrap`, body);
+    const said = (job) => job.scrap.map((s) => `${s.stageName}/${s.machineName}/${s.weightMg}`);
+
+    // 6.4 kg turned off on the lathe, which holds no pieces of it; then chips
+    // with no machine named.
+    res = await add({ weightMg: 6400000, stageId: id.Turning, machineId: lathe, occurredAt: '2026-12-01T08:00:00.000Z' });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.equal(res.body.workOrder.scrap[0].occurredAt, '2026-12-01T08:00:00.000Z');
+    res = await add({ weightMg: 250000, stageId: id.Milling, occurredAt: '2999-01-01T00:00:00Z' });
+    assert.deepEqual(said(res.body.workOrder), ['Turning/Lathe 1/6400000', 'Milling//250000']);
+    assert.ok(res.body.workOrder.scrap[1].occurredAt < '2999', 'nothing is weighed in the future');
+    assert.equal(res.body.workOrder.completedQty, 0, 'no piece was counted by it');
+    assert.equal(res.body.workOrder.scrapQty, 0);
+
+    for (const [body, code] of [
+      [{ weightMg: 0, stageId: id.Turning }, 'weight_invalid'],
+      [{ weightMg: -5, stageId: id.Turning }, 'weight_invalid'],
+      [{ stageId: id.Turning }, 'weight_invalid'],
+      [{ weightMg: 1000 }, 'stage_required'],
+      [{ weightMg: 1000, stageId: id.Drilling }, 'stage_required'],
+      [{ weightMg: 1000, stageId: id.Turning, machineId: 999999 }, 'machine_invalid'],
+    ]) {
+      res = await add(body);
+      assert.equal(res.status, 400, JSON.stringify(body));
+      assert.equal(res.body.code, code, JSON.stringify(body));
+    }
+    assert.equal((await add({ weightMg: 1.5, stageId: id.Turning })).status, 400);
+
+    // A part that has gone out still takes its scrap.
+    res = await ctx.call('POST', `/api/work-orders/${wo.id}/dispatch`, {});
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    res = await add({ weightMg: 100000, stageId: id.Turning, machineId: lathe });
+    const wrong = res.body.workOrder.scrap[2];
+
+    // Taken back once, however often it is asked.
+    for (let i = 0; i < 2; i += 1) {
+      res = await ctx.call('DELETE', `/api/work-orders/${wo.id}/scrap/${wrong.id}`);
+      assert.equal(res.status, 200, JSON.stringify(res.body));
+      assert.deepEqual(said(res.body.workOrder), ['Turning/Lathe 1/6400000', 'Milling//250000']);
+    }
+    assert.equal(res.body.workOrder.logs.filter((l) => l.eventType === 'scrap_cancelled').length, 1);
+    const listed = (await ctx.call('GET', '/api/work-orders')).body.workOrders.find((w) => w.id === wo.id);
+    assert.deepEqual(said(listed), ['Turning/Lathe 1/6400000', 'Milling//250000']);
+
+    // Another job's entry is not this one's to take back, and a job with
+    // scrap is not deleted out from under the machines' totals.
+    res = await ctx.call('POST', '/api/work-orders/intake', { clientId, orderNo: 'SC-2', parts: [{ partName: 'Lid', quantity: 1 }] });
+    const other = res.body.workOrder;
+    res = await ctx.call('DELETE', `/api/work-orders/${other.id}/scrap/${listed.scrap[0].id}`);
+    assert.equal(res.status, 404);
+    res = await ctx.call('POST', `/api/work-orders/${other.id}/scrap`, { weightMg: 1000, stageId: id.Turning });
+    assert.equal((await ctx.call('DELETE', `/api/work-orders/${other.id}`)).body.code, 'work_order_has_scrap');
+    await ctx.call('DELETE', `/api/work-orders/${other.id}/scrap/${res.body.workOrder.scrap[0].id}`);
+    assert.equal((await ctx.call('DELETE', `/api/work-orders/${other.id}`)).status, 200);
+  } finally {
+    await ctx.close();
+  }
+});
+
+// Owner, 2026-12-15: "he can create custom section. For example, will create
+// 3D files, 2D files, and G code as 3 sections, and he can add these files".
+test('Work Orders: an order keeps the customer\'s files, in the shop\'s own sections', async () => {
+  const ctx = await boot({ workspaceMode: 'cnc' });
+  try {
+    const cRes = await ctx.call('POST', '/api/clients', { name: 'Precision Auto' });
+    const clientId = cRes.body.client?.id || cRes.body.id;
+    const sections = async () => (await ctx.call('GET', '/api/work-orders/file-sections')).body.sections;
+    const names = async () => (await sections()).map((s) => s.name);
+    const filesOf = async (orderNo) =>
+      (await ctx.call('GET', `/api/work-orders/files?orderNo=${encodeURIComponent(orderNo)}`)).body.files;
+
+    assert.deepEqual(await names(), ['3D files', '2D files', 'G code'], 'what a shop starts with');
+    const made = await ctx.call('POST', '/api/work-orders/file-sections', { name: '  Inspection   reports ' });
+    assert.equal(made.status, 200, JSON.stringify(made.body));
+    assert.equal(made.body.section.name, 'Inspection reports');
+    const twice = await ctx.call('POST', '/api/work-orders/file-sections', { name: 'g CODE' });
+    assert.equal(twice.status, 409);
+    assert.equal(twice.body.code, 'section_exists');
+    assert.equal((await ctx.call('POST', '/api/work-orders/file-sections', { name: ' ' })).status, 400);
+
+    const [models, , gcode, reports] = await sections();
+    const take = (extra) => ctx.call('POST', '/api/work-orders/intake', {
+      clientId,
+      parts: [{ partName: 'Housing', quantity: 5, cadFileKey: 'generic/t/housing.step', cadFileName: 'housing.step' }],
+      ...extra,
+    });
+
+    // A file nobody else can open, or in no section, stops the whole order.
+    const before = (await ctx.call('GET', '/api/work-orders')).body.workOrders.length;
+    for (const [file, code] of [
+      [{ sectionId: models.id, fileKey: 'paper-file-key:1234', fileName: 'housing.step' }, 'file_not_stored'],
+      [{ sectionId: 9999, fileKey: 'generic/t/x.pdf', fileName: 'x.pdf' }, 'section_not_found'],
+      [{ sectionId: models.id, fileKey: 'generic/t/x.pdf' }, 'file_invalid'],
+      [{ sectionId: models.id, fileKey: 'generic/t/x.pdf', fileName: 'x.pdf', sizeBytes: 1.5 }, 'file_invalid'],
+    ]) {
+      const res = await take({ files: [file] });
+      assert.equal(res.body.code, code, JSON.stringify(res.body));
+    }
+    const waiting = await take({ parts: [{ quantity: 1, cadFileKey: 'paper-file-key:1', cadFileName: 'a.step' }] });
+    assert.equal(waiting.body.code, 'file_not_stored');
+    assert.equal((await ctx.call('GET', '/api/work-orders')).body.workOrders.length, before, 'nothing was made');
+
+    const order = await take({
+      orderNo: 'F-1',
+      files: [
+        { sectionId: reports.id, fileKey: 'generic/t/report.pdf', fileName: 'report.pdf', sizeBytes: 10 },
+        { sectionId: gcode.id, fileKey: 'generic/t/housing.nc', fileName: 'housing.nc', sizeBytes: 2048 },
+        { sectionId: models.id, fileKey: 'generic/t/housing.step', fileName: 'housing.step', sizeBytes: 900 },
+      ],
+    });
+    assert.equal(order.body.success, true, JSON.stringify(order.body));
+    assert.equal(order.body.workOrder.programFileKey, '', 'a program is a file of the order, not of the part');
+    const kept = await filesOf('F-1');
+    assert.deepEqual(kept.map((f) => [f.sectionName, f.fileName, f.sizeBytes]), [
+      ['3D files', 'housing.step', 900],
+      ['G code', 'housing.nc', 2048],
+      ['Inspection reports', 'report.pdf', 10],
+    ]);
+
+    // Renamed there and then, a folder for every order and a file for its own;
+    // a file stays the kind of file it is.
+    const rename = (what, id, name) => ctx.call('PATCH', `/api/work-orders/${what}/${id}`, { name });
+    let res = await rename('file-sections', reports.id, ' QC   reports ');
+    assert.deepEqual(res.body.section, { id: reports.id, name: 'QC reports' }, JSON.stringify(res.body));
+    assert.equal((await rename('file-sections', reports.id, 'g code')).body.code, 'section_exists');
+    assert.equal((await rename('file-sections', reports.id, '')).status, 400);
+    assert.equal((await rename('file-sections', 9999, 'X')).status, 404);
+    res = await rename('files', kept[0].id, 'Housing left');
+    assert.deepEqual(res.body.orderFile, { id: kept[0].id, fileName: 'Housing left.step' }, JSON.stringify(res.body));
+    assert.equal((await rename('files', kept[0].id, 'Rev.B.STEP')).body.orderFile.fileName, 'Rev.B.step');
+    assert.equal((await rename('files', kept[0].id, '.step')).status, 400);
+    assert.equal((await rename('files', 9999, 'X')).status, 404);
+    assert.deepEqual((await filesOf('F-1')).map((f) => `${f.sectionName}/${f.fileName}`), [
+      '3D files/Rev.B.step', 'G code/housing.nc', 'QC reports/report.pdf',
+    ]);
+    await rename('file-sections', reports.id, 'Inspection reports');
+
+    // A section is deleted for the orders to come; this one keeps its file.
+    const gone = await ctx.call('DELETE', `/api/work-orders/file-sections/${reports.id}`);
+    assert.equal(gone.status, 200, JSON.stringify(gone.body));
+    assert.deepEqual(await names(), ['3D files', '2D files', 'G code']);
+    assert.equal((await ctx.call('DELETE', `/api/work-orders/file-sections/${reports.id}`)).status, 404);
+    assert.equal((await filesOf('F-1')).length, 3);
+    const again = await ctx.call('POST', '/api/work-orders/file-sections', { name: 'Inspection Reports' });
+    assert.equal(again.body.section.id, reports.id);
+
+    // Every section deleted stays deleted.
+    for (const s of await sections()) await ctx.call('DELETE', `/api/work-orders/file-sections/${s.id}`);
+    assert.deepEqual(await names(), []);
+
+    // The files go with the order, whose number may be used again.
+    const line = order.body.workOrder.orderItemId;
+    const deleted = await ctx.call('DELETE', `/api/orders/${line}`, {});
+    assert.ok(deleted.status < 300, JSON.stringify(deleted.body));
+    assert.deepEqual(await filesOf('F-1'), []);
+
+    // A program can be uploaded at all.
+    const intent = await ctx.call('POST', '/api/upload/generic', {
+      fileName: 'housing.nc', contentType: 'text/plain', sizeBytes: 20, sha256: 'ab',
+    });
+    assert.equal(intent.status, 201, JSON.stringify(intent.body));
+  } finally {
+    await ctx.close();
+  }
+});

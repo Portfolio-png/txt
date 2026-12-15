@@ -31,6 +31,55 @@ function registerWorkOrdersRoutes({
     })),
   );
 
+  // Before '/:id', which would answer for them.
+  app.get(
+    '/api/work-orders/file-sections',
+    requirePermission('orders.read'),
+    send('work_orders.fileSections.list'),
+  );
+  app.post(
+    '/api/work-orders/file-sections',
+    requirePermission('orders.create'),
+    send('work_orders.fileSections.create', (req) => ({ name: req.body?.name })),
+  );
+  app.patch(
+    '/api/work-orders/file-sections/:id',
+    requirePermission('orders.create'),
+    send('work_orders.fileSections.rename', (req) => ({ id: req.params.id, name: req.body?.name })),
+  );
+  app.delete(
+    '/api/work-orders/file-sections/:id',
+    requirePermission('orders.create'),
+    send('work_orders.fileSections.delete', (req) => ({ id: req.params.id })),
+  );
+  app.get(
+    '/api/work-orders/files',
+    requirePermission('orders.read'),
+    send('work_orders.files.list', (req) => ({ orderNo: req.query.orderNo })),
+  );
+
+  app.patch(
+    '/api/work-orders/files/:id',
+    requirePermission('orders.update'),
+    send('work_orders.files.rename', (req) => ({ id: req.params.id, name: req.body?.name })),
+  );
+
+  app.get(
+    '/api/work-orders/benches',
+    requirePermission('orders.read'),
+    send('work_orders.benches.list'),
+  );
+  app.post(
+    '/api/work-orders/benches',
+    requirePermission('orders.create'),
+    send('work_orders.benches.create', (req) => ({ name: req.body?.name })),
+  );
+  app.delete(
+    '/api/work-orders/benches/:id',
+    requirePermission('orders.create'),
+    send('work_orders.benches.delete', (req) => ({ id: req.params.id })),
+  );
+
   app.get(
     '/api/work-orders/:id',
     requirePermission('orders.read'),
@@ -126,6 +175,24 @@ function registerWorkOrdersRoutes({
       note: req.body?.note,
       machineId: req.body?.machineId,
     })),
+  );
+
+  app.post(
+    '/api/work-orders/:id/scrap',
+    requirePermission('orders.update'),
+    send('work_orders.addScrap', (req) => ({
+      id: req.params.id,
+      weightMg: req.body?.weightMg,
+      stageId: req.body?.stageId,
+      machineId: req.body?.machineId,
+      occurredAt: req.body?.occurredAt,
+    })),
+  );
+
+  app.delete(
+    '/api/work-orders/:id/scrap/:scrapId',
+    requirePermission('orders.update'),
+    send('work_orders.takeBackScrap', (req) => ({ id: req.params.id, scrapId: req.params.scrapId })),
   );
 
   app.post(

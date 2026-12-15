@@ -5,10 +5,18 @@ import '../theme/soft_erp_theme.dart';
 /// A form's field with its name above it: how New Order says Client Name,
 /// and everything else it asks.
 class LabelledField extends StatelessWidget {
-  const LabelledField({super.key, required this.label, required this.child});
+  const LabelledField({
+    super.key,
+    required this.label,
+    required this.child,
+    this.actions = const <Widget>[],
+  });
 
   final String label;
   final Widget child;
+
+  /// [FieldNameButton]s at the end of the name's line.
+  final List<Widget> actions;
 
   static TextStyle? labelStyle(BuildContext context) => Theme.of(context)
       .textTheme
@@ -21,12 +29,59 @@ class LabelledField extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(label, style: labelStyle(context)),
+        if (actions.isEmpty)
+          Text(label, style: labelStyle(context))
+        else
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  label,
+                  overflow: TextOverflow.ellipsis,
+                  style: labelStyle(context),
+                ),
+              ),
+              ...actions,
+            ],
+          ),
         const SizedBox(height: 4),
         child,
       ],
     );
   }
+}
+
+/// A small button that shares its line with a field's name.
+class FieldNameButton extends StatelessWidget {
+  const FieldNameButton({
+    super.key,
+    required this.label,
+    required this.tooltip,
+    required this.onPressed,
+    this.icon = Icons.add,
+  });
+
+  final String label;
+  final String tooltip;
+
+  /// Null draws it disabled; [tooltip] then says why.
+  final VoidCallback? onPressed;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: tooltip,
+    child: TextButton.icon(
+      onPressed: onPressed,
+      style: TextButton.styleFrom(
+        minimumSize: const Size(0, 24),
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
+      icon: Icon(icon, size: 18),
+      label: Text(label, style: const TextStyle(fontSize: 14)),
+    ),
+  );
 }
 
 /// The box a [LabelledField] holds: soft, rounded, its hint inside it.

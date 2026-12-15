@@ -36,12 +36,26 @@ class WorkOrdersProvider extends ChangeNotifier {
   bool get hasLoaded => _hasLoaded;
   String? get errorMessage => _errorMessage;
 
+  String _searchQuery = '';
+
+  /// What Production is searched for: typed in the app's top bar.
+  String get searchQuery => _searchQuery;
+
+  void setSearchQuery(String value) {
+    if (value == _searchQuery) return;
+    _searchQuery = value;
+    notifyListeners();
+  }
+
   String? _orderToOpen;
 
   /// Production is about to be opened from the order [orderNo]: it starts on
   /// that order alone.
-  void openOnOrder(String orderNo) =>
-      _orderToOpen = orderNo.trim().isEmpty ? null : orderNo;
+  void openOnOrder(String orderNo) {
+    _orderToOpen = orderNo.trim().isEmpty ? null : orderNo;
+    // Left over, it could hide the very order asked for.
+    _searchQuery = '';
+  }
 
   /// The order Production was opened from, once; null when it was not.
   String? takeOrderToOpen() {
@@ -97,6 +111,30 @@ class WorkOrdersProvider extends ChangeNotifier {
       notifyListeners();
     }
   }
+
+  // The files of an order and the sections they are in. Read and changed by
+  // the window that shows them, which says itself what went wrong.
+  Future<List<OrderFileSection>> fileSections() => _repository.fileSections();
+
+  Future<OrderFileSection> createFileSection(String name) =>
+      _repository.createFileSection(name);
+
+  Future<OrderFileSection> renameFileSection(int id, String name) =>
+      _repository.renameFileSection(id, name);
+
+  Future<void> deleteFileSection(int id) => _repository.deleteFileSection(id);
+
+  Future<String> renameOrderFile(int id, String name) =>
+      _repository.renameOrderFile(id, name);
+
+  Future<List<OrderBench>> benches() => _repository.benches();
+
+  Future<OrderBench> createBench(String name) => _repository.createBench(name);
+
+  Future<void> deleteBench(int id) => _repository.deleteBench(id);
+
+  Future<List<OrderFileRecord>> orderFiles(String orderNo) =>
+      _repository.orderFiles(orderNo);
 
   Future<WorkOrderRecord?> updateDetails(
     int id, {
@@ -224,6 +262,32 @@ class WorkOrdersProvider extends ChangeNotifier {
       note: note,
     ),
   );
+
+  /// Records scrap weighed for a job, now. Null when refused; [errorMessage]
+  /// says why.
+  Future<WorkOrderRecord?> addScrap(
+    int id, {
+    required int weightMg,
+    JobStage? stage,
+    int? machineId,
+    String machineName = '',
+  }) => _change(
+    () => _repository.addScrap(
+      id,
+      ScrapEntry(
+        id: 0,
+        weightMg: weightMg,
+        stageId: stage?.stageId,
+        stageName: stage?.name ?? '',
+        machineId: machineId,
+        machineName: machineName,
+        occurredAt: DateTime.now().toUtc().toIso8601String(),
+      ),
+    ),
+  );
+
+  Future<WorkOrderRecord?> takeBackScrap(int id, int scrapId) =>
+      _change(() => _repository.takeBackScrap(id, scrapId));
 
   Future<WorkOrderDispatchResult?> dispatchWorkOrder(
     int id, {

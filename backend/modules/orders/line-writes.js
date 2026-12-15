@@ -160,6 +160,7 @@ function createOrderLineWrites({ get, all, run, orders, inventoryPorts, desk }) 
         const otherItems = await get('SELECT id FROM order_items WHERE order_no = ?', [item.order_no]);
         if (!otherItems) {
           await run('DELETE FROM order_headers WHERE order_no = ?', [item.order_no]);
+          await desk.ask('work_orders.files.forget', { orderNo: item.order_no });
         }
       }
 

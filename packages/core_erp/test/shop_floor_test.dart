@@ -86,6 +86,30 @@ class _Repo implements WorkOrderRepository {
     );
   }
 
+  int _scrapId = 0;
+
+  @override
+  Future<WorkOrderRecord> addScrap(int id, ScrapEntry entry) async => _put(
+    id,
+    (j) => j.copyWith(
+      scrap: [
+        ...j.scrap,
+        ScrapEntry.fromJson({...entry.toJson(), 'id': _scrapId += 1}),
+      ],
+    ),
+  );
+
+  @override
+  Future<WorkOrderRecord> takeBackScrap(int id, int scrapId) async => _put(
+    id,
+    (j) => j.copyWith(
+      scrap: [
+        for (final one in j.scrap)
+          if (one.id != scrapId) one,
+      ],
+    ),
+  );
+
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -201,6 +225,29 @@ void main() {
     await rest(tester);
   });
 
+  testWidgets('the top bar search narrows the floor and the list, and opening '
+      'on an order starts with it empty', (tester) async {
+    final (_, provider) = await pump(tester, [
+      _job(1, 'housing'),
+      _job(2, 'spool', order: 'ORD-2026-0043'),
+    ]);
+    expect(_key('floor_part_1'), findsOneWidget);
+    expect(_key('floor_part_2'), findsOneWidget);
+
+    provider.setSearchQuery('HOUS');
+    await tester.pumpAndSettle();
+    expect(_key('floor_part_1'), findsOneWidget);
+    expect(_key('floor_part_2'), findsNothing);
+
+    await tester.tap(find.text('All jobs'));
+    await tester.pumpAndSettle();
+    expect(find.text('housing'), findsOneWidget);
+    expect(find.text('spool'), findsNothing);
+
+    provider.openOnOrder('ORD-2026-0043');
+    expect(provider.searchQuery, isEmpty);
+  });
+
   testWidgets('more pieces go to a machine on top of what it holds', (
     tester,
   ) async {
@@ -288,7 +335,7 @@ void main() {
     await tester.pump();
     await tester.tap(_key('log_save'));
     await tester.pumpAndSettle();
-    expect(find.text('40 of 120 pcs made · 2 scrap'), findsOneWidget);
+    expect(find.text('40 of 120 pcs made · 2 rejected'), findsOneWidget);
 
     await tester.tap(_key('floor_change_1_1'));
     await tester.pumpAndSettle();
@@ -305,7 +352,7 @@ void main() {
     expect(repo.handed, [(1, 1, 40)]);
     expect(provider.workOrders.single.leftToHandOut, 160);
     expect(find.text('160 of 200 pcs left'), findsOneWidget);
-    expect(find.text('40 of 40 pcs made · 2 scrap · Done'), findsOneWidget);
+    expect(find.text('40 of 40 pcs made · 2 rejected · Done'), findsOneWidget);
   });
 
   testWidgets('opened from an order, Production shows that order alone until '
@@ -412,5 +459,92 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(_key('floor_to_hand_out'), findsOneWidget);
     expect(find.text('4,67,890 of 5,67,890 pcs left'), findsOneWidget);
+  });
+
+  // Owner, 2026-12-14: every machine and every order has its scrap, and until
+  // the workers add it properly it is written down in Production.
+  testWidgets('scrap is added from the machine that made it, and taken back', (
+    tester,
+  ) async {
+    const stages = [
+      JobStage(seq: 1, stageId: 11, name: 'Sawing', isDone: true),
+      JobStage(seq: 2, stageId: 12, name: 'Milling', isCurrent: true),
+      JobStage(seq: 3, stageId: 13, name: 'Polishing', isSkipped: true),
+    ];
+    final (_, provider) = await pump(tester, [
+      _job(1, 'housing')
+          .withMachinePieces(1, machineName: 'VMC 1', quantity: 120)
+          .withMachinePieces(2, machineName: 'VMC 2', quantity: 80)
+          .copyWith(stages: stages),
+    ]);
+    expect(find.textContaining('scrap ·'), findsNothing);
+    await tester.tap(_key('floor_add_scrap_1_2'));
+    await tester.pumpAndSettle();
+    FilledButton save() => tester.widget<FilledButton>(_key('scrap_save'));
+    // Where it came from is known; only the weight is asked.
+    expect(find.text('Milling'), findsOneWidget);
+    for (final typed in ['', '0', 'many', '-2']) {
+      await tester.enterText(_key('scrap_weight'), typed);
+      await tester.pump();
+      expect(save().onPressed, isNull, reason: 'typed "$typed"');
+    }
+    final size = tester.getSize(find.byType(AlertDialog));
+    for (final typed in ['6.4', '12.05']) {
+      await tester.enterText(_key('scrap_weight'), typed);
+      await tester.pump();
+      await tester.tap(_key('scrap_save'));
+      await tester.pumpAndSettle();
+    }
+    final made = provider.workOrders.single;
+    expect(made.scrapMg, 18450000);
+    expect(made.scrapMgOn(2), 18450000);
+    expect(made.scrapMgOn(1), 0);
+    expect(made.scrapMgAt(12), 18450000);
+    expect(find.text('Recorded · 18.45 kg'), findsOneWidget);
+    expect(tester.getSize(find.byType(AlertDialog)).height, size.height);
+
+    await tester.tap(_key('scrap_take_back_2'));
+    await tester.pumpAndSettle();
+    expect(find.text('Recorded · 6.4 kg'), findsOneWidget);
+    await tester.tap(_key('scrap_close'));
+    await tester.pumpAndSettle();
+    expect(find.text('Scrap 6.4 kg'), findsOneWidget);
+    expect(find.text('0 of 80 pcs made · 6.4 kg scrap'), findsOneWidget);
+
+    // On the job, at the stage that made it.
+    await tester.tap(find.text('All jobs'));
+    await tester.pumpAndSettle();
+    expect(find.text('6.4 kg scrap'), findsOneWidget);
+    expect(find.text('0 of 200 pcs made · 6.4 kg scrap'), findsOneWidget);
+  });
+
+  testWidgets('scrap is added to any part from the top of Production, also '
+      'one that has gone out', (tester) async {
+    final (_, provider) = await pump(tester, [
+      _job(1, 'housing')
+          .withMachinePieces(1, machineName: 'VMC 1', quantity: 200)
+          .copyWith(status: WorkOrderStatus.dispatched),
+    ]);
+    await tester.tap(_key('production_add_scrap'));
+    await tester.pumpAndSettle();
+    await tester.enterText(_key('scrap_weight'), '1,250');
+    await tester.pump();
+    expect(
+      tester.widget<FilledButton>(_key('scrap_save')).onPressed,
+      isNull,
+      reason: 'no part is chosen',
+    );
+    await tester.tap(_key('scrap_part'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('housing').last);
+    await tester.pumpAndSettle();
+    expect(find.text('VMC 1'), findsWidgets);
+    await tester.tap(_key('scrap_save'));
+    await tester.pumpAndSettle();
+    expect(provider.workOrders.single.scrapMgOn(1), 1250000000);
+    await tester.tap(_key('scrap_close'));
+    await tester.pumpAndSettle();
+    // The part has left the floor; the machine still made that scrap.
+    expect(find.text('Scrap 1250 kg'), findsOneWidget);
   });
 }

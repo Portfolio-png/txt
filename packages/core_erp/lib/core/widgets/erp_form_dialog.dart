@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../shortcuts/submit_anywhere.dart';
 import '../theme/soft_erp_theme.dart';
 import 'app_button.dart';
 import 'soft_primitives.dart';
@@ -44,7 +45,13 @@ class SubmitFormShortcuts extends StatelessWidget {
 
       context.visitChildElements(visitFilled);
     }
-    onPressed?.call();
+    final press = onPressed;
+    if (press == null) {
+      // A save drawn as some other button.
+      submitAnywhere();
+      return;
+    }
+    press();
   }
 
   @override

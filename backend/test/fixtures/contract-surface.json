@@ -13288,6 +13288,243 @@
       "usedBy": []
     },
     {
+      "name": "work_orders.addScrap",
+      "module": "work_orders",
+      "permission": "orders.update",
+      "internal": false,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "Record the scrap weighed for a job, in milligrams, at a stage and on a machine.",
+      "input": {
+        "id": {
+          "type": "integer",
+          "required": true,
+          "gt": 0
+        },
+        "weightMg": {
+          "type": "integer"
+        },
+        "stageId": {
+          "type": "integer"
+        },
+        "machineId": {
+          "type": "integer"
+        },
+        "occurredAt": {
+          "type": "string"
+        }
+      },
+      "output": {
+        "workOrder": {
+          "type": "object",
+          "fields": {
+            "id": {
+              "type": "integer"
+            },
+            "woNo": {
+              "type": "string"
+            },
+            "orderItemId": {
+              "type": "integer"
+            },
+            "orderNo": {
+              "type": "string"
+            },
+            "quoteId": {
+              "type": "integer"
+            },
+            "quoteLineId": {
+              "type": "integer"
+            },
+            "itemId": {
+              "type": "integer"
+            },
+            "itemName": {
+              "type": "string"
+            },
+            "cadFileKey": {
+              "type": "string"
+            },
+            "cadFileName": {
+              "type": "string"
+            },
+            "clientId": {
+              "type": "integer"
+            },
+            "clientName": {
+              "type": "string"
+            },
+            "machineId": {
+              "type": "integer"
+            },
+            "machineName": {
+              "type": "string"
+            },
+            "machines": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "machineId": {
+                    "type": "integer"
+                  },
+                  "machineName": {
+                    "type": "string"
+                  },
+                  "quantity": {
+                    "type": "integer"
+                  },
+                  "completedQty": {
+                    "type": "integer"
+                  },
+                  "scrapQty": {
+                    "type": "integer"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "startedAt": {
+                    "type": "string"
+                  },
+                  "completedAt": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "pipelineId": {
+              "type": "integer"
+            },
+            "pipelineName": {
+              "type": "string"
+            },
+            "stages": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "seq": {
+                    "type": "integer"
+                  },
+                  "stageId": {
+                    "type": "integer"
+                  },
+                  "code": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "startedAt": {
+                    "type": "string"
+                  },
+                  "completedAt": {
+                    "type": "string"
+                  },
+                  "machineId": {
+                    "type": "integer"
+                  },
+                  "machineName": {
+                    "type": "string"
+                  },
+                  "benchId": {
+                    "type": "integer"
+                  },
+                  "benchName": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "scrap": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "id": {
+                    "type": "integer"
+                  },
+                  "stageId": {
+                    "type": "integer"
+                  },
+                  "stageName": {
+                    "type": "string"
+                  },
+                  "machineId": {
+                    "type": "integer"
+                  },
+                  "machineName": {
+                    "type": "string"
+                  },
+                  "weightMg": {
+                    "type": "integer"
+                  },
+                  "occurredAt": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "stepSeq": {
+              "type": "integer"
+            },
+            "stageName": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string"
+            },
+            "targetQty": {
+              "type": "integer"
+            },
+            "completedQty": {
+              "type": "integer"
+            },
+            "scrapQty": {
+              "type": "integer"
+            },
+            "dispatchedQty": {
+              "type": "integer"
+            },
+            "priority": {
+              "type": "integer"
+            },
+            "challanId": {
+              "type": "integer"
+            },
+            "challanNo": {
+              "type": "string"
+            },
+            "notes": {
+              "type": "string"
+            },
+            "programFileKey": {
+              "type": "string"
+            },
+            "programFileName": {
+              "type": "string"
+            },
+            "poNumber": {
+              "type": "string"
+            },
+            "poDate": {
+              "type": "string"
+            },
+            "createdAt": {
+              "type": "string"
+            },
+            "updatedAt": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "usedBy": []
+    },
+    {
       "name": "work_orders.assignMachine",
       "module": "work_orders",
       "permission": "orders.update",
@@ -13417,6 +13654,47 @@
                   },
                   "completedAt": {
                     "type": "string"
+                  },
+                  "machineId": {
+                    "type": "integer"
+                  },
+                  "machineName": {
+                    "type": "string"
+                  },
+                  "benchId": {
+                    "type": "integer"
+                  },
+                  "benchName": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "scrap": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "id": {
+                    "type": "integer"
+                  },
+                  "stageId": {
+                    "type": "integer"
+                  },
+                  "stageName": {
+                    "type": "string"
+                  },
+                  "machineId": {
+                    "type": "integer"
+                  },
+                  "machineName": {
+                    "type": "string"
+                  },
+                  "weightMg": {
+                    "type": "integer"
+                  },
+                  "occurredAt": {
+                    "type": "string"
                   }
                 }
               }
@@ -13471,6 +13749,91 @@
             },
             "updatedAt": {
               "type": "string"
+            }
+          }
+        }
+      },
+      "usedBy": []
+    },
+    {
+      "name": "work_orders.benches.create",
+      "module": "work_orders",
+      "permission": "orders.create",
+      "internal": false,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "Add a bench. Names are unique, ignoring case.",
+      "input": {
+        "name": {
+          "type": "string"
+        }
+      },
+      "output": {
+        "bench": {
+          "type": "object",
+          "fields": {
+            "id": {
+              "type": "integer"
+            },
+            "name": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "usedBy": []
+    },
+    {
+      "name": "work_orders.benches.delete",
+      "module": "work_orders",
+      "permission": "orders.create",
+      "internal": false,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "Delete a bench. Jobs already at it keep its name.",
+      "input": {
+        "id": {
+          "type": "integer",
+          "required": true,
+          "gt": 0
+        }
+      },
+      "output": {
+        "bench": {
+          "type": "object",
+          "fields": {
+            "id": {
+              "type": "integer"
+            },
+            "name": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "usedBy": []
+    },
+    {
+      "name": "work_orders.benches.list",
+      "module": "work_orders",
+      "permission": "orders.read",
+      "internal": false,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "The benches a stage can be done at.",
+      "input": {},
+      "output": {
+        "benches": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "fields": {
+              "id": {
+                "type": "integer"
+              },
+              "name": {
+                "type": "string"
+              }
             }
           }
         }
@@ -13598,6 +13961,47 @@
                     "type": "string"
                   },
                   "completedAt": {
+                    "type": "string"
+                  },
+                  "machineId": {
+                    "type": "integer"
+                  },
+                  "machineName": {
+                    "type": "string"
+                  },
+                  "benchId": {
+                    "type": "integer"
+                  },
+                  "benchName": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "scrap": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "id": {
+                    "type": "integer"
+                  },
+                  "stageId": {
+                    "type": "integer"
+                  },
+                  "stageName": {
+                    "type": "string"
+                  },
+                  "machineId": {
+                    "type": "integer"
+                  },
+                  "machineName": {
+                    "type": "string"
+                  },
+                  "weightMg": {
+                    "type": "integer"
+                  },
+                  "occurredAt": {
                     "type": "string"
                   }
                 }
@@ -13790,6 +14194,47 @@
                       "type": "string"
                     },
                     "completedAt": {
+                      "type": "string"
+                    },
+                    "machineId": {
+                      "type": "integer"
+                    },
+                    "machineName": {
+                      "type": "string"
+                    },
+                    "benchId": {
+                      "type": "integer"
+                    },
+                    "benchName": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "scrap": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "fields": {
+                    "id": {
+                      "type": "integer"
+                    },
+                    "stageId": {
+                      "type": "integer"
+                    },
+                    "stageName": {
+                      "type": "string"
+                    },
+                    "machineId": {
+                      "type": "integer"
+                    },
+                    "machineName": {
+                      "type": "string"
+                    },
+                    "weightMg": {
+                      "type": "integer"
+                    },
+                    "occurredAt": {
                       "type": "string"
                     }
                   }
@@ -14006,6 +14451,47 @@
                   },
                   "completedAt": {
                     "type": "string"
+                  },
+                  "machineId": {
+                    "type": "integer"
+                  },
+                  "machineName": {
+                    "type": "string"
+                  },
+                  "benchId": {
+                    "type": "integer"
+                  },
+                  "benchName": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "scrap": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "id": {
+                    "type": "integer"
+                  },
+                  "stageId": {
+                    "type": "integer"
+                  },
+                  "stageName": {
+                    "type": "string"
+                  },
+                  "machineId": {
+                    "type": "integer"
+                  },
+                  "machineName": {
+                    "type": "string"
+                  },
+                  "weightMg": {
+                    "type": "integer"
+                  },
+                  "occurredAt": {
+                    "type": "string"
                   }
                 }
               }
@@ -14071,6 +14557,221 @@
         },
         "alreadyDispatched": {
           "type": "boolean"
+        }
+      },
+      "usedBy": []
+    },
+    {
+      "name": "work_orders.files.forget",
+      "module": "work_orders",
+      "permission": null,
+      "internal": true,
+      "mode": "enforce",
+      "joinsCallerTransaction": true,
+      "summary": "The last line of an order was deleted: its files go with it.",
+      "input": {
+        "orderNo": {
+          "type": "string"
+        }
+      },
+      "output": {},
+      "usedBy": [
+        "orders"
+      ]
+    },
+    {
+      "name": "work_orders.files.list",
+      "module": "work_orders",
+      "permission": "orders.read",
+      "internal": false,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "The customer's files on an order, by section.",
+      "input": {
+        "orderNo": {
+          "type": "string"
+        }
+      },
+      "output": {
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "fields": {
+              "id": {
+                "type": "integer"
+              },
+              "sectionId": {
+                "type": "integer"
+              },
+              "sectionName": {
+                "type": "string"
+              },
+              "fileKey": {
+                "type": "string"
+              },
+              "fileName": {
+                "type": "string"
+              },
+              "sizeBytes": {
+                "type": "integer"
+              },
+              "createdAt": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "usedBy": []
+    },
+    {
+      "name": "work_orders.files.rename",
+      "module": "work_orders",
+      "permission": "orders.update",
+      "internal": false,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "Rename a file of an order. It keeps its extension.",
+      "input": {
+        "id": {
+          "type": "integer",
+          "required": true,
+          "gt": 0
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "output": {
+        "orderFile": {
+          "type": "object",
+          "fields": {
+            "id": {
+              "type": "integer"
+            },
+            "fileName": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "usedBy": []
+    },
+    {
+      "name": "work_orders.fileSections.create",
+      "module": "work_orders",
+      "permission": "orders.create",
+      "internal": false,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "Add a section for orders' files. Names are unique, ignoring case.",
+      "input": {
+        "name": {
+          "type": "string"
+        }
+      },
+      "output": {
+        "section": {
+          "type": "object",
+          "fields": {
+            "id": {
+              "type": "integer"
+            },
+            "name": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "usedBy": []
+    },
+    {
+      "name": "work_orders.fileSections.delete",
+      "module": "work_orders",
+      "permission": "orders.create",
+      "internal": false,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "Delete a section. Orders with files in it keep them, under its name.",
+      "input": {
+        "id": {
+          "type": "integer",
+          "required": true,
+          "gt": 0
+        }
+      },
+      "output": {
+        "section": {
+          "type": "object",
+          "fields": {
+            "id": {
+              "type": "integer"
+            },
+            "name": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "usedBy": []
+    },
+    {
+      "name": "work_orders.fileSections.list",
+      "module": "work_orders",
+      "permission": "orders.read",
+      "internal": false,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "The sections an order's files are kept in.",
+      "input": {},
+      "output": {
+        "sections": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "fields": {
+              "id": {
+                "type": "integer"
+              },
+              "name": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "usedBy": []
+    },
+    {
+      "name": "work_orders.fileSections.rename",
+      "module": "work_orders",
+      "permission": "orders.create",
+      "internal": false,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "Rename a section, for every order with files in it.",
+      "input": {
+        "id": {
+          "type": "integer",
+          "required": true,
+          "gt": 0
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "output": {
+        "section": {
+          "type": "object",
+          "fields": {
+            "id": {
+              "type": "integer"
+            },
+            "name": {
+              "type": "string"
+            }
+          }
         }
       },
       "usedBy": []
@@ -14198,6 +14899,47 @@
                     "type": "string"
                   },
                   "completedAt": {
+                    "type": "string"
+                  },
+                  "machineId": {
+                    "type": "integer"
+                  },
+                  "machineName": {
+                    "type": "string"
+                  },
+                  "benchId": {
+                    "type": "integer"
+                  },
+                  "benchName": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "scrap": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "id": {
+                    "type": "integer"
+                  },
+                  "stageId": {
+                    "type": "integer"
+                  },
+                  "stageName": {
+                    "type": "string"
+                  },
+                  "machineId": {
+                    "type": "integer"
+                  },
+                  "machineName": {
+                    "type": "string"
+                  },
+                  "weightMg": {
+                    "type": "integer"
+                  },
+                  "occurredAt": {
                     "type": "string"
                   }
                 }
@@ -14381,6 +15123,47 @@
                   },
                   "completedAt": {
                     "type": "string"
+                  },
+                  "machineId": {
+                    "type": "integer"
+                  },
+                  "machineName": {
+                    "type": "string"
+                  },
+                  "benchId": {
+                    "type": "integer"
+                  },
+                  "benchName": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "scrap": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "id": {
+                    "type": "integer"
+                  },
+                  "stageId": {
+                    "type": "integer"
+                  },
+                  "stageName": {
+                    "type": "string"
+                  },
+                  "machineId": {
+                    "type": "integer"
+                  },
+                  "machineName": {
+                    "type": "string"
+                  },
+                  "weightMg": {
+                    "type": "integer"
+                  },
+                  "occurredAt": {
+                    "type": "string"
                   }
                 }
               }
@@ -14547,6 +15330,47 @@
                       "type": "string"
                     },
                     "completedAt": {
+                      "type": "string"
+                    },
+                    "machineId": {
+                      "type": "integer"
+                    },
+                    "machineName": {
+                      "type": "string"
+                    },
+                    "benchId": {
+                      "type": "integer"
+                    },
+                    "benchName": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "scrap": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "fields": {
+                    "id": {
+                      "type": "integer"
+                    },
+                    "stageId": {
+                      "type": "integer"
+                    },
+                    "stageName": {
+                      "type": "string"
+                    },
+                    "machineId": {
+                      "type": "integer"
+                    },
+                    "machineName": {
+                      "type": "string"
+                    },
+                    "weightMg": {
+                      "type": "integer"
+                    },
+                    "occurredAt": {
                       "type": "string"
                     }
                   }
@@ -14742,6 +15566,47 @@
                     },
                     "completedAt": {
                       "type": "string"
+                    },
+                    "machineId": {
+                      "type": "integer"
+                    },
+                    "machineName": {
+                      "type": "string"
+                    },
+                    "benchId": {
+                      "type": "integer"
+                    },
+                    "benchName": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "scrap": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "fields": {
+                    "id": {
+                      "type": "integer"
+                    },
+                    "stageId": {
+                      "type": "integer"
+                    },
+                    "stageName": {
+                      "type": "string"
+                    },
+                    "machineId": {
+                      "type": "integer"
+                    },
+                    "machineName": {
+                      "type": "string"
+                    },
+                    "weightMg": {
+                      "type": "integer"
+                    },
+                    "occurredAt": {
+                      "type": "string"
                     }
                   }
                 }
@@ -14929,6 +15794,47 @@
                     "type": "string"
                   },
                   "completedAt": {
+                    "type": "string"
+                  },
+                  "machineId": {
+                    "type": "integer"
+                  },
+                  "machineName": {
+                    "type": "string"
+                  },
+                  "benchId": {
+                    "type": "integer"
+                  },
+                  "benchName": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "scrap": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "id": {
+                    "type": "integer"
+                  },
+                  "stageId": {
+                    "type": "integer"
+                  },
+                  "stageName": {
+                    "type": "string"
+                  },
+                  "machineId": {
+                    "type": "integer"
+                  },
+                  "machineName": {
+                    "type": "string"
+                  },
+                  "weightMg": {
+                    "type": "integer"
+                  },
+                  "occurredAt": {
                     "type": "string"
                   }
                 }
@@ -15162,6 +16068,47 @@
                   },
                   "completedAt": {
                     "type": "string"
+                  },
+                  "machineId": {
+                    "type": "integer"
+                  },
+                  "machineName": {
+                    "type": "string"
+                  },
+                  "benchId": {
+                    "type": "integer"
+                  },
+                  "benchName": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "scrap": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "id": {
+                    "type": "integer"
+                  },
+                  "stageId": {
+                    "type": "integer"
+                  },
+                  "stageName": {
+                    "type": "string"
+                  },
+                  "machineId": {
+                    "type": "integer"
+                  },
+                  "machineName": {
+                    "type": "string"
+                  },
+                  "weightMg": {
+                    "type": "integer"
+                  },
+                  "occurredAt": {
+                    "type": "string"
                   }
                 }
               }
@@ -15348,6 +16295,47 @@
                     "type": "string"
                   },
                   "completedAt": {
+                    "type": "string"
+                  },
+                  "machineId": {
+                    "type": "integer"
+                  },
+                  "machineName": {
+                    "type": "string"
+                  },
+                  "benchId": {
+                    "type": "integer"
+                  },
+                  "benchName": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "scrap": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "id": {
+                    "type": "integer"
+                  },
+                  "stageId": {
+                    "type": "integer"
+                  },
+                  "stageName": {
+                    "type": "string"
+                  },
+                  "machineId": {
+                    "type": "integer"
+                  },
+                  "machineName": {
+                    "type": "string"
+                  },
+                  "weightMg": {
+                    "type": "integer"
+                  },
+                  "occurredAt": {
                     "type": "string"
                   }
                 }
@@ -15550,6 +16538,47 @@
                   },
                   "completedAt": {
                     "type": "string"
+                  },
+                  "machineId": {
+                    "type": "integer"
+                  },
+                  "machineName": {
+                    "type": "string"
+                  },
+                  "benchId": {
+                    "type": "integer"
+                  },
+                  "benchName": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "scrap": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "id": {
+                    "type": "integer"
+                  },
+                  "stageId": {
+                    "type": "integer"
+                  },
+                  "stageName": {
+                    "type": "string"
+                  },
+                  "machineId": {
+                    "type": "integer"
+                  },
+                  "machineName": {
+                    "type": "string"
+                  },
+                  "weightMg": {
+                    "type": "integer"
+                  },
+                  "occurredAt": {
+                    "type": "string"
                   }
                 }
               }
@@ -15736,6 +16765,47 @@
                     "type": "string"
                   },
                   "completedAt": {
+                    "type": "string"
+                  },
+                  "machineId": {
+                    "type": "integer"
+                  },
+                  "machineName": {
+                    "type": "string"
+                  },
+                  "benchId": {
+                    "type": "integer"
+                  },
+                  "benchName": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "scrap": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "id": {
+                    "type": "integer"
+                  },
+                  "stageId": {
+                    "type": "integer"
+                  },
+                  "stageName": {
+                    "type": "string"
+                  },
+                  "machineId": {
+                    "type": "integer"
+                  },
+                  "machineName": {
+                    "type": "string"
+                  },
+                  "weightMg": {
+                    "type": "integer"
+                  },
+                  "occurredAt": {
                     "type": "string"
                   }
                 }
@@ -15927,6 +16997,277 @@
                   },
                   "completedAt": {
                     "type": "string"
+                  },
+                  "machineId": {
+                    "type": "integer"
+                  },
+                  "machineName": {
+                    "type": "string"
+                  },
+                  "benchId": {
+                    "type": "integer"
+                  },
+                  "benchName": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "scrap": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "id": {
+                    "type": "integer"
+                  },
+                  "stageId": {
+                    "type": "integer"
+                  },
+                  "stageName": {
+                    "type": "string"
+                  },
+                  "machineId": {
+                    "type": "integer"
+                  },
+                  "machineName": {
+                    "type": "string"
+                  },
+                  "weightMg": {
+                    "type": "integer"
+                  },
+                  "occurredAt": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "stepSeq": {
+              "type": "integer"
+            },
+            "stageName": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string"
+            },
+            "targetQty": {
+              "type": "integer"
+            },
+            "completedQty": {
+              "type": "integer"
+            },
+            "scrapQty": {
+              "type": "integer"
+            },
+            "dispatchedQty": {
+              "type": "integer"
+            },
+            "priority": {
+              "type": "integer"
+            },
+            "challanId": {
+              "type": "integer"
+            },
+            "challanNo": {
+              "type": "string"
+            },
+            "notes": {
+              "type": "string"
+            },
+            "programFileKey": {
+              "type": "string"
+            },
+            "programFileName": {
+              "type": "string"
+            },
+            "poNumber": {
+              "type": "string"
+            },
+            "poDate": {
+              "type": "string"
+            },
+            "createdAt": {
+              "type": "string"
+            },
+            "updatedAt": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "usedBy": []
+    },
+    {
+      "name": "work_orders.takeBackScrap",
+      "module": "work_orders",
+      "permission": "orders.update",
+      "internal": false,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "Take back scrap recorded by mistake; the entry and its taking back are both kept.",
+      "input": {
+        "id": {
+          "type": "integer",
+          "required": true,
+          "gt": 0
+        },
+        "scrapId": {
+          "type": "integer",
+          "required": true,
+          "gt": 0
+        }
+      },
+      "output": {
+        "workOrder": {
+          "type": "object",
+          "fields": {
+            "id": {
+              "type": "integer"
+            },
+            "woNo": {
+              "type": "string"
+            },
+            "orderItemId": {
+              "type": "integer"
+            },
+            "orderNo": {
+              "type": "string"
+            },
+            "quoteId": {
+              "type": "integer"
+            },
+            "quoteLineId": {
+              "type": "integer"
+            },
+            "itemId": {
+              "type": "integer"
+            },
+            "itemName": {
+              "type": "string"
+            },
+            "cadFileKey": {
+              "type": "string"
+            },
+            "cadFileName": {
+              "type": "string"
+            },
+            "clientId": {
+              "type": "integer"
+            },
+            "clientName": {
+              "type": "string"
+            },
+            "machineId": {
+              "type": "integer"
+            },
+            "machineName": {
+              "type": "string"
+            },
+            "machines": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "machineId": {
+                    "type": "integer"
+                  },
+                  "machineName": {
+                    "type": "string"
+                  },
+                  "quantity": {
+                    "type": "integer"
+                  },
+                  "completedQty": {
+                    "type": "integer"
+                  },
+                  "scrapQty": {
+                    "type": "integer"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "startedAt": {
+                    "type": "string"
+                  },
+                  "completedAt": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "pipelineId": {
+              "type": "integer"
+            },
+            "pipelineName": {
+              "type": "string"
+            },
+            "stages": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "seq": {
+                    "type": "integer"
+                  },
+                  "stageId": {
+                    "type": "integer"
+                  },
+                  "code": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "startedAt": {
+                    "type": "string"
+                  },
+                  "completedAt": {
+                    "type": "string"
+                  },
+                  "machineId": {
+                    "type": "integer"
+                  },
+                  "machineName": {
+                    "type": "string"
+                  },
+                  "benchId": {
+                    "type": "integer"
+                  },
+                  "benchName": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "scrap": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "id": {
+                    "type": "integer"
+                  },
+                  "stageId": {
+                    "type": "integer"
+                  },
+                  "stageName": {
+                    "type": "string"
+                  },
+                  "machineId": {
+                    "type": "integer"
+                  },
+                  "machineName": {
+                    "type": "string"
+                  },
+                  "weightMg": {
+                    "type": "integer"
+                  },
+                  "occurredAt": {
+                    "type": "string"
                   }
                 }
               }
@@ -16113,6 +17454,47 @@
                     "type": "string"
                   },
                   "completedAt": {
+                    "type": "string"
+                  },
+                  "machineId": {
+                    "type": "integer"
+                  },
+                  "machineName": {
+                    "type": "string"
+                  },
+                  "benchId": {
+                    "type": "integer"
+                  },
+                  "benchName": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "scrap": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "id": {
+                    "type": "integer"
+                  },
+                  "stageId": {
+                    "type": "integer"
+                  },
+                  "stageName": {
+                    "type": "string"
+                  },
+                  "machineId": {
+                    "type": "integer"
+                  },
+                  "machineName": {
+                    "type": "string"
+                  },
+                  "weightMg": {
+                    "type": "integer"
+                  },
+                  "occurredAt": {
                     "type": "string"
                   }
                 }
@@ -16387,6 +17769,7 @@
       "production.runs.linksForOrderItem",
       "production.runs.unlinkOrderItem",
       "units.rows.get",
+      "work_orders.files.forget",
       "work_orders.pipelines.start"
     ],
     "dies": [

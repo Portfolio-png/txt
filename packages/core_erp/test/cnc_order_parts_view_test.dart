@@ -1,3 +1,5 @@
+import 'package:core_erp/core/widgets/app_toast.dart';
+import 'package:core_erp/features/work_orders/presentation/screens/work_orders_screen.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -86,6 +88,17 @@ class _Repo implements WorkOrderRepository {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// Which screen is open, as the app's own navigation keeps it.
+class _Screens extends ChangeNotifier implements AppNavigation {
+  String at = 'work_orders';
+
+  @override
+  void select(String key, {bool skipTransition = false}) {
+    at = key;
+    notifyListeners();
+  }
 }
 
 class _Navigation implements AppNavigation {
@@ -384,7 +397,8 @@ void main() {
     for (var i = 0; i < 8; i += 1) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    expect(find.text('Parts & files'), findsOneWidget);
+    expect(find.text('Parts'), findsOneWidget);
+    expect(find.text('Files'), findsOneWidget);
     expect(find.byKey(const ValueKey('order_parts_view')), findsOneWidget);
 
     // The order's other tabs are still a click away.
@@ -404,6 +418,119 @@ void main() {
     expect(navigation.opened, ['work_orders']);
     expect(jobs.takeOrderToOpen(), 'ORD-2026-0042');
     expect(find.text('Order Details'), findsNothing);
+  });
+
+  // Owner, 2026-12-14: "give that order button so I can go back to the order …
+  // to and fro".
+  testWidgets('from a part in Production to its order, and back', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1600, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final orders = OrdersProvider(
+      repository: ApiOrderRepository(useMockResponses: true),
+    );
+    final made = await orders.createOrder(
+      const CreateOrderInput(
+        orderNo: 'ORD-CNC-8',
+        clientId: 1,
+        clientName: 'The client',
+        poNumber: 'PO-8',
+        clientCode: 'TC',
+        itemId: 91,
+        itemName: 'housing',
+        variationLeafNodeId: 0,
+        variationPathLabel: '',
+        variationPathNodeIds: <int>[],
+        quantity: 200,
+      ),
+    );
+    final jobs = WorkOrdersProvider(
+      repository: _Repo([_part(1, line: made!.id), _part(2, line: 999999)]),
+    );
+    await jobs.loadWorkOrders();
+    final navigation = _Screens();
+    addTearDown(navigation.dispose);
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider(
+            create: (_) => ClientsProvider(
+              repository: ApiClientRepository(useMockResponses: true),
+            ),
+          ),
+          ChangeNotifierProvider(
+            create: (_) => ItemsProvider(
+              repository: ApiItemRepository(useMockResponses: true),
+            ),
+          ),
+          ChangeNotifierProvider(
+            create: (_) => UnitsProvider(
+              repository: ApiUnitRepository(useMockResponses: true),
+            ),
+          ),
+          ChangeNotifierProvider.value(value: orders),
+          ChangeNotifierProvider.value(value: jobs),
+          Provider<AppNavigation>.value(
+            value: AppNavigationWrapper(navigation),
+          ),
+        ],
+        child: MaterialApp(
+          navigatorKey: appNavigatorKey,
+          home: ListenableBuilder(
+            listenable: navigation,
+            builder: (_, _) => navigation.at == 'orders'
+                ? const Scaffold(body: OrdersScreen())
+                : const WorkOrdersScreen(),
+          ),
+        ),
+      ),
+    );
+    Future<void> settle() async {
+      for (var i = 0; i < 10; i += 1) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    Future<void> tapOn(String key) async {
+      final at = find.byKey(ValueKey<String>(key));
+      await tester.ensureVisible(at);
+      await tester.tap(at);
+      await settle();
+    }
+
+    await settle();
+    await tester.tap(find.text('All jobs'));
+    await settle();
+    await tapOn('job_order_1');
+    expect(navigation.at, 'orders');
+    expect(find.text('Order Details'), findsOneWidget);
+    // The job still goes by the number it was made under; its order is found
+    // by its line.
+    expect(find.byKey(const ValueKey('order_parts_view')), findsOneWidget);
+
+    await tapOn('order_part_hand_out');
+    expect(navigation.at, 'work_orders');
+    expect(find.text('Order Details'), findsNothing);
+    expect(
+      find.byKey(const ValueKey('production_only_order')),
+      findsOneWidget,
+    );
+
+    // From the floor too. An order that is gone is said to be.
+    await tapOn('floor_waiting_order_1');
+    expect(find.text('Order Details'), findsOneWidget);
+    await tester.tap(find.text('Close'));
+    await settle();
+    navigation.select('work_orders');
+    await settle();
+    await tester.tap(find.text('All jobs'));
+    await settle();
+    await tapOn('job_order_2');
+    expect(find.text('That order is not there any more.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 6));
+    await settle();
   });
 
   testWidgets('an app with no jobs finds no parts', (tester) async {

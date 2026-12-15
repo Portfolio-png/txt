@@ -15,6 +15,7 @@ import '../../../../core/utils/quantity_shorthand.dart';
 import '../../../../core/widgets/app_toast.dart';
 import '../../../items/presentation/providers/items_provider.dart';
 import '../../../quotes/presentation/providers/quotes_provider.dart';
+import '../../../units/domain/mass.dart';
 import '../../domain/work_order_models.dart';
 import '../providers/work_orders_provider.dart';
 import 'cnc_file_widgets.dart';
@@ -312,7 +313,7 @@ class _CncOrderPartsViewState extends State<CncOrderPartsView> {
         const SizedBox(width: 24),
         Expanded(
           flex: 2,
-          child: SingleChildScrollView(child: _facts(part, parts.length)),
+          child: SingleChildScrollView(child: _facts(part, parts)),
         ),
       ],
     );
@@ -426,7 +427,9 @@ class _CncOrderPartsViewState extends State<CncOrderPartsView> {
     ),
   );
 
-  Widget _facts(WorkOrderRecord part, int count) {
+  Widget _facts(WorkOrderRecord part, List<WorkOrderRecord> parts) {
+    final count = parts.length;
+    final inAll = parts.fold<int>(0, (sum, one) => sum + one.scrapMg);
     final locked =
         part.status == WorkOrderStatus.dispatched ||
         part.status == WorkOrderStatus.cancelled;
@@ -442,6 +445,14 @@ class _CncOrderPartsViewState extends State<CncOrderPartsView> {
           '${formatIndianNumber(part.completedQty)} of '
               '${formatIndianNumber(part.targetQty)} made',
         ),
+        if (inAll > 0)
+          _fact(
+            'Scrap',
+            count == 1
+                ? kilogramsText(inAll)
+                : '${kilogramsText(part.scrapMg)} · '
+                      '${kilogramsText(inAll)} in the whole order',
+          ),
         _fact('Job', '${part.woNo} · ${part.status.label}'),
         if (part.cadFileName.isNotEmpty) _fact('3D file', part.cadFileName),
         const SizedBox(height: 16),
@@ -465,8 +476,12 @@ class _CncOrderPartsViewState extends State<CncOrderPartsView> {
         for (final m in part.machines)
           _fact(
             m.machineName,
-            '${formatIndianNumber(m.completedQty)} of '
-            '${formatIndianNumber(m.quantity)} made',
+            [
+              '${formatIndianNumber(m.completedQty)} of '
+                  '${formatIndianNumber(m.quantity)} made',
+              if (part.scrapMgOn(m.machineId) case final mg when mg > 0)
+                '${kilogramsText(mg)} scrap',
+            ].join(' · '),
           ),
         if (left > 0 || part.machines.isEmpty)
           Padding(
@@ -480,18 +495,17 @@ class _CncOrderPartsViewState extends State<CncOrderPartsView> {
               style: _soft,
             ),
           ),
-        if (!part.isClosed)
-          OutlinedButton.icon(
-            key: const ValueKey<String>('order_part_hand_out'),
-            onPressed: () =>
-                CncOrderPartsView.openInProduction(context, part.orderNo),
-            icon: const Icon(Icons.precision_manufacturing_outlined, size: 20),
-            label: Text(
-              left > 0 ? 'Hand out to machines' : 'Open in Production',
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 15),
-            ),
+        OutlinedButton.icon(
+          key: const ValueKey<String>('order_part_hand_out'),
+          onPressed: () =>
+              CncOrderPartsView.openInProduction(context, part.orderNo),
+          icon: const Icon(Icons.precision_manufacturing_outlined, size: 20),
+          label: Text(
+            left > 0 ? 'Hand out to machines' : 'Open in Production',
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 15),
           ),
+        ),
       ],
     );
   }

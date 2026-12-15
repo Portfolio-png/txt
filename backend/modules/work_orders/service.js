@@ -8,7 +8,12 @@
 // ---------------------------------------------------------------------------
 
 const { withSavepoint } = require('../../kernel/db-kit');
-const { changedBy, createJobPipeline, landingAt, rowToStageDto, stageAt } = require('./pipeline');
+const {
+  MATERIAL, MATERIAL_FROM, changedBy, createJobPipeline, landingAt, machineOfPlaces, rowToStageDto, stageAt,
+} = require('./pipeline');
+const { createJobScrap, rowToScrapDto, standing } = require('./scrap');
+const { createOrderFiles, isStored } = require('./files');
+const { createBenches } = require('./benches');
 
 const WORK_ORDER_STATUSES = Object.freeze([
   'queued',
@@ -56,7 +61,7 @@ function leftToHandOut(row, held) {
   return Math.max(0, Number(row.target_qty || 0) - sum(held, 'quantity_pcs') - madeOffMachine);
 }
 
-function rowToWorkOrderDto(row, held = [], stages = []) {
+function rowToWorkOrderDto(row, held = [], stages = [], scrap = []) {
   return {
     id: Number(row.id),
     woNo: row.wo_no,
@@ -76,6 +81,7 @@ function rowToWorkOrderDto(row, held = [], stages = []) {
     pipelineId: row.pipeline_id != null ? Number(row.pipeline_id) : null,
     pipelineName: row.pipeline_name || '',
     stages: stages.map(rowToStageDto),
+    scrap: standing(scrap).map(rowToScrapDto),
     stepSeq: Number(row.step_seq || 1),
     stageName: row.stage_name || 'CNC Machining',
     status: row.status || 'queued',
@@ -171,10 +177,18 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
   }
 
   const pipelines = createJobPipeline({ all, run, appendLog });
+  const scraps = createJobScrap({ get, all, run, appendLog, refusal });
+  const orderFiles = createOrderFiles({ get, all, run, refusal, now });
+  const benches = createBenches({ get, all, run, refusal, now });
 
-  /// A job as it is sent: with who holds its pieces and where its pipeline is.
-  const dtoOf = async (row) =>
-    rowToWorkOrderDto(row, await heldOf(Number(row.id)), await pipelines.stagesOf(Number(row.id)));
+  /// A job as it is sent: with who holds its pieces, where its pipeline is and
+  /// what scrap it made.
+  const dtoOf = async (row) => {
+    const woId = Number(row.id);
+    return rowToWorkOrderDto(
+      row, await heldOf(woId), await pipelines.stagesOf(woId), await scraps.scrapOf(woId),
+    );
+  };
 
   async function listWorkOrders({ status, machineId, orderNo, search } = {}) {
     const where = [];
@@ -225,9 +239,11 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
     };
     const held = await perJob('work_order_machines', 'id ASC');
     const stages = await perJob('work_order_stages', 'seq ASC');
-    return rows.map((row) =>
-      rowToWorkOrderDto(row, held.get(Number(row.id)) || [], stages.get(Number(row.id)) || []),
-    );
+    const scrap = await perJob('work_order_scrap', 'id ASC');
+    return rows.map((row) => {
+      const key = Number(row.id);
+      return rowToWorkOrderDto(row, held.get(key) || [], stages.get(key) || [], scrap.get(key) || []);
+    });
   }
 
   const heldOf = (woId) =>
@@ -341,13 +357,7 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
         throw refusal(400, 'machine_invalid', 'That machine is not available.');
       }
       name = String(mRes.machine.name || name);
-      if (mRes.machine.status && mRes.machine.status !== 'active') {
-        throw refusal(
-          409,
-          'machine_not_available',
-          `${name} is ${mRes.machine.status === 'maintenance' ? 'under maintenance' : 'decommissioned'}, so it cannot be given work.`,
-        );
-      }
+      refuseMachineDown(mRes.machine, name);
       const most = holds + leftToHandOut(row, held);
       if (wanted > most) {
         throw refusal(
@@ -389,6 +399,26 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
     return pipeline;
   }
 
+  /// The pipeline an earlier job was given, as it has it now, and the stages it
+  /// leaves out (owner, 2026-12-14: an order's pipeline is kept "according to
+  /// the order ID", to be chosen again "rather than manually unchecking every
+  /// node"). The job's own copy is read: the pipeline it came from may have
+  /// been changed or deleted since.
+  async function pipelineOfJob(workOrderId) {
+    const id = parseIntSafe(workOrderId);
+    const row = await get('SELECT pipeline_id, pipeline_name FROM work_orders WHERE id = ?', [id]);
+    const stages = row ? (await pipelines.stagesOf(id)).map(rowToStageDto) : [];
+    if (!stages.length) {
+      throw refusal(400, 'pipeline_invalid', 'That order has no pipeline any more. Choose another.');
+    }
+    return {
+      id: row.pipeline_id,
+      name: row.pipeline_name,
+      stages,
+      skipped: stages.filter((stage) => stage.status === 'skipped').map((stage) => stage.stageId),
+    };
+  }
+
   /// The stages to leave out, as ids. An order goes through one at least.
   function readSkipped(stageIds, stages) {
     const skip = new Set((Array.isArray(stageIds) ? stageIds : []).map((id) => parseIntSafe(id)));
@@ -398,10 +428,67 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
     return skip;
   }
 
+  /// Where the stages of an order are done, by stage id: each a machine, a
+  /// bench, both or neither; the one the material comes in at, who brings it.
+  /// A stage left out is done nowhere.
+  async function readPlaces(raw, stages, skip) {
+    const places = new Map();
+    if (raw === undefined || raw === null) return places;
+    if (!Array.isArray(raw)) throw refusal(400, 'stage_places_invalid', 'Where the stages are done is a list.');
+    for (const one of raw) {
+      const stageId = parseIntSafe(one?.stageId);
+      const stage = stages.find((s) => Number(s.stageId) === stageId);
+      if (!stage) throw refusal(400, 'stage_invalid', 'That stage is not in this order\'s pipeline.');
+      if (skip.has(stageId)) continue;
+      const materialFrom = String(one.materialFrom || '');
+      if (materialFrom && !Object.hasOwn(MATERIAL_FROM, materialFrom)) {
+        throw refusal(400, 'material_from_invalid', `${stage.name}: the material is the shop's own or the client's.`);
+      }
+      if (MATERIAL.has(stage.code)) {
+        if (one.machineId || one.benchId) {
+          throw refusal(400, 'stage_takes_material', `${stage.name} says who brings the material, not a machine or a bench.`);
+        }
+        if (materialFrom) places.set(stageId, { materialFrom });
+        continue;
+      }
+      if (materialFrom) {
+        throw refusal(400, 'stage_takes_no_material', `${stage.name} is not where the material comes in.`);
+      }
+      const place = {};
+      const machineId = parseIntSafe(one.machineId);
+      if (machineId) {
+        const res = await desk.ask('machines.get', { id: machineId }).catch(() => null);
+        if (!res?.ok || !res.machine) {
+          throw refusal(400, 'machine_invalid', `${stage.name}: that machine is not available.`);
+        }
+        const name = String(res.machine.name || '');
+        refuseMachineDown(res.machine, name);
+        Object.assign(place, { machineId, machineName: name });
+      }
+      const benchId = parseIntSafe(one.benchId);
+      if (benchId) {
+        const bench = await benches.there(benchId);
+        if (!bench) throw refusal(400, 'bench_not_found', `${stage.name}: that bench is not there any more.`);
+        Object.assign(place, { benchId, benchName: bench.name });
+      }
+      if (machineId || benchId) places.set(stageId, place);
+    }
+    return places;
+  }
+
+  function refuseMachineDown(machine, name) {
+    if (!machine.status || machine.status === 'active') return;
+    throw refusal(
+      409,
+      'machine_not_available',
+      `${name} is ${machine.status === 'maintenance' ? 'under maintenance' : 'decommissioned'}, so it cannot be given work.`,
+    );
+  }
+
   /// `pipeline` is the stages the job goes through, without the ones in
-  /// `skip`; with `start` it is at the first of them from the moment it is
-  /// made.
-  async function createWorkOrder(body, { actorUserId = null, pipeline = null, skip, start = false } = {}) {
+  /// `skip`, each done where `places` says; with `start` it is at the first of
+  /// them from the moment it is made.
+  async function createWorkOrder(body, { actorUserId = null, pipeline = null, skip, places, start = false } = {}) {
     const orderItemId = parseIntSafe(body.orderItemId);
     if (!orderItemId || orderItemId <= 0) {
       throw refusal(400, 'order_item_required', 'orderItemId is required.');
@@ -485,7 +572,7 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
     });
     if (pipeline) {
       await withSavepoint(run, 'give_pipeline', async () => {
-        await pipelines.give(createdId, pipeline, { skip, actorUserId, stamp });
+        await pipelines.give(createdId, pipeline, { skip, places, actorUserId, stamp });
         if (start) await pipelines.moveTo(createdId, 1, { by: 'order_saved', actorUserId, stamp });
       });
     }
@@ -511,6 +598,9 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
     const cadFileName = String(raw.cadFileName || '').trim();
     const programFileKey = String(raw.programFileKey || '').trim();
     const programFileName = String(raw.programFileName || '').trim();
+    if (!isStored(cadFileKey) || !isStored(programFileKey)) {
+      throw refusal(409, 'file_not_stored', `${where}its file has not reached the server yet. Save again in a moment.`);
+    }
     const partName =
       String(raw.partName || '').trim() ||
       cadFileName.replace(/\.[^.]+$/, '').trim() ||
@@ -556,8 +646,15 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
     for (let i = 0; i < rawParts.length; i += 1) {
       parts.push(await readIntakePart(rawParts[i] || {}, i, rawParts.length > 1));
     }
-    const pipeline = await pipelineFor(body.pipelineId);
-    const skip = readSkipped(body.skipStageIds, pipeline.stages);
+    // The same as an earlier order's, with its stages left out unless others
+    // are named; or one of the pipelines.
+    const pipeline = body.pipelineFromWorkOrderId
+      ? await pipelineOfJob(body.pipelineFromWorkOrderId)
+      : await pipelineFor(body.pipelineId);
+    const skip = readSkipped(body.skipStageIds ?? pipeline.skipped, pipeline.stages);
+    const places = await readPlaces(body.stagePlaces, pipeline.stages, skip);
+    const cutOn = machineOfPlaces(pipeline.stages, places);
+    const files = await orderFiles.read(body.files);
     const poDate = normalizePoDate(body.poDate);
     const poNumber = String(body.poNumber || '').trim();
     const typedOrderNo = String(body.orderNo || '').trim();
@@ -625,8 +722,9 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
             cadFileName: part.cadFileName,
             clientId,
             clientName: String(client.name || ''),
-            machineId: part.machineId,
-            machineName: part.machineName,
+            // A part with no machine of its own goes to the one its stage has.
+            machineId: part.machineId ?? cutOn?.machineId ?? null,
+            machineName: part.machineId ? part.machineName : cutOn?.machineName ?? '',
             targetQty: part.quantity,
             notes: body.notes,
             programFileKey: part.programFileKey,
@@ -636,10 +734,11 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
           },
           // Saving the order starts it; a draft is not taken on yet, and
           // starts when it is (startPipelines).
-          { actorUserId, pipeline, skip, start: status !== 'draft' },
+          { actorUserId, pipeline, skip, places, start: status !== 'draft' },
         ),
       );
     }
+    await orderFiles.attach(orderNo, files, { actorUserId });
     return made;
   }
 
@@ -659,6 +758,9 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
       po_number: has('poNumber') ? String(body.poNumber || '').trim() : row.po_number,
       po_date: has('poDate') ? normalizePoDate(body.poDate) : row.po_date,
     };
+    if (!isStored(next.program_file_key)) {
+      throw refusal(409, 'file_not_stored', 'The program has not reached the server yet. Try again in a moment.');
+    }
     const stamp = now();
     await run(
       `UPDATE work_orders
@@ -1123,12 +1225,53 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
     };
   }
 
+  /// The scrap weighed for a job, at one of its stages. A part that has gone
+  /// out still takes it: scrap is often weighed, or written down, later.
+  async function addScrap(id, { weightMg, stageId, machineId, occurredAt }, { actorUserId = null } = {}) {
+    const woId = parseIntSafe(id);
+    const row = await get('SELECT * FROM work_orders WHERE id = ?', [woId]);
+    if (!row) throw refusal(404, 'work_order_not_found', 'Work order not found.');
+    const part = row.item_name || 'This part';
+    const stages = (await pipelines.stagesOf(woId)).filter((stage) => stage.status !== 'skipped');
+    const stage = stages.find((one) => Number(one.stage_id) === parseIntSafe(stageId)) || null;
+    if (!stage && stages.length) {
+      throw refusal(400, 'stage_required', `Choose the stage of ${part} the scrap came from.`);
+    }
+    const mId = parseIntSafe(machineId);
+    let machine = null;
+    if (mId) {
+      const held = (await heldOf(woId)).find((one) => Number(one.machine_id) === mId);
+      const found = held ? null : await desk.ask('machines.get', { id: mId }).catch(() => null);
+      const name = held?.machine_name || found?.machine?.name;
+      if (!name) throw refusal(400, 'machine_invalid', 'That machine is not available.');
+      machine = { id: mId, name };
+    }
+    await withSavepoint(run, 'add_scrap', () =>
+      scraps.add(row, { weightMg, stage, machine, occurredAt }, { actorUserId, stamp: now() }),
+    );
+    return getWorkOrder(woId);
+  }
+
+  async function takeBackScrap(id, scrapId, { actorUserId = null } = {}) {
+    const woId = parseIntSafe(id);
+    const row = await get('SELECT * FROM work_orders WHERE id = ?', [woId]);
+    if (!row) throw refusal(404, 'work_order_not_found', 'Work order not found.');
+    await withSavepoint(run, 'take_back_scrap', () =>
+      scraps.takeBack(row, parseIntSafe(scrapId), { actorUserId, stamp: now() }),
+    );
+    return getWorkOrder(woId);
+  }
+
   async function deleteWorkOrder(id) {
     const woId = parseIntSafe(id);
     const row = await get('SELECT id, status FROM work_orders WHERE id = ?', [woId]);
     if (!row) throw refusal(404, 'work_order_not_found', 'Work order not found.');
     if (row.status === 'dispatched') {
       throw refusal(409, 'work_order_dispatched', 'Dispatched work orders cannot be deleted.');
+    }
+    // Its scrap would go with it, out of the machines' totals.
+    if (standing(await scraps.scrapOf(woId)).length) {
+      throw refusal(409, 'work_order_has_scrap', 'This work order has scrap recorded. Take that back first.');
     }
     await run('DELETE FROM work_orders WHERE id = ?', [woId]);
     return { deleted: true };
@@ -1149,8 +1292,12 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
     startPipelines,
     saveAsItem,
     recordProgress,
+    addScrap,
+    takeBackScrap,
     dispatchWorkOrder,
     deleteWorkOrder,
+    orderFiles,
+    benches,
   };
 }
 

@@ -188,6 +188,21 @@ void main() {
       (await repo.listWorkOrders()).single.machines.map((m) => m.quantity),
       [120, 80],
     );
+    // Scrap weighed while the server is away waits too, with when it was
+    // weighed, and is on the part meanwhile.
+    final weighed = await repo.addScrap(
+      21,
+      const ScrapEntry(
+        id: 0,
+        weightMg: 6400000,
+        machineId: 2,
+        machineName: 'VMC 2',
+        occurredAt: '2026-12-14T10:00:00.000Z',
+      ),
+    );
+    expect(weighed.scrapMgOn(2), 6400000);
+    expect((await repo.listWorkOrders()).single.scrapMg, 6400000);
+
     // What the server would turn down is not queued.
     await expectLater(
       repo.setMachinePieces(
@@ -202,10 +217,13 @@ void main() {
     expect(waiting.map((e) => '${e.method} ${e.endpoint}'), [
       'PUT /api/work-orders/21/machines/1',
       'PUT /api/work-orders/21/machines/2',
+      'POST /api/work-orders/21/scrap',
     ]);
     expect(waiting.map((e) => e.payloadJson), [
       '{"quantity":120}',
       '{"quantity":80}',
+      '{"weightMg":6400000,"machineId":2,'
+          '"occurredAt":"2026-12-14T10:00:00.000Z"}',
     ]);
 
     engine.dispose();

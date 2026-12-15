@@ -44,7 +44,9 @@ import 'package:core_erp/features/items/presentation/providers/items_provider.da
 import 'package:core_erp/features/quotes/domain/quote_models.dart';
 import 'package:core_erp/features/quotes/presentation/screens/quotes_screen.dart';
 import 'package:core_erp/features/work_orders/presentation/providers/work_orders_provider.dart';
+import 'package:core_erp/features/work_orders/presentation/screens/order_pipelines_screen.dart';
 import 'package:core_erp/features/work_orders/presentation/screens/work_orders_screen.dart';
+import 'package:core_erp/features/work_orders/presentation/widgets/cnc_order_form.dart';
 import 'package:core_erp/features/work_orders/presentation/widgets/cnc_order_part_panel.dart';
 import 'package:core_erp/features/work_orders/presentation/widgets/cnc_order_parts_view.dart';
 import 'package:core_erp/features/work_orders/domain/work_order_models.dart';
@@ -83,6 +85,7 @@ import '../../features/production/screens/pipelines_screen.dart';
 import '../../features/production/screens/pipeline_builder_screen.dart';
 import '../../features/production/providers/pipeline_editor_provider.dart';
 import '../../features/production/domain/default_floor_context.dart';
+import 'package:core_erp/core/shortcuts/submit_anywhere.dart';
 import 'package:core_erp/core/widgets/searchable_select.dart';
 
 import 'app_sidebar.dart';
@@ -350,6 +353,7 @@ class _PaperShortcutManagerState extends State<PaperShortcutManager> {
   void initState() {
     super.initState();
     _registerAppFlowHooks();
+    FocusManager.instance.addLateKeyEventHandler(_handleUnusedKey);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _requestShellFocus();
     });
@@ -357,87 +361,89 @@ class _PaperShortcutManagerState extends State<PaperShortcutManager> {
 
   @override
   void dispose() {
+    FocusManager.instance.removeLateKeyEventHandler(_handleUnusedKey);
     _focusNode.dispose();
     super.dispose();
   }
 
+  /// The shell's shortcuts, read when a key is pressed.
+  Map<ShortcutActivator, VoidCallback> _shortcuts() {
+    final navProvider = context.read<NavigationProvider>();
+    return <ShortcutActivator, VoidCallback>{
+      const SingleActivator(LogicalKeyboardKey.keyK, control: true): () {
+        context.read<SearchProvider>().toggleOverlay();
+      },
+      const SingleActivator(LogicalKeyboardKey.keyK, meta: true): () {
+        context.read<SearchProvider>().toggleOverlay();
+      },
+      // Scan. The gun needs no shortcut — it types wherever it is pointed —
+      // but a code read off a smudged label by eye has to be typed somewhere.
+      const SingleActivator(LogicalKeyboardKey.keyB, control: true): () {
+        context.read<SearchProvider>().openBarcodeLookup();
+      },
+      const SingleActivator(LogicalKeyboardKey.keyB, meta: true): () {
+        context.read<SearchProvider>().openBarcodeLookup();
+      },
+      const SingleActivator(LogicalKeyboardKey.digit1, control: true): () =>
+          navProvider.setTab(0),
+      const SingleActivator(LogicalKeyboardKey.digit2, control: true): () =>
+          navProvider.setTab(1),
+      const SingleActivator(LogicalKeyboardKey.digit3, control: true): () =>
+          navProvider.setTab(2),
+      const SingleActivator(LogicalKeyboardKey.digit4, control: true): () =>
+          navProvider.setTab(3),
+      const SingleActivator(LogicalKeyboardKey.digit5, control: true): () =>
+          navProvider.setTab(4),
+      const SingleActivator(LogicalKeyboardKey.digit6, control: true): () =>
+          navProvider.setTab(5),
+      const SingleActivator(LogicalKeyboardKey.tab, control: true): () =>
+          navProvider.selectRelativeSidebarItem(),
+      const SingleActivator(
+        LogicalKeyboardKey.tab,
+        control: true,
+        shift: true,
+      ): () =>
+          navProvider.selectRelativeSidebarItem(reverse: true),
+      const SingleActivator(LogicalKeyboardKey.keyF, control: true):
+          navProvider.focusTopStripSearch,
+      const SingleActivator(LogicalKeyboardKey.keyN, control: true): () =>
+          _handleCreateForScreen(context),
+      const SingleActivator(LogicalKeyboardKey.keyO, control: true): () {
+        if (navProvider.currentTabIndex == 2) {
+          context
+              .read<ChallanEditorCommandProvider>()
+              .openOrdersFetchSlidingPanel();
+        }
+      },
+      const SingleActivator(
+        LogicalKeyboardKey.keyN,
+        control: true,
+        alt: true,
+      ): () {
+        if (navProvider.currentTabIndex == 2) {
+          _handleCreateReceptionChallan(context);
+        }
+      },
+      const SingleActivator(LogicalKeyboardKey.f8): () {
+        if (navProvider.currentTabIndex == 2) {
+          _handleCreateDeliveryChallan(context);
+        }
+      },
+      const SingleActivator(LogicalKeyboardKey.f9): () {
+        if (navProvider.currentTabIndex == 2) {
+          _handleCreateReceptionChallan(context);
+        }
+      },
+      const SingleActivator(LogicalKeyboardKey.keyQ, control: true): () {
+        _showQuickCreateMenu(context);
+      },
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
-    final navProvider = context.read<NavigationProvider>();
-    final currentTab = context.select<NavigationProvider, int>(
-      (nav) => nav.currentTabIndex,
-    );
-
     return CallbackShortcuts(
-      bindings: <ShortcutActivator, VoidCallback>{
-        const SingleActivator(LogicalKeyboardKey.keyK, control: true): () {
-          context.read<SearchProvider>().toggleOverlay();
-        },
-        const SingleActivator(LogicalKeyboardKey.keyK, meta: true): () {
-          context.read<SearchProvider>().toggleOverlay();
-        },
-        // Scan. The gun needs no shortcut — it types wherever it is pointed —
-        // but a code read off a smudged label by eye has to be typed somewhere.
-        const SingleActivator(LogicalKeyboardKey.keyB, control: true): () {
-          context.read<SearchProvider>().openBarcodeLookup();
-        },
-        const SingleActivator(LogicalKeyboardKey.keyB, meta: true): () {
-          context.read<SearchProvider>().openBarcodeLookup();
-        },
-        const SingleActivator(LogicalKeyboardKey.digit1, control: true): () =>
-            navProvider.setTab(0),
-        const SingleActivator(LogicalKeyboardKey.digit2, control: true): () =>
-            navProvider.setTab(1),
-        const SingleActivator(LogicalKeyboardKey.digit3, control: true): () =>
-            navProvider.setTab(2),
-        const SingleActivator(LogicalKeyboardKey.digit4, control: true): () =>
-            navProvider.setTab(3),
-        const SingleActivator(LogicalKeyboardKey.digit5, control: true): () =>
-            navProvider.setTab(4),
-        const SingleActivator(LogicalKeyboardKey.digit6, control: true): () =>
-            navProvider.setTab(5),
-        const SingleActivator(LogicalKeyboardKey.tab, control: true): () =>
-            navProvider.selectRelativeSidebarItem(),
-        const SingleActivator(
-          LogicalKeyboardKey.tab,
-          control: true,
-          shift: true,
-        ): () =>
-            navProvider.selectRelativeSidebarItem(reverse: true),
-        const SingleActivator(LogicalKeyboardKey.keyF, control: true):
-            navProvider.focusTopStripSearch,
-        const SingleActivator(LogicalKeyboardKey.keyN, control: true): () =>
-            _handleCreateForScreen(context),
-        const SingleActivator(LogicalKeyboardKey.keyO, control: true): () {
-          if (currentTab == 2) {
-            context
-                .read<ChallanEditorCommandProvider>()
-                .openOrdersFetchSlidingPanel();
-          }
-        },
-        const SingleActivator(
-          LogicalKeyboardKey.keyN,
-          control: true,
-          alt: true,
-        ): () {
-          if (currentTab == 2) {
-            _handleCreateReceptionChallan(context);
-          }
-        },
-        const SingleActivator(LogicalKeyboardKey.f8): () {
-          if (currentTab == 2) {
-            _handleCreateDeliveryChallan(context);
-          }
-        },
-        const SingleActivator(LogicalKeyboardKey.f9): () {
-          if (currentTab == 2) {
-            _handleCreateReceptionChallan(context);
-          }
-        },
-        const SingleActivator(LogicalKeyboardKey.keyQ, control: true): () {
-          _showQuickCreateMenu(context);
-        },
-      },
+      bindings: _shortcuts(),
       child: Focus(
         focusNode: _focusNode,
         autofocus: true,
@@ -458,13 +464,68 @@ class _PaperShortcutManagerState extends State<PaperShortcutManager> {
       return KeyEventResult.handled;
     }
 
-    final character = event.character;
-    if (_shouldRouteTypingToSearch(event, character)) {
-      context.read<NavigationProvider>().typeIntoTopStripSearch(character!);
+    if (_shouldRouteTypingToSearch(event)) {
+      context.read<NavigationProvider>().typeIntoTopStripSearch(
+        event.character!,
+      );
       return KeyEventResult.handled;
     }
 
     return KeyEventResult.ignored;
+  }
+
+  /// Screens where a letter typed anywhere starts the top bar's search, even
+  /// with a row, a button or the sidebar focused.
+  static const Set<String> _typeToSearchScreens = <String>{'orders'};
+
+  /// A key nothing focused had a use for. Late, so a row keeps its Enter, and
+  /// heard even when a click beside the search box left nothing focused —
+  /// the focus is then above the shell, and its own handler hears nothing.
+  KeyEventResult _handleUnusedKey(KeyEvent event) {
+    if (!mounted || event is! KeyDownEvent) return KeyEventResult.ignored;
+    // Ctrl+Enter is for the window in front, whichever it is.
+    if (isSubmitKey(event)) {
+      return submitAnywhere()
+          ? KeyEventResult.handled
+          : KeyEventResult.ignored;
+    }
+    if (_isModalActive(context)) return KeyEventResult.ignored;
+    // Nothing focused in the shell: its own shortcuts did not hear this.
+    if (_isFocusAboveShell()) {
+      for (final MapEntry(key: activator, value: run)
+          in _shortcuts().entries) {
+        if (activator.accepts(event, HardwareKeyboard.instance)) {
+          run();
+          return KeyEventResult.handled;
+        }
+      }
+    }
+    final navigation = context.read<NavigationProvider>();
+    if (!_typeToSearchScreens.contains(navigation.selectedKey) ||
+        !_isSearchCharacter(event) ||
+        !_isFocusOnScreenOutsideFields()) {
+      return KeyEventResult.ignored;
+    }
+    navigation.typeIntoTopStripSearch(event.character!);
+    return KeyEventResult.handled;
+  }
+
+  bool _isFocusAboveShell() {
+    final focus = FocusManager.instance.primaryFocus;
+    return focus == null || _focusNode.ancestors.contains(focus);
+  }
+
+  /// Focus is in the shell, or nowhere, and not in a field being typed into.
+  /// A popout drawn outside the shell keeps its keys.
+  bool _isFocusOnScreenOutsideFields() {
+    final focus = FocusManager.instance.primaryFocus;
+    if (focus == null) return true;
+    if (focus != _focusNode &&
+        !focus.ancestors.contains(_focusNode) &&
+        !_isFocusAboveShell()) {
+      return false;
+    }
+    return focus.context?.findAncestorStateOfType<EditableTextState>() == null;
   }
 
   bool _shouldHandleDashboardHome(KeyDownEvent event) {
@@ -483,7 +544,11 @@ class _PaperShortcutManagerState extends State<PaperShortcutManager> {
     return true;
   }
 
-  bool _shouldRouteTypingToSearch(KeyDownEvent event, String? character) {
+  bool _shouldRouteTypingToSearch(KeyDownEvent event) =>
+      _isSearchCharacter(event) && !_isEditableFocusActive();
+
+  bool _isSearchCharacter(KeyDownEvent event) {
+    final character = event.character;
     if (character == null || character.isEmpty) {
       return false;
     }
@@ -499,13 +564,7 @@ class _PaperShortcutManagerState extends State<PaperShortcutManager> {
       return false;
     }
     final codeUnit = character.runes.single;
-    if (codeUnit < 0x20 || codeUnit == 0x7F) {
-      return false;
-    }
-    if (_isEditableFocusActive()) {
-      return false;
-    }
-    return true;
+    return codeUnit >= 0x20 && codeUnit != 0x7F;
   }
 
   bool _isEditableFocusActive() {
@@ -561,6 +620,8 @@ class _PaperShortcutManagerState extends State<PaperShortcutManager> {
         _runModalShortcut(
           () => RawMaterialsScreen.openEditor(context, RawMaterialKind.springs),
         );
+      case 'configurator_pipelines':
+        OrderPipelinesScreen.newAsked.value += 1;
       case 'configurator_machines':
       case 'configurator_machine_groups':
         _runModalShortcut(
@@ -568,6 +629,12 @@ class _PaperShortcutManagerState extends State<PaperShortcutManager> {
         );
       case 'configurator_dies':
         _runModalShortcut(() async => DiesScreen.openDieEditor(context));
+      default:
+        // A screen that makes nothing of its own (Dashboard, Production,
+        // Insights…) makes an order.
+        if (ConfigService.instance.isNavKeyAllowed('orders')) {
+          _handleCreateOrder(context);
+        }
     }
   }
 
@@ -1390,6 +1457,7 @@ class _ShellContentSwitcher extends StatelessWidget {
                     'configurator_springs' => const RawMaterialsScreen(
                       kind: RawMaterialKind.springs,
                     ),
+                    'configurator_pipelines' => const OrderPipelinesScreen(),
                     'configurator_machines' => const MachinesScreen(
                       initialTab: 0,
                     ),
@@ -1551,19 +1619,19 @@ List<OrderMachine> orderMachinesOf(MachinesProvider machines) {
 }
 
 /// "New Order" where an order starts from a customer's files (owner,
-/// 2026-12-12): the normal order form, whose part is the 3D files, the CNC
-/// program and the pieces in place of lines from the items master. Which
-/// machine cuts it is decided in Production, once the order is there.
+/// 2026-12-12). A stage can be given its machine there; what is not is handed
+/// out in Production, once the order is there.
 Future<void> openOrderFromFile(BuildContext context) async {
   final quotes = context.read<QuotesProvider>();
   final orders = context.read<OrdersProvider>();
   final pipelines = context.read<ProcessRouteService>();
-  await OrdersScreen.openEditor(
+  final machines = context.read<MachinesProvider>();
+  await CncOrderForm.open(
     context,
-    null,
     CncOrderSetup(
       uploadFile: quotes.uploadCadFile,
       pipelines: pipelines,
+      machines: () => orderMachinesOf(machines),
     ),
   );
   await orders.refresh();

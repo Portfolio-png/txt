@@ -47,6 +47,7 @@ class Cad3dViewer extends StatefulWidget {
     this.showHeader = true,
     this.showFooter = true,
     this.allowFullScreen = true,
+    this.corner,
   }) : _view = null,
        _filling = false;
 
@@ -56,6 +57,7 @@ class Cad3dViewer extends StatefulWidget {
       showHeader = true,
       showFooter = true,
       allowFullScreen = false,
+      corner = null,
       _view = view,
       _filling = true;
 
@@ -90,6 +92,10 @@ class Cad3dViewer extends StatefulWidget {
 
   /// Whether the header offers to open the part over the whole window.
   final bool allowFullScreen;
+
+  /// For a small viewer with no header: drawn in the top right corner of the
+  /// drawing, with zooming, turning back and lines only before it.
+  final Widget? corner;
 
   final _CadView? _view;
   final bool _filling;
@@ -224,6 +230,14 @@ class _Cad3dViewerState extends State<Cad3dViewer> {
         ),
       ),
     );
+    if (widget.corner case final corner?) {
+      return Stack(
+        children: [
+          panel,
+          Positioned(top: 6, right: 6, child: _cornerTools(corner)),
+        ],
+      );
+    }
     if (!filling) return panel;
     return CallbackShortcuts(
       bindings: <ShortcutActivator, VoidCallback>{
@@ -236,6 +250,65 @@ class _Cad3dViewerState extends State<Cad3dViewer> {
           child: SafeArea(child: panel),
         ),
       ),
+    );
+  }
+
+  Widget _cornerTools(Widget last) {
+    Widget tool(
+      String name,
+      IconData icon,
+      String tip,
+      VoidCallback onTap, {
+      bool active = false,
+    }) => Padding(
+      padding: const EdgeInsets.only(right: 4),
+      child: ExcludeFocus(
+        child: IconButton(
+          key: ValueKey<String>('cad-3d-$name'),
+          tooltip: tip,
+          onPressed: onTap,
+          constraints: const BoxConstraints.tightFor(width: 28, height: 28),
+          padding: EdgeInsets.zero,
+          style: IconButton.styleFrom(
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            backgroundColor: active
+                ? SoftErpTheme.accentSurface
+                : SoftErpTheme.cardSurface,
+            foregroundColor: active
+                ? SoftErpTheme.accentInk
+                : SoftErpTheme.textPrimary,
+            side: BorderSide(color: SoftErpTheme.border),
+          ),
+          icon: Icon(icon, size: 18),
+        ),
+      ),
+    );
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        tool('zoom-in', Icons.add_rounded, 'Zoom in', () => _adjustZoom(1.2)),
+        tool(
+          'zoom-out',
+          Icons.remove_rounded,
+          'Zoom out',
+          () => _adjustZoom(0.83),
+        ),
+        tool(
+          'turn-back',
+          Icons.refresh_rounded,
+          'As it was',
+          () => _setView(_CadView._isoYaw, _CadView._isoPitch),
+        ),
+        tool(
+          'lines',
+          Icons.grid_4x4_rounded,
+          'Lines only',
+          () => setState(() => _view.wireframe = !_view.wireframe),
+          active: _view.wireframe,
+        ),
+        last,
+      ],
     );
   }
 
