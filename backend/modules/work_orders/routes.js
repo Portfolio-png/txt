@@ -58,6 +58,12 @@ function registerWorkOrdersRoutes({
     send('work_orders.files.list', (req) => ({ orderNo: req.query.orderNo })),
   );
 
+  app.post(
+    '/api/work-orders/files',
+    requirePermission('orders.update'),
+    send('work_orders.files.add', (req) => ({ orderNo: req.body?.orderNo, files: req.body?.files })),
+  );
+
   app.patch(
     '/api/work-orders/files/:id',
     requirePermission('orders.update'),

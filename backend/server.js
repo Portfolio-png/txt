@@ -6512,6 +6512,13 @@ function usesLocalUploads() {
   return !getS3Config().bucket;
 }
 
+// What holds those files: plain until Settings → Storage sets it up, then
+// encrypted, hidden and kept under a limit (kernel/local-store.js, doc 20).
+const localStore = require('./kernel/local-store').createLocalStore({
+  legacyRoot: LOCAL_UPLOAD_ROOT,
+  db: { get: (...args) => get(...args), run: (...args) => run(...args) },
+});
+
 function localUploadBaseUrl() {
   const configured = String(process.env.PAPER_PUBLIC_URL || '').trim();
   return (configured || requestOrigin.getStore() || `http://localhost:${PORT}`)
@@ -6846,7 +6853,7 @@ async function assertS3ObjectExists(objectKey) {
     return;
   }
   if (usesLocalUploads()) {
-    if (!fs.existsSync(localUploadPath(objectKey))) {
+    if (!(await localStore.exists(objectKey))) {
       const error = new Error('The uploaded file did not arrive.');
       error.statusCode = 400;
       throw error;
@@ -6870,7 +6877,13 @@ async function assertS3ObjectExists(objectKey) {
 
 async function readS3ObjectBuffer(objectKey) {
   if (usesLocalUploads()) {
-    return fs.promises.readFile(localUploadPath(objectKey));
+    const stored = await localStore.read(objectKey);
+    if (!stored) {
+      const error = new Error('The file is not stored.');
+      error.statusCode = 404;
+      throw error;
+    }
+    return stored;
   }
   const config = assertS3Configured();
   const result = await getS3Client().send(
@@ -7480,9 +7493,7 @@ async function deleteStoredObjects(keys, tally) {
   for (const key of keys.filter(Boolean)) {
     try {
       if (usesLocalUploads()) {
-        await fs.promises.unlink(localUploadPath(key)).catch((error) => {
-          if (error.code !== 'ENOENT') throw error;
-        });
+        await localStore.remove(key);
       } else {
         await getS3Client().send(
           new DeleteObjectCommand({ Bucket: assertS3Configured().bucket, Key: key }),
@@ -9048,12 +9059,10 @@ app.put(
         res.status(413).json({ success: false, error: 'The file is too large.' });
         return;
       }
-      const target = localUploadPath(objectKey);
-      await fs.promises.mkdir(path.dirname(target), { recursive: true });
-      await fs.promises.writeFile(target, req.body);
+      await localStore.write(objectKey, req.body);
       res.status(200).end();
     } catch (error) {
-      res.status(error.statusCode || 500).json({ success: false, error: error.message });
+      res.status(error.statusCode || 500).json({ success: false, error: error.message, code: error.code });
     }
   },
 );
@@ -11807,7 +11816,7 @@ registerAssetsRoutesBeforeLogin(assetsBeforeLoginRouter, {
   assetViewSignature,
   get,
   localObjectKeyFrom,
-  localUploadPath,
+  localStore,
   presignS3Url,
 });
 registerAssetsRoutes(assetsRouter, {
@@ -11845,6 +11854,8 @@ registerAssetsRoutes(assetsRouter, {
   requirePermission,
   run,
   setPrimaryAsset,
+  usesLocalUploads,
+  localStore,
 });
 registerAssetsRoutesAfterErrorHandler(assetsAfterErrorHandlerRouter, {
   DeleteObjectCommand,
@@ -11883,10 +11894,14 @@ registerSettingsRoutes(settingsRouter, {
   all,
   get,
   getActiveCompanyProfile,
+  localStore,
   requirePermission,
+  requireRoles,
   rowToCompanyProfileDto,
   run,
   saveCompanyProfile,
+  trackUpdate,
+  usesLocalUploads,
 });
 registerPayrollRoutes(payrollRouter, {
   all,

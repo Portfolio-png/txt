@@ -161,6 +161,8 @@ class _Repo implements WorkOrderRepository {
     int id, {
     String? programFileKey,
     String? programFileName,
+    String? cadFileKey,
+    String? cadFileName,
     String? poNumber,
     String? poDate,
   }) async {
@@ -411,11 +413,9 @@ void main() {
       await tester.pump();
     }
 
-    /// Past the first two columns, with the client chosen and no files.
+    /// Past the order, with the client chosen and no files.
     Future<void> toParts(WidgetTester tester) async {
       await pickClient(tester);
-      await tapAsync(tester, 'cnc_order_next');
-      await settle(tester);
       await tapAsync(tester, 'cnc_order_next');
       await settle(tester);
     }
@@ -439,8 +439,8 @@ void main() {
       expect(said, isEmpty);
     }
 
-    testWidgets('the order first, then its files, then its parts, the window '
-        'wider each time, by Enter alone', (tester) async {
+    testWidgets('the order first, then its parts with the files beside them, '
+        'by Enter alone', (tester) async {
       repo = _Repo();
       await open(tester);
       expect(find.text('Create New Order'), findsOneWidget);
@@ -495,22 +495,38 @@ void main() {
       await tester.pump();
       await enterTwice();
       await settle(tester);
+      // The parts come next, files or not (owner, 2026-12-15: "let's say they
+      // don't have a 3D file for it, then what?"); the files stand beside.
       final two = width(tester);
-      expect(two, greaterThan(one + 300));
+      expect(two, greaterThan(one + 380));
+      expect(find.text('Parts · 1'), findsOneWidget);
+      // The files only once Upload Files is pressed.
+      expect(key('order_files_panel'), findsNothing);
+      final partName = find.descendant(
+        of: key('cnc_order_part_name_0'),
+        matching: find.byType(EditableText),
+      );
+      expect(tester.widget<EditableText>(partName).focusNode.hasFocus, isTrue);
+      onlyTitles(tester);
+
+      await tapAsync(tester, 'cnc_order_upload');
+      await settle(tester);
+      final three = width(tester);
+      expect(three, greaterThan(two + 380));
       for (final section in const ['3D files', '2D files', 'G code']) {
         expect(find.text(section), findsOneWidget);
       }
-      expect(find.byType(CncOrderPartPanel), findsNothing);
-      onlyTitles(tester);
+      final parts = tester.getRect(find.byType(CncOrderPartPanel));
+      expect(
+        parts.right,
+        lessThanOrEqualTo(tester.getRect(key('order_files_panel')).left + 1),
+        reason: 'parts second, files third',
+      );
 
-      // Enter picks the first section's files: each 3D file is a part, and
-      // the parts open by themselves.
-      await tester.runAsync(() async {
-        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-        await Future<void>.delayed(const Duration(milliseconds: 80));
-      });
+      // Each 3D file is a part, the blank one first.
+      await tapAsync(tester, 'order_section_add_3D files');
       await settle(tester);
-      expect(width(tester), greaterThan(two + 300));
+      expect(width(tester), three);
       expect(find.text('Parts · 3'), findsOneWidget);
       expect(find.text('Files · 3'), findsOneWidget);
       expect(find.text('Standard · 7 stages'), findsOneWidget);
@@ -572,12 +588,14 @@ void main() {
       await pickClient(tester);
       await tapAsync(tester, 'cnc_order_next');
       await settle(tester);
+      await tapAsync(tester, 'cnc_order_upload');
+      await settle(tester);
       await tapAsync(tester, 'order_section_add_G code');
       await settle(tester);
       expect(find.text('Files · 1'), findsOneWidget);
       expect(
-        find.byType(CncOrderPartPanel),
-        findsNothing,
+        find.text('Parts · 1'),
+        findsOneWidget,
         reason: 'a program is no part',
       );
       await tapAsync(tester, 'order_section_add_3D files');
@@ -641,6 +659,8 @@ void main() {
       await open(tester);
       await pickClient(tester);
       await tapAsync(tester, 'cnc_order_next');
+      await settle(tester);
+      await tapAsync(tester, 'cnc_order_upload');
       await settle(tester);
 
       await tapAsync(tester, 'order_section_new');
@@ -706,6 +726,8 @@ void main() {
       repo = _Repo();
       await open(tester, const Size(1180, 720));
       await toParts(tester);
+      await tapAsync(tester, 'cnc_order_upload');
+      await settle(tester);
       expect(tester.takeException(), isNull);
       final form = tester.getRect(key('cnc_order_form'));
       expect(form.right, lessThanOrEqualTo(1180));
@@ -714,6 +736,13 @@ void main() {
       expect(
         tester.getRect(key('order_files_panel')).left,
         greaterThanOrEqualTo(form.left),
+      );
+      // The parts stand before the files (owner, 2026-12-15).
+      final parts = tester.getRect(find.byType(CncOrderPartPanel));
+      expect(parts.left, greaterThanOrEqualTo(form.left));
+      expect(
+        parts.right,
+        lessThanOrEqualTo(tester.getRect(key('order_files_panel')).left + 1),
       );
     });
 
@@ -967,6 +996,8 @@ void main() {
       await open(tester);
       await pickClient(tester);
       await tapAsync(tester, 'cnc_order_next');
+      await settle(tester);
+      await tapAsync(tester, 'cnc_order_upload');
       await settle(tester);
 
       Future<void> rename(String what, String to) async {

@@ -228,6 +228,29 @@ class ProcessRouteService {
     return StagePipeline.fromJson(raw);
   }
 
+  /// Makes [id] the pipeline new orders use; the one that was stops being
+  /// it. Its name and stages are not touched.
+  Future<StagePipeline> makeDefaultPipeline(int id) async {
+    if (useMockResponses) {
+      final one = _mockPipelines.firstWhere((each) => each.id == id);
+      return _mockSavePipeline(
+        id,
+        one.name,
+        [for (final stage in one.stages) stage.name],
+        true,
+      );
+    }
+    final payload = await _put(
+      '/api/process-stages/pipelines/$id/default',
+      const <String, dynamic>{},
+    );
+    final raw = payload['pipeline'];
+    if (raw is! Map<String, dynamic>) {
+      throw ProcessRouteException('The server did not send the pipeline back.');
+    }
+    return StagePipeline.fromJson(raw);
+  }
+
   /// Takes a pipeline off the list. Orders that went through it keep their
   /// stages. The default one is refused.
   Future<void> retirePipeline(int id) async {

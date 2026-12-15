@@ -139,6 +139,31 @@ class _OrderPipelinesScreenState extends State<OrderPipelinesScreen> {
     }
   }
 
+  /// The pipeline being made the default, while the server is asked.
+  int? _defaulting;
+
+  /// Makes [id] the one New Order starts with, straight from the list.
+  Future<void> _makeDefault(int id) async {
+    setState(() => _defaulting = id);
+    try {
+      final made = await _service.makeDefaultPipeline(id);
+      await _load();
+      if (mounted) {
+        showAppToast(
+          context,
+          'New orders now use ${made.name}.',
+          kind: AppToastKind.success,
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        showAppToast(context, '$error', kind: AppToastKind.error);
+      }
+    } finally {
+      if (mounted) setState(() => _defaulting = null);
+    }
+  }
+
   Future<void> _delete(int id, PipelineDraft draft) async {
     if (!_sure) return setState(() => _sure = true);
     final gone = await draft.delete(_service);
@@ -290,15 +315,34 @@ class _OrderPipelinesScreenState extends State<OrderPipelinesScreen> {
                     ],
                   ),
                 ),
-                if (isDefault)
-                  Tooltip(
-                    message: 'New orders use this one',
-                    child: Icon(
-                      Icons.star_rounded,
-                      size: 20,
-                      color: SoftErpTheme.accentInk,
-                    ),
-                  ),
+                if (id != _new)
+                  _defaulting == id
+                      ? const Padding(
+                          padding: EdgeInsets.all(10),
+                          child: SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        )
+                      : IconButton(
+                          key: ValueKey<String>('pipelines_default_$name'),
+                          tooltip: isDefault
+                              ? 'Default: new orders use this one'
+                              : 'Make default',
+                          onPressed: isDefault || _defaulting != null
+                              ? null
+                              : () => _makeDefault(id),
+                          icon: Icon(
+                            isDefault
+                                ? Icons.star_rounded
+                                : Icons.star_outline_rounded,
+                            size: 22,
+                            color: isDefault
+                                ? SoftErpTheme.accentInk
+                                : SoftErpTheme.textSecondary,
+                          ),
+                        ),
               ],
             ),
           ),

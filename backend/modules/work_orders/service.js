@@ -742,8 +742,10 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
     return made;
   }
 
-  /// The CNC program or the PO, added or put right after the order was
-  /// taken in — the program is often written once the job is accepted.
+  /// The CNC program, the part's 3D file or the PO, added or put right after
+  /// the order was taken in: the program is often written once the job is
+  /// accepted, and the 3D file may come later too (owner, 2026-12-15: "if the
+  /// 3D files come after or another way, another time").
   async function updateDetails(id, body, { actorUserId = null } = {}) {
     const woId = parseIntSafe(id);
     const row = await get('SELECT * FROM work_orders WHERE id = ?', [woId]);
@@ -755,19 +757,37 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
     const next = {
       program_file_key: has('programFileKey') ? String(body.programFileKey || '').trim() : row.program_file_key,
       program_file_name: has('programFileName') ? String(body.programFileName || '').trim() : row.program_file_name,
+      cad_file_key: has('cadFileKey') ? String(body.cadFileKey || '').trim() : row.cad_file_key,
+      cad_file_name: has('cadFileName') ? String(body.cadFileName || '').trim() : row.cad_file_name,
       po_number: has('poNumber') ? String(body.poNumber || '').trim() : row.po_number,
       po_date: has('poDate') ? normalizePoDate(body.poDate) : row.po_date,
     };
     if (!isStored(next.program_file_key)) {
       throw refusal(409, 'file_not_stored', 'The program has not reached the server yet. Try again in a moment.');
     }
+    if (!isStored(next.cad_file_key)) {
+      throw refusal(409, 'file_not_stored', 'The 3D file has not reached the server yet. Try again in a moment.');
+    }
     const stamp = now();
     await run(
       `UPDATE work_orders
-       SET program_file_key = ?, program_file_name = ?, po_number = ?, po_date = ?, updated_at = ?
+       SET program_file_key = ?, program_file_name = ?, cad_file_key = ?, cad_file_name = ?,
+           po_number = ?, po_date = ?, updated_at = ?
        WHERE id = ?`,
-      [next.program_file_key, next.program_file_name, next.po_number, next.po_date, stamp, woId],
+      [
+        next.program_file_key, next.program_file_name, next.cad_file_key, next.cad_file_name,
+        next.po_number, next.po_date, stamp, woId,
+      ],
     );
+    if (next.cad_file_key !== (row.cad_file_key || '')) {
+      await appendLog(woId, {
+        eventType: next.cad_file_key ? 'cad_attached' : 'cad_removed',
+        note: next.cad_file_name,
+        payload: { cadFileName: next.cad_file_name },
+        actorUserId,
+        stamp,
+      });
+    }
     if (next.program_file_key !== (row.program_file_key || '')) {
       await appendLog(woId, {
         eventType: next.program_file_key ? 'program_attached' : 'program_removed',
@@ -1008,6 +1028,9 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
       files: row.program_file_key
         ? [{ label: 'CNC program', objectKey: row.program_file_key, fileName: row.program_file_name || '' }]
         : [],
+      // Given to the job after the order was taken, it is the item's too.
+      cadFileKey: row.cad_file_key || '',
+      cadFileName: row.cad_file_name || '',
     });
     if (!res?.ok) {
       throw refusal(res?.status || 400, 'save_as_item_failed', res?.error || 'The part could not be saved as an item.');

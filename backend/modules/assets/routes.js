@@ -29,7 +29,6 @@
 // is handed in by name.
 // ---------------------------------------------------------------------------
 const crypto = require('crypto');
-const fs = require('fs');
 const path = require('path');
 
 // These are registered ahead of the login gate: they answer without a session.
@@ -41,15 +40,18 @@ function registerAssetsRoutesBeforeLogin(app, {
   assetViewSignature,
   get,
   localObjectKeyFrom,
-  localUploadPath,
+  localStore,
   presignS3Url,
 }) {
   app.get('/api/assets/local/*key', async (req, res) => {
     try {
       const objectKey = localObjectKeyFrom(req);
       assertLocalUploadSigned(req, 'GET', objectKey);
-      const file = localUploadPath(objectKey);
-      if (!fs.existsSync(file)) {
+      // Read through the store: plain, or decrypted once Settings → Storage
+      // has set it up (kernel/local-store.js). Its name on disk says nothing,
+      // so the type and name come from the object key.
+      const bytes = await localStore.read(objectKey);
+      if (!bytes) {
         res.status(404).json({ success: false, error: 'Not found.' });
         return;
       }
@@ -70,10 +72,10 @@ function registerAssetsRoutesBeforeLogin(app, {
         res.setHeader('X-Content-Type-Options', 'nosniff');
         res.setHeader('Content-Disposition', `${shown ? 'inline' : 'attachment'}; filename="${name}"`);
         res.setHeader('Cache-Control', 'private, max-age=300');
-        fs.createReadStream(file).pipe(res);
+        res.end(bytes);
         return;
       }
-      const ext = path.extname(file).toLowerCase();
+      const ext = path.extname(objectKey).toLowerCase();
       const isImage = Boolean(
         (recorded?.content_type && ALLOWED_ASSET_CONTENT_TYPES.has(recorded.content_type)) ||
         LOCAL_UPLOAD_CONTENT_TYPES[ext],
@@ -85,11 +87,11 @@ function registerAssetsRoutesBeforeLogin(app, {
       res.setHeader('Content-Type', type);
       res.setHeader('X-Content-Type-Options', 'nosniff');
       if (!isImage && objectKey.startsWith('generic/')) {
-        const name = path.basename(file).replace(/["\\\r\n]/g, '_');
+        const name = path.posix.basename(objectKey).replace(/["\\\r\n]/g, '_');
         res.setHeader('Content-Disposition', `attachment; filename="${name}"`);
       }
       res.setHeader('Cache-Control', IMMUTABLE_CACHE_CONTROL);
-      fs.createReadStream(file).pipe(res);
+      res.end(bytes);
     } catch (error) {
       res.status(error.statusCode || 500).json({ success: false, error: error.message });
     }
@@ -156,6 +158,8 @@ function registerAssetsRoutes(app, {
   requirePermission,
   run,
   setPrimaryAsset,
+  usesLocalUploads,
+  localStore,
 }) {
   app.post('/api/upload/generic', requireGenericUploadPermission, async (req, res) => {
     try {
@@ -185,6 +189,8 @@ function registerAssetsRoutes(app, {
           error.statusCode = 413;
           throw error;
         }
+        // Past Settings → Storage's limit: refused before any byte is sent.
+        if (usesLocalUploads && usesLocalUploads()) await localStore.assertRoom(numericSize);
       }
       const uniqueStem = `${Date.now()}-${String(sha256 || '').slice(0, 12)}`;
       const objectKey = `generic/${uniqueStem}-${normalizedName}`;

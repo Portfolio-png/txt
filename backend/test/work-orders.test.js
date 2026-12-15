@@ -597,6 +597,21 @@ test('Pipelines: an order is given one, saving it starts it, and it ends when th
     assert.equal(res.body.code, 'pipeline_is_default');
     res = await take('CNC-3');
     assert.equal(res.body.workOrder.pipelineName, 'Turned', 'the default is what an order gets');
+
+    // The default is handed on from the list in one go; names and stages stay.
+    const makeDefault = (id) => ctx.call('PUT', `/api/process-stages/pipelines/${id}/default`);
+    res = await makeDefault(standard.id);
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.equal(res.body.pipeline.isDefault, true);
+    assert.deepEqual(res.body.pipeline.stages.map((one) => one.name), standard.stages.map((one) => one.name));
+    let listed = (await ctx.call('GET', '/api/process-stages/pipelines')).body.pipelines;
+    assert.deepEqual(listed.filter((one) => one.isDefault).map((one) => one.name), [standard.name]);
+    assert.equal((await makeDefault(standard.id)).status, 200, 'already the default: nothing to do');
+    assert.equal((await makeDefault(99999)).body.code, 'pipeline_not_found');
+    res = await makeDefault(turned.id);
+    assert.equal(res.body.pipeline.isDefault, true);
+    listed = (await ctx.call('GET', '/api/process-stages/pipelines')).body.pipelines;
+    assert.deepEqual(listed.filter((one) => one.isDefault).map((one) => one.name), ['Turned']);
     res = await ctx.call('DELETE', `/api/process-stages/pipelines/${standard.id}`);
     assert.equal(res.status, 200, JSON.stringify(res.body));
     assert.equal((await ctx.call('GET', '/api/process-stages/pipelines')).body.pipelines.length, 1);
@@ -1018,12 +1033,39 @@ test('Work Orders: an order keeps the customer\'s files, in the shop\'s own sect
     ]);
     await rename('file-sections', reports.id, 'Inspection reports');
 
+    // Files that come later go into the order's folders (owner, 2026-12-15:
+    // "if the 3D files come after or another way, another time").
+    const add = (orderNo, files) => ctx.call('POST', '/api/work-orders/files', { orderNo, files });
+    const later = { sectionId: models.id, fileKey: 'generic/t/lid.step', fileName: 'lid.step', sizeBytes: 700 };
+    res = await add('F-1', [later]);
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.deepEqual(res.body.files.map((f) => f.fileName), ['Rev.B.step', 'lid.step', 'housing.nc', 'report.pdf']);
+    assert.equal((await add('F-1', [later])).body.code, 'file_exists');
+    assert.equal((await add('NOPE', [later])).body.code, 'order_not_found');
+    assert.equal((await add('F-1', [{ ...later, fileKey: 'paper-file-key:9' }])).body.code, 'file_not_stored');
+
+    // A part that came without a 3D file is given one; saved as an item, the
+    // item has it too.
+    const bare = (await take({ orderNo: 'F-2', parts: [{ partName: 'Spacer', quantity: 3 }] })).body.workOrder;
+    assert.equal(bare.cadFileKey, '');
+    res = await ctx.call('PATCH', `/api/work-orders/${bare.id}/details`, { cadFileKey: 'generic/t/spacer.step', cadFileName: 'spacer.step' });
+    assert.equal(res.body.workOrder?.cadFileName, 'spacer.step', JSON.stringify(res.body));
+    assert.equal(
+      (await ctx.call('PATCH', `/api/work-orders/${bare.id}/details`, { cadFileKey: 'paper-file-key:2' })).body.code,
+      'file_not_stored',
+    );
+    const asItem = await ctx.call('POST', `/api/work-orders/${bare.id}/save-as-item`, { name: 'Spacer' });
+    assert.equal(asItem.status, 200, JSON.stringify(asItem.body));
+    const item = (await ctx.call('GET', `/api/items/${bare.itemId}`)).body;
+    assert.equal((item.item || item).cadFileKey, 'generic/t/spacer.step');
+    await ctx.call('DELETE', `/api/orders/${bare.orderItemId}`, {});
+
     // A section is deleted for the orders to come; this one keeps its file.
     const gone = await ctx.call('DELETE', `/api/work-orders/file-sections/${reports.id}`);
     assert.equal(gone.status, 200, JSON.stringify(gone.body));
     assert.deepEqual(await names(), ['3D files', '2D files', 'G code']);
     assert.equal((await ctx.call('DELETE', `/api/work-orders/file-sections/${reports.id}`)).status, 404);
-    assert.equal((await filesOf('F-1')).length, 3);
+    assert.equal((await filesOf('F-1')).length, 4);
     const again = await ctx.call('POST', '/api/work-orders/file-sections', { name: 'Inspection Reports' });
     assert.equal(again.body.section.id, reports.id);
 

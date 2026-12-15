@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:core_erp/core/services/config_service.dart';
 import 'package:core_erp/core/widgets/app_toast.dart';
@@ -11,7 +12,6 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:showcaseview/showcaseview.dart';
 
-import 'package:core_erp/app/preferences/preferences_provider.dart';
 import 'package:core_erp/core/theme/soft_erp_theme.dart';
 import 'package:core_erp/core/theme/paper_theme_mode.dart';
 import 'package:core_erp/core/widgets/confirm_dialog.dart';
@@ -23,6 +23,7 @@ import 'package:core_erp/core/sync/sync_health.dart';
 import 'package:core_erp/core/workspace/workspace_profile.dart';
 import 'package:core_erp/core/workspace/workspace_store.dart';
 import '../../core/services/mac_updates.dart';
+import 'package:core_erp/features/storage/storage_settings.dart';
 import 'package:core_erp/features/sync_health/sync_health_screen.dart';
 import 'navigation_provider.dart';
 import 'workspace_refresh.dart';
@@ -1261,7 +1262,14 @@ class _SettingsPreferencesDialog extends StatefulWidget {
 }
 
 /// Panes listed in the settings sidebar, in display order.
-enum _SettingsPane { appearance, itemCreation, modules, workspaceData, syncHealth }
+enum _SettingsPane {
+  appearance,
+  itemCreation,
+  modules,
+  storage,
+  workspaceData,
+  syncHealth,
+}
 
 class _SettingsNavItem {
   const _SettingsNavItem({
@@ -1362,6 +1370,24 @@ class _SettingsPreferencesDialogState
         ],
         <_SettingsNavItem>[
           _SettingsNavItem(
+            pane: _SettingsPane.storage,
+            label: 'Storage',
+            icon: CupertinoIcons.floppy_disk,
+            tint: SoftErpTheme.adaptFill(const Color(0xFF0EA5E9)),
+            keywords: <String>[
+              'disk',
+              'space',
+              'files',
+              'folder',
+              'location',
+              'limit',
+              'encrypted',
+              'recovery',
+            ],
+          ),
+        ],
+        <_SettingsNavItem>[
+          _SettingsNavItem(
             pane: _SettingsPane.workspaceData,
             label: 'Workspace Data',
             icon: Icons.dataset_outlined,
@@ -1413,6 +1439,24 @@ class _SettingsPreferencesDialogState
     return reachable.length == _SettingsPane.values.length;
   }
 
+  /// The panes this workspace has: one whose parts come from its orders has
+  /// no Item Creation (owner, 2026-12-16); only a server kept on its own PC
+  /// has Storage.
+  static List<List<_SettingsNavItem>> get _shownNavGroups {
+    final profile = ConfigService.instance.workspace;
+    final itemForm = profile?.itemFormSettings ?? true;
+    final storage = profile?.storageSettings ?? false;
+    bool shown(_SettingsNavItem item) => switch (item.pane) {
+      _SettingsPane.itemCreation => itemForm,
+      _SettingsPane.storage => storage,
+      _ => true,
+    };
+    return [
+      for (final group in _navGroups)
+        if (group.every(shown)) group,
+    ];
+  }
+
   List<List<_SettingsNavItem>> get _visibleNavGroups {
     assert(
       _everyPaneIsReachable(),
@@ -1420,9 +1464,9 @@ class _SettingsPreferencesDialogState
     );
     final query = _searchController.text.trim().toLowerCase();
     if (query.isEmpty) {
-      return _navGroups;
+      return _shownNavGroups;
     }
-    return _navGroups
+    return _shownNavGroups
         .map(
           (group) => group
               .where((item) => item.matches(query))
@@ -1725,6 +1769,9 @@ class _SettingsPreferencesDialogState
       case _SettingsPane.modules:
         return 'What kind of factory this server is for. It decides which '
             'screens everyone who signs in here sees.';
+      case _SettingsPane.storage:
+        return 'Where files are kept on this computer, and how much space '
+            'they may take.';
       case _SettingsPane.workspaceData:
         return 'Wipe operational data. Users, sessions, permissions and '
             'audit data stay intact.';
@@ -1743,6 +1790,16 @@ class _SettingsPreferencesDialogState
         return _buildItemCreationPane();
       case _SettingsPane.modules:
         return _buildModulesPane();
+      case _SettingsPane.storage:
+        final auth = context.read<AuthProvider>();
+        return <Widget>[
+          StoragePane(
+            service: HttpStorageService(
+              baseUrl: auth.baseUrl,
+              token: () => auth.token,
+            ),
+          ),
+        ];
       case _SettingsPane.workspaceData:
         return _buildWorkspaceDataPane();
       case _SettingsPane.syncHealth:
@@ -1855,62 +1912,6 @@ class _SettingsPreferencesDialogState
       ListenableBuilder(
         listenable: WorkspaceStore.instance,
         builder: (context, _) => _buildWorkspaceTypeGroup(),
-      ),
-      const SizedBox(height: 22),
-      Consumer<PreferencesProvider>(
-        builder: (context, preferences, _) {
-          // The four switches were drawn live and did nothing. They follow
-          // the workspace type, so they show what it sets and say so.
-          Widget fixed(bool value) => Tooltip(
-            message: 'Set by workspace type',
-            child: Switch.adaptive(value: value, onChanged: null),
-          );
-          return _SettingsGroup(
-            title: 'Set by workspace type',
-            children: <Widget>[
-              _SettingsRow(
-                roomy: true,
-                icon: Icons.inventory_outlined,
-                iconTint: SoftErpTheme.adaptInk(const Color(0xFF8B5CF6)),
-                title: 'Maintain Stocks',
-                subtitle:
-                    'Challans and production move stock. Off is for '
-                    'typewriter challans that only print documents.',
-                trailing: fixed(preferences.maintainStocks),
-              ),
-              _SettingsRow(
-                roomy: true,
-                icon: Icons.swap_horiz_rounded,
-                iconTint: SoftErpTheme.adaptInk(const Color(0xFF6366F1)),
-                title: 'Trading Mode',
-                subtitle:
-                    'Direct buy/sell flow and standard retail/wholesale '
-                    'inventory stock.',
-                trailing: fixed(preferences.enableTrading),
-              ),
-              _SettingsRow(
-                roomy: true,
-                icon: Icons.precision_manufacturing_outlined,
-                iconTint: SoftErpTheme.adaptInk(const Color(0xFFF59E0B)),
-                title: 'Manufacturing Mode',
-                subtitle:
-                    'Linkage to production runs, tracking raw material '
-                    'vs. finished goods.',
-                trailing: fixed(preferences.enableManufacturing),
-              ),
-              _SettingsRow(
-                roomy: true,
-                icon: Icons.handyman_outlined,
-                iconTint: SoftErpTheme.adaptInk(const Color(0xFF10B981)),
-                title: 'Service (Job Work) Mode',
-                subtitle:
-                    'Customer-owned stock receipt (Inward), '
-                    'printing/processing, and return.',
-                trailing: fixed(preferences.enableServiceMode),
-              ),
-            ],
-          );
-        },
       ),
     ];
   }

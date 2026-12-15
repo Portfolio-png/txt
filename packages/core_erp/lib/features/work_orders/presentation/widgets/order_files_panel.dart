@@ -1,10 +1,13 @@
 import 'dart:async';
 
 import 'package:file_selector/file_selector.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mime/mime.dart';
 import 'package:provider/provider.dart';
+
+import '../../../quotes/presentation/providers/quotes_provider.dart';
 
 import '../../../../core/theme/soft_erp_theme.dart';
 import '../../../../core/widgets/app_toast.dart';
@@ -23,11 +26,37 @@ String _why(Object error) =>
 /// 2026-12-15: "like normal this Windows folder structure hierarchy"). A
 /// folder is made, renamed or deleted right here, for every order to come; a
 /// file is renamed for this one.
+///
+/// The same panel shows an order already taken ([SavedOrderFiles]): files
+/// added there are kept at once by [keep], renamed by [rename], and none is
+/// taken off.
 class OrderFilesPanel extends StatefulWidget {
-  const OrderFilesPanel({super.key, required this.setup, required this.draft});
+  const OrderFilesPanel({
+    super.key,
+    required this.uploadFile,
+    required this.draft,
+    this.pickFiles,
+    this.keep,
+    this.rename,
+    this.fetch,
+    this.alsoSections = const <OrderFileSection>[],
+  });
 
-  final CncOrderSetup setup;
+  final OrderFileUpload uploadFile;
   final CncOrderDraft draft;
+
+  /// The file dialog; the system's own when null.
+  final OrderFilePicker? pickFiles;
+
+  /// Keeps a file just stored on the order; answers why it was not.
+  final Future<String?> Function(OrderFile file)? keep;
+  final Future<String?> Function(OrderFile file, String typed)? rename;
+
+  /// Reads a file that was not picked here, to show it.
+  final OrderFileFetch? fetch;
+
+  /// Folders since deleted that this order still has files in.
+  final List<OrderFileSection> alsoSections;
 
   @override
   State<OrderFilesPanel> createState() => OrderFilesPanelState();
@@ -84,12 +113,14 @@ class OrderFilesPanelState extends State<OrderFilesPanel> {
     try {
       final read = await context.read<WorkOrdersProvider>().fileSections();
       if (!mounted) return;
-      setState(() => _sections = read);
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        // Only when nothing else took the cursor while they were read.
-        final now = FocusManager.instance.primaryFocus;
-        if (mounted && now?.context?.widget is! EditableText) focusFirst();
-      });
+      // The cursor stays with the parts: files are beside them, not a step.
+      setState(
+        () => _sections = [
+          ...read,
+          for (final gone in widget.alsoSections)
+            if (!read.any((s) => s.id == gone.id)) gone,
+        ],
+      );
     } catch (error) {
       if (mounted) setState(() => _unread = _why(error));
     }
@@ -175,7 +206,7 @@ class OrderFilesPanelState extends State<OrderFilesPanel> {
   // --- files --------------------------------------------------------------
 
   Future<List<PickedOrderFile>> _pick(String label) async {
-    final custom = widget.setup.pickFiles;
+    final custom = widget.pickFiles;
     if (custom != null) {
       return custom(label, OrderFileKind.extensions, many: true);
     }
@@ -221,7 +252,7 @@ class OrderFilesPanelState extends State<OrderFilesPanel> {
         }
         final String key;
         try {
-          key = await widget.setup.uploadFile(
+          key = await widget.uploadFile(
             bytes: one.bytes,
             fileName: one.name,
             contentType: lookupMimeType(one.name) ?? 'application/octet-stream',
@@ -236,15 +267,23 @@ class OrderFilesPanelState extends State<OrderFilesPanel> {
           continue;
         }
         if (!mounted) return;
-        _draft.addFile(
-          OrderFile(
-            sectionId: section.id,
-            name: one.name,
-            size: one.bytes.length,
-            key: key,
-            bytes: one.bytes,
-          ),
+        final file = OrderFile(
+          sectionId: section.id,
+          name: one.name,
+          size: one.bytes.length,
+          key: key,
+          bytes: one.bytes,
         );
+        _draft.addFile(file);
+        final refused = await widget.keep?.call(file);
+        if (refused != null && mounted) {
+          _draft.removeFile(file);
+          showAppToast(
+            context,
+            '${one.name} was not added. $refused',
+            kind: AppToastKind.error,
+          );
+        }
       }
     } finally {
       if (mounted) {
@@ -253,6 +292,29 @@ class OrderFilesPanelState extends State<OrderFilesPanel> {
         _draft.changed();
       }
     }
+  }
+
+  void _open(OrderFile file) {
+    setState(() {
+      _shown = file;
+      file.failed = false;
+    });
+    unawaited(_read(file));
+  }
+
+  Future<void> _read(OrderFile file) async {
+    final fetch = widget.fetch;
+    if (fetch == null || file.bytes != null) return;
+    Uint8List? bytes;
+    try {
+      bytes = await fetch(file.key);
+    } catch (_) {
+      bytes = null;
+    }
+    if (!mounted || file.bytes != null) return;
+    setState(() {
+      bytes == null || bytes.isEmpty ? file.failed = true : file.read(bytes);
+    });
   }
 
   // --- build --------------------------------------------------------------
@@ -270,7 +332,7 @@ class OrderFilesPanelState extends State<OrderFilesPanel> {
             FieldNameButton(
               key: const ValueKey<String>('order_section_new'),
               label: 'Create folder',
-              icon: Icons.create_new_folder_outlined,
+              icon: CupertinoIcons.folder_badge_plus,
               tooltip: sections == null
                   ? 'The folders are not read yet'
                   : 'New folder, for other orders too',
@@ -284,6 +346,7 @@ class OrderFilesPanelState extends State<OrderFilesPanel> {
           OrderFilePreview(
             file: shown,
             onClose: () => setState(() => _shown = null),
+            onRetry: widget.fetch == null ? null : () => _open(shown),
           ),
           const SizedBox(height: 10),
         ],
@@ -361,9 +424,11 @@ class OrderFilesPanelState extends State<OrderFilesPanel> {
         OrderFileGrid(
           files: files,
           shown: _shown,
-          onOpen: (file) => setState(() => _shown = file),
-          onRename: (file, typed) async => _draft.renameFile(file, typed),
-          onRemove: _draft.removeFile,
+          onOpen: _open,
+          onRename:
+              widget.rename ??
+              (file, typed) async => _draft.renameFile(file, typed),
+          onRemove: widget.keep == null ? _draft.removeFile : null,
           add: _AddTile(
             key: ValueKey<String>('order_section_add_${section.name}'),
             focusNode: first ? _addFocus : null,
@@ -543,32 +608,47 @@ class _AddTile extends StatelessWidget {
   );
 }
 
-/// The customer's files on an order that was taken, in their folders: looked
-/// at the same way, and renamed, but none added or taken off.
+/// The customer's files on an order that was taken, in its folders, as New
+/// Order shows them: more are added into a folder, and a folder is made or
+/// renamed, right here (owner, 2026-12-15: "if the 3D files come after or
+/// another way, another time, then give that same section thing").
 class SavedOrderFiles extends StatefulWidget {
   const SavedOrderFiles({
     super.key,
     required this.orderNo,
     required this.fetch,
+    this.uploadFile,
+    this.pickFiles,
   });
 
   final String orderNo;
   final OrderFileFetch fetch;
+
+  /// Where a file is stored; the server's file store when null.
+  final OrderFileUpload? uploadFile;
+  final OrderFilePicker? pickFiles;
 
   @override
   State<SavedOrderFiles> createState() => _SavedOrderFilesState();
 }
 
 class _SavedOrderFilesState extends State<SavedOrderFiles> {
-  /// By section, named as the shop names it; null until they are read.
-  Map<String, List<OrderFile>>? _bySection;
+  /// Its files; only what is in it matters, not the parts it would make.
+  final CncOrderDraft _files = CncOrderDraft();
+  List<OrderFileSection> _sections = const <OrderFileSection>[];
+  bool _read = false;
   String? _unread;
-  OrderFile? _shown;
 
   @override
   void initState() {
     super.initState();
     unawaited(_load());
+  }
+
+  @override
+  void dispose() {
+    _files.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -578,26 +658,35 @@ class _SavedOrderFilesState extends State<SavedOrderFiles> {
         widget.orderNo,
       );
       if (!mounted) return;
-      final sections = <String, List<OrderFile>>{};
-      for (final one in read) {
-        (sections[one.sectionName] ??= []).add(
-          OrderFile(
-            id: one.id,
-            sectionId: one.sectionId,
-            name: one.fileName,
-            size: one.sizeBytes,
-            key: one.fileKey,
-          ),
-        );
-      }
-      setState(() => _bySection = sections);
+      _files.files
+        ..clear()
+        ..addAll([
+          for (final one in read)
+            OrderFile(
+              id: one.id,
+              sectionId: one.sectionId,
+              name: one.fileName,
+              size: one.sizeBytes,
+              key: one.fileKey,
+            ),
+        ]);
+      setState(() {
+        _sections = {
+          for (final one in read)
+            one.sectionId: OrderFileSection(
+              id: one.sectionId,
+              name: one.sectionName,
+            ),
+        }.values.toList();
+        _read = true;
+      });
       // Those with a picture are read for it; the others when clicked on.
-      for (final file in sections.values.expand((files) => files)) {
+      for (final file in List.of(_files.files)) {
         if (!mounted) return;
         if (file.kind == OrderFileKind.model ||
             file.kind == OrderFileKind.drawing ||
             file.kind == OrderFileKind.image) {
-          await _read(file);
+          await _fetch(file);
         }
       }
     } catch (error) {
@@ -605,7 +694,7 @@ class _SavedOrderFilesState extends State<SavedOrderFiles> {
     }
   }
 
-  Future<void> _read(OrderFile file) async {
+  Future<void> _fetch(OrderFile file) async {
     if (file.bytes != null) return;
     Uint8List? bytes;
     try {
@@ -614,9 +703,32 @@ class _SavedOrderFilesState extends State<SavedOrderFiles> {
       bytes = null;
     }
     if (!mounted || file.bytes != null) return;
-    setState(() {
-      bytes == null || bytes.isEmpty ? file.failed = true : file.read(bytes);
-    });
+    bytes == null || bytes.isEmpty ? file.failed = true : file.read(bytes);
+    _files.changed();
+  }
+
+  Future<String?> _keep(OrderFile file) async {
+    try {
+      final now = await context
+          .read<WorkOrdersProvider>()
+          .addOrderFiles(widget.orderNo, [
+            OrderFileRecord(
+              sectionId: file.sectionId,
+              fileKey: file.key,
+              fileName: file.name,
+              sizeBytes: file.size,
+            ),
+          ]);
+      // The server's own id, so it can be renamed.
+      final kept = now.lastWhere(
+        (one) => one.sectionId == file.sectionId && one.fileName == file.name,
+        orElse: () => now.last,
+      );
+      file.id = kept.id;
+      return null;
+    } catch (error) {
+      return _why(error);
+    }
   }
 
   Future<String?> _rename(OrderFile file, String typed) async {
@@ -625,46 +737,39 @@ class _SavedOrderFilesState extends State<SavedOrderFiles> {
         file.id,
         typed,
       );
-      if (mounted) setState(() => file.name = name);
+      if (mounted) {
+        file.name = name;
+        _files.changed();
+      }
       return null;
     } catch (error) {
       return _why(error);
     }
   }
 
-  void _open(OrderFile file) {
-    setState(() {
-      _shown = file;
-      file.failed = false;
-    });
-    unawaited(_read(file));
-  }
-
   @override
   Widget build(BuildContext context) {
-    final sections = _bySection;
-    if (sections == null || sections.isEmpty) {
+    if (!_read) {
       return Center(
-        child: sections == null && _unread == null
+        child: _unread == null
             ? const CircularProgressIndicator(strokeWidth: 2)
             : Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    _unread ?? 'No files',
+                    _unread!,
                     style: TextStyle(
                       fontSize: 14,
                       color: SoftErpTheme.textSecondary,
                     ),
                   ),
-                  if (_unread != null)
-                    TextButton(
-                      onPressed: _load,
-                      child: const Text(
-                        'Try again',
-                        style: TextStyle(fontSize: 14),
-                      ),
+                  TextButton(
+                    onPressed: _load,
+                    child: const Text(
+                      'Try again',
+                      style: TextStyle(fontSize: 14),
                     ),
+                  ),
                 ],
               ),
       );
@@ -673,37 +778,24 @@ class _SavedOrderFilesState extends State<SavedOrderFiles> {
       alignment: Alignment.topLeft,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 760),
-        child: Column(
+        child: KeyedSubtree(
           key: const ValueKey<String>('saved_order_files'),
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (_shown case final shown?) ...[
-              OrderFilePreview(
-                file: shown,
-                onClose: () => setState(() => _shown = null),
-                onRetry: () => _open(shown),
-              ),
-              const SizedBox(height: 16),
-            ],
-            Expanded(
-              child: ListView(
-                children: [
-                  for (final MapEntry(key: name, value: files)
-                      in sections.entries) ...[
-                    OrderSectionTitle(name: name, count: files.length),
-                    const SizedBox(height: 10),
-                    OrderFileGrid(
-                      files: files,
-                      shown: _shown,
-                      onOpen: _open,
-                      onRename: _rename,
+          child: OrderFilesPanel(
+            uploadFile:
+                widget.uploadFile ??
+                ({required bytes, required fileName, required contentType}) =>
+                    context.read<QuotesProvider>().uploadCadFile(
+                      bytes: bytes,
+                      fileName: fileName,
+                      contentType: contentType,
                     ),
-                    const SizedBox(height: 20),
-                  ],
-                ],
-              ),
-            ),
-          ],
+            alsoSections: _sections,
+            pickFiles: widget.pickFiles,
+            draft: _files,
+            keep: _keep,
+            rename: _rename,
+            fetch: widget.fetch,
+          ),
         ),
       ),
     );

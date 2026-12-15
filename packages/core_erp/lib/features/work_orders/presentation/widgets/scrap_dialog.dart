@@ -393,8 +393,7 @@ class _ScrapDialogState extends State<_ScrapDialog> {
           tooltip: one.id == 0 ? 'Waiting to be sent' : 'Take it back',
           onPressed: _saving || one.id == 0
               ? null
-              : () =>
-                    _write(() => widget.jobs.takeBackScrap(part.id, one.id)),
+              : () => _write(() => widget.jobs.takeBackScrap(part.id, one.id)),
           icon: const Icon(Icons.undo_rounded, size: 20),
         ),
       ],

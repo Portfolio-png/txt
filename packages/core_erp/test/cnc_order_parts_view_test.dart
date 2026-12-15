@@ -64,6 +64,8 @@ class _Repo implements WorkOrderRepository {
     int id, {
     String? programFileKey,
     String? programFileName,
+    String? cadFileKey,
+    String? cadFileName,
     String? poNumber,
     String? poDate,
   }) async {
@@ -72,6 +74,8 @@ class _Repo implements WorkOrderRepository {
     return orders[at] = orders[at].copyWith(
       programFileKey: programFileKey,
       programFileName: programFileName,
+      cadFileKey: cadFileKey,
+      cadFileName: cadFileName,
     );
   }
 
@@ -177,10 +181,15 @@ void main() {
                     return 'prog/$fileName';
                   },
               pickFiles: (label, extensions, {bool many = false}) async => [
-                PickedOrderFile(
-                  name: 'lid.nc',
-                  bytes: Uint8List.fromList(utf8.encode(_program)),
-                ),
+                label == '3D file'
+                    ? PickedOrderFile(
+                        name: 'spacer.stl',
+                        bytes: Uint8List.fromList(utf8.encode(_triangle)),
+                      )
+                    : PickedOrderFile(
+                        name: 'lid.nc',
+                        bytes: Uint8List.fromList(utf8.encode(_program)),
+                      ),
               ],
             ),
           ),
@@ -257,6 +266,28 @@ void main() {
     final housing = provider.workOrders.firstWhere((w) => w.id == 1);
     expect(housing.programFileName, 'housing.nc');
     expect(find.byKey(const ValueKey('order_part_program')), findsOneWidget);
+  });
+
+  // Owner, 2026-12-15: "if the 3D files come after or another way, another
+  // time".
+  testWidgets('a part that came without a 3D file is given one later', (
+    tester,
+  ) async {
+    final uploaded = <String>[];
+    final (_, provider) = await pump(tester, [
+      _part(1, line: 71),
+    ], uploaded: uploaded);
+    expect(find.text('This part came without a 3D file.'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('order_part_upload_cad')));
+    await tester.pumpAndSettle();
+    expect(uploaded, ['spacer.stl']);
+    expect(provider.workOrders.single.cadFileName, 'spacer.stl');
+    expect(find.text('This part came without a 3D file.'), findsNothing);
+    expect(
+      find.byKey(const ValueKey('order_part_main_prog/spacer.stl')),
+      findsOneWidget,
+    );
+    await tester.pump(const Duration(seconds: 5));
   });
 
   testWidgets('a dispatched part keeps its program: the button says why', (

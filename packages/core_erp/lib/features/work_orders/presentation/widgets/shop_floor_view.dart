@@ -621,10 +621,7 @@ class _LoadTile extends StatelessWidget {
                   ],
                 ),
               ),
-              OrderLink(
-                key: ValueKey<String>('floor_order_$id'),
-                part: part,
-              ),
+              OrderLink(key: ValueKey<String>('floor_order_$id'), part: part),
               IconButton(
                 key: ValueKey<String>('floor_change_$id'),
                 tooltip: 'Change the pieces, or take them back',

@@ -10,6 +10,7 @@
 //   GET  /api/process-stages/pipelines         the pipelines an order can go through
 //   POST /api/process-stages/pipelines         make one from stage names
 //   PUT  /api/process-stages/pipelines/:id     rename it, change its stages, make it the default
+//   PUT  /api/process-stages/pipelines/:id/default   make it the one new orders use, nothing else
 //   DELETE /api/process-stages/pipelines/:id   take it off the list
 //   GET  /api/items/:id/routes                 every version, active first
 //   POST /api/items/:id/routes                 save a route (draft or active)
@@ -124,6 +125,14 @@ module.exports = function registerProcessRoutesModule(ctx) {
           trackUpdate('stage_pipelines', pipeline.id, tracked(before), tracked(pipeline), req),
       },
     ),
+  );
+  app.put(
+    '/api/process-stages/pipelines/:id/default',
+    requirePermission('items.update'),
+    pipelineRoute('process_routes.pipelines.makeDefault', (req) => ({ id: req.params.id }), {
+      track: (pipeline, req, before) =>
+        trackUpdate('stage_pipelines', pipeline.id, tracked(before), tracked(pipeline), req),
+    }),
   );
   app.delete(
     '/api/process-stages/pipelines/:id',

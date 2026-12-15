@@ -17,6 +17,8 @@ class WorkspaceProfile {
     this.modules = const <String, bool>{},
     this.replicaTables = const <String>{},
     this.ordersFromFile = false,
+    this.itemFormSettings = true,
+    this.storageSettings = false,
     this.mastersOrder = const <String>[],
   });
 
@@ -68,6 +70,16 @@ class WorkspaceProfile {
   /// Order" then opens that in place of the order editor.
   final bool ordersFromFile;
 
+  /// Settings has Item Creation, which sections the item form asks for. A
+  /// workspace whose parts come from its orders does without it (owner,
+  /// 2026-12-16: "remove item creation tab from the settings").
+  final bool itemFormSettings;
+
+  /// Settings has Storage: the folder and disk limit of a server that keeps
+  /// its files on the PC it runs on (doc 20). The CNC install is local
+  /// (owner, 2026-12-16).
+  final bool storageSettings;
+
   /// The order Masters is listed in, by destination; one not named comes after
   /// them in its usual place. Empty: the usual order. A person who rearranged
   /// their own sidebar keeps that.
@@ -115,6 +127,8 @@ class WorkspaceProfile {
       'configurator_units',
     ],
     ordersFromFile: true,
+    itemFormSettings: false,
+    storageSettings: true,
     replicaTables: <String>{'work_orders'},
     hiddenNavKeys: <String>{
       'inventory',

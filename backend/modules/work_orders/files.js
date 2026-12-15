@@ -142,6 +142,27 @@ function createOrderFiles({ get, all, run, refusal, now }) {
 
   /// Gives a file of an order another name. What kind of file it is stays: the
   /// extension it came with is put back when it was left off or changed.
+  /// More of the customer's files, for an order already taken.
+  async function addTo(orderNo, raw, { actorUserId = null } = {}) {
+    const no = String(orderNo || '').trim();
+    const taken = no && (await get('SELECT 1 FROM work_orders WHERE order_no = ? LIMIT 1', [no]));
+    if (!taken) throw refusal(404, 'order_not_found', 'That order is not there any more.');
+    const files = await read(raw);
+    const had = await get('SELECT COUNT(*) AS n FROM order_files WHERE order_no = ?', [no]);
+    if (Number(had.n) + files.length > MAX_FILES) {
+      throw refusal(400, 'too_many_files', `An order holds at most ${MAX_FILES} files.`);
+    }
+    for (const file of files) {
+      const same = await get(
+        'SELECT 1 FROM order_files WHERE order_no = ? AND section_id = ? AND file_name = ? COLLATE NOCASE',
+        [no, file.sectionId, file.fileName],
+      );
+      if (same) throw refusal(409, 'file_exists', `${file.fileName} is in that folder already.`);
+    }
+    await attach(no, files, { actorUserId });
+    return filesOf(no);
+  }
+
   async function renameFile(id, rawName) {
     const row = await get('SELECT * FROM order_files WHERE id = ?', [Number(id) || 0]);
     if (!row) throw refusal(404, 'file_not_found', 'That file is not there any more.');
@@ -184,7 +205,7 @@ function createOrderFiles({ get, all, run, refusal, now }) {
   const forget = (orderNo) => run('DELETE FROM order_files WHERE order_no = ?', [String(orderNo || '')]);
 
   return {
-    listSections, createSection, renameSection, deleteSection, read, attach, renameFile, filesOf, forget,
+    listSections, createSection, renameSection, deleteSection, read, attach, addTo, renameFile, filesOf, forget,
   };
 }
 

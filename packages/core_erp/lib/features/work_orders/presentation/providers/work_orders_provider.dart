@@ -136,10 +136,17 @@ class WorkOrdersProvider extends ChangeNotifier {
   Future<List<OrderFileRecord>> orderFiles(String orderNo) =>
       _repository.orderFiles(orderNo);
 
+  Future<List<OrderFileRecord>> addOrderFiles(
+    String orderNo,
+    List<OrderFileRecord> files,
+  ) => _repository.addOrderFiles(orderNo, files);
+
   Future<WorkOrderRecord?> updateDetails(
     int id, {
     String? programFileKey,
     String? programFileName,
+    String? cadFileKey,
+    String? cadFileName,
     String? poNumber,
     String? poDate,
   }) => _change(
@@ -147,6 +154,8 @@ class WorkOrdersProvider extends ChangeNotifier {
       id,
       programFileKey: programFileKey,
       programFileName: programFileName,
+      cadFileKey: cadFileKey,
+      cadFileName: cadFileName,
       poNumber: poNumber,
       poDate: poDate,
     ),

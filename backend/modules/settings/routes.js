@@ -10,6 +10,9 @@
 //   GET    /api/company-profile
 //   PUT    /api/company-profile
 //   GET    /api/workspace               which workspace profile this database serves
+//   GET    /api/storage                 the local file store: folder, limit, use, disk  (super admin)
+//   PUT    /api/storage                 set it up, or change its folder or limit        (super admin)
+//   POST   /api/storage/recover         unlock it with the recovery code                (super admin)
 //   GET    /api/app/latest              the desktop app's update feed
 //   GET    /api/lists/hidden            values hidden from dropdown lists
 //   POST   /api/lists/hidden            hide one   {list, value}
@@ -27,10 +30,14 @@ function registerSettingsRoutes(app, {
   all,
   get,
   getActiveCompanyProfile,
+  localStore,
   requirePermission,
+  requireRoles,
   rowToCompanyProfileDto,
   run,
   saveCompanyProfile,
+  trackUpdate,
+  usesLocalUploads,
 }) {
   app.get('/api/favorites', async (req, res) => {
     try {
@@ -209,6 +216,68 @@ function registerSettingsRoutes(app, {
       res.json({ success: true, workspace: await readWorkspace({ get }), error: null });
     } catch (error) {
       res.status(500).json({ success: false, workspace: null, error: error.message });
+    }
+  });
+
+  // Settings → Storage: where a server without a bucket keeps its files, and
+  // how much of the disk it may take (kernel/local-store.js, doc 20). A server
+  // with a bucket answers `available: false` and refuses changes.
+  function storageFailed(res, error) {
+    res.status(error.statusCode || 500).json({ success: false, storage: null, code: error.code || null, error: error.message });
+  }
+  function assertLocal() {
+    if (usesLocalUploads()) return;
+    const error = new Error('This server keeps its files in the cloud.');
+    error.statusCode = 400;
+    error.code = 'storage_not_local';
+    throw error;
+  }
+
+  app.get('/api/storage', requireRoles('super_admin'), async (req, res) => {
+    try {
+      if (!usesLocalUploads()) {
+        res.json({ success: true, storage: { available: false }, error: null });
+        return;
+      }
+      const dir = String(req.query?.dir || '').trim() || undefined;
+      res.json({ success: true, storage: { available: true, ...(await localStore.status({ dir })) }, error: null });
+    } catch (error) {
+      storageFailed(res, error);
+    }
+  });
+
+  app.put('/api/storage', requireRoles('super_admin'), async (req, res) => {
+    try {
+      assertLocal();
+      const before = await localStore.status();
+      const { recoveryCode, ...after } = await localStore.configure(req.body || {}, { userId: req.user?.id });
+      try {
+        trackUpdate(
+          'storage', 1,
+          { dir: before.dir, limit_bytes: before.limitBytes },
+          { dir: after.dir, limit_bytes: after.limitBytes },
+          req,
+        );
+      } catch (_) { /* the activity line is not worth refusing the change */ }
+      res.json({
+        success: true,
+        storage: { available: true, ...after },
+        // Only on the first set up; never again.
+        ...(recoveryCode ? { recoveryCode } : {}),
+        error: null,
+      });
+    } catch (error) {
+      storageFailed(res, error);
+    }
+  });
+
+  app.post('/api/storage/recover', requireRoles('super_admin'), async (req, res) => {
+    try {
+      assertLocal();
+      const storage = await localStore.recover(req.body?.code, { userId: req.user?.id });
+      res.json({ success: true, storage: { available: true, ...storage }, error: null });
+    } catch (error) {
+      storageFailed(res, error);
     }
   });
 }

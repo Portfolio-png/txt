@@ -362,6 +362,15 @@
   },
   "error": "Authentication required."
  },
+ "anonymous GET /api/storage": {
+  "status": 401,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Authentication required."
+ },
  "anonymous GET /api/system/api-versions": {
   "status": 401,
   "type": "application/json",
@@ -606,6 +615,15 @@
   "error": "Authentication required."
  },
  "anonymous PUT /api/quotes/:id": {
+  "status": 401,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Authentication required."
+ },
+ "anonymous PUT /api/storage": {
   "status": 401,
   "type": "application/json",
   "shape": {
@@ -1057,6 +1075,15 @@
   },
   "error": "Authentication required."
  },
+ "anonymous POST /api/storage/recover": {
+  "status": 401,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Authentication required."
+ },
  "anonymous POST /api/system/backups": {
   "status": 401,
   "type": "application/json",
@@ -1175,6 +1202,15 @@
   "error": "Authentication required."
  },
  "anonymous POST /api/work-orders/file-sections": {
+  "status": 401,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Authentication required."
+ },
+ "anonymous POST /api/work-orders/files": {
   "status": 401,
   "type": "application/json",
   "shape": {
@@ -1825,6 +1861,27 @@
    "success": "boolean"
   }
  },
+ "owner GET /api/storage": {
+  "status": 200,
+  "type": "application/json",
+  "shape": {
+   "error": "null",
+   "storage": {
+    "available": "boolean",
+    "configured": "boolean",
+    "dir": "null",
+    "disk": "{…}",
+    "keyKeptBy": "string",
+    "keyReady": "boolean",
+    "limitBytes": "null",
+    "minLimitBytes": "number",
+    "suggestedDir": "string",
+    "usedBytes": "number",
+    "version": "number"
+   },
+   "success": "boolean"
+  }
+ },
  "owner GET /api/system/api-versions": {
   "status": 200,
   "type": "application/json",
@@ -2147,6 +2204,17 @@
    "success": "boolean"
   },
   "error": "Quote not found."
+ },
+ "owner PUT /api/storage": {
+  "status": 400,
+  "type": "application/json",
+  "shape": {
+   "code": "string",
+   "error": "string",
+   "storage": "null",
+   "success": "boolean"
+  },
+  "error": "Give Linesight at least <n> GB."
  },
  "owner PUT /api/users/:id/record-permissions": {
   "status": 404,
@@ -2627,6 +2695,17 @@
    "success": "boolean"
   }
  },
+ "owner POST /api/storage/recover": {
+  "status": 400,
+  "type": "application/json",
+  "shape": {
+   "code": "string",
+   "error": "string",
+   "storage": "null",
+   "success": "boolean"
+  },
+  "error": "Storage is not set up."
+ },
  "owner POST /api/system/backups": {
   "status": 201,
   "type": "application/json",
@@ -2767,6 +2846,16 @@
    "success": "boolean"
   },
   "error": "A folder needs a name."
+ },
+ "owner POST /api/work-orders/files": {
+  "status": 404,
+  "type": "application/json",
+  "shape": {
+   "code": "string",
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "That order is not there any more."
  },
  "owner POST /api/work-orders/from-order": {
   "status": 400,

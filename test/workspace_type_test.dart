@@ -302,11 +302,23 @@ void main() {
       final note = tester.widget<Text>(find.byKey(const ValueKey<String>('workspace_type_note'))).data!;
       expect(note, contains('Set for this database on the server'));
 
-      // The four old switches show what the type sets and cannot be flipped.
-      final switches = tester.widgetList<Switch>(find.byType(Switch)).toList();
-      expect(switches, hasLength(4));
-      expect(switches.every((s) => s.onChanged == null), isTrue);
-      expect(find.byTooltip('Set by workspace type'), findsNWidgets(4));
+      // The four old switches did nothing and are gone (owner, 2026-12-16).
+      expect(find.byType(Switch), findsNothing);
+      expect(find.text('Set by workspace type'), findsNothing);
+      // So is Item Creation, here only: a CNC shop's parts come from orders.
+      expect(find.text('Item Creation'), findsNothing);
+      // Its server runs on its own PC, so it has Storage.
+      expect(find.text('Storage'), findsOneWidget);
+    });
+
+    testWidgets('a manufacturing server keeps Item Creation in Settings', (tester) async {
+      WorkspaceStore.instance.apply(_manufacturing);
+      await _pumpSidebar(tester);
+      await _openModules(tester);
+      expect(find.text('Item Creation'), findsOneWidget);
+      expect(find.text('Set by workspace type'), findsNothing);
+      // Its files are in the cloud: no Storage pane.
+      expect(find.text('Storage'), findsNothing);
     });
 
     testWidgets('tapping the workspace row in Settings triggers no confirmation or switch', (tester) async {

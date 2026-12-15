@@ -52,6 +52,10 @@ class AuthProvider extends ChangeNotifier {
 
   AuthUser? get user => _user;
   String? get token => _token;
+
+  /// The server this sign-in is against, for a pane that asks it directly
+  /// (Settings → Storage).
+  String get baseUrl => _api.baseUrl;
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
 

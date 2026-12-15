@@ -35,6 +35,9 @@ enum OrderFileKind {
   };
   static const Set<String> _images = <String>{'png', 'jpg', 'jpeg', 'webp'};
 
+  /// What a part's 3D file can be.
+  static List<String> get modelExtensions => _models.toList();
+
   /// Everything the server keeps, as the file dialog offers it.
   static final List<String> extensions = <String>[
     ..._models, 'dxf', 'dwg', 'pdf', ..._images, //
@@ -71,7 +74,9 @@ class OrderFile {
   }
 
   /// 0 until the order it is on is taken.
-  final int id;
+  /// The server's, once kept: a file just added to a taken order is given
+  /// it then.
+  int id;
   final int sectionId;
 
   /// Changed by [renamed]'s rules: its extension never is.

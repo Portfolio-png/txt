@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:mime/mime.dart';
 import 'package:provider/provider.dart';
@@ -22,6 +23,7 @@ import 'cnc_file_widgets.dart';
 import 'cnc_job_dialogs.dart';
 import 'cnc_order_part_panel.dart';
 import 'job_pipeline.dart';
+import 'order_files.dart';
 
 /// An order's parts as the order details show them (owner, 2026-12-12:
 /// "make opening an existing order show its files and programs"): each part's
@@ -166,6 +168,76 @@ class _CncOrderPartsViewState extends State<CncOrderPartsView> {
   void _retry(String key, {required String name, required bool program}) {
     setState(() => _failed.remove(key));
     _ensure(key, name: name, program: program);
+  }
+
+  // --- the 3D file, given later -------------------------------------------
+
+  /// A part that came without a 3D file is given one (owner, 2026-12-15: "if
+  /// the 3D files come after or another way, another time").
+  Future<void> _uploadModel(WorkOrderRecord part) async {
+    final extensions = OrderFileKind.modelExtensions;
+    final List<PickedOrderFile> files;
+    final custom = widget.pickFiles;
+    if (custom != null) {
+      files = await custom('3D file', extensions, many: false);
+    } else {
+      final f = await openFile(
+        acceptedTypeGroups: <XTypeGroup>[
+          XTypeGroup(label: '3D file', extensions: extensions),
+        ],
+      );
+      files = f == null
+          ? const <PickedOrderFile>[]
+          : <PickedOrderFile>[
+              PickedOrderFile(name: f.name, bytes: await f.readAsBytes()),
+            ];
+    }
+    if (files.isEmpty || !mounted) return;
+    final file = files.first;
+    setState(() => _attaching = true);
+    final jobs = context.read<WorkOrdersProvider>();
+    String? key;
+    try {
+      final upload =
+          widget.uploadFile ?? context.read<QuotesProvider>().uploadCadFile;
+      key = await upload(
+        bytes: file.bytes,
+        fileName: file.name,
+        contentType: lookupMimeType(file.name) ?? 'application/octet-stream',
+      );
+    } catch (_) {
+      key = null;
+    }
+    if (!mounted) return;
+    if (key == null) {
+      setState(() => _attaching = false);
+      showAppToast(
+        context,
+        '${file.name} was not stored: the server could not be reached. '
+        'Try again.',
+        kind: AppToastKind.error,
+      );
+      return;
+    }
+    final saved = await jobs.updateDetails(
+      part.id,
+      cadFileKey: key,
+      cadFileName: file.name,
+    );
+    if (!mounted) return;
+    setState(() {
+      _attaching = false;
+      if (saved != null) {
+        _models[key!] = CadModel.parse(file.bytes, fileName: file.name);
+      }
+    });
+    showAppToast(
+      context,
+      saved == null
+          ? 'The 3D file was not given: ${jobs.errorMessage}'
+          : '${file.name} is the 3D file of ${part.itemName}.',
+      kind: saved == null ? AppToastKind.error : AppToastKind.success,
+    );
   }
 
   // --- the program, attached later ----------------------------------------
@@ -344,15 +416,39 @@ class _CncOrderPartsViewState extends State<CncOrderPartsView> {
         final drawing = (box.maxHeight - 150).clamp(140.0, 4000.0);
         final Widget body;
         if (key.isEmpty) {
+          final locked = part.isClosed;
+          final button = OutlinedButton.icon(
+            key: const ValueKey<String>('order_part_upload_cad'),
+            onPressed: locked || _attaching ? null : () => _uploadModel(part),
+            icon: const Icon(CupertinoIcons.cloud_upload, size: 20),
+            label: Text(
+              _attaching ? 'Storing…' : 'Upload 3D file',
+              style: const TextStyle(fontSize: 15),
+            ),
+          );
           body = _box(
             drawing + 100,
-            Text(
-              part.programFileKey.isEmpty
-                  ? 'This part came without a 3D file.'
-                  : 'No 3D file for this part: it is cut from its program '
-                        'alone.',
-              textAlign: TextAlign.center,
-              style: _soft,
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  part.programFileKey.isEmpty
+                      ? 'This part came without a 3D file.'
+                      : 'No 3D file for this part: it is cut from its '
+                            'program alone.',
+                  textAlign: TextAlign.center,
+                  style: _soft,
+                ),
+                const SizedBox(height: 14),
+                locked
+                    ? Tooltip(
+                        message:
+                            'A ${part.status.label.toLowerCase()} job keeps '
+                            'its files',
+                        child: button,
+                      )
+                    : button,
+              ],
             ),
           );
         } else if (_models[key] case final model?) {

@@ -210,6 +210,33 @@ function workOrdersOperations({ get, all, run, desk }) {
       run: async (input) => ({ ok: true, files: await service.orderFiles.filesOf(input.orderNo) }),
     },
 
+    'work_orders.files.add': {
+      permission: 'orders.update',
+      summary: 'Add more of the customer\'s files to an order already taken, into its folders.',
+      input: {
+        fields: {
+          orderNo: F.text,
+          files: F.list(F.obj({ sectionId: F.int, fileKey: F.text, fileName: F.text, sizeBytes: F.int })),
+        },
+      },
+      output: F.obj({
+        files: F.list(F.obj({
+          id: F.int,
+          sectionId: F.int,
+          sectionName: F.text,
+          fileKey: F.text,
+          fileName: F.text,
+          sizeBytes: F.int,
+          createdAt: F.text,
+        })),
+      }),
+      run: (input, ctx) =>
+        refusing(async () => ({
+          ok: true,
+          files: await service.orderFiles.addTo(input.orderNo, input.files, { actorUserId: ctx?.actor?.user?.id }),
+        })),
+    },
+
     'work_orders.files.rename': {
       permission: 'orders.update',
       summary: 'Rename a file of an order. It keeps its extension.',
@@ -257,7 +284,7 @@ function workOrdersOperations({ get, all, run, desk }) {
 
     'work_orders.updateDetails': {
       permission: 'orders.update',
-      summary: 'Attach or replace the CNC program, or correct the PO, on a work order.',
+      summary: 'Attach or replace the CNC program or the part\'s 3D file, or correct the PO, on a work order.',
       input: { fields: { id: F.id, data: F.none } },
       output: F.obj({ workOrder: workOrderStepShape }),
       run: (input, ctx) =>

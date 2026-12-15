@@ -122,6 +122,15 @@ module.exports = function processRouteOperations({ service }) {
         service.pipelines.save(Number(input.id), input, { userId: authorOf(input, ctx) }),
     },
 
+    'process_routes.pipelines.makeDefault': {
+      permission: 'items.update',
+      summary: 'Make a pipeline the one new orders use. The one that was the default stops being it.',
+      input: { fields: { id: F.id } },
+      // `before`: how it stood, for Track.
+      output: F.obj({ pipeline: pipelineShape, before: pipelineShape }),
+      run: (input) => service.pipelines.makeDefault(Number(input.id)),
+    },
+
     'process_routes.pipelines.retire': {
       permission: 'items.delete',
       summary: 'Take a pipeline off the list. The default one is refused.',

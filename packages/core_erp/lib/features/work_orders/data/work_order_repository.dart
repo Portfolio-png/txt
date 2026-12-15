@@ -53,12 +53,20 @@ abstract class WorkOrderRepository {
   /// The customer's files on an order, by section.
   Future<List<OrderFileRecord>> orderFiles(String orderNo);
 
-  /// Attaches or replaces the CNC program, or corrects the PO. A field left
-  /// null is kept as it is.
+  /// More files for an order already taken; answers all of its files.
+  Future<List<OrderFileRecord>> addOrderFiles(
+    String orderNo,
+    List<OrderFileRecord> files,
+  );
+
+  /// Attaches or replaces the CNC program or the part's 3D file, or corrects
+  /// the PO. A field left null is kept as it is.
   Future<WorkOrderRecord> updateDetails(
     int id, {
     String? programFileKey,
     String? programFileName,
+    String? cadFileKey,
+    String? cadFileName,
     String? poNumber,
     String? poDate,
   });
@@ -333,6 +341,37 @@ class ApiWorkOrderRepository implements WorkOrderRepository {
   }
 
   @override
+  Future<List<OrderFileRecord>> addOrderFiles(
+    String orderNo,
+    List<OrderFileRecord> files,
+  ) async {
+    if (useMockResponses) {
+      final had = _mockFiles[orderNo] ?? const <OrderFileRecord>[];
+      return _mockFiles[orderNo] = [
+        ...had,
+        for (final (i, f) in files.indexed)
+          OrderFileRecord(
+            id: had.length + i + 1,
+            sectionId: f.sectionId,
+            fileKey: f.fileKey,
+            fileName: f.fileName,
+            sizeBytes: f.sizeBytes,
+          ),
+      ];
+    }
+    final res = await _client.post(
+      Uri.parse('$_root/api/work-orders/files'),
+      headers: const {'Content-Type': 'application/json'},
+      body: jsonEncode(<String, dynamic>{
+        'orderNo': orderNo,
+        'files': [for (final f in files) f.toJson()],
+      }),
+    );
+    final map = _answer(res, 'The files were not added.');
+    return _rows(map['files']).map(OrderFileRecord.fromJson).toList();
+  }
+
+  @override
   Future<WorkOrderRecord?> getWorkOrder(int id) async {
     if (useMockResponses) {
       return _mockOrders.where((w) => w.id == id).firstOrNull;
@@ -445,6 +484,8 @@ class ApiWorkOrderRepository implements WorkOrderRepository {
     int id, {
     String? programFileKey,
     String? programFileName,
+    String? cadFileKey,
+    String? cadFileName,
     String? poNumber,
     String? poDate,
   }) async {
@@ -454,6 +495,8 @@ class ApiWorkOrderRepository implements WorkOrderRepository {
       return _mockOrders[idx] = _mockOrders[idx].copyWith(
         programFileKey: programFileKey,
         programFileName: programFileName,
+        cadFileKey: cadFileKey,
+        cadFileName: cadFileName,
         poNumber: poNumber,
         poDate: poDate,
         updatedAt: DateTime.now().toUtc().toIso8601String(),
@@ -465,6 +508,8 @@ class ApiWorkOrderRepository implements WorkOrderRepository {
       body: jsonEncode(<String, dynamic>{
         'programFileKey': ?programFileKey,
         'programFileName': ?programFileName,
+        'cadFileKey': ?cadFileKey,
+        'cadFileName': ?cadFileName,
         'poNumber': ?poNumber,
         'poDate': ?poDate,
       }),
@@ -879,6 +924,26 @@ class LocalFirstWorkOrderRepository implements WorkOrderRepository {
   Future<List<OrderFileRecord>> orderFiles(String orderNo) =>
       _remote.orderFiles(orderNo);
 
+  /// Files picked with no connection are stored first, as an order's are.
+  @override
+  Future<List<OrderFileRecord>> addOrderFiles(
+    String orderNo,
+    List<OrderFileRecord> files,
+  ) async {
+    final keys = await _storedKeys([
+      for (final f in files) (f.fileKey, f.fileName),
+    ]);
+    return _remote.addOrderFiles(orderNo, [
+      for (final f in files)
+        OrderFileRecord(
+          sectionId: f.sectionId,
+          fileKey: keys[f.fileKey] ?? f.fileKey,
+          fileName: f.fileName,
+          sizeBytes: f.sizeBytes,
+        ),
+    ]);
+  }
+
   static bool _isUnreachable(Object error) =>
       error is SocketException ||
       error is http.ClientException ||
@@ -955,16 +1020,21 @@ class LocalFirstWorkOrderRepository implements WorkOrderRepository {
     int id, {
     String? programFileKey,
     String? programFileName,
+    String? cadFileKey,
+    String? cadFileName,
     String? poNumber,
     String? poDate,
   }) async {
     final keys = await _storedKeys([
       if (programFileKey != null) (programFileKey, programFileName ?? ''),
+      if (cadFileKey != null) (cadFileKey, cadFileName ?? ''),
     ]);
     final updated = await _remote.updateDetails(
       id,
       programFileKey: keys[programFileKey] ?? programFileKey,
       programFileName: programFileName,
+      cadFileKey: keys[cadFileKey] ?? cadFileKey,
+      cadFileName: cadFileName,
       poNumber: poNumber,
       poDate: poDate,
     );

@@ -7614,6 +7614,12 @@
               }
             }
           }
+        },
+        "cadFileKey": {
+          "type": "string"
+        },
+        "cadFileName": {
+          "type": "string"
         }
       },
       "output": {
@@ -10840,6 +10846,93 @@
                     "name": {
                       "type": "string"
                     }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "usedBy": []
+    },
+    {
+      "name": "process_routes.pipelines.makeDefault",
+      "module": "process_routes",
+      "permission": "items.update",
+      "internal": false,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "Make a pipeline the one new orders use. The one that was the default stops being it.",
+      "input": {
+        "id": {
+          "type": "integer",
+          "required": true,
+          "gt": 0
+        }
+      },
+      "output": {
+        "pipeline": {
+          "type": "object",
+          "fields": {
+            "id": {
+              "type": "integer"
+            },
+            "name": {
+              "type": "string"
+            },
+            "isDefault": {
+              "type": "boolean"
+            },
+            "stages": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "seq": {
+                    "type": "integer"
+                  },
+                  "stageId": {
+                    "type": "integer"
+                  },
+                  "code": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "before": {
+          "type": "object",
+          "fields": {
+            "id": {
+              "type": "integer"
+            },
+            "name": {
+              "type": "string"
+            },
+            "isDefault": {
+              "type": "boolean"
+            },
+            "stages": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "seq": {
+                    "type": "integer"
+                  },
+                  "stageId": {
+                    "type": "integer"
+                  },
+                  "code": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
                   }
                 }
               }
@@ -14562,6 +14655,72 @@
       "usedBy": []
     },
     {
+      "name": "work_orders.files.add",
+      "module": "work_orders",
+      "permission": "orders.update",
+      "internal": false,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "Add more of the customer's files to an order already taken, into its folders.",
+      "input": {
+        "orderNo": {
+          "type": "string"
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "fields": {
+              "sectionId": {
+                "type": "integer"
+              },
+              "fileKey": {
+                "type": "string"
+              },
+              "fileName": {
+                "type": "string"
+              },
+              "sizeBytes": {
+                "type": "integer"
+              }
+            }
+          }
+        }
+      },
+      "output": {
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "fields": {
+              "id": {
+                "type": "integer"
+              },
+              "sectionId": {
+                "type": "integer"
+              },
+              "sectionName": {
+                "type": "string"
+              },
+              "fileKey": {
+                "type": "string"
+              },
+              "fileName": {
+                "type": "string"
+              },
+              "sizeBytes": {
+                "type": "integer"
+              },
+              "createdAt": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "usedBy": []
+    },
+    {
       "name": "work_orders.files.forget",
       "module": "work_orders",
       "permission": null,
@@ -17335,7 +17494,7 @@
       "internal": false,
       "mode": "enforce",
       "joinsCallerTransaction": false,
-      "summary": "Attach or replace the CNC program, or correct the PO, on a work order.",
+      "summary": "Attach or replace the CNC program or the part's 3D file, or correct the PO, on a work order.",
       "input": {
         "id": {
           "type": "integer",

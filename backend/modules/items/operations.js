@@ -624,6 +624,9 @@ function internalOperations({ all, get, run }) {
           id: { type: 'integer', required: true, gt: 0 },
           name: F.text,
           files: F.list(F.obj({ label: F.text, objectKey: F.text, fileName: F.text })),
+          // The 3D file, for a part that came without one; one it has stays.
+          cadFileKey: F.text,
+          cadFileName: F.text,
         },
       },
       output: { fields: { name: { type: 'string', nullable: true }, alreadySaved: { type: 'boolean', nullable: true } } },
@@ -637,6 +640,13 @@ function internalOperations({ all, get, run }) {
         const stamp = new Date().toISOString();
         await withSavepoint(run, 'save_order_part', async () => {
           await run('UPDATE items SET name = ?, display_name = ?, order_only = 0, updated_at = ? WHERE id = ?', [name, name, stamp, id]);
+          const cadFileKey = String(input.cadFileKey || '').trim();
+          if (cadFileKey) {
+            await run(
+              "UPDATE items SET cad_file_key = ?, cad_file_name = ? WHERE id = ? AND COALESCE(cad_file_key, '') = ''",
+              [cadFileKey, String(input.cadFileName || '').trim(), id],
+            );
+          }
           const files = (input.files || []).filter((file) => String(file.objectKey || '').trim());
           for (const [position, file] of files.entries()) {
             await run(

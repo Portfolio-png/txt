@@ -214,7 +214,23 @@ module.exports = function createPipelines({
     return { ok: true, pipeline };
   }
 
-  return { list, forOrder, save, retire };
+  /// Makes [id] the one new orders use, and only that: its name and stages
+  /// are not touched. The default is handed on, so there is always one.
+  async function makeDefault(id) {
+    const before = await one(id);
+    if (!before) return no(404, 'pipeline_not_found', 'That pipeline is not there any more.');
+    if (!before.isDefault) {
+      await withSavepoint(run, 'pipeline_default', async () => {
+        const stamp = now();
+        await run('UPDATE stage_pipelines SET is_default = 0, updated_at = ? WHERE is_default = 1', [stamp]);
+        await run('UPDATE stage_pipelines SET is_default = 1, updated_at = ? WHERE id = ?', [stamp, id]);
+        return { ok: true };
+      });
+    }
+    return { ok: true, pipeline: await one(id), before };
+  }
+
+  return { list, forOrder, save, retire, makeDefault };
 };
 
 module.exports.STANDARD = STANDARD;

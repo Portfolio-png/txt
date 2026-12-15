@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -434,6 +435,7 @@ class CncOrderPartPanelState extends State<CncOrderPartPanel> {
               FieldNameButton(
                 key: const ValueKey<String>('cnc_order_add_part'),
                 label: 'Part',
+                icon: CupertinoIcons.add,
                 tooltip: 'Add a part without a 3D file',
                 onPressed: _add,
               ),

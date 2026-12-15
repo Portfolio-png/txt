@@ -7,6 +7,7 @@ import 'package:core_erp/core/sync/outbox.dart';
 import 'package:core_erp/features/work_orders/data/work_order_repository.dart';
 import 'package:core_erp/features/work_orders/domain/work_order_models.dart';
 import 'package:core_erp/features/work_orders/presentation/providers/work_orders_provider.dart';
+import 'package:core_erp/features/work_orders/presentation/widgets/cnc_order_part_panel.dart';
 import 'package:core_erp/features/work_orders/presentation/widgets/order_files_panel.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -40,6 +41,8 @@ class _Remote implements WorkOrderRepository {
     int id, {
     String? programFileKey,
     String? programFileName,
+    String? cadFileKey,
+    String? cadFileName,
     String? poNumber,
     String? poDate,
   }) async {
@@ -65,6 +68,36 @@ class _Remote implements WorkOrderRepository {
       sizeBytes: 10,
     ),
   ];
+
+  /// Quotes was deleted since: the order still shows its file in it.
+  @override
+  Future<List<OrderFileSection>> fileSections() async => const [
+    OrderFileSection(id: 1, name: 'G code'),
+    OrderFileSection(id: 3, name: '3D files'),
+  ];
+
+  final List<OrderFileRecord> added = <OrderFileRecord>[];
+
+  @override
+  Future<List<OrderFileRecord>> addOrderFiles(
+    String orderNo,
+    List<OrderFileRecord> files,
+  ) async {
+    if (files.single.fileName == 'refused.step') {
+      throw StateError('refused.step is in that folder already.');
+    }
+    added.addAll(files);
+    return [
+      ...await orderFiles(orderNo),
+      for (final f in files)
+        OrderFileRecord(
+          id: 20,
+          sectionId: f.sectionId,
+          fileKey: f.fileKey,
+          fileName: f.fileName,
+        ),
+    ];
+  }
 
   @override
   Future<String> renameOrderFile(int id, String name) async {
@@ -234,9 +267,11 @@ void main() {
     tester.view.physicalSize = const Size(1000, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final jobs = WorkOrdersProvider(repository: _Remote());
+    final remote = _Remote();
+    final jobs = WorkOrdersProvider(repository: remote);
     addTearDown(jobs.dispose);
     var reachable = false;
+    var picking = 'lid.step';
     await tester.pumpWidget(
       ChangeNotifierProvider.value(
         value: jobs,
@@ -247,6 +282,18 @@ void main() {
               fetch: (key) async => reachable
                   ? Uint8List.fromList(utf8.encode('%\nO7 (A)\nG1 X1\nM30\n%'))
                   : null,
+              uploadFile:
+                  ({
+                    required bytes,
+                    required fileName,
+                    required contentType,
+                  }) async => 'generic/$fileName',
+              pickFiles: (label, extensions, {many = false}) async => [
+                PickedOrderFile(
+                  name: picking,
+                  bytes: Uint8List.fromList(utf8.encode('solid x\nendsolid')),
+                ),
+              ],
             ),
           ),
         ),
@@ -289,6 +336,34 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(find.text('Side B.nc'), findsOneWidget);
+
+    // A file that came later goes into its folder and is kept at once.
+    Future<void> add() async {
+      await tester.runAsync(() async {
+        await tester.tap(
+          find.byKey(const ValueKey<String>('order_section_add_3D files')),
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pump();
+      await tester.pump();
+    }
+
+    await add();
+    expect(remote.added.map((f) => (f.sectionId, f.fileName)), [
+      (3, 'lid.step'),
+    ]);
+    expect(find.text('lid.step'), findsOneWidget);
+    picking = 'refused.step';
+    await add();
+    expect(find.text('refused.step'), findsNothing, reason: 'not kept');
+    expect(
+      find.text(
+        'refused.step was not added. refused.step is in that folder already.',
+      ),
+      findsOneWidget,
+    );
+    await tester.pump(const Duration(seconds: 5));
     expect(tester.takeException(), isNull);
   });
 }

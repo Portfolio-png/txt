@@ -114,4 +114,46 @@ void main() {
     expect(after.where((one) => one.isDefault).single.name, 'Plates');
     await tester.pumpAndSettle(const Duration(seconds: 6));
   });
+
+  testWidgets('the star on a row in the list makes that one the default', (
+    tester,
+  ) async {
+    final service = await _open(tester);
+    final standard = (await service.pipelines()).firstWhere(
+      (one) => one.isDefault,
+    );
+    await _press(tester, 'pipelines_new');
+    await tester.enterText(_key('pipeline_name'), 'Plates');
+    await _stage(tester, 'Milling');
+    await _press(tester, 'pipeline_save');
+
+    // The default's own star cannot be pressed: there is always one.
+    expect(
+      tester
+          .widget<IconButton>(_key('pipelines_default_${standard.name}'))
+          .onPressed,
+      isNull,
+    );
+    await _press(tester, 'pipelines_default_Plates');
+    final after = await service.pipelines();
+    expect(after.where((one) => one.isDefault).single.name, 'Plates');
+    expect(
+      after.firstWhere((one) => one.name == 'Plates').stages.map((s) => s.name),
+      ['Milling'],
+    );
+    expect(
+      tester
+          .widget<IconButton>(_key('pipelines_default_Plates'))
+          .onPressed,
+      isNull,
+    );
+    expect(
+      tester
+          .widget<IconButton>(_key('pipelines_default_${standard.name}'))
+          .onPressed,
+      isNotNull,
+    );
+    expect(find.text('New orders now use Plates.'), findsOneWidget);
+    await tester.pumpAndSettle(const Duration(seconds: 6));
+  });
 }

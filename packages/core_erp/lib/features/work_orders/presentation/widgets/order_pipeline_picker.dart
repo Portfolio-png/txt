@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -365,7 +366,7 @@ class _OrderPipelinePickerState extends State<OrderPipelinePicker> {
         FieldNameButton(
           key: const ValueKey<String>('order_pipeline_edit'),
           label: 'Edit',
-          icon: Icons.edit_outlined,
+          icon: CupertinoIcons.pencil,
           tooltip: kept != null
               ? 'Change ${kept.name} for all orders'
               : chosen == null
@@ -377,6 +378,7 @@ class _OrderPipelinePickerState extends State<OrderPipelinePicker> {
         FieldNameButton(
           key: const ValueKey<String>('order_pipeline_new'),
           label: 'New',
+          icon: CupertinoIcons.add,
           tooltip: 'New pipeline',
           onPressed: () => _write(null),
         ),
@@ -395,7 +397,7 @@ class _OrderPipelinePickerState extends State<OrderPipelinePicker> {
           FieldNameButton(
             key: const ValueKey<String>('pipeline_delete'),
             label: _sure ? 'Delete it?' : 'Delete',
-            icon: Icons.delete_outline_rounded,
+            icon: CupertinoIcons.trash,
             tooltip: writing.wasDefault
                 ? 'New orders use this one. Make another the one they use '
                       'first'
@@ -407,14 +409,14 @@ class _OrderPipelinePickerState extends State<OrderPipelinePicker> {
         FieldNameButton(
           key: const ValueKey<String>('pipeline_cancel'),
           label: 'Cancel',
-          icon: Icons.close_rounded,
+          icon: CupertinoIcons.xmark,
           tooltip: changing ? 'Leave it as it was' : 'Do without it',
           onPressed: writing.busy ? null : _draft.stopWriting,
         ),
         FieldNameButton(
           key: const ValueKey<String>('pipeline_save'),
           label: writing.busy ? 'Saving…' : 'Save',
-          icon: Icons.check_rounded,
+          icon: CupertinoIcons.checkmark,
           tooltip: missing.isEmpty
               ? 'Keep it for other orders too'
               : 'Add ${missing.join(' and ')}',
