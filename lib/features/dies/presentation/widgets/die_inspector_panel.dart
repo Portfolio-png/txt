@@ -52,7 +52,7 @@ class _DieInspectorPanelState extends State<DieInspectorPanel> {
   /// to nothing", which is a different claim from "not recorded".
   List<(String, String)> _facts(Die die) {
     final facts = <(String, String)>[];
-    if (die.toolCode.trim().isNotEmpty) facts.add(('Tool code', die.toolCode));
+    if (die.toolCode.trim().isNotEmpty) facts.add(('Die code', die.toolCode));
     facts.add(('Status', _statusLabel(die.status)));
     facts.add(('Ownership', _ownershipLabel(die.ownership)));
     if (die.dieType.trim().isNotEmpty) facts.add(('Type', die.dieType));

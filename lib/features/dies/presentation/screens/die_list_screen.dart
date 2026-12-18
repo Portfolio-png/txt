@@ -544,7 +544,7 @@ class _DiesTable extends StatelessWidget {
       columns: const [
         SoftTableColumn('Photo', flex: 1),
         SoftTableColumn('Item', flex: 2),
-        SoftTableColumn('Tool Code', flex: 2),
+        SoftTableColumn('Die Code', flex: 2),
         SoftTableColumn('Lifecycle', flex: 2),
         SoftTableColumn('Status', flex: 1),
         SoftTableColumn('Actions', flex: 2),

@@ -91,6 +91,7 @@ Dies are not punched yet, so nothing on the floor changes meaning.
 - [x] App tests
 - [x] Full suites: backend `npm test` 607/607; core_erp; root (77 failures, the same 77 as clean `main`)
 - [x] Renumber proven on a copy of a real database
+- [x] Dies & Tooling says **Die Code**, not Tool Code: the list's column header, the die inspector's fact and the die form's field (owner, 2026-12-18; c327). The stored field stays `tool_code` / `toolCode`; only the words on screen changed. Challan Insights' "Top Tool Code" tile is outside Dies & Tooling and unchanged
 
 ## Flow
 

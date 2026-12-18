@@ -69,7 +69,7 @@ typedef SheetStepPlace = ({Object id, String section});
 
 /// The order of the steps, and moving between them.
 class SheetFlow {
-  SheetFlow({required this.order, this.reveal, this.onEnd});
+  SheetFlow({required this.order, this.reveal, this.onEnd, this.crossing});
 
   /// Every step, top to bottom, as the screen draws them now.
   final List<SheetStepPlace> Function() order;
@@ -80,6 +80,12 @@ class SheetFlow {
 
   /// Tab past the last step of the screen.
   final VoidCallback? onEnd;
+
+  /// The keyboard is leaving [from]'s section for [to]'s, a different one.
+  /// The screen folds what was left; a future it returns (a notice on
+  /// screen) is waited for before the cursor lands.
+  final Future<void>? Function(SheetStepPlace from, SheetStepPlace to)?
+  crossing;
 
   final Map<Object, SheetStepState> _steps = {};
 
@@ -145,7 +151,16 @@ class SheetFlow {
     // passed over; one in a folded section is still there, and is unfolded.
     for (var i = at + step; i >= 0 && i < places.length; i += step) {
       if (_steps.containsKey(places[i].id)) {
-        focusStep(places[i].id, last: step < 0, open: step > 0);
+        final to = places[i];
+        void land() => focusStep(to.id, last: step < 0, open: step > 0);
+        final wait = places[at].section == to.section
+            ? null
+            : crossing?.call(places[at], to);
+        if (wait == null) {
+          land();
+        } else {
+          unawaited(wait.whenComplete(land));
+        }
         return;
       }
     }

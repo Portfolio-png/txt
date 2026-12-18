@@ -323,6 +323,42 @@ route, but a click or Tab still reaches them.
 - [x] Cursor on open; first empty box after a mouse pick; units off Enter's route
 - [x] Tests: `rivet_form_test` (Enter, photo), `spring_form_test` (Enter, drawn-spring photo)
 
+## Die to raw material, and folding as you go (2026-12-18)
+
+Owner: "when user enters die data and is being shifted focus and cursor to raw
+material tab, show a dialog box that moving to raw material" and "in onboarding
+when item is registered and focus is shifting to next module, then collapse
+earlier module and expand the one being edited module. give a good collapse and
+expansion animation that it feels smooth".
+
+**The notice.** When the keyboard leaves the die for its raw material (Tab or
+Enter past the die, its "Save die?" prompt, or its Save clicked), a small dialog
+says **Moving to raw material** with the die's code, and a bar runs down. It
+closes by itself after 1.4 s; Enter (Go on) closes it at once, Esc only closes
+it. Then the cursor lands on Sheet. A die tab clicked with the mouse still goes
+straight into raw material, without the notice.
+
+**Folding.** When the keyboard goes on to another section, the one it left folds
+and the next opens, in one movement: the part after it is saved, Developed For,
+the die, the machine, routing. The die stays open while its raw material is
+typed, because its tabs say whose raw material it is; leaving the raw material
+folds the die. Another part's tab, or Add part, opens the part section again.
+Every fold, by keyboard or click, slides: the height eases over 300 ms, the body
+fades, the one-line summary trades places with it, and the chevron turns.
+
+How: `SheetFlow.crossing(from, to)` (`sheet_step.dart`) is called only when the
+section changes, and a future it returns is waited for. The screen's `_crossing`
+folds and asks `_announceRaw`. `SheetFold` (`sheet_fold.dart`) keeps a folded
+body mounted and out of focus exactly as the old `Visibility` did, and on screen
+from the first frame of opening, so the cursor can land at once.
+`showSheetMoveNotice` is in `sheet_move_notice.dart`.
+
+- [x] Notice from the die into raw material; the cursor waits for it
+- [x] The section left folds, the next opens; the die stays open into raw
+- [x] Animated fold on every section; chevron turns
+- [x] Tests: `sheet_fold_test` (fold, crossing, notice), `item_master_sheet_screen_test` (die → raw notice; part → next section folds, Add part reopens)
+- [ ] Real-app check (`scripts/e2e-ui.sh`) not run
+
 ## Checklist (design philosophy §6)
 
 - [x] Data shape vs view: a new canonical shape (a spec per item). The groups
@@ -347,3 +383,5 @@ route, but a click or Tab still reaches them.
 | R3 | `saveGroup` throws "unitId is required" without a status code, so it answers 500, not 400 | Open, not touched |
 | R6 | Enter felt dead on the rivet and spring forms: no cursor on open, the cursor left on a picker button after a click, and five Enters per size because of the unit box | Fixed 2026-12-18 (see Photos and Enter) |
 | R7 | `Coil ID calculates…` tapped the link button mid-scroll: typing scrolls the field into view, and taps are ignored while a scroll animates. It surfaced when the photo square made the form taller | Fixed in the test 2026-12-18: wait for the scroll to settle |
+| R8 | Two sheet tests looked at a section one frame after folding or opening it; with the slide, the body is still on screen then, or too short to tap | Fixed in the tests 2026-12-18: they wait `SheetFold.duration` |
+| R9 | Editing an already made part opened its die section on a blank New die tab, so raw material showed nothing: a die was picked by itself only for a part with exactly one die, and only if its dies were there when the section was first drawn | Fixed 2026-12-18: the first saved die opens whenever nothing is open, typed or held (any number of dies, dies read late, one taken off); New die only after + or with no die |

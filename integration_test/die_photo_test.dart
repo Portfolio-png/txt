@@ -55,7 +55,7 @@ void main() {
         reason: 'a new die offers to save first and then take photos');
     dumpVisibleText(tester, 'E2E new die form');
 
-    await tester.enterText(_field('Tool Code / ID'), _toolCode);
+    await tester.enterText(_field('Die Code / ID'), _toolCode);
     await tester.enterText(_field('Die Name'), 'E2E photo die');
     await tester.pump();
     await tester.ensureVisible(_key('die-save-add-photos'));

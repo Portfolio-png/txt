@@ -667,8 +667,17 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
   }
 
   void _onControllerChanged() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    // Another part's tab, or a new part: its line is what comes next, so the
+    // part section opens if the keyboard folded it on the way down.
+    final row = _cursorRowKey;
+    if (_shownRow != null && row != _shownRow) _collapsed.remove('group_item');
+    _shownRow = row;
+    setState(() {});
   }
+
+  /// The part whose line was on screen at the last change.
+  Object? _shownRow;
 
   /// The guard's question. Same group and name with another alloy or
   /// thickness is a different part, with its own part number; saving the
@@ -4565,7 +4574,50 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
       return false;
     },
     onEnd: () => _toast('End of the sheet — Ctrl+S saves everything.'),
+    crossing: _crossing,
   );
+
+  /// The keyboard went on to another section: the one left folds, and the
+  /// one ahead is opened by [SheetFlow.reveal] — only what is being typed in
+  /// stays open (owner, 2026-12-18: "when item is registered and focus is
+  /// shifting to next module, collapse earlier module and expand the one
+  /// being edited"). Both slide in one movement ([SheetFold]).
+  ///
+  /// The die stays open while its raw material is typed: its tabs say whose
+  /// raw material it is. Leaving the raw material, the die it was for is what
+  /// is left behind.
+  Future<void>? _crossing(SheetStepPlace from, SheetStepPlace to) {
+    final left = from.section == 'raw' ? 'die_master' : from.section;
+    final keep =
+        left == to.section ||
+        (left == 'die_master' && to.section == 'raw');
+    setState(() {
+      if (!keep) _collapsed.add(left);
+      // The flow decides what is open from here on: what the raw material
+      // folded for itself stays folded when the cursor leaves it.
+      if (from.section == 'raw') _rawFolded.clear();
+    });
+    if (from.section == 'die_master' && to.section == 'raw') {
+      return _announceRaw();
+    }
+    return null;
+  }
+
+  /// The die's raw material is next, in the panel on the right: said before
+  /// the cursor goes there (owner, 2026-12-18: "show a dialog box that
+  /// moving to raw material").
+  Future<void> _announceRaw() {
+    final dieId = _rawDieId;
+    final code = dieId == null
+        ? ''
+        : (_savedDie(dieId)?.toolCode.trim() ?? '');
+    return showSheetMoveNotice(
+      context,
+      title: 'Moving to raw material',
+      detail: dieId == null ? null : 'Die ${code.isEmpty ? dieId : code}',
+      icon: Icons.grid_on_rounded,
+    );
+  }
 
   /// The keyboard's order of steps, by id — for tests.
   @visibleForTesting
@@ -5755,12 +5807,16 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
                   tooltip: collapsed ? 'Open $heading' : 'Fold $heading',
                   visualDensity: VisualDensity.compact,
                   onPressed: () => _toggle(id),
-                  icon: Icon(
-                    collapsed
-                        ? Icons.chevron_right_rounded
-                        : Icons.expand_more_rounded,
-                    size: 22,
-                    color: SoftErpTheme.textSecondary,
+                  // One chevron that turns with the fold, in its time.
+                  icon: AnimatedRotation(
+                    turns: collapsed ? 0 : 0.25,
+                    duration: SheetFold.duration,
+                    curve: Curves.easeOutCubic,
+                    child: Icon(
+                      Icons.chevron_right_rounded,
+                      size: 22,
+                      color: SoftErpTheme.textSecondary,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 4),
@@ -5795,27 +5851,26 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
               ],
             ),
           ),
-          if (collapsed && body != null)
-            // Folded: one row of what is in it. Tap to open.
-            // Tab into a folded section unfolds it (the keyboard flow does).
-            SheetStep.noTab(
-              InkWell(
-                key: ValueKey<String>('section_summary_$id'),
-                borderRadius: BorderRadius.circular(SoftErpTheme.radiusXs),
-                onTap: () => _toggle(id),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 10, 4, 2),
-                  child: _SummaryLine(_sectionSummary(id)),
-                ),
-              ),
-            ),
           // Folded is hidden, not thrown away: a route being laid out, a die
           // half typed, a raw sheet being edited all live in the body, and
-          // building it only when open disposed them on every fold.
+          // building it only when open disposed them on every fold. Folding
+          // and opening slide (owner, 2026-12-18: "feels smooth").
           if (body != null)
-            Visibility(
-              visible: !collapsed,
-              maintainState: true,
+            SheetFold(
+              open: !collapsed,
+              // Folded: one row of what is in it. Tap to open.
+              // Tab into a folded section unfolds it (the keyboard flow does).
+              folded: SheetStep.noTab(
+                InkWell(
+                  key: ValueKey<String>('section_summary_$id'),
+                  borderRadius: BorderRadius.circular(SoftErpTheme.radiusXs),
+                  onTap: () => _toggle(id),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 10, 4, 2),
+                    child: _SummaryLine(_sectionSummary(id)),
+                  ),
+                ),
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [const SizedBox(height: 12), body],

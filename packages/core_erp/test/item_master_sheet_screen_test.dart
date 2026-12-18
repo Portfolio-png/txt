@@ -833,6 +833,8 @@ void main() {
           find.byKey(const ValueKey('section_toggle_client_vendor')),
         );
         await tester.pump();
+        // The fold slides shut (owner, 2026-12-18).
+        await tester.pump(SheetFold.duration);
 
         expect(
           find.text('Quotation (₹)'),
@@ -1442,7 +1444,10 @@ void main() {
     testWidgets('a saved part: pick a die, Save writes that die\'s raw sheet', (
       tester,
     ) async {
-      // Two dies: nothing says which until a die tab is clicked.
+      // Two dies: the first opens by itself, its raw material with it
+      // (owner, 2026-12-18: "editing an already made item adds a new die
+      // directly and shows no raw material data … don't add new tab in die
+      // section"). It used to sit on a blank New die tab.
       final patti = _item(
         id: 500,
         name: 'Patti',
@@ -1459,11 +1464,13 @@ void main() {
         repository: repo,
         size: const Size(1700, 3200),
       );
+      await tester.pump();
       expect(find.byType(MasterDataPanel), findsOneWidget);
+      expect(_rawTitle(tester), 'Raw material · D1');
       expect(
-        tester.widget<MasterDataPanel>(find.byType(MasterDataPanel)).readOnly,
-        isTrue,
-        reason: 'no die picked yet',
+        find.byKey(const ValueKey('die_tab_new')),
+        findsNothing,
+        reason: 'no new die nobody asked for',
       );
       expect(find.text('Select a die first'), findsNothing);
       expect(
@@ -1472,8 +1479,8 @@ void main() {
         reason: 'no Edit: the die opens it',
       );
 
-      await _pickRawDie(tester, 'D1');
-      expect(_rawTitle(tester), 'Raw material · D1');
+      await _pickRawDie(tester, 'D2');
+      expect(_rawTitle(tester), 'Raw material · D2');
       await _pickSheetForm(tester);
       final panel = tester.widget<MasterDataPanel>(
         find.byType(MasterDataPanel),
@@ -1492,9 +1499,63 @@ void main() {
         reason: 'the baseline is written for the die picked',
       );
       expect(repo.savedDiePlans.single.$1, 500);
-      expect(repo.savedDiePlans.single.$2, 31);
+      expect(repo.savedDiePlans.single.$2, 32);
       expect(repo.updated, isEmpty, reason: 'the part itself is not rewritten');
     });
+
+    testWidgets(
+      'an already made part whose dies are read after the sheet opens still '
+      'opens on its first die, not on a blank New die tab',
+      (tester) async {
+        // Owner, 2026-12-18: the list's copy of a part can come without its
+        // dies; the full record brings them a moment later.
+        final bare = _item(id: 500, name: 'Patti', groupId: 11);
+        final full = _item(
+          id: 500,
+          name: 'Patti',
+          groupId: 11,
+          dies: const [
+            ItemDieLink(id: '31', toolCode: 'D1'),
+            ItemDieLink(id: '32', toolCode: 'D2'),
+          ],
+        );
+        final repo = _FakeItemRepository([bare]);
+        await _pumpScreen(
+          tester,
+          initialItems: [bare],
+          repository: repo,
+          size: const Size(1700, 3200),
+        );
+        await tester.pump();
+        expect(_rawTitle(tester), 'Raw material', reason: 'no die yet');
+
+        final items = Provider.of<ItemsProvider>(
+          tester.element(find.byType(ItemMasterSheetScreen)),
+          listen: false,
+        );
+        repo.stored
+          ..clear()
+          ..add(full);
+        await tester.runAsync(items.refresh);
+        for (var i = 0; i < 4; i += 1) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        expect(_rawTitle(tester), 'Raw material · D1');
+        expect(find.byKey(const ValueKey('die_tab_new')), findsNothing);
+
+        // + still makes a new die, and it stays a new die.
+        FocusManager.instance.primaryFocus?.unfocus();
+        await tester.pump();
+        await tester.ensureVisible(find.byKey(const ValueKey('die_add')));
+        await tester.tap(find.byKey(const ValueKey('die_add')));
+        for (var i = 0; i < 4; i += 1) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        expect(find.byKey(const ValueKey('die_tab_new')), findsOneWidget);
+        expect(_rawTitle(tester), 'Raw material');
+        expect(tester.takeException(), isNull);
+      },
+    );
 
     testWidgets(
       'beside the sheet too: the form picked puts the cursor in Width, and '
@@ -1753,8 +1814,11 @@ void main() {
         await tester.pump(const Duration(milliseconds: 50));
         MasterDataPanel panel() =>
             tester.widget<MasterDataPanel>(find.byType(MasterDataPanel));
-        expect(panel().readOnly, isTrue, reason: 'no die tab open yet');
-        expect(_rawTitle(tester), 'Raw material');
+        // The first die opens by itself, never a blank New die tab (owner,
+        // 2026-12-18): OLD has no plan yet, so its raw sheet is blank.
+        expect(_rawTitle(tester), 'Raw material · OLD');
+        expect(panel().baseline.materialGrade, isNot('D-NEW'));
+        expect(find.byKey(const ValueKey('die_tab_new')), findsNothing);
 
         // The NEW die's tab: its plan, open to type, the cursor in it.
         await _pickRawDie(tester, 'NEW');
@@ -5453,6 +5517,112 @@ void main() {
     );
 
     testWidgets(
+      'leaving the die for its raw material says so first; the die stays '
+      'open, and the cursor lands on Sheet once the notice closes',
+      (tester) async {
+        // Owner, 2026-12-18: "when user enters die data and is being shifted
+        // focus and cursor to raw material tab, show a dialog box that
+        // moving to raw material".
+        final patti = _item(
+          id: 500,
+          name: 'Patti',
+          groupId: 11,
+          dies: const [ItemDieLink(id: '31', toolCode: 'D1')],
+        );
+        await _pumpScreen(
+          tester,
+          initialItems: [patti],
+          repository: _FakeItemRepository([patti]),
+          size: const Size(1700, 3200),
+        );
+        await tester.pump(const Duration(milliseconds: 50));
+
+        final flow = tester
+            .widget<SheetStep>(find.byKey(const ValueKey('raw_step')))
+            .flow!;
+        flow.moveOn(PartDieSection.step);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.text('Moving to raw material'), findsOneWidget);
+        expect(find.text('Die D1'), findsOneWidget);
+        expect(focusIn(const ValueKey('raw-form-sheet')), isFalse);
+
+        await tester.pump(defaultSheetMoveNoticeStay);
+        for (var i = 0; i < 6; i += 1) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        expect(find.text('Moving to raw material'), findsNothing);
+        expect(focusIn(const ValueKey('raw-form-sheet')), isTrue);
+        expect(
+          _sectionFolded(tester, 'die_master'),
+          isFalse,
+          reason: 'its tabs say whose raw material this is',
+        );
+        expect(tester.takeException(), isNull);
+      },
+      variant: desktop,
+    );
+
+    testWidgets(
+      'the keyboard going on from the part folds the part and opens the '
+      'next section; a new part opens the part section again',
+      (tester) async {
+        // Owner, 2026-12-18: "when item is registered and focus is shifting
+        // to next module, then collapse earlier module and expand the one
+        // being edited module".
+        final patti = _item(
+          id: 500,
+          name: 'Patti',
+          groupId: 11,
+          dies: const [ItemDieLink(id: '31', toolCode: 'D1')],
+        );
+        await _pumpScreen(
+          tester,
+          initialItems: [patti],
+          repository: _FakeItemRepository([patti]),
+          size: const Size(1700, 3200),
+          foldedOnOpen: const {'die_master', 'machine_master', 'routing'},
+        );
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(_sectionFolded(tester, 'group_item'), isFalse);
+        expect(_sectionFolded(tester, 'die_master'), isTrue);
+
+        final order =
+            (tester.state(find.byType(ItemMasterSheetScreen)) as dynamic)
+                    .keyboardStepIds
+                as List<Object>;
+        final flow = tester
+            .widget<SheetStep>(find.byKey(const ValueKey('raw_step')))
+            .flow!;
+        // Made for itself: no company step, so the die is next.
+        flow.moveOn(order.first);
+        await tester.pump();
+        await tester.pump(SheetFold.duration ~/ 2);
+        expect(_sectionFolded(tester, 'group_item'), isTrue);
+        expect(_sectionFolded(tester, 'die_master'), isFalse);
+        await tester.pump(SheetFold.duration);
+        await tester.pump();
+        expect(
+          find.byKey(const ValueKey('section_summary_group_item')),
+          findsOneWidget,
+          reason: 'folded: the part on one line',
+        );
+
+        await tester.tap(find.byKey(const ValueKey('part_add_row')));
+        await tester.pump();
+        await tester.pump(SheetFold.duration);
+        await tester.pump();
+        expect(
+          _sectionFolded(tester, 'group_item'),
+          isFalse,
+          reason: 'the new part\'s line is what is typed next',
+        );
+        expect(tester.takeException(), isNull);
+      },
+      variant: desktop,
+    );
+
+    testWidgets(
       'from Thickness: Grade, Hardness, then Save — past the unit and '
       'the Part Code',
       (tester) async {
@@ -6336,6 +6506,8 @@ void main() {
         await tester.ensureVisible(toggle);
         await tester.tap(toggle);
         await tester.pump();
+        // Opened, not still sliding open: a tap lands in what is drawn.
+        await tester.pump(SheetFold.duration);
       }
     }
 

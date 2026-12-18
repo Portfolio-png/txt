@@ -301,7 +301,7 @@ class _PartDieSectionState extends State<PartDieSection> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadSuggestions();
       unawaited(_dieMakers?.ensureLoaded());
-      _openOnlyDieIfAlone();
+      _openFirstDieIfIdle();
     });
   }
 
@@ -317,6 +317,7 @@ class _PartDieSectionState extends State<PartDieSection> {
     if (oldWidget.part?.id != widget.part?.id) {
       _corrected.clear();
       _openWhenListed = null;
+      _newAsked = false;
       _stashes.clear();
       // The part being typed was just saved: what is typed here is for it, so
       // it stays. Only moving to another part clears the sheet.
@@ -329,7 +330,7 @@ class _PartDieSectionState extends State<PartDieSection> {
         return;
       }
       _resetSheet();
-      _openOnlyDieLater();
+      _openFirstDieLater();
       return;
     }
     // From one new line to another: both have no part yet, but they are not
@@ -393,6 +394,9 @@ class _PartDieSectionState extends State<PartDieSection> {
         _editingStagedIndex == null &&
         _openWhenListed == null) {
       _rederiveCode();
+      // Read after the section was drawn, or one taken off: open a die
+      // rather than leave a blank New die tab.
+      _openFirstDieLater();
     }
   }
 
@@ -597,26 +601,36 @@ class _PartDieSectionState extends State<PartDieSection> {
     });
   }
 
-  /// A part opened with exactly one saved die, and nothing typed or held
-  /// here: that die's tab opens by itself — it is the die the part is made
-  /// on (owner, 2026-12-04: "if there's only one die then select that
-  /// automatically").
-  void _openOnlyDieIfAlone() {
+  /// A saved part with dies, and nothing open, typed, held or asked for
+  /// here: its first die's tab opens by itself, and its raw material with it
+  /// (owner, 2026-12-04: "if there's only one die then select that
+  /// automatically"; 2026-12-18: "editing an already made item adds a new
+  /// die directly and shows no raw material data, it is a bug — don't add
+  /// new tab in die section"). A part on two dies, or whose dies were read
+  /// after the section was drawn, sat on a blank New die tab. That tab now
+  /// shows only when + asks for it, or the part has no die yet.
+  void _openFirstDieIfIdle() {
     // Only where the host follows the open die (the item sheet's raw
     // material); the quick-entry dialog keeps its blank form.
     if (!mounted || widget.onOpenDie == null) return;
-    final dies = _dies;
-    if (dies.length != 1 || widget.staged.isNotEmpty) return;
+    if (_newAsked || _openWhenListed != null) return;
+    if (widget.staged.isNotEmpty) return;
     if (_editingDieId != null || _editingStagedIndex != null || isDirty) {
       return;
     }
-    if (int.tryParse(dies.single.id.trim()) == null) return;
-    _editDie(dies.single);
+    final first = _dies
+        .where((die) => int.tryParse(die.id.trim()) != null)
+        .firstOrNull;
+    if (first != null) _editDie(first);
   }
 
-  void _openOnlyDieLater() => WidgetsBinding.instance.addPostFrameCallback(
-    (_) => _openOnlyDieIfAlone(),
+  void _openFirstDieLater() => WidgetsBinding.instance.addPostFrameCallback(
+    (_) => _openFirstDieIfIdle(),
   );
+
+  /// + was pressed: the blank form is a new die the user asked for, not one
+  /// to swap for a saved die's tab.
+  bool _newAsked = false;
 
   /// What repeats down a column of the physical sheet sticks — the type, the
   /// maker, the area and rack, the dates. What is measured per die does not.
@@ -650,6 +664,7 @@ class _PartDieSectionState extends State<PartDieSection> {
   /// holding a second one.
   void _editStaged(int index) {
     final draft = widget.staged[index];
+    _newAsked = false;
     setState(() {
       _editingDieId = null;
       _editingStagedIndex = index;
@@ -679,6 +694,7 @@ class _PartDieSectionState extends State<PartDieSection> {
   }
 
   void _editDie(ItemDieLink die) {
+    _newAsked = false;
     setState(() {
       _editingStagedIndex = null;
       _editingDieId = die.id;
@@ -1590,7 +1606,10 @@ class _PartDieSectionState extends State<PartDieSection> {
           ? rawWhy
           : (blank ? 'The new die is open below' : null),
       onAdd: () => _switchTab(
-        () => setState(() => _resetSheet(keepRepeating: false)),
+        () => setState(() {
+          _resetSheet(keepRepeating: false);
+          _newAsked = true;
+        }),
       ),
       onClose: (i) async {
         if (typingRaw) return;
