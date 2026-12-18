@@ -2,10 +2,16 @@
 
 const {
   DIE_TYPE_SLUGS,
-  buildDieCode,
   nextFreeDieCode,
   isUsableDieType,
+  dieCodeFor,
+  isAutomaticDieCode,
+  partCodesInOldDieCode,
 } = require('./die-identity');
+
+// What a new die is stored under for the moment between its insert and the
+// code its number gives it. Read as "no code yet" everywhere.
+const UNNUMBERED = /^DIE-NEW-/i;
 
 // ---------------------------------------------------------------------------
 // The die master: reading it, shaping it for the wire, and the one upsert.
@@ -97,20 +103,106 @@ function createDieService({ get, all, run, parseJson, resolveLinks, writeLink, d
     const clients = present.length
       ? await resolveLinks('die', present.map((row) => String(row.id)), 'client')
       : new Map();
+    const former = await formerCodesOf(present.map((row) => row.id));
     return present.map((row) => {
       const link = clients.get(String(row.id));
-      return { ...rowToDieDto(row), clientId: link ? Number(link.id) : null };
+      return {
+        ...rowToDieDto(row),
+        clientId: link ? Number(link.id) : null,
+        // Codes it was known by before (doc 20): they still find it.
+        formerCodes: former.get(Number(row.id)) || [],
+      };
     });
+  }
+
+  /// Each die's former codes, oldest first, by die id.
+  async function formerCodesOf(ids) {
+    const byDie = new Map();
+    const wanted = [...new Set(ids.map(Number).filter((id) => Number.isInteger(id) && id > 0))];
+    for (let i = 0; i < wanted.length; i += 500) {
+      const chunk = wanted.slice(i, i + 500);
+      const rows = await all(
+        `SELECT die_id, code FROM die_former_codes
+          WHERE die_id IN (${chunk.map(() => '?').join(',')})
+          ORDER BY die_id ASC, replaced_at ASC, code ASC`,
+        chunk,
+      );
+      for (const row of rows) {
+        const id = Number(row.die_id);
+        if (!byDie.has(id)) byDie.set(id, []);
+        byDie.get(id).push(row.code);
+      }
+    }
+    return byDie;
   }
 
   /// A die's row as stored, or undefined.
   const getDieRow = (id) => get('SELECT * FROM dies WHERE id = ?', [id]);
 
-  /// Every die as stored, for a report that keys them by id and tool code.
-  const allDieRows = () => all('SELECT * FROM dies');
+  /// Every die as stored, for a report that keys them by id and tool code;
+  /// each with `former_codes`, which name it too (doc 20).
+  async function allDieRows() {
+    const rows = await all('SELECT * FROM dies');
+    const former = await formerCodesOf(rows.map((row) => row.id));
+    return rows.map((row) => ({ ...row, former_codes: former.get(Number(row.id)) || [] }));
+  }
 
-  /// The die a pipeline node names: nodes carry a tool code.
-  const getDieRowByToolCode = (toolCode) => get('SELECT * FROM dies WHERE tool_code = ?', [toolCode]);
+  /// The die a pipeline node names: nodes carry a tool code, which may be one
+  /// the die had before its present one.
+  const getDieRowByToolCode = async (toolCode) =>
+    (await get('SELECT * FROM dies WHERE tool_code = ?', [toolCode])) ||
+    get(
+      `SELECT dies.* FROM die_former_codes JOIN dies ON dies.id = die_former_codes.die_id
+        WHERE die_former_codes.code = ? COLLATE NOCASE ORDER BY dies.id ASC LIMIT 1`,
+      [toolCode],
+    );
+
+  /// Gives every die whose code was built the old way — or never got one —
+  /// its part's letters, -D and its own number; the old code is kept. A code
+  /// typed by hand stays. Says what changed, for the history the caller
+  /// writes. Once, at boot (doc 20).
+  async function renumberDies(at) {
+    const rows = await all('SELECT id, tool_code, die_type, die_type_label FROM dies ORDER BY id ASC');
+    if (!rows.length) return [];
+    const { rows: parts } = await desk.ask('items.parts.forDies', { dieIds: rows.map((row) => Number(row.id)) });
+    const partOf = new Map(parts.map((entry) => [Number(entry.dieId), entry]));
+    const changes = [];
+    for (const row of rows) {
+      const old = String(row.tool_code || '').trim();
+      let part = partOf.get(Number(row.id)) || { letters: '', partCodes: [] };
+      let automatic = !old || UNNUMBERED.test(old) || isAutomaticDieCode(old, {
+        dieType: row.die_type,
+        dieTypeLabel: row.die_type_label,
+        partCodes: part.partCodes,
+      });
+      // A die linked to no part may still be named after one: CD and the
+      // part's old code (found on a real database, die 57). That part's
+      // letters are its letters.
+      if (!automatic && old && !part.itemId) {
+        const kind = { dieType: row.die_type, dieTypeLabel: row.die_type_label };
+        for (const partCode of partCodesInOldDieCode(old, kind)) {
+          const found = await desk.ask('items.parts.codeLetters', { partCode });
+          if (found.itemId) {
+            part = found;
+            automatic = true;
+            break;
+          }
+        }
+      }
+      if (!automatic) continue;
+      const code = dieCodeFor(part.letters, Number(row.id));
+      if (!code || code.toUpperCase() === old.toUpperCase()) continue;
+      if (old && !UNNUMBERED.test(old)) {
+        await run(
+          'INSERT OR IGNORE INTO die_former_codes (die_id, code, replaced_at) VALUES (?, ?, ?)',
+          [row.id, old.toUpperCase(), at],
+        );
+      }
+      await run('UPDATE dies SET tool_code = ?, updated_at = ? WHERE id = ?', [code, at, row.id]);
+      changes.push({ id: Number(row.id), name: old || `Die ${row.id}`, from: old, to: code });
+    }
+    return changes;
+  }
 
   /// Deletes the row and nothing else: an approved delete request.
   const removeDieRow = (id) => run('DELETE FROM dies WHERE id = ?', [id]);
@@ -159,8 +251,10 @@ function createDieService({ get, all, run, parseJson, resolveLinks, writeLink, d
       storeArea,
       rackNo,
       // Accepted for DERIVATION ONLY and never stored: which part a die makes
-      // is item_dies, not a column here.
+      // is item_dies, not a column here. The part's id, or a code it has had,
+      // gives the die's letters.
       partCode,
+      partId,
       // Which client the die belongs to. There is no column: it is a single
       // die↔client link (entity_links), as a set's group is. Absent keeps it.
       clientId,
@@ -260,29 +354,54 @@ function createDieService({ get, all, run, parseJson, resolveLinks, writeLink, d
       }
     }
 
-    // Derived before the timestamp fallback, so a die made against a part is
-    // named after it rather than after the clock. The fallback stays for a die
-    // created from nothing, which the Dies screen can still do.
-    let finalToolCode = String(toolCode || '').trim();
-    if (!finalToolCode && !isUpdate) {
-      finalToolCode = buildDieCode({
+    // A die's code is its part's letters, -D and its own number, given by this
+    // server once and kept (owner, 2026-12-18; Docs/architecture/20-part-and-
+    // die-codes.md). So the only code a caller can TELL is one a person typed:
+    // a blank, a preview (SADP-D…), the code it already has, or one built the
+    // old way — type initials + D + the part's code, or DIE- and a time, which
+    // a Mac still on the old app builds by itself — is "not told".
+    const lookup = {};
+    if (Number(partId) > 0) lookup.itemId = Number(partId);
+    if (String(partCode || '').trim()) lookup.partCode = String(partCode).trim();
+    const part = Object.keys(lookup).length
+      ? await desk.ask('items.parts.codeLetters', lookup)
+      : { letters: '', itemId: null, partCodes: [] };
+    const linked = isUpdate
+      ? (await desk.ask('items.parts.forDies', { dieIds: [Number(id)] })).rows[0] || null
+      : null;
+    const storedCode = isUpdate ? String(beforeRow.tool_code || '').trim() : '';
+    let typedCode = String(toolCode ?? '').trim();
+    if (
+      typedCode &&
+      (isAutomaticDieCode(typedCode, {
         dieType: normalizedDieType,
         dieTypeLabel: normalizedDieTypeLabel,
-        partCode,
-      });
+        partCodes: [...part.partCodes, String(partCode || ''), ...(linked ? linked.partCodes : [])],
+      }) ||
+        UNNUMBERED.test(typedCode) ||
+        typedCode.toUpperCase() === storedCode.toUpperCase())
+    ) {
+      typedCode = '';
     }
-    if (!finalToolCode) {
-      finalToolCode = isUpdate ? String(beforeRow.tool_code) : `DIE-${Date.now()}`;
-    }
+    // Given here, once: a new die, or one that never got its number's code.
+    const giveCode = !typedCode && (!storedCode || UNNUMBERED.test(storedCode));
+    const letters = part.letters || (linked ? linked.letters : '');
+    let finalToolCode = typedCode || (giveCode
+      ? (isUpdate
+        ? dieCodeFor(letters, Number(id))
+        : `DIE-NEW-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`)
+      : storedCode);
 
     // Named before the index refuses it, so the message can say who holds the
     // code and the client can offer a free one. tool_code is unique across the
     // whole factory while a part code is unique only within its group, so this
     // is expected traffic rather than an edge case.
-    const clash = await get(
-      'SELECT id, tool_code FROM dies WHERE UPPER(tool_code) = ? AND (? IS NULL OR id <> ?)',
-      [finalToolCode.toUpperCase(), isUpdate ? Number(id) : null, isUpdate ? Number(id) : null],
-    );
+    const clash = typedCode
+      ? await get(
+        'SELECT id, tool_code FROM dies WHERE UPPER(tool_code) = ? AND (? IS NULL OR id <> ?)',
+        [finalToolCode.toUpperCase(), isUpdate ? Number(id) : null, isUpdate ? Number(id) : null],
+      )
+      : null;
     if (clash) {
       const free = await nextFreeDieCode(finalToolCode, {
         get,
@@ -346,6 +465,19 @@ function createDieService({ get, all, run, parseJson, resolveLinks, writeLink, d
           [...columns, now, now],
         );
         resultId = String(info.lastID);
+        if (giveCode) {
+          finalToolCode = dieCodeFor(letters, Number(resultId));
+          await run('UPDATE dies SET tool_code = ? WHERE id = ?', [finalToolCode, Number(resultId)]);
+        }
+      }
+      // The code it had still finds it (owner: "each old code is kept, so
+      // typing or scanning it still finds the record").
+      if (isUpdate && storedCode && !UNNUMBERED.test(storedCode) &&
+          finalToolCode.toUpperCase() !== storedCode.toUpperCase()) {
+        await run(
+          'INSERT OR IGNORE INTO die_former_codes (die_id, code, replaced_at) VALUES (?, ?, ?)',
+          [Number(id), storedCode.toUpperCase(), now],
+        );
       }
     } catch (error) {
       // The index is the real guard and catches the race the check above
@@ -384,11 +516,12 @@ function createDieService({ get, all, run, parseJson, resolveLinks, writeLink, d
   /// hang off it.
   async function deleteDie(id) {
     const before = await get('SELECT * FROM dies WHERE id = ?', [id]);
+    await run('DELETE FROM die_former_codes WHERE die_id = ?', [id]);
     await run('DELETE FROM dies WHERE id = ?', [id]);
     return before;
   }
 
-  return { rowToDieDto, getDieRow, getDieRowByToolCode, allDieRows, removeDieRow, listDies, getDie, saveDie, deleteDie };
+  return { rowToDieDto, getDieRow, getDieRowByToolCode, allDieRows, removeDieRow, listDies, getDie, saveDie, deleteDie, renumberDies };
 }
 
 module.exports = { createDieService };

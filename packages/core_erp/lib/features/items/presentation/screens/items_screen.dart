@@ -2194,11 +2194,6 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
   /// field rather than only in the banner at the top of the form.
   String? _partCodeError;
 
-  /// True when the last code in the box came from a group change rather than
-  /// from the keyboard — the 409 then has to say so, or the user is handed a
-  /// refusal about a value they never entered.
-  bool _partCodeWasDerived = false;
-
   /// Which sets hold this part. Null while it is being asked for, and after a
   /// failed ask — the two are told apart by [_membershipFailed], and neither
   /// may re-derive a code, which would drop the set's letter and look right.
@@ -3073,8 +3068,8 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
         _selectedUnitId = groupUnitId;
       }
     });
-    // The code carries the group's initials, so a move makes them wrong. The
-    // number stays: it records what this part was issued, not where it lives.
+    // A new part's preview carries the group's letters. A saved part keeps
+    // its code and its number wherever it is moved.
     _rederivePartCode();
     if (value == null) {
       setState(_resetInheritedFlags);
@@ -5341,7 +5336,7 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
       _selectedGroupId = value;
       _localError = null;
     });
-    // Same as the full form: the letters follow the group, the number does not.
+    // Same as the full form: a new part's letters follow the group.
     _rederivePartCode();
     _handleChange();
   }
@@ -5888,28 +5883,25 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
     return buffer.toString();
   }
 
-  /// The code for one spawned variant, or `''` when it cannot have one.
-  ///
-  /// The trunk comes from the base part's own stamped `partCode` rather than
-  /// being re-derived from group and set names — the editor may not have the
-  /// set loaded (it is a reverse lookup), and re-deriving could produce a
-  /// different trunk from the one the part is actually known by.
+  /// What a spawned variant's code starts with, sent as a preview
+  /// (`SADPB22-…`): the base part's own letters, then the value codes. The
+  /// server keeps the letters and adds the variant's own number (doc 20).
+  /// `''` when the base has no code: a variant of an unnamed part cannot be
+  /// named either.
   ///
   /// A value's typed Code wins; otherwise one is derived from its name. So
   /// "Mild Steel" gives MS on its own, and "Brass" gives BRAS unless somebody
   /// typed B.
   String _variantPartCodeFor(List<_VariantOption> combo) {
-    final base = _item?.partCode.trim() ?? '';
+    final base = partCodeLettersOf(_item?.partCode);
     if (base.isEmpty) return '';
-    return variantCodeFromPartCode(
-      base,
-      valueCodes: [
-        for (final option in combo)
-          option.code.isNotEmpty
-              ? option.code
-              : variationValueCode(option.label),
-      ],
-    );
+    final values = [
+      for (final option in combo)
+        (option.code.isNotEmpty ? option.code : variationValueCode(option.label))
+            .replaceAll(RegExp(r'[^A-Za-z0-9]+'), '')
+            .toUpperCase(),
+    ].join();
+    return partCodePreview('$base$values');
   }
 
   /// Hands the base item's own fields (group, unit, conversions, media, links)
@@ -5960,16 +5952,12 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
         availableForPurchase: _availableForPurchase,
         blankWidthMm: _blankWidthMm,
         blankHeightMm: _blankHeightMm,
-        // Each variant carries its OWN code: SADP48 plus Brass 22 is
-        // SADPB2248. This used to send nothing at all, deliberately, because
-        // every variant would otherwise have been stamped with one code and
-        // all but the first refused by the unique index on (group, part_code).
-        // A variant code is unique by construction — the value codes differ —
-        // so the reason not to send one has gone.
+        // Each variant carries its OWN code: SADP-1234 plus Brass 22 is
+        // SADPB22- and the variant's own number, which the server gives.
         //
-        // The number is the BASE's number, not a new one: the variants of
-        // SADP48 are all still the forty-eighth Dolly patti, differing in
-        // material rather than in which part they are.
+        // The Part No is the BASE's, not a new one: the variants of the
+        // forty-eighth Dolly patti are all still it, differing in material
+        // rather than in which part they are.
         partNo: _variantPartCodeFor(combo).isEmpty ? null : _item?.partNo,
         partNoSuffix: _variantPartCodeFor(combo).isEmpty
             ? null
@@ -6374,7 +6362,11 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
               // string counts as present and would leave the part unnamed.
               partNo: _typedPartNo?.no,
               partNoSuffix: _typedPartNo?.suffix,
-              partCode: _partCodeController.text.trim().isEmpty
+              // Typed only: the preview (SADP-…) is the server's to fill.
+              partCode:
+                  !_partCodePinned ||
+                      _partCodeController.text.trim().isEmpty ||
+                      isPartCodePreview(_partCodeController.text)
                   ? null
                   : _partCodeController.text.trim(),
             ),
@@ -6438,13 +6430,7 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
       // may be in another column, or on another page.
       if (itemsProvider.errorCode == 'part_code_duplicate') {
         setState(() {
-          _partCodeError = _partCodeWasDerived
-              // The user never typed this code — moving the part derived it —
-              // so a bare "already used" would be about a value they did not
-              // enter.
-              ? 'Moving this part derives a code another part already has '
-                    'here. Edit it, or move the part back.'
-              : 'Another part in this group already has this code.';
+          _partCodeError = 'Another part in this group already has this code.';
         });
         _formKey.currentState?.validate();
       }
@@ -7002,8 +6988,7 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
             },
             onChanged: (_) {
               _handleChange();
-              // The code follows the number, unless the code is the user's own.
-              if (!_partCodePinned) _renumberPartCode();
+              // The code is not built from the number any more (doc 20).
             },
           ),
           second: TextFormField(
@@ -7029,7 +7014,6 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
             onChanged: (_) {
               setState(() {
                 _partCodePinned = true;
-                _partCodeWasDerived = false;
                 _partCodeError = null;
               });
               _handleChange();
@@ -7044,10 +7028,11 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
 
   String _partCodeHelper() {
     final membership = _membership;
+    if (_item != null) return 'Its own for good; old codes still find it';
     if (membership != null && membership.length > 1) {
-      return 'In ${membership.length} sets — not re-derived automatically';
+      return 'In ${membership.length} sets — given on save';
     }
-    return 'Initials of group, set and name, then the number';
+    return 'Letters now, its own number on save';
   }
 
   Widget _partStampLine() {
@@ -7121,43 +7106,22 @@ class _ItemEditorSheetState extends State<_ItemEditorSheet> {
     );
   }
 
-  /// The number was typed: a saved part's code changes its number and nothing
-  /// else. Rebuilt whole, it lost the groups above its own and every property
-  /// — ADPB23G2NFH9 became DP10.
-  void _renumberPartCode() {
-    final item = _item;
-    if (item == null || item.groupId != _selectedGroupId) {
-      _rederivePartCode();
-      return;
-    }
-    if (_isReadOnly) return;
-    final typed = _typedPartNo;
-    _setDerivedPartCode(
-      renumberedPartCode(
-        code: item.partCode,
-        before: item.partNoLabel,
-        after: typed == null ? '' : '${typed.no}${typed.suffix}',
-        stem: _partCodeStem(),
-      ),
-    );
-  }
-
-  /// Re-derives the whole code: the part is new, or moved to another group.
+  /// What a NEW part's code will start with: its letters and a dash
+  /// (`SADP-…`). The number is the part's own, given by the server on save,
+  /// and a saved part keeps its code for good — a new Part No or a move to
+  /// another group leaves it alone (2026-12-18, Docs/architecture/
+  /// 20-part-and-die-codes.md).
   void _rederivePartCode() {
-    if (_partCodePinned || _isReadOnly) return;
+    if (_item != null || _partCodePinned || _isReadOnly) return;
     final stem = _partCodeStem();
     if (stem.isEmpty) return;
-    final typed = _typedPartNo;
-    _setDerivedPartCode(
-      '$stem${typed == null ? '' : '${typed.no}${typed.suffix}'}',
-    );
+    _setDerivedPartCode(partCodePreview(stem));
   }
 
   void _setDerivedPartCode(String derived) {
     if (derived == _partCodeController.text) return;
     setState(() {
       _partCodeController.text = derived;
-      _partCodeWasDerived = true;
       _partCodeError = null;
     });
   }

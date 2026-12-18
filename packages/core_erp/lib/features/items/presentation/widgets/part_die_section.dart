@@ -23,7 +23,6 @@ import '../../../../core/widgets/searchable_select.dart';
 import '../../../die_makers/presentation/providers/die_makers_provider.dart';
 import '../../../die_makers/presentation/widgets/die_maker_picker_field.dart';
 import '../../../dies/domain/die_code.dart';
-import '../../../items/domain/part_code.dart';
 import '../../domain/item_definition.dart';
 import 'part_photo_gallery.dart';
 
@@ -359,21 +358,42 @@ class _PartDieSectionState extends State<PartDieSection> {
       });
     }
     // The part's code is still being typed, and the die's is built from it.
-    if (oldWidget.partCode != widget.partCode && _editingDieId == null) {
+    if (oldWidget.partCode != widget.partCode &&
+        _editingDieId == null &&
+        _editingStagedIndex == null) {
       _rederiveCode();
     }
     if (oldWidget.staged.length != widget.staged.length) {
       _stashes.removeWhere((tab, _) => tab.startsWith('held:'));
-      _rederiveCode();
+      final stagedDraft = _openStagedDraft;
+      if (stagedDraft != null) {
+        // By the draft itself: held dies wait with no code (the server gives
+        // it), so a code cannot tell two of them apart.
+        final idx = widget.staged.indexWhere((d) => identical(d, stagedDraft));
+        if (idx >= 0) {
+          final notice = _notice;
+          _openStagedDraft = null;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
+            _editStaged(idx);
+            if (notice != null) setState(() => _notice = notice);
+          });
+        }
+      } else if (_editingDieId == null && _editingStagedIndex == null) {
+        _rederiveCode();
+      }
     }
     // The dies on the part changed under us — one was just added, or taken
     // off. The suggested code counts them, so it has to be recomputed: the
     // second cutting die on a part cannot be offered the first one's code.
     final before = oldWidget.part?.dies.map((die) => die.id).join(',');
     final now = widget.part?.dies.map((die) => die.id).join(',');
-    // Not opened here when a die was just saved: the form stays blank for
-    // the next one, and the saved die's tab is a click away.
-    if (before != now && _editingDieId == null) _rederiveCode();
+    if (before != now &&
+        _editingDieId == null &&
+        _editingStagedIndex == null &&
+        _openWhenListed == null) {
+      _rederiveCode();
+    }
   }
 
   @override
@@ -603,6 +623,7 @@ class _PartDieSectionState extends State<PartDieSection> {
   void _resetSheet({bool keepRepeating = true}) {
     _editingDieId = null;
     _editingStagedIndex = null;
+    _openStagedDraft = null;
     _unlinkedDieId = null;
     _error = null;
     _notice = null;
@@ -688,33 +709,11 @@ class _PartDieSectionState extends State<PartDieSection> {
     });
   }
 
-  /// The code a NEW die on this part would take.
-  ///
-  /// A second cutting die on the same part derives the same code as the first,
-  /// so the free one in the series is offered up front rather than after a
-  /// refusal. So does a die on ANOTHER part: a typed "Blanking" codes BD like
-  /// Bending, and the code is unique across the factory. The server still has
-  /// the last word — the master read here can be a moment old.
-  String _suggestedCode() {
-    final base = buildDieCodeFor(choice: _type, partCode: widget.partCode);
-    if (base.isEmpty) return '';
-    final taken = <String>{
-      ..._suggestions.toolCodes,
-      for (final die in _dies)
-        if (die.id != _editingDieId) die.toolCode.trim().toUpperCase(),
-      // Held dies count too, or two cutting dies waiting on the same part
-      // would both be offered the same code.
-      for (var i = 0; i < widget.staged.length; i += 1)
-        if (i != _editingStagedIndex)
-          widget.staged[i].toolCode.trim().toUpperCase(),
-    };
-    if (!taken.contains(base)) return base;
-    for (var suffix = 2; suffix < 50; suffix += 1) {
-      final candidate = '$base-$suffix';
-      if (!taken.contains(candidate)) return candidate;
-    }
-    return base;
-  }
+  /// The code a NEW die on this part is shown with: none. The server gives
+  /// it on save — the part's letters, -D and the die's own number (owner,
+  /// 2026-12-18; Docs/architecture/20-part-and-die-codes.md) — so the field
+  /// waits empty, its hint saying so, and a code typed into it is kept.
+  String _suggestedCode() => '';
 
   void _rederiveCode() {
     if (_codePinned) return;
@@ -775,18 +774,10 @@ class _PartDieSectionState extends State<PartDieSection> {
       setState(() => _linerError = liner.error);
       return null;
     }
+    // Empty is "the server gives it" (doc 20).
     final code = _codeController.text.trim().toUpperCase();
     if (_type == null) {
-      setState(() => _error = 'Pick a type — the code is built from it.');
-      return null;
-    }
-    if (code.isEmpty) {
-      // Two different missing things, and the old message only named one.
-      setState(
-        () => _error = partCode.isEmpty
-            ? 'Name the part first — the die code is built from its code.'
-            : 'The die needs a code.',
-      );
+      setState(() => _error = 'Pick a type.');
       return null;
     }
     return DieSheetDraft(
@@ -809,19 +800,33 @@ class _PartDieSectionState extends State<PartDieSection> {
     );
   }
 
-  /// Holds the sheet for a part that does not exist yet.
+  /// Holds the sheet for a part that does not exist yet, keeping that held
+  /// die's tab open instead of opening a blank new die.
   void _stageDie() {
     final draft = _draftFromSheet(partCode: widget.partCode);
     if (draft == null) return;
     final replacing = _editingStagedIndex;
+    // Where the draft lands: the host appends it, after taking out the one it
+    // replaces. Read before the host's list changes — the host may hand over
+    // the very list it adds to, and its length afterwards is one too many.
+    final landsAt = widget.staged.length - (replacing == null ? 0 : 1);
     setState(() {
       _error = null;
+      _linerError = null;
       _stashes.remove(_formTab);
       if (replacing != null) widget.onUnstage(replacing);
       widget.onStage(draft);
-      _resetSheet();
-      _notice = 'Die ${draft.toolCode} will be saved with the part.';
+      _openStagedDraft = draft;
+      _editingDieId = null;
+      final at = widget.staged.indexWhere((d) => identical(d, draft));
+      _editingStagedIndex = at >= 0 ? at : landsAt;
+      _unlinkedDieId = null;
+      _clean = _snapshot();
+      _notice = draft.toolCode.isEmpty
+          ? 'The die will be saved with the part.'
+          : 'Die ${draft.toolCode} will be saved with the part.';
     });
+    _reportDirty();
   }
 
   /// Saves, and says whether it landed: no error, and the form cleared.
@@ -863,9 +868,10 @@ class _PartDieSectionState extends State<PartDieSection> {
       setState(() => _linerError = liner.error);
       return;
     }
+    // Empty is "the server gives it" (doc 20).
     final code = _codeController.text.trim().toUpperCase();
-    if (_type == null || code.isEmpty) {
-      setState(() => _error = 'Pick a type — the code is built from it.');
+    if (_type == null) {
+      setState(() => _error = 'Pick a type.');
       return;
     }
 
@@ -898,6 +904,7 @@ class _PartDieSectionState extends State<PartDieSection> {
         storeArea: _storeAreaController.text.trim(),
         rackNo: _rackController.text.trim(),
         partCode: part?.partCode ?? widget.partCode,
+        partId: part?.id,
         partName: part == null
             ? widget.partLabel
             : part.displayName.trim().isEmpty
@@ -963,11 +970,9 @@ class _PartDieSectionState extends State<PartDieSection> {
     });
     // A new die typed earlier and left for this one comes back.
     _restoreForm();
-    // Where the raw material follows the open die (the item sheet), the die
-    // just saved stays open: closing it dropped the raw panel to the part's
-    // own, empty plan, which read as the die's raw material wiped (owner,
-    // 2026-12-04, part #300 — the plan was saved all along).
-    if (widget.onOpenDie != null) _keepOpen(dieId, notice: _notice);
+    // Keep the saved die's tab open so raw material stays on this die rather
+    // than dropping onto a blank new die tab.
+    _keepOpen(dieId, notice: _notice);
     // What was just typed is now an answer used before, and its code is taken.
     unawaited(_loadSuggestions());
   }
@@ -975,6 +980,10 @@ class _PartDieSectionState extends State<PartDieSection> {
   /// A die saved here that is not on the part's list yet (a new one: the
   /// part is re-read after the link). Opened once it is listed.
   String? _openWhenListed;
+
+  /// A held die just staged while onboarding a new part; selected once the
+  /// parent updates `widget.staged`.
+  DieSheetDraft? _openStagedDraft;
 
   /// Opens the saved die's tab again, keeping whatever another tab holds.
   void _keepOpen(String dieId, {String? notice}) {
@@ -1244,6 +1253,7 @@ class _PartDieSectionState extends State<PartDieSection> {
                                     fontWeight: FontWeight.w700,
                                   ),
                                   decoration: SheetStyle.field(
+                                    hint: 'Given on save',
                                     helper: _codeHelper(),
                                   ),
                                 ),
@@ -1753,13 +1763,10 @@ class _PartDieSectionState extends State<PartDieSection> {
 
   String _codeHelper() {
     if (_editingDieId != null) return 'Renaming this die renames the tool';
-    if (_codePinned) {
-      return 'Typed over — it will not follow the type any more';
+    if (_codePinned && _codeController.text.trim().isNotEmpty) {
+      return 'Kept as typed';
     }
-    if (widget.partCode.isEmpty) {
-      return 'Name the part above and its code fills in here';
-    }
-    return 'Built from the type and this part: ${widget.partCode}';
+    return 'Part letters, D, its number';
   }
 
   /// Asks for a die type in the shop's own words.
@@ -2118,7 +2125,6 @@ class _CustomDieTypeDialogState extends State<_CustomDieTypeDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final preview = DieTypeChoice.custom(_words.text);
     return AlertDialog(
       title: const Text(
         'Name the die type',
@@ -2149,19 +2155,8 @@ class _CustomDieTypeDialogState extends State<_CustomDieTypeDialog> {
               onChanged: (_) => setState(() {}),
               onSubmitted: (_) => _submit(),
             ),
-            const SizedBox(height: 12),
-            // The code is built from the type's initials, so showing it is
-            // showing the consequence rather than describing it.
-            Text(
-              preview == null
-                  ? 'The die code is built from the first letter of each word.'
-                  : 'A die of this type is coded '
-                        '${partCodeInitials(preview.label)}D + the part code.',
-              style: TextStyle(
-                fontSize: 13,
-                color: SoftErpTheme.textSecondary,
-              ),
-            ),
+            // No line about the code here: a die's code no longer comes from
+            // its type (doc 20).
           ],
         ),
       ),

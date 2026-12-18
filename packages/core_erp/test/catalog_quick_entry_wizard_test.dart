@@ -251,7 +251,7 @@ class _FakeItemRepository implements ItemRepository {
   /// one derives it; here it is handed over so a test can pin what the dialog
   /// does with the answer rather than re-testing the rule.
   int nextNo = 48;
-  String nextCode = 'SADP48';
+  String nextCode = 'SADP-…';
   final List<String> identityAsks = <String>[];
 
   @override
@@ -294,12 +294,15 @@ class _FakeItemRepository implements ItemRepository {
     if (throwOnCreate) {
       throw ItemApiException('Item rejected.', statusCode: 500);
     }
+    final id = 800 + created.length;
     final made = _item(
-      800 + created.length,
+      id,
       input.name,
       groupId: input.groupId,
       partNo: input.partNo,
-      partCode: input.partCode ?? '',
+      // As the server does (doc 20): a code nobody typed is its letters and
+      // the part's own number.
+      partCode: input.partCode ?? 'ATP-$id',
     );
     _items.add(made);
     return made;
@@ -1201,9 +1204,8 @@ void main() {
 
   // --- part identity ---------------------------------------------------------
 
-  testWidgets('the part no and code fill in, and the tick sends them', (
-    tester,
-  ) async {
+  testWidgets('the part no and code fill in; the tick sends the number and '
+      'the server gives the code', (tester) async {
     final harness = await _pumpWizard(tester);
 
     await _selectRow(tester, 'Ash Trays');
@@ -1217,7 +1219,11 @@ void main() {
 
     final input = harness.itemRepo.created.single;
     expect(input.partNo, 48);
-    expect(input.partCode, isNotEmpty);
+    expect(
+      input.partCode,
+      isNull,
+      reason: 'a code nobody typed is the server\'s to give (doc 20)',
+    );
   });
 
   testWidgets('the code is only a hint until the part has a name', (
@@ -1236,32 +1242,35 @@ void main() {
     expect(field.decoration!.hintText, 'SAD48');
   });
 
-  testWidgets('editing the number re-derives the code', (tester) async {
+  testWidgets('editing the number leaves the code', (tester) async {
     await _pumpWizard(tester);
 
     await _selectRow(tester, 'Ash Trays');
     await _type(tester, 'item', 'Patti');
+    final before = _textIn(tester, 'item-part-code');
     await _type(tester, 'item-part-no', '50');
 
-    // One letter per word of the group and the name, then the number.
-    expect(_textIn(tester, 'item-part-code'), 'ATP50');
+    // The letters and a dash: the number is the part's own, given on save.
+    expect(before, endsWith('-…'));
+    expect(_textIn(tester, 'item-part-code'), before);
   });
 
   // Owner, 2026-12-11: a Part No holds letters (7B) here too.
-  testWidgets('a Part No with letters goes into the code and is sent as '
-      'number and letters', (tester) async {
+  testWidgets('a Part No with letters is sent as number and letters', (
+    tester,
+  ) async {
     final harness = await _pumpWizard(tester);
 
     await _selectRow(tester, 'Ash Trays');
     await _type(tester, 'item', 'Patti');
     await _type(tester, 'item-part-no', '7b');
-    expect(_textIn(tester, 'item-part-code'), 'ATP7B');
+    expect(_textIn(tester, 'item-part-code'), isNot(contains('7B')));
 
     await _tick(tester, 'item');
     final input = harness.itemRepo.created.single;
     expect(input.partNo, 7);
     expect(input.partNoSuffix, 'B');
-    expect(input.partCode, 'ATP7B');
+    expect(input.partCode, isNull);
   });
 
   testWidgets('a Part No that is not a number with letters is refused by '
@@ -1901,16 +1910,20 @@ void _dieSectionTests() {
     });
 
     testWidgets(
-      'the code is built from the type and the part, and re-derives',
+      'a new die\'s code is left for the server, whatever the type',
       (tester) async {
         await partOnScreen(tester);
 
+        // The part's letters, D and the die's own number (doc 20): only the
+        // server knows the number, so the field waits, saying so.
         await _tapVisible(tester, find.text('Cutting'));
-        expect(_textIn(tester, 'die-code'), 'CDATP48');
-
-        // The type is what the initials come from, so changing it changes them.
+        expect(_textIn(tester, 'die-code'), isEmpty);
+        expect(
+          tester.widget<TextField>(dieField('code')).decoration!.hintText,
+          'Given on save',
+        );
         await _tapVisible(tester, find.text('Bending'));
-        expect(_textIn(tester, 'die-code'), 'BDATP48');
+        expect(_textIn(tester, 'die-code'), isEmpty);
       },
     );
 
@@ -1930,7 +1943,7 @@ void _dieSectionTests() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Use this type'));
       await tester.pumpAndSettle();
-      expect(_textIn(tester, 'die-code'), 'DDDATP48');
+      expect(_textIn(tester, 'die-code'), isEmpty);
 
       await _tapVisible(tester, addDie());
       expect(drafts, hasLength(1));
@@ -1983,21 +1996,9 @@ void _dieSectionTests() {
           const ValueKey<String>('quick-entry-die-used-type-deep-drawing'),
         ),
       );
-      expect(_textIn(tester, 'die-code'), 'DDDATP48');
+      expect(_textIn(tester, 'die-code'), isEmpty);
       await _tapVisible(tester, addDie());
       expect(drafts.single.dieTypeLabel, 'Deep Drawing');
-    });
-
-    testWidgets('a code held by another part\'s die is not offered', (
-      tester,
-    ) async {
-      // "Blanking" codes BD, like Bending — and die codes are unique across
-      // the whole factory, not per part.
-      suggestions = const DieSheetSuggestions(toolCodes: <String>{'BDATP48'});
-      await partOnScreen(tester);
-
-      await _tapVisible(tester, find.text('Bending'));
-      expect(_textIn(tester, 'die-code'), 'BDATP48-2');
     });
 
     testWidgets('a code typed over is pinned against a later type change', (
@@ -2011,7 +2012,7 @@ void _dieSectionTests() {
       await _tapVisible(tester, find.text('Bending'));
 
       expect(_textIn(tester, 'die-code'), 'SPECIAL-1');
-      expect(find.textContaining('Typed over'), findsOneWidget);
+      expect(find.textContaining('Kept as typed'), findsOneWidget);
     });
 
     testWidgets('Add die hands the sheet over once, then links it to the part', (
@@ -2029,7 +2030,7 @@ void _dieSectionTests() {
 
       expect(drafts, hasLength(1));
       final draft = drafts.single;
-      expect(draft.toolCode, 'CDATP48');
+      expect(draft.toolCode, isEmpty, reason: 'the server gives it');
       expect(draft.dieType, 'cutting');
       expect(draft.madeBy, 'Atul Mestry');
       // 94.50 mm in whole nanometres, which is what the units contract asks for.
@@ -2038,7 +2039,8 @@ void _dieSectionTests() {
       expect(draft.noOfSet, 1);
       expect(draft.storeArea, 'F206');
       expect(draft.rackNo, '23-4');
-      expect(draft.partCode, 'ATP48');
+      expect(draft.partCode, 'ATP-801');
+      expect(draft.partId, 801, reason: 'the surer of the two');
 
       // And then the part was told about it — one update, carrying die ids.
       expect(harness.itemRepo.updated, hasLength(1));
@@ -2235,27 +2237,19 @@ void _manyDiesTests() {
         findsOneWidget,
       );
 
+      // The saved die stays open; the next one starts with +.
+      await _tapVisible(tester, find.byKey(const ValueKey<String>('die_add')));
       await _tapVisible(tester, find.text('Bending'));
       await _tapVisible(tester, addDie());
 
       expect(drafts, hasLength(2));
-      expect(drafts[1].toolCode, 'BDATP48');
+      expect(drafts[1].dieId, isNull, reason: 'a second die, not the first again');
+      expect(drafts[1].dieType, 'bending');
       // The link carries BOTH: it is a full replace, so a bare [newId] would
       // drop the die that was already there.
       expect(harness.itemRepo.updated.last.dieIds, containsAll(['70', '71']));
       expect(dieRow('70'), findsOneWidget);
       expect(dieRow('71'), findsOneWidget);
-    });
-
-    testWidgets('a second die of the same kind takes the next free code', (
-      tester,
-    ) async {
-      await partWithADie(tester);
-
-      // The type stays picked between dies, so the sheet is already on Cutting:
-      // the first one took CDATP48 and the next one is offered before anything
-      // is sent, not after a refusal.
-      expect(_textIn(tester, 'die-code'), 'CDATP48-2');
     });
 
     testWidgets('tapping a die loads it into the sheet, and Save updates it', (
@@ -2893,7 +2887,15 @@ void _stagedCreateTests() {
     }
 
     Future<void> holdDie(WidgetTester tester, String type) async {
-      await _tapVisible(tester, find.text(type));
+      // A held die stays open once held, so the next starts with +.
+      if (find.byKey(const ValueKey<String>('die_tab_new')).evaluate().isEmpty) {
+        await _tapVisible(tester, find.byKey(const ValueKey<String>('die_add')));
+      }
+      // The chip, not the held tab that shows the same type.
+      await _tapVisible(
+        tester,
+        find.ancestor(of: find.text(type), matching: find.byType(ChoiceChip)),
+      );
       await _tapVisible(tester, addDie());
     }
 
@@ -2909,25 +2911,19 @@ void _stagedCreateTests() {
       expect(harness.itemRepo.created, isEmpty);
       // And its tab says so rather than looking saved.
       final held = find.byKey(const ValueKey<String>('die_tab_held_0'));
-      expect(find.descendant(of: held, matching: find.text('CDATP48')), findsOneWidget);
+      // No code yet: the server gives it when the die is written.
+      expect(find.descendant(of: held, matching: find.text('Held die 1')), findsOneWidget);
       expect(find.descendant(of: held, matching: find.byTooltip('Not saved yet')), findsOneWidget);
     });
 
-    testWidgets('a second die of a kind takes the next code while held', (
-      tester,
-    ) async {
+    testWidgets('two held dies of a kind are two dies', (tester) async {
       await readyToHold(tester);
 
       await holdDie(tester, 'Cutting');
-      // The type repeats down the sheet, so the next die is ready to add — and
-      // the first held one took CDATP48, so the sheet has already moved on
-      // before anything has been sent anywhere.
-      expect(_textIn(tester, 'die-code'), 'CDATP48-2');
-
-      await _tapVisible(tester, addDie());
+      await holdDie(tester, 'Cutting');
       expect(dieDrafts, isEmpty);
-      expect(find.text('CDATP48'), findsOneWidget);
-      expect(find.text('CDATP48-2'), findsWidgets);
+      expect(find.byKey(const ValueKey<String>('die_tab_held_0')), findsOneWidget);
+      expect(find.byKey(const ValueKey<String>('die_tab_held_1')), findsOneWidget);
     });
 
     testWidgets('Create part writes the part, then the lot, then one link', (
@@ -2954,9 +2950,10 @@ void _stagedCreateTests() {
       expect(harness.itemRepo.created, hasLength(1));
       expect(dieDrafts, hasLength(2));
       expect(machineDrafts, hasLength(1));
-      // Each die carries the part's REAL code, not the suggestion it was
+      // Each die carries the part's REAL code and id, not the preview it was
       // held against.
-      expect(dieDrafts.every((d) => d.partCode == 'ATP48'), isTrue);
+      expect(dieDrafts.every((d) => d.partCode == 'ATP-801'), isTrue);
+      expect(dieDrafts.every((d) => d.partId == 801), isTrue);
 
       // One link call carrying both lists: each is a full replace, so two
       // calls would have the second undo the first.
@@ -2977,7 +2974,7 @@ void _stagedCreateTests() {
       // third die is one more Add.
       expect(find.text('Part · Patti'), findsOneWidget);
       expect(find.text('Developed For · Patti'), findsOneWidget);
-      expect(find.text('New die for ATP48'), findsOneWidget);
+      expect(find.text('New die for ATP-801'), findsOneWidget);
       expect(
         find.descendant(of: addDie(), matching: find.text('Save Die')),
         findsOneWidget,
@@ -3050,8 +3047,8 @@ void _stagedCreateTests() {
 
       // Written once. And it has stopped being held, so it cannot be made a
       // second time for whatever part is created next.
-      expect(dieDrafts.where((d) => d.toolCode == 'CDATP48'), hasLength(2));
-      // One still held (the second); CDATP48 is a held tab no longer.
+      expect(dieDrafts.where((d) => d.dieType == 'cutting'), hasLength(2));
+      // One still held (the second); the cutting die is a held tab no longer.
       expect(find.byKey(const ValueKey<String>('die_tab_held_0')), findsOneWidget);
       expect(find.byKey(const ValueKey<String>('die_tab_held_1')), findsNothing);
     });

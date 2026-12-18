@@ -467,7 +467,8 @@ void main() {
       );
 
       expect(find.text('Patti'), findsWidgets);
-      expect(find.text('SADP48'), findsWidgets);
+      // The letters and a dash: the number is given on save (doc 20).
+      expect(find.text('SADP-…'), findsWidgets);
     });
 
     testWidgets('showIdentity: false leaves the naming to the host', (
@@ -4892,7 +4893,8 @@ void main() {
     // saving and part code is also not being generated". The next number the
     // dialog offers was put in the box as a suggestion, and a saved part's
     // suggestions are never sent: No. 10 on screen, No. 9 on file.
-    testWidgets('Use Next Part No on a saved part is saved, with its code', (
+    testWidgets('Use Next Part No on a saved part is saved; the server gives '
+        'its code', (
       tester,
     ) async {
       final first = _item(id: 500, name: 'Patti', groupId: 11);
@@ -4932,7 +4934,9 @@ void main() {
       final sent = repo.updated.last;
       expect(sent.id, 501);
       expect(sent.partNo, 49);
-      expect(sent.partCode, 'SADP49');
+      // Not built from the number any more (doc 20): a part with no code is
+      // given its own by the server.
+      expect(sent.partCode, isNull);
     });
 
     testWidgets('the same through the keyboard\'s save (commitRow)', (

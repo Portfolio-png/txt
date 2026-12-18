@@ -270,7 +270,7 @@ function registerSearchRoutes(app, {
       type: 'die', permission: 'dies.read', operation: 'dies.list', rows: 'dies',
       label: (r) => r.toolCode || r.name,
       sub: (r) => [r.dieTypeLabel || r.dieType, r.madeBy ? `by ${r.madeBy}` : '', r.rackNo ? `rack ${r.rackNo}` : ''].filter(Boolean).join(' • '),
-      hay: (r) => [r.toolCode, r.name, r.dieType, r.dieTypeLabel, r.madeBy, r.storeArea, r.rackNo, r.status],
+      hay: (r) => [r.toolCode, ...(r.formerCodes || []), r.name, r.dieType, r.dieTypeLabel, r.madeBy, r.storeArea, r.rackNo, r.status],
       photo: (r) => (Array.isArray(r.photoUrls) ? r.photoUrls[0] : ''),
       profile: (r) => [
         ['Die code', r.toolCode], ['Made for', r.name], ['Type', r.dieTypeLabel || r.dieType],

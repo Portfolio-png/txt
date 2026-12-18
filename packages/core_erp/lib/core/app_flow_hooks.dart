@@ -52,6 +52,7 @@ class DieSheetDraft {
     this.rackNo = '',
     this.partCode = '',
     this.partName = '',
+    this.partId,
   });
 
   /// The die being corrected, or null to make a new one. A part holds several
@@ -59,7 +60,8 @@ class DieSheetDraft {
   /// because the route behind it is an upsert.
   final String? dieId;
 
-  /// Already derived or typed over, never empty.
+  /// Typed by hand, the code it already has, or '' for the server to give:
+  /// its part's letters, -D and its own number (doc 20).
   final String toolCode;
 
   /// `cutting` | `bending`, or a slug the shop's own words were reduced to.
@@ -94,11 +96,36 @@ class DieSheetDraft {
   final String storeArea;
   final String rackNo;
 
-  /// The part this die was made for. Sent so the server can derive the code
-  /// the same way, and so the host can name the die after the part — not as a
-  /// second link, which is `item_dies`.
+  /// The part this die was made for. Sent so the server can give the die its
+  /// part's letters, and so the host can name the die after the part — not as
+  /// a second link, which is `item_dies`. The id, once the part has one, is
+  /// the surer of the two: a typed part code is unique within a group only.
   final String partCode;
   final String partName;
+  final int? partId;
+
+  /// The same die, made for [part]'s saved id and code — for a die held while
+  /// its part did not exist yet.
+  DieSheetDraft withPart({required int partId, required String partCode}) =>
+      DieSheetDraft(
+        dieId: dieId,
+        toolCode: toolCode,
+        dieType: dieType,
+        dieTypeLabel: dieTypeLabel,
+        madeBy: madeBy,
+        dieMakerId: dieMakerId,
+        poAt: poAt,
+        dateInAt: dateInAt,
+        linerSizeNm: linerSizeNm,
+        linerSizeUnit: linerSizeUnit,
+        noOfSet: noOfSet,
+        numberOfCavities: numberOfCavities,
+        storeArea: storeArea,
+        rackNo: rackNo,
+        partCode: partCode,
+        partName: partName,
+        partId: partId,
+      );
 
   Map<String, dynamic> toJson() => {
     if (dieId != null) 'id': dieId,
@@ -116,6 +143,7 @@ class DieSheetDraft {
     'storeArea': storeArea,
     'rackNo': rackNo,
     'partCode': partCode,
+    if (partId != null) 'partId': partId,
   };
 }
 

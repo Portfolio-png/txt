@@ -721,10 +721,8 @@ class ApiItemRepository implements ItemRepository {
       final partNo = setPending ? 1 : highest + 1;
       return PartIdentitySuggestion(
         partNo: partNo,
-        partCode: buildPartCode(
-          setName: setName,
-          itemName: name,
-          partNo: partNo,
+        partCode: partCodePreview(
+          buildPartCode(setName: setName, itemName: name),
         ),
         scope: setPending ? 'pending-set' : 'group-unfiled',
       );

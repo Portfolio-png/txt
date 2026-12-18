@@ -58,8 +58,9 @@ void main() {
         CellValue(columnId: finish.id, optionLabel: 'Nickel'),
       );
 
-      // SA P (Switch Action › Patti) + B 22G N + 48.
-      expect(_code(c), 'SAPB22GN48');
+      // SA P (Switch Action › Patti) + B 22G N, then a dash: the number is
+      // the part's own, given on save (doc 20).
+      expect(_code(c), 'SAPB22GN-…');
     });
 
     test('the gauges that matter stay apart', () {
@@ -80,13 +81,13 @@ void main() {
       final c = _sheet();
       addTearDown(c.dispose);
       c.updateValue(6, const CellValue(columnId: 6, optionLabel: 'Brass'));
-      expect(_code(c), 'SAPB48');
+      expect(_code(c), 'SAPB-…');
     });
 
     test('a part with no properties keeps the bare trunk', () {
       final c = _sheet();
       addTearDown(c.dispose);
-      expect(_code(c), 'SAP48');
+      expect(_code(c), 'SAP-…');
     });
 
     test('with no group path there is no code, properties or not', () {
@@ -139,7 +140,7 @@ void main() {
         added.id,
         CellValue(columnId: added.id, optionLabel: 'Satin'),
       );
-      expect(_code(c), 'SAPS48', reason: 'S for Satin, folded into the code');
+      expect(_code(c), 'SAPS-…', reason: 'S for Satin, folded into the code');
     });
 
     test('it stays before the stamps', () {

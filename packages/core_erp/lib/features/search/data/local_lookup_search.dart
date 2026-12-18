@@ -217,6 +217,8 @@ class LocalLookupSearch {
     ],
     'die' => [
       r['toolCode'],
+      // Codes it had before (doc 20): typed, they still find it.
+      ..._list(r['formerCodes']),
       r['name'],
       r['dieType'],
       r['dieTypeLabel'],
@@ -225,8 +227,17 @@ class LocalLookupSearch {
       r['rackNo'],
       r['status'],
     ],
-    _ => [r['name'], r['displayName'], r['alias'], r['partCode']],
+    _ => [
+      r['name'],
+      r['displayName'],
+      r['alias'],
+      r['partCode'],
+      ..._list(r['formerCodes']),
+    ],
   };
+
+  static List<Object?> _list(Object? value) =>
+      value is List ? value : const <Object?>[];
 
   static String _sub(
     String kind,

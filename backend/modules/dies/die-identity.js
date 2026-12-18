@@ -114,7 +114,66 @@ async function nextFreeDieCode(base, { get, excludeId = null } = {}) {
   return '';
 }
 
+// ---------------------------------------------------------------------------
+// The code a die is known by (owner, 2026-12-18; Docs/architecture/
+// 20-part-and-die-codes.md): its part's letters, -D, and the die's own number
+// — the row's id, never reused. SADP-D48. CDSADP48 and CDSADP48-2 were built
+// from the part's code and clashed whenever it did; a die shared by two parts
+// was named after one of them only.
+//
+// The part's letters WITHOUT its properties, so the brass and the steel part
+// punched on one tool name the same die. With no part: DIE-48.
+// ---------------------------------------------------------------------------
+
+/// SADP + 48 → SADP-D48; no letters → DIE-48; '' until the die has its number.
+function dieCodeFor(letters, id) {
+  const number = Number(id);
+  if (!Number.isInteger(number) || number <= 0) return '';
+  const text = String(letters || '').toUpperCase().replace(/[^A-Z0-9]+/g, '');
+  return text ? `${text}-D${number}` : `DIE-${number}`;
+}
+
+/// What a die shows before the server has given its number: SADP-D….
+function dieCodePreview(letters) {
+  const text = String(letters || '').toUpperCase().replace(/[^A-Z0-9]+/g, '');
+  return text ? `${text}-D…` : 'DIE-…';
+}
+
+/// Whether [code] is something nobody chose: blank, a preview, a die code
+/// built the old way — the type's initials, D, and one of [partCodes] (with
+/// or without -2) — or DIE- and a time, which is what a die with no part got.
+/// A Mac still on the old app builds those by itself.
+function isAutomaticDieCode(code, { dieType, dieTypeLabel: customLabel, partCodes = [] } = {}) {
+  const text = String(code ?? '').trim().toUpperCase();
+  if (!text) return true;
+  if (text.endsWith('…') || text.endsWith('...')) return true;
+  if (/^DIE-\d{10,}$/.test(text)) return true;
+  const letters = initialsOf(dieTypeLabel(dieType, customLabel));
+  if (!letters) return false;
+  return partCodes.some((partCode) => {
+    const part = String(partCode || '').trim().toUpperCase();
+    if (!part) return false;
+    const base = `${letters}D${part}`;
+    return text === base || (text.startsWith(`${base}-`) && /^\d+$/.test(text.slice(base.length + 1)));
+  });
+}
+
+/// The part codes an old automatic die code may have been built from, for a
+/// die linked to no part: CDSADP48 → ['SADP48'], CDSADP48-2 → ['SADP48-2',
+/// 'SADP48'], CDSADP-12 → ['SADP-12', 'SADP']. [] when it does not start with
+/// the type's initials and D. The caller looks each up as a part code.
+function partCodesInOldDieCode(code, { dieType, dieTypeLabel: customLabel } = {}) {
+  const text = String(code ?? '').trim().toUpperCase();
+  const letters = initialsOf(dieTypeLabel(dieType, customLabel));
+  if (!letters || !text.startsWith(`${letters}D`)) return [];
+  const rest = text.slice(letters.length + 1);
+  if (!rest) return [];
+  const bare = rest.replace(/-\d+$/, '');
+  return bare && bare !== rest ? [rest, bare] : [rest];
+}
+
 module.exports = {
+  partCodesInOldDieCode,
   DIE_TYPES,
   DIE_TYPE_SLUGS,
   dieTypeLabel,
@@ -122,4 +181,7 @@ module.exports = {
   isUsableDieType,
   buildDieCode,
   nextFreeDieCode,
+  dieCodeFor,
+  dieCodePreview,
+  isAutomaticDieCode,
 };

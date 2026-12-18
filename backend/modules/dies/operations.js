@@ -97,9 +97,17 @@ module.exports = function dieOperations({
       run: async (input) => ({ ok: true, row: await service.getDieRow(input.id) }),
     },
 
+    'dies.codes.renumber': {
+      internal: true,
+      summary: 'Once, at boot: every die whose code was built the old way is given its part\'s letters, -D and its own number; the old code is kept. Says what changed.',
+      input: { fields: { at: F.text } },
+      output: { fields: { changes: { type: 'array', required: true } } },
+      run: async (input) => ({ ok: true, changes: await service.renumberDies(input.at || new Date().toISOString()) }),
+    },
+
     'dies.rows.all': {
       internal: true,
-      summary: 'Every die as stored. For the order reports, which key dies by id and tool code.',
+      summary: 'Every die as stored, each with the codes it had before (former_codes). For the order reports, which key dies by id and tool code.',
       input: { fields: {} },
       output: { fields: { rows: { type: 'array', required: true } } },
       run: async () => ({ ok: true, rows: await service.allDieRows() }),

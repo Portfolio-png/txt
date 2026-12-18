@@ -724,13 +724,6 @@ class SheetController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// The code and number each saved row held before its number was typed over,
-  /// so every keystroke starts from them. A save replaces the row's draft, and
-  /// the next change starts from what that save wrote.
-  final Expando<({String code, String no})> _savedIdentity = Expando(
-    'savedIdentity',
-  );
-
   void updateTextValue(int columnId, String text, {int? row}) {
     final col = _sheetDef.getColumn(columnId);
     if (col == null) return;
@@ -757,36 +750,9 @@ class SheetController extends ChangeNotifier {
         ? ValueMode.edit
         : existing.mode;
 
-    // A saved part's code ends in its number. Type another number and the
-    // code follows (renumberedPartCode) — unless the code was typed too. A new
-    // row needs none of this: its code is derived whole.
-    if (col.kind == ColumnKind.seq && target.entityId != null) {
-      final codeColumn = _sheetDef.columnBoundTo(SheetBindsTo.partCode);
-      if (codeColumn != null) {
-        final code =
-            target.get(codeColumn.id) ?? CellValue(columnId: codeColumn.id);
-        if (code.mode != ValueMode.edit) {
-          final saved = _savedIdentity[target] ??= (
-            code: code.textValue ?? '',
-            // As written, letters and all: 7B.
-            no: SheetEngine.seqLabel(existing),
-          );
-          target.set(
-            codeColumn.id,
-            code.copyWith(
-              textValue: renumberedPartCode(
-                code: saved.code,
-                before: saved.no,
-                after: SheetEngine.seqLabel(
-                  CellValue(columnId: columnId, textValue: text),
-                ),
-                stem: SheetEngine.codeStem(_sheetDef, target),
-              ),
-            ),
-          );
-        }
-      }
-    }
+    // A saved part's code is its own for good and does not follow its Part
+    // No (2026-12-18, Docs/architecture/20-part-and-die-codes.md), so typing a
+    // number touches the number only.
 
     target.set(
       columnId,

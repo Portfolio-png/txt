@@ -4188,6 +4188,27 @@
       "usedBy": []
     },
     {
+      "name": "dies.codes.renumber",
+      "module": "dies",
+      "permission": null,
+      "internal": true,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "Once, at boot: every die whose code was built the old way is given its part's letters, -D and its own number; the old code is kept. Says what changed.",
+      "input": {
+        "at": {
+          "type": "string"
+        }
+      },
+      "output": {
+        "changes": {
+          "type": "array",
+          "required": true
+        }
+      },
+      "usedBy": []
+    },
+    {
       "name": "dies.delete",
       "module": "dies",
       "permission": "dies.delete",
@@ -4460,7 +4481,7 @@
       "internal": true,
       "mode": "enforce",
       "joinsCallerTransaction": false,
-      "summary": "Every die as stored. For the order reports, which key dies by id and tool code.",
+      "summary": "Every die as stored, each with the codes it had before (former_codes). For the order reports, which key dies by id and tool code.",
       "input": {},
       "output": {
         "rows": {
@@ -6211,6 +6232,27 @@
       ]
     },
     {
+      "name": "items.codes.renumber",
+      "module": "items",
+      "permission": null,
+      "internal": true,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "Once, at boot: every part whose code is blank or in the old automatic shape is given its letters and its own number; the old code is kept. Says what changed.",
+      "input": {
+        "at": {
+          "type": "string"
+        }
+      },
+      "output": {
+        "changes": {
+          "type": "array",
+          "required": true
+        }
+      },
+      "usedBy": []
+    },
+    {
       "name": "items.create",
       "module": "items",
       "permission": "items.create",
@@ -7543,6 +7585,66 @@
       "usedBy": []
     },
     {
+      "name": "items.parts.codeLetters",
+      "module": "items",
+      "permission": null,
+      "internal": true,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "The letters a die made for a part takes (the part's own, without properties), the part found by its id or a code it has had; with every code that part has had.",
+      "input": {
+        "itemId": {
+          "type": "integer"
+        },
+        "partCode": {
+          "type": "string"
+        }
+      },
+      "output": {
+        "letters": {
+          "type": "string",
+          "required": true
+        },
+        "itemId": {
+          "type": "integer",
+          "nullable": true
+        },
+        "partCodes": {
+          "type": "array",
+          "required": true
+        }
+      },
+      "usedBy": [
+        "dies"
+      ]
+    },
+    {
+      "name": "items.parts.forDies",
+      "module": "items",
+      "permission": null,
+      "internal": true,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "For each die, the part it was first linked to: that part's die letters, and every code any of its parts has had.",
+      "input": {
+        "dieIds": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          }
+        }
+      },
+      "output": {
+        "rows": {
+          "type": "array",
+          "required": true
+        }
+      },
+      "usedBy": [
+        "dies"
+      ]
+    },
+    {
       "name": "items.photos.arrange",
       "module": "items",
       "permission": "items.asset.upload",
@@ -7836,7 +7938,7 @@
       "internal": true,
       "mode": "enforce",
       "joinsCallerTransaction": false,
-      "summary": "Items whose name, display name, alias or a variation label contain every token; with group name and stock rows; at most `limit`.",
+      "summary": "Items whose name, display name, alias, part code (present or former) or a variation label contain every token; with group name and stock rows; at most `limit`.",
       "input": {
         "tokens": {
           "type": "array",
@@ -12794,6 +12896,8 @@
     "dies": [
       "clients.exists",
       "items.dies.forget",
+      "items.parts.codeLetters",
+      "items.parts.forDies",
       "production.dies.assignedToActiveRun"
     ],
     "machines": [

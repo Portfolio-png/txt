@@ -5,6 +5,7 @@ const contracts = require('./contract');
 
 const { runMoved, joinOperations, operationsFromAsks } = require('../../kernel/desk-kit');
 const ASKS = require('./asks');
+const { createCodes } = require('./codes');
 
 // ---------------------------------------------------------------------------
 // Items — what the module offers at the kernel desk.
@@ -451,7 +452,39 @@ function userOperations({ core, masterData, materialTypes, sheetProperties, rive
 }
 
 function internalOperations({ all, get, run }) {
+  const codes = createCodes({ all, get, run });
   return {
+    // Part and die codes (Docs/architecture/20-part-and-die-codes.md).
+    'items.parts.codeLetters': {
+      internal: true,
+      summary: 'The letters a die made for a part takes (the part\'s own, without properties), the part found by its id or a code it has had; with every code that part has had.',
+      input: { fields: { itemId: F.int, partCode: F.text } },
+      output: {
+        fields: {
+          letters: { type: 'string', required: true },
+          itemId: { type: 'integer', nullable: true },
+          partCodes: { type: 'array', required: true },
+        },
+      },
+      run: async (input) => ({ ok: true, ...(await codes.codeLettersFor(input)) }),
+    },
+
+    'items.parts.forDies': {
+      internal: true,
+      summary: 'For each die, the part it was first linked to: that part\'s die letters, and every code any of its parts has had.',
+      input: { fields: { dieIds: F.list(F.int) } },
+      output: { fields: { rows: { type: 'array', required: true } } },
+      run: async (input) => ({ ok: true, rows: await codes.partsForDies(input.dieIds) }),
+    },
+
+    'items.codes.renumber': {
+      internal: true,
+      summary: 'Once, at boot: every part whose code is blank or in the old automatic shape is given its letters and its own number; the old code is kept. Says what changed.',
+      input: { fields: { at: F.text } },
+      output: { fields: { changes: { type: 'array', required: true } } },
+      run: async (input) => ({ ok: true, changes: await codes.renumberParts(input.at || new Date().toISOString()) }),
+    },
+
     'items.groups.name': {
       internal: true,
       summary: 'A group’s name, or nothing when there is no such group.',
@@ -566,13 +599,16 @@ function internalOperations({ all, get, run }) {
 
     'items.search.hits': {
       internal: true,
-      summary: 'Items whose name, display name, alias or a variation label contain every token; with group name and stock rows; at most `limit`.',
+      summary: 'Items whose name, display name, alias, part code (present or former) or a variation label contain every token; with group name and stock rows; at most `limit`.',
       input: { fields: { tokens: F.list(F.text), limit: F.int } },
       output: { fields: { rows: { type: 'array', required: true } } },
       run: async (input) => {
         const tokens = (input.tokens || []).map(String).filter(Boolean);
-        const conditions = tokens.map(() => '(i.name LIKE ? OR i.display_name LIKE ? OR i.alias LIKE ? OR v.variation_path_label LIKE ?)').join(' AND ');
-        const params = tokens.flatMap((t) => { const l = `%${t}%`; return [l, l, l, l]; });
+        // A part is found by its code too, and by a code it had before
+        // (Docs/architecture/20-part-and-die-codes.md).
+        const conditions = tokens.map(() => `(i.name LIKE ? OR i.display_name LIKE ? OR i.alias LIKE ? OR v.variation_path_label LIKE ?
+          OR i.part_code LIKE ? OR EXISTS (SELECT 1 FROM item_former_codes f WHERE f.item_id = i.id AND f.code LIKE ?))`).join(' AND ');
+        const params = tokens.flatMap((t) => { const l = `%${t}%`; return [l, l, l, l, l, l]; });
         return {
           ok: true,
           rows: await all(

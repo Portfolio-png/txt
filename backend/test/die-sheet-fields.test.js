@@ -3,11 +3,21 @@ const http = require('node:http');
 const path = require('node:path');
 const test = require('node:test');
 
-const { buildDieCode, nextFreeDieCode, dieTypeLabel } = require('../modules/dies/die-identity');
+const {
+  buildDieCode,
+  nextFreeDieCode,
+  dieTypeLabel,
+  dieCodeFor,
+  dieCodePreview,
+  isAutomaticDieCode,
+} = require('../modules/dies/die-identity');
 const { makeTempDir } = require('./helpers/temp-dir');
 
 // What a die sheet records beside the die (migrations/048), and the code it is
-// known by: type initials, then D, then the part's own code — CDSADP48.
+// known by: its part's letters, -D, and the die's own number — SADP-D48
+// (owner, 2026-12-18; Docs/architecture/20-part-and-die-codes.md). The old
+// shape, type initials + D + the part's code (CDSADP48), is still recognised,
+// because a Mac on the old app builds it by itself.
 //
 // The first assertion is the load-bearing one: it fails loudly if the columns
 // never reached the test database, which is the whole reason this feature is
@@ -56,6 +66,21 @@ async function boot(prefix, email) {
   };
 }
 
+// A part to make dies for, and the letters its dies take.
+async function makePart(ctx, name = 'Die Patti') {
+  const items = await fetch(`${ctx.baseUrl}/api/items`, { headers: ctx.headers })
+    .then((r) => r.json());
+  const sample = items.items[0];
+  const response = await fetch(`${ctx.baseUrl}/api/items`, {
+    method: 'POST',
+    headers: ctx.headers,
+    body: JSON.stringify({ name, displayName: name, groupId: sample.groupId, unitId: sample.unitId }),
+  });
+  const item = (await response.json()).item;
+  assert.ok(item?.partCode, 'the part is given a code');
+  return { item, letters: item.partCode.slice(0, item.partCode.lastIndexOf('-')) };
+}
+
 async function saveDie(ctx, body) {
   const response = await fetch(`${ctx.baseUrl}/api/dies`, {
     method: 'POST',
@@ -79,7 +104,27 @@ const CODE_FIXTURE = [
   { type: 'nonsense', partCode: 'SADP48', code: '' },
 ];
 
-test('a die code is the type initials, then D, then the part code', () => {
+test('a die code is the part letters, -D, then its own number', () => {
+  assert.equal(dieCodeFor('SADP', 48), 'SADP-D48');
+  assert.equal(dieCodeFor('sadp', 48), 'SADP-D48');
+  assert.equal(dieCodeFor('', 48), 'DIE-48', 'a die made for no part');
+  assert.equal(dieCodeFor('SADP', 0), '');
+  assert.equal(dieCodePreview('SADP'), 'SADP-D…');
+  assert.equal(dieCodePreview(''), 'DIE-…');
+
+  // What the old app builds by itself is not a code anybody typed.
+  const old = { dieType: 'cutting', partCodes: ['SADP48', 'SADP-12'] };
+  assert.equal(isAutomaticDieCode('CDSADP48', old), true);
+  assert.equal(isAutomaticDieCode('CDSADP48-2', old), true);
+  assert.equal(isAutomaticDieCode('CDSADP-12', old), true);
+  assert.equal(isAutomaticDieCode('DIE-1765432100123', old), true, 'DIE- and a time');
+  assert.equal(isAutomaticDieCode('SADP-D…', old), true, 'a preview');
+  assert.equal(isAutomaticDieCode('', old), true);
+  assert.equal(isAutomaticDieCode('OLD-DIE-1', old), false, 'typed by hand');
+  assert.equal(isAutomaticDieCode('BDSADP48', old), false, 'another type\'s');
+});
+
+test('the old die code shape: type initials, then D, then the part code', () => {
   for (const row of CODE_FIXTURE) {
     assert.equal(
       buildDieCode({ dieType: row.type, partCode: row.partCode }),
@@ -92,12 +137,13 @@ test('a die code is the type initials, then D, then the part code', () => {
   assert.equal(dieTypeLabel('nope'), '');
 });
 
-test('the die sheet round-trips, and the code is derived from the part', async () => {
+test('the die sheet round-trips, and the code is its part letters and its number', async () => {
   const ctx = await boot('paper-die-sheet-', 'die-owner@paper.local');
   try {
+    const { item, letters } = await makePart(ctx);
     const created = await saveDie(ctx, {
       dieType: 'cutting',
-      partCode: 'SADP48',
+      partCode: item.partCode,
       madeBy: 'Atul Mestry',
       poAt: '2026-05-21T04:50:00.000Z',
       dateInAt: '2026-09-15T06:00:00.000Z',
@@ -112,9 +158,9 @@ test('the die sheet round-trips, and the code is derived from the part', async (
     assert.equal(created.status, 200, JSON.stringify(created.body));
     const die = created.body.die;
 
-    // Derived, not stamped with the clock — the assertion that fails if
-    // migration 048 never ran is every line below it.
-    assert.equal(die.toolCode, 'CDSADP48');
+    // Given by the server, not stamped with the clock — the assertion that
+    // fails if migration 048 never ran is every line below it.
+    assert.equal(die.toolCode, `${letters}-D${die.id}`);
     assert.equal(die.dieType, 'cutting');
     assert.equal(die.madeBy, 'Atul Mestry');
     assert.equal(die.poAt, '2026-05-21T04:50:00.000Z');
@@ -129,18 +175,19 @@ test('the die sheet round-trips, and the code is derived from the part', async (
     const listed = await fetch(`${ctx.baseUrl}/api/dies`, { headers: ctx.headers })
       .then((r) => r.json());
     const fromList = listed.dies.find((row) => row.id === die.id);
-    assert.equal(fromList.toolCode, 'CDSADP48');
+    assert.equal(fromList.toolCode, die.toolCode);
     assert.equal(fromList.storeArea, 'F206');
 
     // Never measured and measured at zero are different rows.
+    // Found by the part's id as well as its code.
     const unmeasured = await saveDie(ctx, {
       dieType: 'bending',
-      partCode: 'SADP48',
+      partId: item.id,
       status: 'ready',
       ownership: 'inHouse',
     });
     assert.equal(unmeasured.status, 200, JSON.stringify(unmeasured.body));
-    assert.equal(unmeasured.body.die.toolCode, 'BDSADP48');
+    assert.equal(unmeasured.body.die.toolCode, `${letters}-D${unmeasured.body.die.id}`);
     assert.equal(unmeasured.body.die.linerSizeNm, null);
     assert.equal(unmeasured.body.die.noOfSet, null);
   } finally {
@@ -151,9 +198,10 @@ test('the die sheet round-trips, and the code is derived from the part', async (
 test('a save that says nothing about the sheet keeps it', async () => {
   const ctx = await boot('paper-die-preserve-', 'die-preserve@paper.local');
   try {
+    const { item } = await makePart(ctx);
     const created = await saveDie(ctx, {
       dieType: 'cutting',
-      partCode: 'SADP48',
+      partCode: item.partCode,
       madeBy: 'Atul Mestry',
       linerSizeNm: 94500000,
       noOfSet: 2,
@@ -177,7 +225,7 @@ test('a save that says nothing about the sheet keeps it', async () => {
     assert.equal(quiet.status, 200, JSON.stringify(quiet.body));
     const after = quiet.body.die;
     assert.equal(after.operationalNotes, 'Grease twice');
-    assert.equal(after.toolCode, 'CDSADP48');
+    assert.equal(after.toolCode, created.body.die.toolCode);
     assert.equal(after.madeBy, 'Atul Mestry');
     assert.equal(after.linerSizeNm, 94500000);
     assert.equal(after.noOfSet, 2);
@@ -196,46 +244,57 @@ test('a save that says nothing about the sheet keeps it', async () => {
 test('a taken die code is refused by name, with a free one offered', async () => {
   const ctx = await boot('paper-die-clash-', 'die-clash@paper.local');
   try {
+    const { item, letters } = await makePart(ctx);
+
+    // Two dies for one part never clash now: each ends in its own number.
+    const a = await saveDie(ctx, { dieType: 'cutting', partId: item.id, status: 'ready', ownership: 'inHouse' });
+    const b = await saveDie(ctx, { dieType: 'cutting', partId: item.id, status: 'ready', ownership: 'inHouse' });
+    assert.equal(a.status, 200, JSON.stringify(a.body));
+    assert.equal(b.status, 200, JSON.stringify(b.body));
+    assert.equal(a.body.die.toolCode, `${letters}-D${a.body.die.id}`);
+    assert.equal(b.body.die.toolCode, `${letters}-D${b.body.die.id}`);
+
+    // A code typed by hand can still be taken.
     const first = await saveDie(ctx, {
+      toolCode: 'CUT-48',
       dieType: 'cutting',
-      partCode: 'SADP48',
+      partId: item.id,
       status: 'ready',
       ownership: 'inHouse',
     });
     assert.equal(first.status, 200, JSON.stringify(first.body));
-    assert.equal(first.body.die.toolCode, 'CDSADP48');
+    assert.equal(first.body.die.toolCode, 'CUT-48', 'a typed code is the caller\'s');
 
-    // The same part code in another group derives the same die code — a real
-    // case, because part codes are unique per group and die codes are not.
     const second = await saveDie(ctx, {
+      toolCode: 'cut-48',
       dieType: 'cutting',
-      partCode: 'SADP48',
+      partId: item.id,
       status: 'ready',
       ownership: 'inHouse',
     });
     assert.equal(second.status, 409, JSON.stringify(second.body));
     assert.equal(second.body.code, 'die_tool_code_duplicate');
-    assert.equal(second.body.suggestedToolCode, 'CDSADP48-2');
+    assert.equal(second.body.suggestedToolCode, 'CUT-48-2');
     assert.match(second.body.error, /already used by die #/);
 
     // Taking the offer works, and the next clash moves on again.
     const third = await saveDie(ctx, {
-      toolCode: 'CDSADP48-2',
+      toolCode: 'CUT-48-2',
       dieType: 'cutting',
-      partCode: 'SADP48',
+      partId: item.id,
       status: 'ready',
       ownership: 'inHouse',
     });
     assert.equal(third.status, 200, JSON.stringify(third.body));
     assert.equal(
-      await nextFreeDieCode('CDSADP48', { get: ctx.backend.get }),
-      'CDSADP48-3',
+      await nextFreeDieCode('CUT-48', { get: ctx.backend.get }),
+      'CUT-48-3',
     );
 
     // A die keeping its own code is not a clash with itself.
     const renamed = await saveDie(ctx, {
       id: String(first.body.die.id),
-      toolCode: 'CDSADP48',
+      toolCode: 'CUT-48',
       madeBy: 'Suresh Amb',
     });
     assert.equal(renamed.status, 200, JSON.stringify(renamed.body));
@@ -244,7 +303,7 @@ test('a taken die code is refused by name, with a free one offered', async () =>
     // And a type nobody defined is a 400, not a die filed under nonsense.
     const badType = await saveDie(ctx, {
       dieType: 'squashing',
-      partCode: 'SADP48',
+      partId: item.id,
       status: 'ready',
       ownership: 'inHouse',
     });
@@ -287,7 +346,7 @@ test('a die picker reads where the die is kept', async () => {
       { headers: ctx.headers },
     ).then((r) => r.json());
     const rows = candidates.candidates || [];
-    const structuredRow = rows.find((row) => row.label === 'CDSADP48');
+    const structuredRow = rows.find((row) => row.label === structured.body.die.toolCode);
     const legacyRow = rows.find((row) => row.label === 'OLD-DIE-1');
     assert.ok(structuredRow, 'the structured die is offered');
     assert.ok(legacyRow, 'the legacy die is offered');

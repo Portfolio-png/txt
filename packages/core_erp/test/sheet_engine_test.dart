@@ -32,12 +32,12 @@ void main() {
       expect(masterCtrl.groupItemController.draft.get(3)?.optionLabel, 'Patti');
       // Counter for Rocker series is 9, so next is 10
       expect(masterCtrl.groupItemController.draft.get(4)?.intValue, 10);
-      // SA RP (Switch Action › Rocker › Patti) + B 22G (Brass, 22 Gauge) + 10.
-      // The properties are part of the code now: every top-level property
-      // contributes, numbers whole and letters first.
+      // SA RP (Switch Action › Rocker › Patti) + B 22G (Brass, 22 Gauge),
+      // then a dash: the number is the part's own, given by the server on
+      // save (2026-12-18, Docs/architecture/20-part-and-die-codes.md).
       expect(
         masterCtrl.groupItemController.draft.get(5)?.textValue,
-        'SARPB22G10',
+        'SARPB22G-…',
       );
     });
 
@@ -163,19 +163,17 @@ void main() {
       expect(finalPartName.parentId, 2);
     });
 
-    test('Vector 7: Code for Switch Action › Dolly › Patti in Brass 22G, '
-        'No 48, is SADPB22G48', () {
-      // The trunk is unchanged — SADP is still the forty-eighth Dolly patti in
-      // Switch Action. What is new is that the properties are in the code:
-      // B for Brass, 22G for 22 Gauge (the digits kept, so 24 Gauge does not
-      // collide with it).
+    test('Vector 7: Code for Switch Action › Dolly › Patti in Brass 22G '
+        'shows SADPB22G-… until the server gives its number', () {
+      // The letters: SADP for the Dolly patti in Switch Action, B for Brass,
+      // 22G for 22 Gauge (the digits kept, so 24 Gauge does not collide with
+      // it). The Part No (48) is not in the code any more.
       final draft = masterCtrl.groupItemController.draft;
-      expect(draft.get(5)?.textValue, 'SADPB22G48');
+      expect(draft.get(5)?.textValue, 'SADPB22G-…');
     });
 
     test('Vector 7b: a part with no properties keeps the bare trunk', () {
-      // Nothing changes for a part that has no properties — the code is the
-      // trunk and the number, as it always was.
+      // A part that has no properties shows the bare trunk and a dash.
       final ctrl = ItemMasterController(demoData: true);
       addTearDown(ctrl.dispose);
       for (final id in [6, 7, 8]) {
@@ -184,7 +182,7 @@ void main() {
           CellValue(columnId: id),
         );
       }
-      expect(ctrl.groupItemController.draft.get(5)?.textValue, 'SADP48');
+      expect(ctrl.groupItemController.draft.get(5)?.textValue, 'SADP-…');
     });
 
     // Owner, 2026-11-25: Part No is a die generation, not a key — a number

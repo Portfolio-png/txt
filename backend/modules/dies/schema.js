@@ -6,7 +6,7 @@
 // `ensureColumnExists` adds a column an older file lacks. Tables this module
 // owns that a rebuild in server.js still reshapes are not here yet.
 //
-//   dies
+//   dies, die_former_codes
 // ---------------------------------------------------------------------------
 
 const { ensureColumnExists: ensureColumn } = require('../../kernel/schema-kit');
@@ -35,6 +35,19 @@ async function createSchema({ run, all }) {
       updated_at TEXT NOT NULL
     )
   `);
+
+  // Codes a die was known by before its present one (owner, 2026-12-18;
+  // Docs/architecture/20-part-and-die-codes.md): a pipeline node, a report or
+  // a scanned label naming the old code still finds the die.
+  await run(`
+    CREATE TABLE IF NOT EXISTS die_former_codes (
+      die_id INTEGER NOT NULL REFERENCES dies(id) ON DELETE CASCADE,
+      code TEXT NOT NULL,
+      replaced_at TEXT NOT NULL,
+      PRIMARY KEY (die_id, code)
+    )
+  `);
+  await run('CREATE INDEX IF NOT EXISTS idx_die_former_codes_code ON die_former_codes(code COLLATE NOCASE)');
 
   await ensureColumnExists('dies', 'strokes_per_piece', 'REAL');
 

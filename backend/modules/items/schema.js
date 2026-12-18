@@ -506,6 +506,18 @@ async function createSchema({ run, all, get }) {
   // stays an INTEGER so "the next number" and the order of versions still
   // count; '' is a plain number.
   await ensureColumnExists('items', 'part_no_suffix', "TEXT NOT NULL DEFAULT ''");
+  // Codes a part was known by before its present one (owner, 2026-12-18:
+  // "each old code is kept, so typing or scanning it still finds the record";
+  // Docs/architecture/20-part-and-die-codes.md).
+  await run(`
+    CREATE TABLE IF NOT EXISTS item_former_codes (
+      item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+      code TEXT NOT NULL,
+      replaced_at TEXT NOT NULL,
+      PRIMARY KEY (item_id, code)
+    )
+  `);
+  await run('CREATE INDEX IF NOT EXISTS idx_item_former_codes_code ON item_former_codes(code COLLATE NOCASE)');
 
   // A part recorded with one deal before item_deals existed gets that deal as
   // its first row, people included. Once only: a part that has any deal row is

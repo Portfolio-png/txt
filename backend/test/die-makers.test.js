@@ -224,24 +224,24 @@ test('a die carries its maker id and still carries the typed name', async () => 
   }
 });
 
-test('a die filed under a typed type keeps the words and derives from them', async () => {
+test('a die filed under a typed type keeps the words', async () => {
   const ctx = await boot('paper-die-custom-type-', 'die-custom-type@paper.local');
   try {
+    // The code no longer comes from the type (owner, 2026-12-18; doc 20): a
+    // die is its part's letters, -D and its own number. DDDSADP48 is what the
+    // old app builds from the words, and is not a code anybody typed.
     const die = await api(ctx, 'POST', '/api/dies', {
       dieType: 'deep-drawing',
       dieTypeLabel: 'Deep Drawing',
       partCode: 'SADP48',
+      toolCode: 'DDDSADP48',
       status: 'ready',
       ownership: 'inHouse',
     });
     assert.equal(die.status, 200, JSON.stringify(die.body));
     assert.equal(die.body.die.dieType, 'deep-drawing');
     assert.equal(die.body.die.dieTypeLabel, 'Deep Drawing');
-    assert.equal(
-      die.body.die.toolCode,
-      'DDDSADP48',
-      'the server derives the same code the sheet showed',
-    );
+    assert.equal(die.body.die.toolCode, `DIE-${die.body.die.id}`, 'no part SADP48 here: DIE- and its number');
 
     // Still refused when nothing says what the words were.
     const nameless = await api(ctx, 'POST', '/api/dies', {

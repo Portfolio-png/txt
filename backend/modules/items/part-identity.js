@@ -349,6 +349,81 @@ function describeIdentity(nodes) {
   return parts.join(', ');
 }
 
+// ---------------------------------------------------------------------------
+// The code a part is known by (owner, 2026-12-18; Docs/architecture/
+// 20-part-and-die-codes.md): its letters, a dash, and its own number — the
+// row's id, which is never reused. Only the number makes it unique; the
+// letters are for reading. SADP48 became SADP-1234, SADPB2248 SADPB22-1234.
+//
+// The Part No is no part of it any more: it carries the dimensions, and two
+// parts may share one (part-no-means-dimensions), so a code built from it
+// clashed, was refused, or was saved blank with no word to anyone.
+// ---------------------------------------------------------------------------
+
+// A part whose names give no letters at all is still a part with a code.
+const NO_PART_LETTERS = 'PART';
+
+/// The letters of a part's code: one per word of the group lineage, the set
+/// and the name (at most 12), then each top-level property's code.
+function partCodeLetters({ groupName, setName, itemName, valueCodes } = {}) {
+  return buildVariantPartCode({ groupName, setName, itemName, valueCodes });
+}
+
+/// The letters a die takes from its part: the part's own, without its
+/// properties, so the brass and the steel part punched on one tool share it.
+function partTrunkLetters({ groupName, setName, itemName } = {}) {
+  return buildPartCode({ groupName, setName, itemName });
+}
+
+/// SADP + 1234 → SADP-1234; '' until the part has its number.
+function partCodeFor(letters, id) {
+  const number = Number(id);
+  if (!Number.isInteger(number) || number <= 0) return '';
+  const text = String(letters || '').toUpperCase().replace(/[^A-Z0-9]+/g, '');
+  return `${text || NO_PART_LETTERS}-${number}`;
+}
+
+/// What a part shows before the server has given its number: SADP-….
+function partCodePreview(letters) {
+  const text = String(letters || '').toUpperCase().replace(/[^A-Z0-9]+/g, '');
+  return `${text || NO_PART_LETTERS}-…`;
+}
+
+/// The number-and-letters an old automatic code ended in: 48, 7B.
+function partNoTail(partNo, partNoSuffix) {
+  if (partNo === null || partNo === undefined || partNo === '') return '';
+  const number = Number(partNo);
+  if (!Number.isFinite(number)) return '';
+  return `${Math.trunc(number)}${normalizePartNoSuffix(partNoSuffix)}`;
+}
+
+/// Whether [code] is something nobody chose: blank, a preview (SADP-…), or
+/// the old automatic shape — letters ending in the part's own Part No, with
+/// no dash — that a Mac still on the old app builds by itself. [numbers] are
+/// the Part Nos it may have been built from ({ partNo, partNoSuffix }).
+///
+/// A hand-typed code that happens to end in its own Part No reads as an old
+/// automatic one. Accepted: it is rare, and the part keeps a working code.
+function isAutomaticPartCode(code, numbers = []) {
+  const text = String(code ?? '').trim().toUpperCase();
+  if (!text) return true;
+  if (text.endsWith('…') || text.endsWith('...')) return true;
+  if (text.includes('-')) return false;
+  return numbers.some((entry) => {
+    const tail = partNoTail(entry?.partNo, entry?.partNoSuffix);
+    return tail !== '' && text.length > tail.length && text.endsWith(tail);
+  });
+}
+
+/// The letters of an old automatic code: SADPB2248 with Part No 48 → SADPB22.
+/// '' when the code does not end in that number.
+function lettersOfOldPartCode(code, partNo, partNoSuffix) {
+  const text = String(code ?? '').trim().toUpperCase();
+  const tail = partNoTail(partNo, partNoSuffix);
+  if (!tail || text.includes('-') || text.length <= tail.length || !text.endsWith(tail)) return '';
+  return text.slice(0, text.length - tail.length);
+}
+
 module.exports = {
   IDENTITY_PROPERTIES,
   identityValue,
@@ -366,4 +441,11 @@ module.exports = {
   initialsOf,
   nextPartNo,
   MAX_CODE_LETTERS,
+  NO_PART_LETTERS,
+  partCodeLetters,
+  partTrunkLetters,
+  partCodeFor,
+  partCodePreview,
+  isAutomaticPartCode,
+  lettersOfOldPartCode,
 };

@@ -358,7 +358,7 @@ class _DieEditorSheetState extends State<DieEditorSheet> {
                               child: _DieTextField(
                                 controller: _toolCodeController,
                                 label: 'Tool Code / ID',
-                                helper: 'Unique tool identifier',
+                                helper: 'Left empty: given on save',
                               ),
                             ),
                             const SizedBox(width: 12),

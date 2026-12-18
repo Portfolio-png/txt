@@ -264,7 +264,8 @@ module.exports = function registerOrderReportRoutes(ctx) {
       const dieByKey = new Map();
       for (const row of dieRows) {
         const dto = dieRowToDto(row);
-        [String(row.id), row.tool_code].forEach((key) => {
+        // A node may still name a code the die had before (doc 20).
+        [String(row.id), row.tool_code, ...(row.former_codes || [])].forEach((key) => {
           if (key) dieByKey.set(String(key).trim(), dto);
         });
       }
@@ -503,7 +504,7 @@ module.exports = function registerOrderReportRoutes(ctx) {
       const dieByKey = new Map();
       for (const row of (await desk.ask('dies.rows.all', {})).rows) {
         const dto = dieRowToDto(row);
-        [String(row.id), row.tool_code].forEach((k) => { if (k) dieByKey.set(String(k).trim(), dto); });
+        [String(row.id), row.tool_code, ...(row.former_codes || [])].forEach((k) => { if (k) dieByKey.set(String(k).trim(), dto); });
       }
 
       const templateCache = new Map();

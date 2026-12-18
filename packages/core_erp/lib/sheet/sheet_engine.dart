@@ -258,10 +258,6 @@ abstract final class SheetEngine {
     // push back over the stored one.
     if (draft.entityId != null) return;
 
-    int? currentSeq;
-    // The letters typed after the number (7B): they go into the code too.
-    var seqSuffix = '';
-
     for (final col in sheet.columns) {
       final cellVal = draft.get(col.id);
 
@@ -271,7 +267,6 @@ abstract final class SheetEngine {
           final scope = groupPathString(sheet, draft, col.id);
           final last = counters[scope] ?? 0;
           final nextVal = last + 1;
-          currentSeq = nextVal;
           draft.set(
             col.id,
             (cellVal ?? CellValue(columnId: col.id)).copyWith(
@@ -279,9 +274,6 @@ abstract final class SheetEngine {
               mode: ValueMode.auto,
             ),
           );
-        } else if (cellVal?.intValue != null) {
-          currentSeq = cellVal!.intValue;
-          seqSuffix = parsePartNo(cellVal.textValue)?.suffix ?? '';
         }
       }
 
@@ -289,12 +281,11 @@ abstract final class SheetEngine {
         final mode = cellVal?.mode ?? ValueMode.auto;
         if (mode == ValueMode.auto) {
           final stem = codeStem(sheet, draft);
-          // No stem means nothing on the group path is filled in, and a bare
-          // running number is not a part code — an untouched sheet derived the
-          // code "1" and offered it as one. A code needs a path to come from.
-          final fullCode = stem.isEmpty
-              ? ''
-              : '$stem${currentSeq == null ? '' : '$currentSeq$seqSuffix'}';
+          // The letters and a dash: the number is the part's own, given by
+          // the server on save (2026-12-18, doc 20), so a new row shows
+          // SADP-… and never a number it would not get. No stem means nothing
+          // on the group path is filled in, and shows nothing.
+          final fullCode = partCodePreview(stem);
 
           draft.set(
             col.id,

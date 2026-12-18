@@ -55,6 +55,13 @@ function createDto(deps, api) {
   // tie-breaks make the order total, so a list row and its detail row agree
   // even where two names are equal.
   const RELATED = {
+    // Codes the part had before its present one (doc 20): they still find it.
+    formerCodes: {
+      sql: (where) => `
+        SELECT item_id, code FROM item_former_codes
+        WHERE item_id ${where}
+        ORDER BY item_id ASC, replaced_at ASC, code ASC`,
+    },
     unitConversions: {
       sql: (where) => `
         SELECT item_unit_conversions.item_id,
@@ -210,6 +217,9 @@ function createDto(deps, api) {
       // The letters after the number: 7B is partNo 7, partNoSuffix 'B'.
       partNoSuffix: row.part_no == null ? '' : (row.part_no_suffix || ''),
       partCode: row.part_code || '',
+      // Codes it was known by before (owner, 2026-12-18: "each old code is
+      // kept, so typing or scanning it still finds the record").
+      formerCodes: (await one('formerCodes')).map((entry) => entry.code),
       displayName: row.display_name || '',
       quantity: Number(row.quantity || 0),
       groupId: row.group_id || null,

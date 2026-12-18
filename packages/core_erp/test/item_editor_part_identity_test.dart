@@ -707,26 +707,28 @@ void main() {
     );
   });
 
-  // Owner, 2026-12-14: "why is there a part code glitch happening again".
-  // Retyping the number rebuilt the whole code from the last group and the
-  // name, so ADPB23G2NFH9 became DP10.
-  testWidgets('a Part No typed on a saved part changes only the number in its '
-      'code', (tester) async {
-    final part = _brassPatti(partCode: 'ADPB23G9', coded: true);
+  // Owner, 2026-12-18 (Docs/architecture/20-part-and-die-codes.md): a part's
+  // code is its letters and its own record number, kept for good. The Part No
+  // is not in it, so typing a new one touches the number only.
+  testWidgets('a Part No typed on a saved part leaves its code alone', (
+    tester,
+  ) async {
+    final part = _brassPatti(partCode: 'ADPB23G-1234', coded: true);
     final repo = await _open(tester, item: part, server: part);
 
     await tester.enterText(_field('item-part-no'), '');
     await tester.enterText(_field('item-part-no'), '1');
     await tester.enterText(_field('item-part-no'), '10');
     await tester.pumpAndSettle();
-    expect(_textIn(tester, 'item-part-code'), 'ADPB23G10');
+    expect(_textIn(tester, 'item-part-code'), 'ADPB23G-1234');
 
     await _save(tester);
     expect(repo.lastUpdate!.partNo, 10);
-    expect(repo.lastUpdate!.partCode, 'ADPB23G10');
+    // The stored code goes back as it was: the server reads it as "not told".
+    expect(repo.lastUpdate!.partCode, 'ADPB23G-1234');
   });
 
-  testWidgets('a part saved with no code gets a whole one with its number', (
+  testWidgets('a part saved with no code is given one by the server, not here', (
     tester,
   ) async {
     final part = _brassPatti(partCode: '');
@@ -734,7 +736,7 @@ void main() {
 
     await tester.enterText(_field('item-part-no'), '10');
     await tester.pumpAndSettle();
-    expect(_textIn(tester, 'item-part-code'), 'ADPB23G10');
+    expect(_textIn(tester, 'item-part-code'), '');
   });
 
   // Owner, 2026-12-14, Patti 10: a part edited here before the server had
@@ -756,7 +758,7 @@ void main() {
     expect(json.containsKey('partCode'), isFalse);
   });
 
-  testWidgets('moving the part to another group re-derives its code', (
+  testWidgets('moving a saved part to another group keeps its code', (
     tester,
   ) async {
     await _open(tester);
@@ -766,8 +768,8 @@ void main() {
     await tester.tap(find.text('Steel Angle').last);
     await tester.pumpAndSettle();
 
-    // The letters follow the group; the number it was issued does not.
-    expect(_textIn(tester, 'item-part-code'), 'SAP48');
+    // The code is the part's for good (doc 20); old codes still find it.
+    expect(_textIn(tester, 'item-part-code'), 'SADP48');
   });
 
   testWidgets('a code the user typed survives a group change', (tester) async {
@@ -783,7 +785,7 @@ void main() {
     expect(_textIn(tester, 'item-part-code'), 'MINE-1');
   });
 
-  testWidgets('with the part in two sets the code is left alone, and says why', (
+  testWidgets('with the part in two sets the code is left alone too', (
     tester,
   ) async {
     await _open(
@@ -810,7 +812,7 @@ void main() {
       ],
     );
 
-    expect(find.textContaining('In 2 sets'), findsOneWidget);
+    expect(find.textContaining('Its own for good'), findsOneWidget);
 
     await tester.tap(find.textContaining('Switch Action').last);
     await tester.pumpAndSettle();

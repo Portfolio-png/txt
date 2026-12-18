@@ -196,6 +196,8 @@ const MODULES = {
       'item_bom_lines', 'variation_stock',
       'item_deal_contacts', 'item_deals', 'item_deal_people', 'item_sheet_properties',
       'raw_material_specs', 'item_vendor_prices', 'item_die_raw_plans',
+      // Codes a part had before its present one (Docs/architecture/20).
+      'item_former_codes',
       // Claimed 2026-11-18; nobody declared them. item_dies and item_machines
       // are the part's own record of its tools (the legacy pair entity_links
       // did not replace); material_types is the Material input type's master.
@@ -264,7 +266,8 @@ const MODULES = {
     pathSegments: ['dies', 'die-makers'],
     recordSource: { table: 'dies', idCol: 'id', label: "COALESCE(NULLIF(TRIM(tool_code), ''), 'Die ' || id)" },
     trackTables: { dies: 'Die', die_makers: 'Die maker' },
-    tables: ['dies', 'die_makers'],
+    // die_former_codes: codes a die had before its present one (doc 20).
+    tables: ['dies', 'die_makers', 'die_former_codes'],
     evacuated: true,
   },
   pipelines: {

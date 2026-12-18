@@ -960,9 +960,10 @@ class ItemSheetBinding extends SheetBinding<ItemDefinition> {
     if (existing == null) {
       // A create. A code is sent with or without its number — the server
       // stamps the number a code arrives without — and a number is sent on
-      // its own too: the server builds the code from it (2026-11-25). Part
-      // No is the die generation the part was made from, so a number typed
-      // is the shop's, kept as typed, even one another part already has.
+      // its own too: the server gives the code, its letters and the part's
+      // own number (2026-12-18, doc 20). Part No is the die generation the
+      // part was made from, so a number typed is the shop's, kept as typed,
+      // even one another part already has.
       final sayCode = (code ?? '').isEmpty ? null : code;
       if (sayCode == null && no == null) return null;
       return (no: no, suffix: suffix, code: sayCode, both: false);
@@ -971,14 +972,12 @@ class ItemSheetBinding extends SheetBinding<ItemDefinition> {
       return (no: no, suffix: suffix, code: code, both: true);
     }
     if (codeTyped) return (no: null, suffix: null, code: code, both: false);
-    // The number alone. The sheet has already made the code follow it
-    // (SheetController.updateTextValue), so the code on the row goes with
-    // it: sent alone, the server kept the old code beside the new number.
-    // A code the sheet left alone is the stored one, unchanged.
+    // The number alone. The code does not follow it any more (doc 20): the
+    // stored one goes back unchanged, which the server reads as "not told".
     final shown = (codeCell?.textValue ?? '').trim();
     final kept = shown.isEmpty ? existing.partCode : shown;
     if (kept.isEmpty && no != null) {
-      // No code here to send: the server builds one for the number.
+      // No code here to send: the server gives the part its own.
       return (no: no, suffix: suffix, code: null, both: false);
     }
     return (no: no, suffix: suffix, code: kept, both: true);

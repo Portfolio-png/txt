@@ -457,7 +457,13 @@ desk.register('orders', {
 });
 // A die may belong to a client; a machine is numbered after its type.
 // …and neither is deleted while a live run holds it.
-desk.register('dies', { uses: ['clients.exists', 'production.dies.assignedToActiveRun', 'items.dies.forget'] });
+// A die's code takes its part's letters (Docs/architecture/20).
+desk.register('dies', {
+  uses: [
+    'clients.exists', 'production.dies.assignedToActiveRun', 'items.dies.forget',
+    'items.parts.codeLetters', 'items.parts.forDies',
+  ],
+});
 desk.register('machines', {
   // assets.primaryFor: whether an uploaded photo owns the main photo link.
   uses: ['items.groups.name', 'production.machines.assignedToActiveRun', 'items.machines.forget', 'assets.primaryFor'],
@@ -3670,6 +3676,49 @@ const SCHEMA_ORDER = [
   './modules/people/schema',
 ];
 
+// Part and die codes end in the record's own number (owner, 2026-12-18;
+// Docs/architecture/20-part-and-die-codes.md). The parts and dies made before
+// that rule are renumbered once — codes typed by hand stay — and each change
+// is written in that record's history. The old code is kept and still finds
+// the record. Recorded in schema_migrations so it never runs again; until it
+// is recorded, a run that stopped half way simply carries on, because a code
+// already given is not in the old shape.
+const CODES_RENUMBERED = 'boot/part-die-codes-v1';
+
+async function renumberCodesOnce() {
+  const ledger = await get(
+    "SELECT name FROM sqlite_master WHERE type='table' AND name='schema_migrations'",
+  );
+  if (!ledger) return;
+  if (await get('SELECT 1 FROM schema_migrations WHERE name = ?', [CODES_RENUMBERED])) return;
+  const at = nowIso();
+  await run('BEGIN TRANSACTION');
+  try {
+    const parts = (await desk.as('items').ask('items.codes.renumber', { at })).changes;
+    const dies = (await desk.as('dies').ask('dies.codes.renumber', { at })).changes;
+    const write = (entityType, field) => async (change) => logEntityActivity({
+      entityType,
+      entityId: change.id,
+      action: 'updated',
+      changes: [{ field: trackPrettyField(field), from: change.from, to: change.to }],
+      details: { label: change.name, reason: 'Codes now end in the record\'s own number' },
+    });
+    for (const change of parts) await write('items', 'part_code')(change);
+    for (const change of dies) await write('dies', 'tool_code')(change);
+    await run(
+      "INSERT OR REPLACE INTO schema_migrations (name, applied_at, outcome) VALUES (?, ?, 'applied')",
+      [CODES_RENUMBERED, at],
+    );
+    await run('COMMIT');
+    if (parts.length || dies.length) {
+      console.log(`[codes] Gave ${parts.length} part(s) and ${dies.length} die(s) codes ending in their own number.`);
+    }
+  } catch (error) {
+    await run('ROLLBACK').catch(() => {});
+    console.error('[codes] renumbering did not run:', error.message);
+  }
+}
+
 async function initDb() {
 
   await enableForeignKeys();
@@ -4035,6 +4084,8 @@ async function initDb() {
   // once, so a trigger added to one later reached an existing database only
   // after a Clear Data — the items → group count trigger (041) was the case.
   await restoreChangelogTriggers();
+
+  await renumberCodesOnce();
 
   dbReady = true;
 }
@@ -9430,12 +9481,26 @@ async function loadCustody({ all }, subjectBarcode) {
 
 /// Searches the codes that were already printed before this scheme existed.
 /// Ordered and first-match-wins, so the most specific source answers.
-async function resolveLegacy(ctx, code) {
-  for (const source of barcodes.LEGACY_SOURCES) {
+// The sources holding a part's or a die's own code (doc 20).
+const OWN_CODE_SOURCES = barcodes.LEGACY_SOURCES.filter(
+  (source) => source.column === 'part_code' || source.column === 'tool_code',
+);
+
+async function resolveLegacy(ctx, code, sources = barcodes.LEGACY_SOURCES) {
+  for (const source of sources) {
+    const former = source.former;
     const rows = await ctx.all(
-      `SELECT * FROM ${source.table} WHERE ${source.column} = ? COLLATE NOCASE LIMIT 1`,
+      former
+        ? `SELECT ${source.table}.* FROM ${former.table}
+             JOIN ${source.table} ON ${source.table}.id = ${former.table}.${former.idColumn}
+            WHERE ${former.table}.code = ? COLLATE NOCASE ORDER BY ${source.table}.id LIMIT 1`
+        : `SELECT * FROM ${source.table} WHERE ${source.column} = ? COLLATE NOCASE LIMIT 1`,
       [code],
-    );
+    ).catch((error) => {
+      // A database that predates the former-codes tables has none to find.
+      if (former && /no such table/.test(String(error?.message || ''))) return [];
+      throw error;
+    });
     if (rows[0]) {
       return { type: source.type, row: rows[0], via: 'legacy-code', column: source.column };
     }
@@ -9458,7 +9523,20 @@ async function resolveBarcode(ctx, rawCode) {
   let checkValid = true;
   let hasCheck = false;
 
-  if (decoded) {
+  // A part's or a die's own code can read like one of ours with no check
+  // character: a part lettered DC is DC-12, a die with no part is DIE-48
+  // (Docs/architecture/20-part-and-die-codes.md). A code stored on a record
+  // is the stronger evidence, so it is looked for first.
+  if (decoded && !decoded.hasCheck) {
+    const own = await resolveLegacy(ctx, code, OWN_CODE_SOURCES);
+    if (own) {
+      type = own.type;
+      row = own.row;
+      via = own.via;
+    }
+  }
+
+  if (decoded && !row) {
     hasCheck = decoded.hasCheck;
     checkValid = decoded.checkValid;
     // A failed check is reported, not obeyed. The record it *would* have named

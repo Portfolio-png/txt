@@ -20,7 +20,8 @@
 const { answer } = require('../../kernel/desk-kit');
 const { dieRawPlanDto } = require('./die-raw-plans');
 const {
-  buildVariantPartCode,
+  partCodeLetters,
+  partCodePreview,
   propertyCodeFor,
   nextPartNo,
 } = require('./part-identity');
@@ -469,17 +470,21 @@ function createItemsWork({
         { groupId, setId, setPending, itemName },
         { get, all },
       );
-      const partCode = buildVariantPartCode({
+      // The code a part is given on save is its letters and its own number
+      // (Docs/architecture/20-part-and-die-codes.md), so before it exists this
+      // can only show the letters: SADP-…. A caller that sends that back is
+      // read as having said nothing, and the part gets its own.
+      const partLetters = partCodeLetters({
         groupName: groupRow.name,
         setName: req.query.setName || setRow?.name || '',
         itemName,
         valueCodes,
-        partNo,
       });
       return answer(200, {
         success: true,
         partNo,
-        partCode,
+        partCode: partCodePreview(partLetters),
+        partLetters,
         // The number counts parts of this NAME in the group now, so the old
         // set/group-unfiled distinction no longer describes what was counted.
         scope: itemName ? 'group-name' : 'group',

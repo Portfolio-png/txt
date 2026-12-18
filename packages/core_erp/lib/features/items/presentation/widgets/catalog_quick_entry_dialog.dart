@@ -305,8 +305,8 @@ class _CatalogQuickEntryDialogState extends State<CatalogQuickEntryDialog> {
   }
 
   /// The code for what is on screen right now, derived locally so the field
-  /// keeps up with typing. The number comes from the server; the letters do
-  /// not need to.
+  /// keeps up with typing: the letters and a dash (`SADP-…`). The number is
+  /// the part's own, given by the server on save (doc 20).
   String _derivedPartCode({
     required GroupsProvider groups,
     required InventoryProvider inventory,
@@ -314,12 +314,12 @@ class _CatalogQuickEntryDialogState extends State<CatalogQuickEntryDialog> {
     final group = _selectedGroup(groups);
     final pending = _visiblePendingSet;
     final set = pending == null ? _selectedSet(inventory) : null;
-    return buildPartCode(
-      groupName: group?.name,
-      setName: pending?.name ?? set?.name,
-      itemName: _itemNameController.text.trim(),
-      partNo: parsePartNo(_partNoController.text)?.no,
-      partNoSuffix: parsePartNo(_partNoController.text)?.suffix ?? '',
+    return partCodePreview(
+      buildPartCode(
+        groupName: group?.name,
+        setName: pending?.name ?? set?.name,
+        itemName: _itemNameController.text.trim(),
+      ),
     );
   }
 
@@ -591,7 +591,13 @@ class _CatalogQuickEntryDialogState extends State<CatalogQuickEntryDialog> {
       return;
     }
     final typedPartNo = typedNo?.no;
-    final typedPartCode = _partCodeController.text.trim();
+    // Typed only. A preview is the server's to fill, and a blank is "not
+    // told" — every part gets a code (doc 20).
+    final shownCode = _partCodeController.text.trim();
+    final typedPartCode =
+        _partCodePinned && shownCode.isNotEmpty && !isPartCodePreview(shownCode)
+        ? shownCode
+        : null;
     final created = await items.createItem(
       CreateItemInput(
         name: name,
@@ -602,8 +608,6 @@ class _CatalogQuickEntryDialogState extends State<CatalogQuickEntryDialog> {
         unitId: unitId,
         partNo: typedPartNo,
         partNoSuffix: typedNo?.suffix,
-        // Empty is a real answer — a part may have no code — so it is sent as
-        // '' rather than omitted, which would mean "say nothing".
         partCode: typedPartCode,
         // Goes out with the part, in the one write that creates it. Null when
         // nothing has been filled in, which leaves the column alone rather
@@ -714,6 +718,7 @@ class _CatalogQuickEntryDialogState extends State<CatalogQuickEntryDialog> {
           storeArea: draft.storeArea,
           rackNo: draft.rackNo,
           partCode: part.partCode,
+          partId: part.id,
           partName: partNameWithNo(
             part.displayName.trim().isEmpty ? part.name : part.displayName,
             part.partNo,
@@ -724,7 +729,7 @@ class _CatalogQuickEntryDialogState extends State<CatalogQuickEntryDialog> {
       if (!mounted) return;
       if (!outcome.isCreated) {
         failure =
-            'Die ${draft.toolCode} was not made — '
+            '${draft.toolCode.trim().isEmpty ? 'A held die' : 'Die ${draft.toolCode}'} was not made — '
             '${outcome.message ?? 'it was refused'}.';
         break;
       }
@@ -1877,15 +1882,8 @@ class _CatalogQuickEntryDialogState extends State<CatalogQuickEntryDialog> {
         enabled: !_busy && _selectedGroupId != null,
         partCodeHint: _partCodeHint,
         onPartNoChanged: (value) {
-          setState(() {
-            _partNoPinned = true;
-            if (!_partCodePinned) {
-              _partCodeController.text = _derivedPartCode(
-                groups: groups,
-                inventory: inventory,
-              );
-            }
-          });
+          // The code does not carry the number any more (doc 20).
+          setState(() => _partNoPinned = true);
         },
         onPartCodeChanged: (_) => setState(() => _partCodePinned = true),
         onSubmit: _createItem,

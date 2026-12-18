@@ -169,20 +169,20 @@ test('an item carries its part identity through create, read and update', async 
         groupId: sample.groupId,
         unitId: sample.unitId,
         partNo: 48,
-        partCode: 'SADP48',
+        partCode: 'WIZ-PATTI',
       }),
     });
     assert.equal(created.status, 201, await created.clone().text());
     const item = (await created.json()).item;
     assert.equal(item.partNo, 48);
-    assert.equal(item.partCode, 'SADP48');
+    assert.equal(item.partCode, 'WIZ-PATTI', 'a typed code is the caller\'s');
 
     // The list read carries it too, not just the create's own response.
     const listed = await fetch(`${ctx.baseUrl}/api/items`, {
       headers: ctx.headers,
     }).then((r) => r.json());
     const fromList = listed.items.find((row) => row.id === item.id);
-    assert.equal(fromList.partCode, 'SADP48');
+    assert.equal(fromList.partCode, 'WIZ-PATTI');
 
     // An update that says nothing about identity keeps what was stamped. This
     // is the failure mode that would otherwise arrive silently, through any
@@ -198,7 +198,7 @@ test('an item carries its part identity through create, read and update', async 
       }),
     });
     assert.equal(updated.status, 200, await updated.clone().text());
-    assert.equal((await updated.json()).item.partCode, 'SADP48');
+    assert.equal((await updated.json()).item.partCode, 'WIZ-PATTI');
 
     // Lower case in, upper case stored — the index is case-insensitive by
     // normalisation rather than by collation.
@@ -211,17 +211,52 @@ test('an item carries its part identity through create, read and update', async 
         groupId: sample.groupId,
         unitId: sample.unitId,
         partNo: 49,
-        partCode: 'sadd49',
+        partCode: 'wiz-dabbi',
       }),
     });
-    assert.equal((await lower.json()).item.partCode, 'SADD49');
+    assert.equal((await lower.json()).item.partCode, 'WIZ-DABBI');
+
+    // A Mac still on the old app builds SADP48 from the Part No and sends it.
+    // That is not a code anybody typed: the part is given its own, letters
+    // and its record number (Docs/architecture/20-part-and-die-codes.md).
+    const oldApp = await fetch(`${ctx.baseUrl}/api/items`, {
+      method: 'POST',
+      headers: ctx.headers,
+      body: JSON.stringify({
+        name: 'Old App Patti',
+        displayName: 'Old App Patti',
+        groupId: sample.groupId,
+        unitId: sample.unitId,
+        partNo: 48,
+        partCode: 'SADP48',
+      }),
+    });
+    assert.equal(oldApp.status, 201, await oldApp.clone().text());
+    const given = (await oldApp.json()).item;
+    assert.equal(given.partNo, 48);
+    assert.match(given.partCode, new RegExp(`^[A-Z0-9]+-${given.id}$`));
+
+    // And a preview the new app shows before the save is not a code either.
+    const preview = await fetch(`${ctx.baseUrl}/api/items`, {
+      method: 'POST',
+      headers: ctx.headers,
+      body: JSON.stringify({
+        name: 'Preview Patti',
+        displayName: 'Preview Patti',
+        groupId: sample.groupId,
+        unitId: sample.unitId,
+        partCode: 'SADP-…',
+      }),
+    });
+    const previewed = (await preview.json()).item;
+    assert.match(previewed.partCode, new RegExp(`^[A-Z0-9]+-${previewed.id}$`));
   } finally {
     await closeServer(ctx.server);
     await ctx.backend.closeDb();
   }
 });
 
-test('identity is cleared only when the save speaks about it', async () => {
+test('a Part No is cleared only when the save speaks about it; the code stays', async () => {
   const ctx = await boot('paper-part-clear-', 'part-clear@paper.local');
   try {
     const items = await fetch(`${ctx.baseUrl}/api/items`, {
@@ -238,7 +273,7 @@ test('identity is cleared only when the save speaks about it', async () => {
         groupId: sample.groupId,
         unitId: sample.unitId,
         partNo: 12,
-        partCode: 'CLR12',
+        partCode: 'CLR-12',
       }),
     }).then((r) => r.json());
     const id = created.item.id;
@@ -260,14 +295,14 @@ test('identity is cleared only when the save speaks about it', async () => {
     // relies on.
     const silent = await patch({});
     assert.equal(silent.body.item.partNo, 12);
-    assert.equal(silent.body.item.partCode, 'CLR12');
+    assert.equal(silent.body.item.partCode, 'CLR-12');
 
-    // Speaking about it with nothing in hand clears it. This is the whole
-    // reason the editor sends both keys.
+    // Speaking about the number with nothing in hand clears the number. The
+    // code is the part's for good (owner, 2026-12-18): a blank is "not told".
     const cleared = await patch({ partNo: null, partCode: '' });
     assert.equal(cleared.status, 200, JSON.stringify(cleared.body));
     assert.equal(cleared.body.item.partNo, null);
-    assert.equal(cleared.body.item.partCode, '');
+    assert.equal(cleared.body.item.partCode, 'CLR-12');
   } finally {
     await closeServer(ctx.server);
     await ctx.backend.closeDb();
@@ -298,7 +333,7 @@ test('a part with a number always has a code: a blank one is not a clear', async
 
     const first = await save('POST', '/api/items', {});
     assert.equal(first.partNo, 1);
-    assert.match(first.partCode, /1$/);
+    assert.match(first.partCode, new RegExp(`^[A-Z0-9]+-${first.id}$`));
 
     // What linking a die sent, before and after the Mac knew the number.
     for (const body of [{ partCode: '' }, { partNo: 1, partNoSuffix: '', partCode: '' }]) {
@@ -307,23 +342,29 @@ test('a part with a number always has a code: a blank one is not a clear', async
       assert.equal(kept.partNo, 1);
     }
 
-    // Renumbered with no code said, or a part that has none: built, as on a create.
+    // Renumbered: the code does not follow the Part No any more (2026-12-18).
     const ten = await save('PATCH', `/api/items/${first.id}`, { partNo: 10, partCode: '' });
     assert.equal(ten.partNo, 10);
-    assert.equal(ten.partCode, first.partCode.replace(/1$/, '10'));
+    assert.equal(ten.partCode, first.partCode, 'the code is kept');
+    // The old app's renumbered code (letters + 10) is not told either.
+    const letters = first.partCode.slice(0, first.partCode.lastIndexOf('-'));
+    const oldApp = await save('PATCH', `/api/items/${first.id}`, { partNo: 10, partCode: `${letters}10` });
+    assert.equal(oldApp.partCode, first.partCode);
+
+    // A part saved before it ever had a code is given one at its next save.
     await ctx.backend.run('UPDATE items SET part_code = ? WHERE id = ?', ['', first.id]);
     const healed = await save('PATCH', `/api/items/${first.id}`, {});
-    assert.equal(healed.partCode, ten.partCode, 'the next save gives it one');
+    assert.equal(healed.partCode, first.partCode, 'the next save gives it one');
 
     // A create sent again after a refusal carries the blank code too.
     const made = await save('POST', '/api/items', { partCode: '' });
     assert.equal(made.partNo, 11);
-    assert.match(made.partCode, /11$/);
+    assert.match(made.partCode, new RegExp(`-${made.id}$`));
 
-    // Both taken off is still how a part loses its identity.
+    // Taking both off takes the number off; a part always keeps a code.
     const cleared = await save('PATCH', `/api/items/${made.id}`, { partNo: null, partCode: '' });
     assert.equal(cleared.partNo, null);
-    assert.equal(cleared.partCode, '');
+    assert.equal(cleared.partCode, made.partCode);
   } finally {
     await closeServer(ctx.server);
     await ctx.backend.closeDb();
@@ -352,8 +393,8 @@ test('a refused part code costs the user nothing else in that save', async () =>
         }),
       }).then((r) => r.json());
 
-    await make('Holder Part', 'TAKEN5');
-    const mine = await make('Mover Part', 'MINE5');
+    await make('Holder Part', 'TAKEN-5');
+    const mine = await make('Mover Part', 'MINE-5');
 
     // One save that changes the name AND walks into a taken code.
     const refused = await fetch(`${ctx.baseUrl}/api/items/${mine.item.id}`, {
@@ -364,7 +405,7 @@ test('a refused part code costs the user nothing else in that save', async () =>
         displayName: 'Renamed Mover',
         groupId: sample.groupId,
         unitId: sample.unitId,
-        partCode: 'TAKEN5',
+        partCode: 'TAKEN-5',
       }),
     });
     assert.equal(refused.status, 409);
@@ -377,7 +418,7 @@ test('a refused part code costs the user nothing else in that save', async () =>
       headers: ctx.headers,
     }).then((r) => r.json());
     assert.equal(after.item.name, 'Mover Part', 'the rename did not land either');
-    assert.equal(after.item.partCode, 'MINE5');
+    assert.equal(after.item.partCode, 'MINE-5');
   } finally {
     await closeServer(ctx.server);
     await ctx.backend.closeDb();
@@ -410,12 +451,12 @@ test('a part code is unique within its group, and says who holds it', async () =
         }),
       });
 
-    assert.equal((await make('First Part', active[0].id, 'DUP7', 7)).status, 201);
+    assert.equal((await make('First Part', active[0].id, 'DUP-7', 7)).status, 201);
 
-    const clash = await make('Second Part', active[0].id, 'DUP7', 8);
+    const clash = await make('Second Part', active[0].id, 'DUP-7', 8);
     assert.equal(clash.status, 409);
     const body = await clash.json();
-    assert.match(body.error, /DUP7/);
+    assert.match(body.error, /DUP-7/);
     assert.match(
       body.error,
       /First Part/,
@@ -424,11 +465,11 @@ test('a part code is unique within its group, and says who holds it', async () =
 
     // Same code, different group: both are legitimate parts, because the
     // numbers restart per group and set.
-    const other = await make('Third Part', active[1].id, 'DUP7', 7);
+    const other = await make('Third Part', active[1].id, 'DUP-7', 7);
     assert.equal(other.status, 201, await other.clone().text());
 
     // Case does not sneak a duplicate past the index either.
-    const cased = await make('Fourth Part', active[0].id, 'dup7', 9);
+    const cased = await make('Fourth Part', active[0].id, 'dup-7', 9);
     assert.equal(cased.status, 409);
   } finally {
     await closeServer(ctx.server);
@@ -460,7 +501,9 @@ test('the next part identity restarts per NAME, and counts archived parts', asyn
     assert.equal(first.status, 200, JSON.stringify(first.body));
     assert.equal(first.body.scope, 'group-name');
     assert.equal(first.body.partNo, 1, 'no Scoped A in this group yet');
-    assert.ok(first.body.partCode.endsWith(String(first.body.partNo)));
+    // The code is only a preview until the save gives the part its number.
+    assert.match(first.body.partCode, /^[A-Z0-9]+-…$/);
+    assert.equal(first.body.partCode, `${first.body.partLetters}-…`);
 
     // Make one, and the next of that name follows it.
     const made = await fetch(`${ctx.baseUrl}/api/items`, {
@@ -472,7 +515,7 @@ test('the next part identity restarts per NAME, and counts archived parts', asyn
         groupId,
         unitId,
         partNo: 1,
-        partCode: 'SCOPE1',
+        partCode: 'SCOPE-1',
       }),
     }).then((r) => r.json());
 
@@ -583,7 +626,7 @@ test('a part is stamped with its properties in its code', async () => {
 
     // No properties — stamped exactly as it always was.
     const bare = await create('Bare Part', []);
-    assert.equal(bare.item.partCode, `${trunk}BP1`, 'trunk + number, unchanged');
+    assert.equal(bare.item.partCode, `${trunk}BP-${bare.item.id}`, 'letters, a dash, its record number');
 
     // With properties — one code each, in declared order, between the letters
     // and the number.
@@ -592,11 +635,11 @@ test('a part is stamped with its properties in its code', async () => {
       property('Thickness', '22 Gauge'),
       property('Finish', 'Nickel'),
     ]);
-    assert.equal(full.item.partCode, `${trunk}FPB22GN1`);
+    assert.equal(full.item.partCode, `${trunk}FPB22GN-${full.item.id}`);
 
     // The shop's explicit code on a value wins over the derived one.
     const coded = await create('Coded Part', [property('Alloy', 'Brass', 'BR')]);
-    assert.equal(coded.item.partCode, `${trunk}CPBR1`);
+    assert.equal(coded.item.partCode, `${trunk}CPBR-${coded.item.id}`);
 
     // A part filed under a CHILD group takes the whole lineage's letters.
     //
@@ -649,8 +692,8 @@ test('a part is stamped with its properties in its code', async () => {
     );
     assert.equal(
       nested.item.partCode,
-      `${nestedLineage.map((n) => initialsOf(n)).join('')}PB22GN1`,
-      'every lineage level, then the properties, then the number',
+      `${nestedLineage.map((n) => initialsOf(n)).join('')}PB22GN-${nested.item.id}`,
+      'every lineage level, then the properties, then the record number',
     );
     // "Primary Group" — the root a parentless group is filed under — is not a
     // name anybody chose for the part, so it puts no letters in the code: the
@@ -677,7 +720,7 @@ test('a part is stamped with its properties in its code', async () => {
         variationTree: [property('Alloy', 'Copper')],
       }),
     }).then((r) => r.json());
-    assert.equal(patched.item.partCode, `${trunk}FPB22GN1`, 'issued once');
+    assert.equal(patched.item.partCode, `${trunk}FPB22GN-${full.item.id}`, 'issued once');
   } finally {
     await closeServer(ctx.server);
     await ctx.backend.closeDb();
@@ -823,8 +866,8 @@ test('an item created without an identity is stamped with the next one', async (
 
     assert.ok(created.item.partNo >= 1, 'a number was issued');
     assert.ok(
-      created.item.partCode.endsWith(String(created.item.partNo)),
-      'the code ends in the number it was issued',
+      created.item.partCode.endsWith(`-${created.item.id}`),
+      'the code ends in its record number, not its Part No',
     );
   } finally {
     await closeServer(ctx.server);
@@ -953,13 +996,17 @@ test('a part number holds letters: 7B is number 7 with the letters B', async () 
       groupId: sample.groupId, unitId: sample.unitId,
     };
 
-    // A number and letters with no code: the code is built from both.
+    // A number and letters with no code: the code is the part's own, not
+    // built from the Part No (2026-12-18).
     const created = await save('POST', '/api/items', { ...base, partNo: 7, partNoSuffix: 'b' });
     assert.equal(created.status, 201, await created.clone().text());
     const item = (await created.json()).item;
     assert.equal(item.partNo, 7);
     assert.equal(item.partNoSuffix, 'B', 'upper-cased');
-    assert.match(item.partCode, /7B$/);
+    assert.match(item.partCode, new RegExp(`-${item.id}$`));
+    // The old app's SSP7B for it is not a typed code.
+    const oldApp = await save('PATCH', `/api/items/${item.id}`, { ...base, partNo: 7, partNoSuffix: 'B', partCode: 'SSP7B' });
+    assert.equal((await oldApp.json()).item.partCode, item.partCode);
 
     // A save that says nothing keeps them; so does one repeating the number.
     for (const body of [base, { ...base, partNo: 7 }]) {

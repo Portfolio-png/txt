@@ -144,7 +144,9 @@ class LocalFirstDieRepository implements DieRepository {
         'createdAt': stored?['createdAt'] ?? stamp,
         'updatedAt': stamp,
       },
-      label: 'Die ${die.toolCode.trim()}',
+      label: die.toolCode.trim().isEmpty
+          ? 'New die'
+          : 'Die ${die.toolCode.trim()}',
     );
     return _fromJson(saved.row);
   }

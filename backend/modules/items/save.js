@@ -10,7 +10,14 @@
 
 const { normalizeUnitValue } = require('../units/master');
 const partIdentity = require('./part-identity');
-const { buildVariantPartCode, groupLineage, nextPartNo, propertyCodeFor } = partIdentity;
+const {
+  groupLineage,
+  nextPartNo,
+  propertyCodeFor,
+  partCodeLetters,
+  partCodeFor,
+  isAutomaticPartCode,
+} = partIdentity;
 const { mergeItemPropertySchema, normalizePropertyKey } = require('./property-keys');
 const sectionTree = require('./section-tree');
 const { assertSystemGroupUpdate } = require('./system-groups');
@@ -32,6 +39,16 @@ function createSave(deps, api) {
   const normalizeDeals = (...args) => api.normalizeDeals(...args);
   const writeDeals = (...args) => api.writeDeals(...args);
   const syncDealsFromMirror = (...args) => api.syncDealsFromMirror(...args);
+
+  /// Keeps [code] as one this part was known by, so it still finds it.
+  async function keepFormerPartCode(itemId, code, at) {
+    const text = String(code || '').trim().toUpperCase();
+    if (!text) return;
+    await run(
+      'INSERT OR IGNORE INTO item_former_codes (item_id, code, replaced_at) VALUES (?, ?, ?)',
+      [itemId, text, at],
+    );
+  }
 
   async function findGroupDuplicate({ name, parentGroupId = null, excludeId = null }) {
     const rows = await all('SELECT id, name, parent_group_id FROM groups');
@@ -446,40 +463,33 @@ function createSave(deps, api) {
     // later any property) with 409 item_name_duplicate; findItemDuplicate is
     // kept for when it comes back. The Part CODE stays unique per group.
 
-    // A part with a number always has a code, so a blank code is "I was not
-    // told it", never "take it off" (owner, 2026-12-14, Patti 10). An app that
-    // attached a die before it knew the new part's code sent the part back
-    // with a blank one, and the code just given was erased; a create sent
-    // again after a refusal carried the blank too and got neither number nor
-    // code. Taking both off still clears a part's identity.
-    let buildMissingCode = null;
-    if (id == null) {
-      // Nothing to take off a part that does not exist yet.
-      if (normalizedPartNo === null) normalizedPartNo = undefined;
-      if (normalizedPartCode === '') normalizedPartCode = undefined;
-    } else {
-      const stored = await get(
-        'SELECT part_no, part_no_suffix, part_code FROM items WHERE id = ?',
-        [id],
-      );
-      const storedNo = stored?.part_no ?? null;
-      const nextNo = normalizedPartNo !== undefined ? normalizedPartNo : storedNo;
-      const nextCode =
-        normalizedPartCode !== undefined ? normalizedPartCode : (stored?.part_code || '');
-      if (nextNo != null && nextCode === '') {
-        const sameNumber =
-          nextNo === storedNo &&
-          (normalizedPartNoSuffix === undefined ||
-            normalizedPartNoSuffix === (stored?.part_no_suffix || ''));
+    // A part's code is its letters and its own number, given by this server
+    // once and kept (owner, 2026-12-18; Docs/architecture/20-part-and-die-
+    // codes.md). So the only code a caller can TELL is one a person typed: a
+    // blank, a preview (SADP-…), the code it already has, or one in the old
+    // automatic shape — which a Mac still on the old app builds by itself from
+    // the Part No — is "not told", and the part keeps or is given its own.
+    // Blank is never a clear either (owner, 2026-12-14, Patti 10): a part
+    // always has a code.
+    const stored = id == null
+      ? null
+      : await get('SELECT part_no, part_no_suffix, part_code FROM items WHERE id = ?', [id]);
+    if (id == null && normalizedPartNo === null) normalizedPartNo = undefined;
+    // A preview (SADPB22-…) is sent on purpose only where the app knows the
+    // letters better than the names do — a spawned variant, whose tree is flat
+    // but whose code carries its values. Its letters are kept; the number is
+    // still this server's to give.
+    const previewLetters = normalizedPartCode !== undefined && /(…|\.\.\.)$/.test(normalizedPartCode)
+      ? normalizedPartCode.replace(/(…|\.\.\.)$/, '').replace(/[^A-Z0-9]+/g, '')
+      : '';
+    if (normalizedPartCode !== undefined) {
+      const numbers = [{ partNo: normalizedPartNo, partNoSuffix: normalizedPartNoSuffix }];
+      if (stored) numbers.push({ partNo: stored.part_no, partNoSuffix: stored.part_no_suffix });
+      if (
+        isAutomaticPartCode(normalizedPartCode, numbers) ||
+        normalizedPartCode === String(stored?.part_code || '').toUpperCase()
+      ) {
         normalizedPartCode = undefined;
-        if (!(sameNumber && stored?.part_code)) {
-          buildMissingCode = {
-            no: nextNo,
-            suffix: normalizedPartNoSuffix !== undefined
-              ? normalizedPartNoSuffix
-              : (nextNo === storedNo ? (stored?.part_no_suffix || '') : ''),
-          };
-        }
       }
     }
 
@@ -517,27 +527,22 @@ function createSave(deps, api) {
       }
       return codes;
     };
-    // This part's code with a given number, or '' when another part holds it.
-    const codeForNumber = async (number, suffix) => {
+    // The letters this part's code starts with, as it is being saved.
+    const lettersNow = async () => {
       const lineage = await groupLineage(normalizedGroupId, { get });
-      const code = buildVariantPartCode({
+      return partCodeLetters({
+        // The whole lineage, not just the group the part sits in. A part filed
+        // under "Switch Action › Dolly" is stored against Dolly, so the row in
+        // hand names only the child.
         groupName: lineage.slice(0, -1).join(' '),
         setName: lineage.length ? lineage[lineage.length - 1] : '',
         itemName: trimmedName,
         valueCodes: valueCodesOf(sanitizedTree),
-        partNo: number,
-        partNoSuffix: suffix,
       });
-      if (!code) return '';
-      const taken = await get(
-        'SELECT id FROM items WHERE group_id = ? AND part_code = ? AND (? IS NULL OR id <> ?)',
-        [normalizedGroupId, code, id, id],
-      );
-      return taken ? '' : code;
     };
-    if (buildMissingCode) {
-      normalizedPartCode = await codeForNumber(buildMissingCode.no, buildMissingCode.suffix);
-    }
+    // Given here, once: a new part, or one saved before it ever had a code.
+    const giveCode = normalizedPartCode === undefined && !String(stored?.part_code || '').trim();
+    const codeLetters = giveCode ? (previewLetters || await lettersNow()) : '';
     const comparableTree = (nodes = []) =>
       (nodes || [])
         .map((node) => ({
@@ -554,72 +559,12 @@ function createSave(deps, api) {
         }))
         .sort((a, b) => a.name.localeCompare(b.name));
 
-    // Nobody said anything about identity on a create, so stamp one. The rule
-    // belongs here rather than in whichever form happened to be open — the
-    // wizard sends its own (asked for through /api/items/next-part-identity,
-    // which shares this module), and everything else gets the group's next
-    // unfiled number.
-    //
-    // Best effort, deliberately: MAX over the unfiled scope is NOT monotonic,
-    // because an item leaves that scope the moment it joins a set, so a number
-    // can be handed out twice. A clash here therefore means no code rather than
-    // a refused create — an automatic stamp must never block a save the caller
-    // did ask for.
+    // A create that gives no Part No is stamped the next one for its name in
+    // the group (the wizard asks first, through /api/items/next-part-identity,
+    // which shares this module). The code no longer depends on it, so nothing
+    // here can clash.
     let autoPartNo = normalizedPartNo;
-    let autoPartCode = normalizedPartCode;
-    if (id == null && normalizedPartNo === undefined && normalizedPartCode === undefined) {
-      const valueCodes = valueCodesOf(sanitizedTree);
-
-      // The next free number, not simply the next one.
-      //
-      // Two names in a group can reduce to the same letters — "Patti" and
-      // "Plate" are both P — and with the number scoped by name they both start
-      // at 1, so both derive one code. This used to leave the second part with NO
-      // code at all, silently: a part nothing can look up. Taking the next number
-      // keeps the create working and keeps the part findable, and migration 045
-      // already says part_no is "a STAMP, not a sequence invariant" whose
-      // "durable guard is the unique index on the code".
-      const lineage = await groupLineage(normalizedGroupId, { get });
-      const firstNo = await nextPartNo(
-        { groupId: normalizedGroupId, itemName: trimmedName },
-        { get, all },
-      );
-      for (let attempt = 0; attempt < 50; attempt += 1) {
-        const candidateNo = firstNo + attempt;
-        const candidateCode = buildVariantPartCode({
-          // The whole lineage, not just the group the part sits in. A part filed
-          // under "Switch Action › Dolly" is stored against Dolly, so the row in
-          // hand names only the child.
-          groupName: lineage.slice(0, -1).join(' '),
-          setName: lineage.length ? lineage[lineage.length - 1] : '',
-          itemName: trimmedName,
-          valueCodes,
-          partNo: candidateNo,
-        });
-        if (!candidateCode) break;
-        const taken = await get(
-          'SELECT id FROM items WHERE group_id = ? AND part_code = ?',
-          [normalizedGroupId, candidateCode],
-        );
-        if (!taken) {
-          autoPartNo = candidateNo;
-          autoPartCode = candidateCode;
-          break;
-        }
-      }
-    } else if (id == null && normalizedPartNo != null && normalizedPartCode === undefined) {
-      // A number was given and the code was not: the code is built from THAT
-      // number (owner, 2026-11-25 — Part No is the die generation a part was
-      // made from, "not uniqueness", so the shop sets it). Without this the
-      // part was saved with no code, and the sheet stopped sending a typed
-      // number. A code another part holds is left off rather than refusing
-      // the create — an automatic code must never block a save.
-      const candidateCode = await codeForNumber(normalizedPartNo, normalizedPartNoSuffix);
-      if (candidateCode) autoPartCode = candidateCode;
-    } else if (id == null && normalizedPartNo === undefined && normalizedPartCode) {
-      // A code was typed and the number was not: the code is the caller's, the
-      // number is still this module's to stamp — a part filed with a code and
-      // no number used to be the only way the sheet could save a typed code.
+    if (id == null && normalizedPartNo === undefined) {
       autoPartNo = await nextPartNo(
         { groupId: normalizedGroupId, itemName: trimmedName },
         { get, all },
@@ -670,12 +615,20 @@ function createSave(deps, api) {
             autoPartNo === undefined ? null : autoPartNo,
             // Letters only beside a number the caller gave.
             normalizedPartNo != null ? (normalizedPartNoSuffix || '') : '',
-            autoPartCode === undefined ? '' : autoPartCode,
+            // A typed code is the caller's; otherwise it is given just below,
+            // once the row has its number.
+            normalizedPartCode === undefined ? '' : normalizedPartCode,
             now,
             now,
           ],
         );
         itemId = result.lastID;
+        if (giveCode) {
+          await run('UPDATE items SET part_code = ? WHERE id = ?', [
+            partCodeFor(codeLetters, itemId),
+            itemId,
+          ]);
+        }
         if (normalizedDevelopedFor && normalizedDevelopedFor.contactIds) {
           await writeDealContacts(itemId, normalizedDevelopedFor.contactIds);
         }
@@ -794,13 +747,24 @@ function createSave(deps, api) {
                     normalizedPartNo !== (existing.part_no ?? null)
                   ? ''
                   : (existing.part_no_suffix || '')),
+            // Typed → the caller's. Otherwise kept, or given now to a part
+            // saved before it ever had one.
             normalizedPartCode !== undefined
               ? normalizedPartCode
-              : (existing.part_code || ''),
+              : (existing.part_code || partCodeFor(codeLetters, id)),
             now,
             id,
           ],
         );
+        // The code it had still finds it (owner: "each old code is kept, so
+        // typing or scanning it still finds the record").
+        if (
+          normalizedPartCode !== undefined &&
+          String(existing.part_code || '').trim() &&
+          normalizedPartCode !== String(existing.part_code).toUpperCase()
+        ) {
+          await keepFormerPartCode(id, existing.part_code, now);
+        }
 
         // The deal's people (056). Sent → replace. Not sent → keep, unless the
         // part no longer belongs to the same client: the ticks were people at
@@ -1075,10 +1039,7 @@ function createSave(deps, api) {
       // its read and this write. The index can, and a raw SQLITE_CONSTRAINT must
       // not reach a client as a 500.
       if (/UNIQUE constraint failed: items\.group_id, items\.part_code/.test(String(error?.message || ''))) {
-        // `autoPartCode` when the save was stamped rather than told. Reading
-        // `normalizedPartCode` alone printed `Part code "undefined" was just
-        // taken`, because an auto-stamped create never set it.
-        const clashed = normalizedPartCode ?? autoPartCode ?? '';
+        const clashed = normalizedPartCode ?? '';
         const conflict = new Error(
           `Part code "${clashed}" was just taken by another part in this group.`,
         );

@@ -716,9 +716,10 @@ void main() {
       },
     );
 
-    // Owner, 2026-12-11: a Part No typed on a saved part did not show in its
-    // code — the number changed and the code kept the old one.
-    test('a Part No typed on a saved part shows in its code, and both are '
+    // Owner, 2026-12-18 (Docs/architecture/20-part-and-die-codes.md): a
+    // part's code is its letters and its own record number, kept for good.
+    // The Part No is not in it, so typing one touches the number only.
+    test('a Part No typed on a saved part leaves its code, and the number is '
         'saved', () async {
       final c = await sheetWith();
       fill(c, 0, name: 'Patti');
@@ -727,33 +728,35 @@ void main() {
       final codeColumn = sheet.sheetDef
           .columnBoundTo(SheetBindsTo.partCode)!
           .id;
-      // Saved as the fifth Patti, PGP5.
+      // Saved as the fifth Patti, with its code PGP-5.
       sheet.updateTextValue(noColumn, '5', row: 0);
-      sheet.updateTextValue(codeColumn, 'PGP5', row: 0);
+      sheet.updateTextValue(codeColumn, 'PGP-5', row: 0);
       expect(await c.commitRow(0), isTrue);
       expect(sheet.draftAt(0).get(codeColumn)!.mode, ValueMode.ok);
-      const trunk = 'PGP';
 
-      // Typed a key at a time, as a person does.
+      // Typed a key at a time, as a person does: the code does not move.
       sheet.updateTextValue(noColumn, '', row: 0);
-      expect(sheet.draftAt(0).get(codeColumn)!.textValue, trunk);
+      expect(sheet.draftAt(0).get(codeColumn)!.textValue, 'PGP-5');
       sheet.updateTextValue(noColumn, '7', row: 0);
       sheet.updateTextValue(noColumn, '72', row: 0);
-      expect(sheet.draftAt(0).get(codeColumn)!.textValue, '${trunk}72');
+      expect(sheet.draftAt(0).get(codeColumn)!.textValue, 'PGP-5');
       expect(sheet.errorsForRow(0)[noColumn], isNull);
 
       expect(await c.commitRow(0), isTrue);
       final sent = repo.updated.single;
       expect(sent.partNo, 72);
-      expect(sent.partCode, '${trunk}72');
+      // The stored code goes back as it was: the server reads it as "not
+      // told".
+      expect(sent.partCode, 'PGP-5');
       expect(sent.partIdentitySpecified, isTrue);
     });
 
     // Owner, 2026-12-14: "why is there a part code glitch happening again".
-    // Patti Sinkage was saved as No. 1 (…1), renumbered 7 by a version that
-    // left the code alone, then retyped 7B a key at a time: …17B.
-    test('a code that does not end in its number is put right, not added to, '
-        'when the number is typed again', () async {
+    // Patti Sinkage was saved as No. 1 (…1), renumbered 7, then retyped 7B a
+    // key at a time: …17B. Since 2026-12-18 the code never follows the
+    // number, so there is nothing to glitch.
+    test('a stored code stays as it is when the number is typed again',
+        () async {
       final stored = _item(
         id: 325,
         name: 'Patti',
@@ -772,10 +775,10 @@ void main() {
       for (final typed in ['', '7', '7B']) {
         sheet.updateTextValue(noColumn, typed, row: row);
       }
-      expect(sheet.draftAt(row).get(codeColumn)!.textValue, 'PGP7B');
+      expect(sheet.draftAt(row).get(codeColumn)!.textValue, 'PGP1');
     });
 
-    test('a part that was saved with no code gets one with its next number',
+    test('a part saved with no code is given one by the server, not here',
         () async {
       final stored = _item(
         id: 349,
@@ -795,12 +798,12 @@ void main() {
       for (final typed in ['', '1', '10']) {
         sheet.updateTextValue(noColumn, typed, row: row);
       }
-      expect(sheet.draftAt(row).get(codeColumn)!.textValue, 'PGP10');
+      expect(sheet.draftAt(row).get(codeColumn)!.textValue, '');
     });
 
     // Owner, 2026-12-11: "part no should hold letters like 7B".
-    test('a Part No holds letters: 7B shows in the code and is saved as '
-        'number 7 with the letters B', () async {
+    test('a Part No holds letters: 7B is saved as number 7 with the '
+        'letters B', () async {
       final c = await sheetWith();
       fill(c, 0, name: 'Patti');
       final sheet = c.groupItemController;
@@ -809,27 +812,31 @@ void main() {
           .columnBoundTo(SheetBindsTo.partCode)!
           .id;
 
-      // A new part: the derived code ends in what was typed.
+      // A new part: the code shows its letters and waits for its number.
       sheet.updateTextValue(noColumn, '7b', row: 0);
       expect(sheet.errorsForRow(0)[noColumn], isNull);
       expect(sheet.draftAt(0).get(noColumn)!.intValue, 7);
-      expect(sheet.draftAt(0).get(codeColumn)!.textValue, endsWith('7B'));
+      expect(sheet.draftAt(0).get(codeColumn)!.textValue, 'PGP-…');
       expect(await c.commitRow(0), isTrue);
       expect(repo.created.single.partNo, 7);
       expect(repo.created.single.partNoSuffix, 'B');
+      expect(
+        repo.created.single.partCode,
+        isNull,
+        reason: 'the preview is the server\'s to fill',
+      );
 
-      // Saved as PGP7B; relettered to 7C a key at a time, the code follows.
-      sheet.updateTextValue(codeColumn, 'PGP7B', row: 0);
+      // Saved as PGP-12; relettered to 7C a key at a time, the code stays.
+      sheet.updateTextValue(codeColumn, 'PGP-12', row: 0);
       expect(await c.commitRow(0), isTrue);
       sheet.updateTextValue(noColumn, '7', row: 0);
-      expect(sheet.draftAt(0).get(codeColumn)!.textValue, 'PGP7');
       sheet.updateTextValue(noColumn, '7C', row: 0);
-      expect(sheet.draftAt(0).get(codeColumn)!.textValue, 'PGP7C');
+      expect(sheet.draftAt(0).get(codeColumn)!.textValue, 'PGP-12');
       expect(await c.commitRow(0), isTrue);
       final sent = repo.updated.last;
       expect(sent.partNo, 7);
       expect(sent.partNoSuffix, 'C');
-      expect(sent.partCode, 'PGP7C');
+      expect(sent.partCode, 'PGP-12');
       expect(sent.partIdentitySpecified, isTrue);
 
       // A plain number typed over it says the letters are gone.
@@ -837,7 +844,7 @@ void main() {
       expect(await c.commitRow(0), isTrue);
       expect(repo.updated.last.partNo, 8);
       expect(repo.updated.last.partNoSuffix, '');
-      expect(repo.updated.last.partCode, 'PGP8');
+      expect(repo.updated.last.partCode, 'PGP-12');
     });
 
     test('a Part No that is not a number with letters is refused by name, '

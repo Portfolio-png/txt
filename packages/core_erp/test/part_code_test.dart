@@ -181,4 +181,30 @@ void main() {
     // rather than silently reordered.
     expect(variantCodeFromPartCode('48', valueCodes: const ['B']), '48');
   });
+
+  // Owner, 2026-12-18 (Docs/architecture/20-part-and-die-codes.md): a part's
+  // code is its letters, a dash and its own record number, given by the
+  // server on save. Until then the app shows the letters and a dash.
+  test('a new part shows its letters and a dash until the server numbers it', () {
+    expect(
+      partCodeLetters(
+        groupName: 'Switch Action',
+        setName: 'Dolly',
+        itemName: 'Patti',
+        valueCodes: const ['B', '22'],
+      ),
+      'SADPB22',
+    );
+    expect(partCodePreview('SADP'), 'SADP-…');
+    expect(partCodePreview('sadp b22'), 'SADPB22-…');
+    expect(partCodePreview(''), '', reason: 'nothing to show yet');
+    expect(isPartCodePreview('SADP-…'), isTrue);
+    expect(isPartCodePreview('SADP-...'), isTrue);
+    expect(isPartCodePreview('SADP-1234'), isFalse);
+    expect(partCodeLettersOf('SADPB22-1234'), 'SADPB22');
+    expect(partCodeLettersOf('sadp-12'), 'SADP');
+    expect(partCodeLettersOf('HAND'), 'HAND', reason: 'typed with no dash');
+    expect(partCodeLettersOf(null), '');
+    expect(kNoPartLetters, 'PART');
+  });
 }

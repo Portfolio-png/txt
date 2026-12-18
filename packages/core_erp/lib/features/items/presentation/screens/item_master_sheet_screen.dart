@@ -929,9 +929,10 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
       // a second time.
       var id = _madeDies[draft];
       if (id == null) {
+        // With the saved part, so the die takes its letters (doc 20).
         final outcome = await AppFlowHooks.createDieFromSheet?.call(
           context,
-          draft,
+          draft.withPart(partId: part.id, partCode: part.partCode),
         );
         id = outcome?.record?.id;
         if (id == null) {
@@ -939,7 +940,7 @@ class _ItemMasterSheetScreenState extends State<ItemMasterSheetScreen> {
           // did not go, or it just sits in the list looking pending forever.
           if (mounted) {
             _toast(
-              'Die ${draft.toolCode} was not made: '
+              '${draft.toolCode.trim().isEmpty ? 'A held die' : 'Die ${draft.toolCode}'} was not made: '
               '${outcome?.message ?? 'no reason given'}.',
               isError: true,
             );

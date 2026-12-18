@@ -100,6 +100,12 @@ const LEGACY_SOURCES = Object.freeze([
   { type: 'EMP', table: 'employees', column: 'barcode_id', label: 'Person' },
   { type: 'DIE', table: 'dies', column: 'tool_code', label: 'Die' },
   { type: 'ITM', table: 'items', column: 'short_code', label: 'Item' },
+  // A part's code, and the codes a part or a die had before its present one
+  // (Docs/architecture/20-part-and-die-codes.md): typed or scanned, they
+  // still find it. `former` names the table that holds them and its id column.
+  { type: 'ITM', table: 'items', column: 'part_code', label: 'Part' },
+  { type: 'DIE', table: 'dies', column: 'tool_code', label: 'Die (former code)', former: { table: 'die_former_codes', idColumn: 'die_id' } },
+  { type: 'ITM', table: 'items', column: 'part_code', label: 'Part (former code)', former: { table: 'item_former_codes', idColumn: 'item_id' } },
   { type: 'MFG', table: 'production_runs', column: 'run_code', label: 'Production output' },
   { type: 'DC', table: 'delivery_challans', column: 'challan_no', label: 'Challan' },
   { type: 'ORD', table: 'order_headers', column: 'order_no', label: 'Order' },
