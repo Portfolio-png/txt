@@ -82,6 +82,7 @@ ItemDefinition _item(
   int? baseItemId,
   int? groupId,
   DevelopedFor developedFor = DevelopedFor.empty,
+  List<ItemDieLink> dies = const [],
 }) {
   return ItemDefinition(
     id: id,
@@ -92,6 +93,7 @@ ItemDefinition _item(
     unitId: _unit.id,
     baseItemId: baseItemId,
     developedFor: developedFor,
+    dies: dies,
     quantity: 0,
     namingFormat: const <String>[],
     variationTree: const <ItemVariationNodeDefinition>[],
@@ -128,7 +130,15 @@ final _selfMade = _item(
   baseItemId: 50,
   developedFor: const DevelopedFor(kind: DevelopedForKind.self),
 );
-final _plug = _item(60, 'Plug Top', groupId: _plugs.id);
+final _plug = _item(
+  60,
+  'Plug Top',
+  groupId: _plugs.id,
+  dies: const [
+    ItemDieLink(id: '31', toolCode: 'PT-D31'),
+    ItemDieLink(id: '32', toolCode: 'PT-D32'),
+  ],
+);
 
 class _FakeGroupRepository implements GroupRepository {
   @override
@@ -289,6 +299,22 @@ void main() {
 
     // And its details are open without another click.
     expect(find.byType(ItemDetailPanel), findsOneWidget);
+  });
+
+  testWidgets('each part shows the codes of its dies in a Die Code column', (
+    tester,
+  ) async {
+    // Owner, 2026-12-18: "show die code as a column in item master for items".
+    final items = await _openItems(tester);
+    expect(find.text('Die Code'), findsOneWidget);
+    items.revealItem(_plug.id);
+    await tester.pumpAndSettle();
+    final cell = find.byKey(ValueKey<String>('item-row-die-codes-${_plug.id}'));
+    expect(cell, findsOneWidget);
+    expect(
+      find.descendant(of: cell, matching: find.text('PT-D31, PT-D32')),
+      findsOneWidget,
+    );
   });
 
   testWidgets('a reveal drops a search that was hiding the item', (

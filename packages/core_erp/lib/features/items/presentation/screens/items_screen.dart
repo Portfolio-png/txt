@@ -981,7 +981,9 @@ class _ItemsTableState extends State<_ItemsTable> {
       columns: const [
         // Part No, Alloy, Part Name, Group in one name (owner, 2026-11-30);
         // no Unit, Group or Tree columns.
-        SoftTableColumn('Item', flex: 6),
+        SoftTableColumn('Item', flex: 5),
+        // The dies the part is made on, by code (owner, 2026-12-18).
+        SoftTableColumn('Die Code', flex: 2),
         SoftTableColumn('Status', flex: 1),
         SoftTableColumn('Actions', flex: 2),
       ],
@@ -1691,7 +1693,7 @@ class _ItemRow extends StatelessWidget {
       onDoubleTap: onDoubleTap,
       children: [
         Expanded(
-          flex: 6,
+          flex: 5,
           child: Padding(
             padding: EdgeInsets.only(left: isVariant ? 24.0 : 0.0),
             child: Column(
@@ -1815,6 +1817,14 @@ class _ItemRow extends StatelessWidget {
                 ],
               ],
             ),
+          ),
+        ),
+        Expanded(
+          flex: 2,
+          child: SoftInlineText(
+            _dieCodes(item),
+            key: ValueKey<String>('item-row-die-codes-${item.id}'),
+            maxLines: 2,
           ),
         ),
         Expanded(
@@ -14532,4 +14542,13 @@ T? _maybeRead<T>(BuildContext context) {
   } on ProviderNotFoundException {
     return null;
   }
+}
+
+/// The codes of the dies a part is made on, "D1, D2"; "—" for none.
+String _dieCodes(ItemDefinition item) {
+  final codes = [
+    for (final die in item.dies)
+      if (die.toolCode.trim().isNotEmpty) die.toolCode.trim(),
+  ];
+  return codes.isEmpty ? '—' : codes.join(', ');
 }

@@ -88,5 +88,16 @@ void main() {
     expect(find.text('Amada Press Die Set A'), findsNothing);
     expect(find.text('Haas CNC Cutter Head'), findsOneWidget, reason: 'no part');
     expect(find.text('Item'), findsWidgets, reason: 'the column says so');
+
+    // Owner, 2026-12-18: "show die set in dies master as a column".
+    expect(find.text('Die Set'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey<String>('die-row-set-d1')),
+        matching: find.text('—'),
+      ),
+      findsOneWidget,
+      reason: 'no sets recorded',
+    );
   });
 }

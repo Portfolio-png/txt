@@ -540,11 +540,13 @@ class _DiesTable extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SoftMasterTable(
-      minWidth: 1080,
+      minWidth: 1160,
       columns: const [
         SoftTableColumn('Photo', flex: 1),
         SoftTableColumn('Item', flex: 2),
         SoftTableColumn('Die Code', flex: 2),
+        // Sets of the die (owner, 2026-12-18).
+        SoftTableColumn('Die Set', flex: 1),
         SoftTableColumn('Lifecycle', flex: 2),
         SoftTableColumn('Status', flex: 1),
         SoftTableColumn('Actions', flex: 2),
@@ -611,6 +613,13 @@ class _DieRow extends StatelessWidget {
           ),
         ),
         Expanded(flex: 2, child: SoftInlineText(die.toolCode)),
+        Expanded(
+          flex: 1,
+          child: SoftInlineText(
+            die.noOfSet?.toString() ?? '—',
+            key: ValueKey<String>('die-row-set-${die.id}'),
+          ),
+        ),
         // Lifecycle / stroke progress bar
         Expanded(
           flex: 2,
