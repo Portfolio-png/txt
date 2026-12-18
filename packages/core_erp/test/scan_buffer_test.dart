@@ -10,13 +10,22 @@ import 'package:flutter_test/flutter_test.dart';
 /// Types [text] with a fixed gap between characters, starting from a fixed
 /// instant. Time is supplied rather than waited for — a test should describe a
 /// scan, not sit through one.
-String? type(ScanBuffer buffer, String text, {required int gapMs}) {
+/// Enter follows [enterMs] after the last character, at the same gap as the
+/// characters when not given.
+String? type(
+  ScanBuffer buffer,
+  String text, {
+  required int gapMs,
+  int? enterMs,
+}) {
   var at = DateTime(2026, 1, 1);
+  late DateTime last;
   for (final character in text.split('')) {
     buffer.add(character, at);
+    last = at;
     at = at.add(Duration(milliseconds: gapMs));
   }
-  return buffer.complete();
+  return buffer.complete(last.add(Duration(milliseconds: enterMs ?? gapMs)));
 }
 
 void main() {
@@ -96,6 +105,23 @@ void main() {
     expect(buffer.isEmpty, isTrue);
     expect(type(buffer, 'MAT-REC-1-L1-K', gapMs: 8), 'MAT-REC-1-L1-K');
     expect(buffer.isEmpty, isTrue);
+  });
+
+  test('letters rolled off fast, then Enter a moment later, are a person', () {
+    // Owner, 2026-12-18: "fgda" and Enter opened "Not recognised". Four
+    // home-row letters can come 30ms apart; Enter after a look cannot.
+    expect(type(ScanBuffer(), 'fgda', gapMs: 30, enterMs: 250), isNull);
+    expect(
+      type(ScanBuffer(), 'MAT-REC-1-L1-K', gapMs: 8, enterMs: 400),
+      isNull,
+    );
+  });
+
+  test("a gun's Enter comes as fast as its characters", () {
+    expect(
+      type(ScanBuffer(), 'MAT-REC-1-L1-K', gapMs: 8, enterMs: 10),
+      'MAT-REC-1-L1-K',
+    );
   });
 
   test('a bare Enter is not a scan', () {

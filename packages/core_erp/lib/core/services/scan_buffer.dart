@@ -13,10 +13,7 @@
 /// can be tested without pumping frames or faking a keyboard — the logic is
 /// what is delicate here, not the wiring.
 class ScanBuffer {
-  ScanBuffer({
-    this.scannerGapMs = 50,
-    this.minimumLength = 4,
-  });
+  ScanBuffer({this.scannerGapMs = 50, this.minimumLength = 4});
 
   /// Keystrokes further apart than this came from a person.
   final int scannerGapMs;
@@ -53,14 +50,26 @@ class ScanBuffer {
     _buffer.write(character);
   }
 
-  /// Enter was pressed. Returns what was scanned, or null when this was a
-  /// person typing and the app should have its Enter back.
+  /// Enter was pressed, at [at]. Returns what was scanned, or null when this
+  /// was a person typing and the app should have its Enter back.
+  ///
+  /// A gun presses Enter as fast as it typed the code; a person stops, looks,
+  /// then presses it. So Enter long after the last character is a person's,
+  /// however fast the characters came: four letters rolled off the home row
+  /// and Enter a moment later used to open the inspector on "fgda" (owner,
+  /// 2026-12-18: "why is it appearing after every enter … don't like that").
   ///
   /// Always clears, whichever it was: a buffer left behind would prefix the
   /// next scan.
-  String? complete() {
+  String? complete([DateTime? at]) {
     final text = _buffer.toString().trim();
-    final wasScan = _machineSpeed && text.length >= minimumLength;
+    final last = _lastKeystroke;
+    final enterInTime =
+        at == null ||
+        last == null ||
+        at.difference(last).inMilliseconds <= scannerGapMs;
+    final wasScan =
+        _machineSpeed && enterInTime && text.length >= minimumLength;
     reset();
     return wasScan ? text : null;
   }
