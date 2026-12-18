@@ -59,7 +59,7 @@ class _FreelancerBarcodeListenerState extends State<FreelancerBarcodeListener> {
       // Read before completing: a freelancer badge is dispatched on its prefix
       // whatever its timing, because those are also typed by hand at the bench.
       final pending = _scan.value.trim();
-      final scanned = _scan.complete();
+      final scanned = _scan.complete(_pressedAt(event));
 
       if (pending.startsWith('FR-')) {
         // A freelancer badge has its own screen — a job sheet answers more
@@ -81,10 +81,18 @@ class _FreelancerBarcodeListenerState extends State<FreelancerBarcodeListener> {
 
     final character = event.character;
     if (character != null && character.isNotEmpty) {
-      _scan.add(character, DateTime.now());
+      _scan.add(character, _pressedAt(event));
     }
     return false;
   }
+
+  /// When the key was pressed, as the system recorded it. The moment the app
+  /// gets round to the key is not that: on a busy frame several keys are
+  /// handed over together, and a person's typing then looks as fast as a
+  /// gun's. An event with no time of its own falls back to the clock.
+  static DateTime _pressedAt(KeyEvent event) => event.timeStamp == Duration.zero
+      ? DateTime.now()
+      : DateTime.fromMicrosecondsSinceEpoch(event.timeStamp.inMicroseconds);
 
   /// Resolves a scanned code and shows what it is.
   ///
