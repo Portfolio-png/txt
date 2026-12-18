@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -5,6 +6,8 @@ import 'package:core_erp/core/media/cnc_program.dart';
 import 'package:core_erp/features/clients/data/repositories/api_client_repository.dart';
 import 'package:core_erp/features/clients/presentation/providers/clients_provider.dart';
 import 'package:core_erp/features/process_routes/data/process_route_service.dart';
+import 'package:core_erp/features/marketplace/data/marketplace_store.dart';
+import 'package:core_erp/features/work_orders/data/watched_folder.dart';
 import 'package:core_erp/features/work_orders/data/work_order_repository.dart';
 import 'package:core_erp/features/work_orders/domain/work_order_models.dart';
 import 'package:core_erp/features/work_orders/presentation/providers/work_orders_provider.dart';
@@ -16,12 +19,14 @@ import 'package:core_erp/features/units/data/repositories/api_unit_repository.da
 import 'package:core_erp/features/units/presentation/providers/units_provider.dart';
 import 'package:core_erp/features/work_orders/presentation/widgets/cnc_order_form.dart';
 import 'package:core_erp/features/work_orders/presentation/widgets/cnc_order_part_panel.dart';
+import 'package:core_erp/features/work_orders/presentation/widgets/cnc_part_side.dart';
 import 'package:core_erp/features/work_orders/presentation/widgets/order_files.dart';
 import 'package:core_erp/core/utils/typed_date.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 const String _program = '''
 %
@@ -272,6 +277,22 @@ void main() {
     late _Repo repo;
     late Map<String, Uint8List> stored;
 
+    /// What the file dialog gives, by the folder it was opened for, when a
+    /// test says.
+    List<PickedOrderFile> Function(String folder)? picking;
+
+    /// The watched folder, when a test lists one.
+    WatchedFolder? watched;
+    String? pickedFolder;
+    setUp(() {
+      picking = null;
+      watched = null;
+      pickedFolder = null;
+      // The Marketplace's features off: a part's Upload shows the folders.
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      MarketplaceStore.instance.debugReset();
+    });
+
     PickedOrderFile stl(String name) => PickedOrderFile(
       name: name,
       bytes: Uint8List.fromList(utf8.encode(_triangle)),
@@ -311,19 +332,22 @@ void main() {
               stored['key/$fileName'] = bytes;
               return 'key/$fileName';
             },
+        folder: watched,
+        pickFolder: () async => pickedFolder,
         pickFiles: (label, extensions, {bool many = false}) async =>
-            label == 'G code'
-            ? <PickedOrderFile>[
-                PickedOrderFile(
-                  name: 'bracket.nc',
-                  bytes: Uint8List.fromList(utf8.encode(_program)),
-                ),
-              ]
-            : <PickedOrderFile>[
-                stl('housing.stl'),
-                stl('lid.stl'),
-                stl('cover.stl'),
-              ],
+            picking?.call(label) ??
+            (label == 'G code'
+                ? <PickedOrderFile>[
+                    PickedOrderFile(
+                      name: 'bracket.nc',
+                      bytes: Uint8List.fromList(utf8.encode(_program)),
+                    ),
+                  ]
+                : <PickedOrderFile>[
+                    stl('housing.stl'),
+                    stl('lid.stl'),
+                    stl('cover.stl'),
+                  ]),
       );
       await tester.pumpWidget(
         MultiProvider(
@@ -500,7 +524,9 @@ void main() {
       final two = width(tester);
       expect(two, greaterThan(one + 380));
       expect(find.text('Parts · 1'), findsOneWidget);
-      // The files only once Upload Files is pressed.
+      // No Upload Files for the whole order (owner, 2026-12-17): the files
+      // come in by a part's own Upload, into the folders every part shares.
+      expect(key('cnc_order_upload'), findsNothing);
       expect(key('order_files_panel'), findsNothing);
       final partName = find.descendant(
         of: key('cnc_order_part_name_0'),
@@ -509,7 +535,8 @@ void main() {
       expect(tester.widget<EditableText>(partName).focusNode.hasFocus, isTrue);
       onlyTitles(tester);
 
-      await tapAsync(tester, 'cnc_order_upload');
+      picking = (folder) => [stl('housing.stl')];
+      await tapAsync(tester, 'cnc_order_part_upload_0');
       await settle(tester);
       final three = width(tester);
       expect(three, greaterThan(two + 380));
@@ -523,25 +550,43 @@ void main() {
         reason: 'parts second, files third',
       );
 
-      // Each 3D file is a part, the blank one first.
+      // The 3D file is the part's, and names it.
       await tapAsync(tester, 'order_section_add_3D files');
       await settle(tester);
       expect(width(tester), three);
-      expect(find.text('Parts · 3'), findsOneWidget);
-      expect(find.text('Files · 3'), findsOneWidget);
+      expect(find.text('Parts · 1'), findsOneWidget);
+      expect(find.text('Files · 1'), findsOneWidget);
+      expect(tester.widget<Text>(key('part_side_title')).data, 'housing');
+      onlyTitles(tester);
+      // Each part has its own pipeline, beside the parts in place of the
+      // files, alone: its file is its Upload's (owner, 2026-12-16: one
+      // button, one window); the default one until another is chosen.
+      expect(find.text('Standard · 7 stages'), findsNothing);
+      await tapAsync(tester, 'cnc_order_part_pipeline_0');
+      await settle(tester);
+      expect(width(tester), three);
+      expect(key('order_files_panel'), findsNothing);
+      expect(tester.widget<Text>(key('part_side_title')).data, 'housing');
+      expect(key('order_file_preview'), findsNothing);
       expect(find.text('Standard · 7 stages'), findsOneWidget);
       onlyTitles(tester);
+      // Clicked again, the column shuts.
+      await tapAsync(tester, 'cnc_order_part_pipeline_0');
+      await settle(tester);
+      expect(width(tester), two);
       // The first two columns are still there to go back to.
       expect(find.text('PO-7781'), findsOneWidget);
 
-      // Its name is the file's, so the cursor waits for the pieces.
-      for (final n in ['200', '500', '50']) {
-        tester.testTextInput.enterText(n);
-        await tester.pump();
-        // Past the pieces, and past the next part's name.
-        await enterTwice();
-        if (n != '50') await enterTwice();
-      }
+      // Its pieces, then Enter alone creates.
+      final pieces = find.descendant(
+        of: key('cnc_order_pieces_0'),
+        matching: find.byType(EditableText),
+      );
+      tester.widget<EditableText>(pieces).focusNode.requestFocus();
+      await tester.pump();
+      tester.testTextInput.enterText('200');
+      await tester.pump();
+      await enterTwice();
       expect(repo.taken, isEmpty);
       expect(find.text('Enter again creates'), findsOneWidget);
       await tester.runAsync(() async {
@@ -559,19 +604,16 @@ void main() {
       expect(sent['endDate'], iso(DateTime(day.year, day.month, day.day + 14)));
       expect(sent.containsKey('status'), isFalse);
       expect(sent['parts'], [
-        for (final (name, n) in const [
-          ('housing', 200),
-          ('lid', 500),
-          ('cover', 50),
-        ])
-          {
-            'quantity': n,
-            'partName': name,
-            'cadFileKey': 'key/$name.stl',
-            'cadFileName': '$name.stl',
-          },
+        {
+          'quantity': 200,
+          'partName': 'housing',
+          'cadFileKey': 'key/housing.stl',
+          'cadFileName': 'housing.stl',
+          // Its pipeline was looked at: it says which.
+          'pipelineId': 1,
+        },
       ]);
-      expect((sent['files'] as List).first, {
+      expect((sent['files'] as List).single, {
         'sectionId': 1,
         'fileKey': 'key/housing.stl',
         'fileName': 'housing.stl',
@@ -588,7 +630,7 @@ void main() {
       await pickClient(tester);
       await tapAsync(tester, 'cnc_order_next');
       await settle(tester);
-      await tapAsync(tester, 'cnc_order_upload');
+      await tapAsync(tester, 'cnc_order_part_upload_0');
       await settle(tester);
       await tapAsync(tester, 'order_section_add_G code');
       await settle(tester);
@@ -598,8 +640,11 @@ void main() {
         findsOneWidget,
         reason: 'a program is no part',
       );
+      // Under a part's Upload, every 3D file is that part's.
       await tapAsync(tester, 'order_section_add_3D files');
       await settle(tester);
+      expect(find.text('Files · 4'), findsOneWidget);
+      expect(find.text('Parts · 1'), findsOneWidget);
 
       // Beside each other.
       final tiles = [
@@ -616,6 +661,43 @@ void main() {
       expect(preview.height, 190, reason: 'kept small');
       expect(preview.left, closeTo(column.left, 1));
       expect(tester.getRect(key('cnc_order_form')), form);
+
+      // Its full screen grows out of the preview until it fills this window
+      // and no more; Esc, or its button, shrinks it back (owner, 2026-12-16).
+      await tester.tap(key('cad-3d-fullscreen'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 90));
+      final growing = tester.getRect(key('cad-3d-expanding'));
+      expect(growing.height, greaterThan(preview.height));
+      expect(growing.height, lessThan(form.height));
+      await settle(tester);
+      expect(tester.getRect(key('cad-3d-expanding')), form);
+      expect(
+        find.descendant(
+          of: key('cnc_order_form'),
+          matching: key('cad-3d-expanded'),
+        ),
+        findsOneWidget,
+        reason: 'in the window, not over it',
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 90));
+      expect(
+        tester.getRect(key('cad-3d-expanding')).height,
+        lessThan(form.height),
+        reason: 'shrinking back',
+      );
+      await settle(tester);
+      expect(key('cad-3d-expanded'), findsNothing);
+      expect(key('order_file_preview'), findsOneWidget);
+      expect(tester.getRect(key('cnc_order_form')), form);
+      await tester.tap(key('cad-3d-fullscreen'));
+      await settle(tester);
+      await tester.tap(key('cad-3d-exit-fullscreen'));
+      await settle(tester);
+      expect(key('cad-3d-expanded'), findsNothing);
+      expect(key('order_file_preview'), findsOneWidget);
       // The others are there to go on with, and the next takes its place.
       await tapAsync(tester, 'order_file_bracket.nc');
       expect(key('order_file_preview'), findsOneWidget);
@@ -629,14 +711,14 @@ void main() {
       await tapAsync(tester, 'order_file_preview_close');
       expect(key('order_file_preview'), findsNothing);
 
-      // The same file again is refused; one taken off takes its part.
+      // The same file again is refused; one taken off leaves the part.
       await tapAsync(tester, 'order_section_add_3D files');
       expect(find.text('Files · 4'), findsOneWidget);
       await tapAsync(tester, 'order_file_remove_cover.stl');
-      expect(find.text('Parts · 2'), findsOneWidget);
+      expect(find.text('Files · 3'), findsOneWidget);
+      expect(find.text('Parts · 1'), findsOneWidget);
 
       await type(tester, 'cnc_order_pieces_0', '5');
-      await type(tester, 'cnc_order_pieces_1', '6');
       await tapAsync(tester, 'orders-editor-save-draft');
       await settle(tester);
       final sent = repo.taken.single;
@@ -646,7 +728,8 @@ void main() {
         (1, 'housing.stl'),
         (1, 'lid.stl'),
       ]);
-      expect(sent.parts.every((p) => p.programFileKey.isEmpty), isTrue);
+      // Picked under the part's Upload, the program is the part's.
+      expect(sent.parts.single.programFileKey, 'key/bracket.nc');
       // The refusals are still being said.
       await tester.pump(const Duration(seconds: 5));
       expect(tester.takeException(), isNull);
@@ -660,7 +743,7 @@ void main() {
       await pickClient(tester);
       await tapAsync(tester, 'cnc_order_next');
       await settle(tester);
-      await tapAsync(tester, 'cnc_order_upload');
+      await tapAsync(tester, 'cnc_order_part_upload_0');
       await settle(tester);
 
       await tapAsync(tester, 'order_section_new');
@@ -694,6 +777,38 @@ void main() {
       );
       expect(delete.onPressed, isNull);
       expect(delete.tooltip, 'Take its files off first');
+
+      // The folders are the same under every part's Upload (owner,
+      // 2026-12-17: "folder structure will be common for all and will be
+      // persistent").
+      List<String> folders() => [
+        for (final name in const ['3D files', '2D files', 'G code', 'Inspection'])
+          if (find
+              .descendant(
+                of: key('order_files_panel'),
+                matching: find.text(name),
+              )
+              .evaluate()
+              .isNotEmpty)
+            name,
+      ];
+      expect(folders(), ['3D files', 'G code', 'Inspection']);
+      await tapAsync(tester, 'cnc_order_add_part');
+      await tapAsync(tester, 'cnc_order_part_upload_1');
+      await settle(tester);
+      expect(folders(), ['3D files', 'G code', 'Inspection']);
+      expect(find.text('Files · 0'), findsOneWidget);
+
+      // And still there for the next order.
+      await tapAsync(tester, 'cnc_order_cancel');
+      await settle(tester);
+      expect(find.byType(CncOrderForm), findsNothing);
+      await tester.tap(key('new_order'));
+      await settle(tester);
+      await toParts(tester);
+      await tapAsync(tester, 'cnc_order_part_upload_0');
+      await settle(tester);
+      expect(folders(), ['3D files', 'G code', 'Inspection']);
       expect(tester.takeException(), isNull);
     });
 
@@ -722,11 +837,225 @@ void main() {
       expect(repo.taken.single.files, isEmpty);
     });
 
+    // Owner, 2026-12-16: a part's Upload shows the order's folders (Create
+    // folder, 3D files, 2D files, G code) with only that part's files; + opens
+    // the file dialog and what is picked is the part's. One button, one
+    // window. (The watched folder is kept for later.)
+    testWidgets('a part\'s Upload shows the folders with its own files, and + '
+        'picks files that are its own', (tester) async {
+      repo = _Repo();
+      picking = (folder) => folder == 'G code'
+          ? [
+              PickedOrderFile(
+                name: 'housing.nc',
+                bytes: Uint8List.fromList(utf8.encode(_program)),
+              ),
+            ]
+          : [stl('housing.stl')];
+      await open(tester);
+      await toParts(tester);
+      await type(tester, 'cnc_order_part_name_0', 'Housing');
+      await type(tester, 'cnc_order_pieces_0', '20');
+      await tapAsync(tester, 'cnc_order_add_part');
+      await type(tester, 'cnc_order_part_name_1', 'Lid');
+      await type(tester, 'cnc_order_pieces_1', '5');
+      Finder inPanel(String text) => find.descendant(
+        of: key('order_files_panel'),
+        matching: find.text(text),
+      );
+
+      await tapAsync(tester, 'cnc_order_part_upload_0');
+      await settle(tester);
+      expect(tester.widget<Text>(key('part_side_title')).data, 'Housing');
+      expect(key('order_section_new'), findsOneWidget);
+      for (final folder in ['3D files', '2D files', 'G code']) {
+        expect(inPanel(folder), findsOneWidget, reason: folder);
+      }
+      expect(inPanel('Files · 0'), findsOneWidget);
+      expect(key('watched_folder_files'), findsNothing);
+      onlyTitles(tester);
+
+      // + opens the dialog; what is picked is Housing's, not a part of its own.
+      await tapAsync(tester, 'order_section_add_3D files');
+      await settle(tester);
+      await tapAsync(tester, 'order_section_add_G code');
+      await settle(tester);
+      expect(stored.keys, ['key/housing.stl', 'key/housing.nc']);
+      expect(find.text('Parts · 2'), findsOneWidget);
+      expect(inPanel('Files · 2'), findsOneWidget);
+      expect(inPanel('housing.stl'), findsOneWidget);
+      expect(
+        tester
+            .widget<TextFormField>(key('cnc_order_part_name_0'))
+            .controller!
+            .text,
+        'Housing',
+        reason: 'named by hand',
+      );
+
+      // Lid's Upload: the same folders, none of Housing's files, and a folder
+      // Housing has files in is not deleted from here.
+      await tapAsync(tester, 'cnc_order_part_upload_1');
+      await settle(tester);
+      expect(tester.widget<Text>(key('part_side_title')).data, 'Lid');
+      expect(inPanel('Files · 0'), findsOneWidget);
+      expect(inPanel('housing.stl'), findsNothing);
+      expect(
+        tester
+            .widget<IconButton>(key('order_section_delete_3D files'))
+            .onPressed,
+        isNull,
+      );
+      // Its pipeline takes the column's place.
+      await tapAsync(tester, 'cnc_order_part_pipeline_1');
+      await settle(tester);
+      expect(key('order_files_panel'), findsNothing);
+      expect(key('order_file_preview'), findsNothing);
+
+      // Taken off from Housing's Upload, Housing stays, with its program.
+      await tapAsync(tester, 'cnc_order_part_upload_0');
+      await settle(tester);
+      await tapAsync(tester, 'order_file_remove_housing.stl');
+      await settle(tester);
+      expect(find.text('Parts · 2'), findsOneWidget);
+      expect(inPanel('Files · 1'), findsOneWidget);
+      await tapAsync(tester, 'order_section_add_3D files');
+      await settle(tester);
+
+      await tapAsync(tester, 'orders-editor-create-order');
+      await settle(tester);
+      final sent = repo.taken.single.toJson();
+      expect(sent['parts'], [
+        {
+          'quantity': 20,
+          'partName': 'Housing',
+          'cadFileKey': 'key/housing.stl',
+          'cadFileName': 'housing.stl',
+          'programFileKey': 'key/housing.nc',
+          'programFileName': 'housing.nc',
+        },
+        // Its pipeline was looked at: the default one is sent.
+        {'quantity': 5, 'partName': 'Lid', 'pipelineId': 1},
+      ]);
+      expect([
+        for (final f in sent['files'] as List) f['fileName'],
+      ], unorderedEquals(['housing.stl', 'housing.nc']));
+      expect(tester.takeException(), isNull);
+    });
+
+    // Owner, 2026-12-16: the Marketplace's Watched Folder, on, gives a part's
+    // Upload the folder the PC downloads into, kept up to date, newest first,
+    // under a place where the file clicked is seen; its tick uploads it and
+    // shuts the column, its cross puts it back. "Choose a file" there is a
+    // title and an information mark, not a sentence.
+    testWidgets(
+      'with the Watched Folder on, a part\'s Upload lists the folder; '
+      'a file clicked is shown, and its tick makes it the part\'s own',
+      (tester) async {
+        SharedPreferences.setMockInitialValues(<String, Object>{
+          MarketplaceStore.prefsKey: <String>['watched_folder'],
+        });
+        MarketplaceStore.instance.debugReset();
+        addTearDown(MarketplaceStore.instance.debugReset);
+        repo = _Repo();
+        final folder = _Folder()
+          ..add('/home/me/Downloads', 'notes.txt', minutes: 90)
+          ..add('/home/me/Downloads', 'housing.stl', minutes: 5);
+        watched = folder;
+        await open(tester);
+        await toParts(tester);
+        await tapAsync(tester, 'cnc_order_part_upload_0');
+        await settle(tester);
+        expect(key('order_files_panel'), findsNothing);
+        expect(key('part_file_choose'), findsOneWidget);
+        expect(find.text('Choose a file'), findsOneWidget);
+        expect(key('part_file_choose_info'), findsOneWidget);
+        expect(
+          tester.widget<Text>(key('watched_folder_name')).data,
+          'Downloads',
+        );
+        double top(String name) =>
+            tester.getTopLeft(key('watched_file_$name')).dy;
+        expect(
+          top('housing.stl'),
+          lessThan(top('notes.txt')),
+          reason: 'newest',
+        );
+        onlyTitles(tester);
+
+        // Something arrives while the column is open.
+        folder
+          ..add('/home/me/Downloads', 'lid.stl', minutes: 0)
+          ..arrived.add(null);
+        await settle(tester);
+        expect(top('lid.stl'), lessThan(top('housing.stl')));
+
+        // Clicked, it is only shown; its cross puts it back.
+        await tapAsync(tester, 'watched_file_housing.stl');
+        await settle(tester);
+        expect(key('order_file_preview'), findsOneWidget);
+        expect(stored, isEmpty);
+        await tapAsync(tester, 'part_file_cancel');
+        await settle(tester);
+        expect(key('part_file_choose'), findsOneWidget);
+        expect(stored, isEmpty);
+
+        // Its tick stores it, names the part by it, and shuts the column.
+        await tapAsync(tester, 'watched_file_housing.stl');
+        await settle(tester);
+        await tapAsync(tester, 'part_file_upload');
+        await settle(tester);
+        expect(stored.keys, ['key/housing.stl']);
+        expect(find.text('housing'), findsWidgets);
+        expect(key('watched_folder_files'), findsNothing);
+
+        // Its Upload again shows the part's file, with a cross to take it off;
+        // another file's tick takes its place.
+        await tapAsync(tester, 'cnc_order_part_upload_0');
+        await settle(tester);
+        expect(key('part_file_remove'), findsOneWidget);
+        await tapAsync(tester, 'watched_file_lid.stl');
+        await settle(tester);
+        await tapAsync(tester, 'part_file_upload');
+        await settle(tester);
+        expect(stored.keys, ['key/housing.stl', 'key/lid.stl']);
+        expect(find.text('lid'), findsWidgets, reason: 'named by its file');
+        expect(find.text('housing'), findsNothing);
+
+        // Another folder is watched from here on.
+        await tapAsync(tester, 'cnc_order_part_upload_0');
+        await settle(tester);
+        pickedFolder = '/home/me/Customers';
+        folder.add('/home/me/Customers', 'bracket.step', minutes: 1);
+        await tapAsync(tester, 'watched_folder_change');
+        await settle(tester);
+        expect(folder.chosen, '/home/me/Customers');
+        expect(
+          tester.widget<Text>(key('watched_folder_name')).data,
+          'Customers',
+        );
+        expect(key('watched_file_bracket.step'), findsOneWidget);
+
+        await type(tester, 'cnc_order_pieces_0', '12');
+        await tapAsync(tester, 'orders-editor-create-order');
+        await settle(tester);
+        expect(repo.taken.single.toJson()['parts'], [
+          {
+            'quantity': 12,
+            'partName': 'lid',
+            'cadFileKey': 'key/lid.stl',
+            'cadFileName': 'lid.stl',
+          },
+        ]);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
     testWidgets('a smaller screen still reaches every column', (tester) async {
       repo = _Repo();
       await open(tester, const Size(1180, 720));
       await toParts(tester);
-      await tapAsync(tester, 'cnc_order_upload');
+      await tapAsync(tester, 'cnc_order_part_upload_0');
       await settle(tester);
       expect(tester.takeException(), isNull);
       final form = tester.getRect(key('cnc_order_form'));
@@ -785,6 +1114,8 @@ void main() {
       }
       await open(tester);
       await toParts(tester);
+      await tapAsync(tester, 'cnc_order_part_pipeline_0');
+      await settle(tester);
       await tapAsync(tester, 'order_pipeline_field');
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('Pipelines'), findsOneWidget);
@@ -871,7 +1202,9 @@ void main() {
       await type(tester, 'cnc_order_pieces_0', '5');
       await tapAsync(tester, 'orders-editor-create-order');
       await tester.pump(const Duration(milliseconds: 400));
-      final sent = repo.taken.single.toJson();
+      final whole = repo.taken.single.toJson();
+      expect(whole.containsKey('pipelineFromWorkOrderId'), isFalse);
+      final sent = (whole['parts'] as List).single as Map<String, dynamic>;
       expect(sent['pipelineFromWorkOrderId'], 31);
       expect(sent.containsKey('pipelineId'), isFalse);
       expect((sent['skipStageIds'] as List).toSet(), {
@@ -887,6 +1220,8 @@ void main() {
       repo = _Repo();
       await open(tester);
       await toParts(tester);
+      await tapAsync(tester, 'cnc_order_part_pipeline_0');
+      await settle(tester);
       Future<void> pick(String what) async {
         await tester.runAsync(() async {
           await tester.tap(find.text(what).last);
@@ -978,11 +1313,12 @@ void main() {
       await type(tester, 'cnc_order_pieces_0', '5');
       await tapAsync(tester, 'orders-editor-create-order');
       await settle(tester);
-      final firstStage = repo.taken.single.pipeline!.stages.first;
-      final stage = repo.taken.single.pipeline!.stages.firstWhere(
+      final part = repo.taken.single.parts.single;
+      final firstStage = part.pipeline!.stages.first;
+      final stage = part.pipeline!.stages.firstWhere(
         (s) => s.name == 'Milling',
       );
-      expect(repo.taken.single.toJson()['stagePlaces'], [
+      expect(part.toJson()['stagePlaces'], [
         {'stageId': firstStage.stageId, 'materialFrom': 'client'},
         {'stageId': stage.stageId, 'machineId': 4, 'benchId': 1},
       ]);
@@ -997,7 +1333,7 @@ void main() {
       await pickClient(tester);
       await tapAsync(tester, 'cnc_order_next');
       await settle(tester);
-      await tapAsync(tester, 'cnc_order_upload');
+      await tapAsync(tester, 'cnc_order_part_upload_0');
       await settle(tester);
 
       Future<void> rename(String what, String to) async {
@@ -1029,7 +1365,11 @@ void main() {
       // The part started from a file is called what the file is.
       await rename('order_file_name_housing.stl', 'Left half');
       expect(key('order_file_Left half.stl'), findsOneWidget);
-      expect(find.text('Left half'), findsOneWidget, reason: 'the part');
+      expect(
+        tester.widget<Text>(key('part_side_title')).data,
+        'Left half',
+        reason: 'the part',
+      );
       await rename('order_file_name_Left half.stl', 'LID');
       expect(find.text('LID.stl is in that folder already.'), findsOneWidget);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
@@ -1053,7 +1393,9 @@ void main() {
       repo = _Repo();
       await open(tester);
       await toParts(tester);
-      final form = tester.getRect(find.byType(CncOrderPartPanel));
+      await tapAsync(tester, 'cnc_order_part_pipeline_0');
+      await settle(tester);
+      final form = tester.getRect(find.byType(PartPipelinePanel));
       await tapAsync(tester, 'order_pipeline_new');
       await tester.enterText(
         find.byKey(const ValueKey<String>('pipeline_name')),
@@ -1069,7 +1411,7 @@ void main() {
         await tester.pump();
       }
       expect(find.byType(Dialog), findsOneWidget, reason: 'the order alone');
-      expect(tester.getRect(find.byType(CncOrderPartPanel)), form);
+      expect(tester.getRect(find.byType(PartPipelinePanel)), form);
       // The stage being typed is in sight, under the name that stays put.
       for (final key in ['pipeline_name', 'pipeline_new_stage']) {
         final at = tester.getRect(find.byKey(ValueKey<String>(key)));
@@ -1082,10 +1424,47 @@ void main() {
       await type(tester, 'cnc_order_pieces_0', '5');
       await tapAsync(tester, 'orders-editor-create-order');
       await tester.pump(const Duration(milliseconds: 400));
-      final sent = repo.taken.single;
+      final sent = repo.taken.single.parts.single;
+      expect(repo.taken.single.pipeline, isNull, reason: 'the part has it');
       expect(sent.pipeline!.name, 'Dies');
       expect(sent.pipeline!.stages, hasLength(16));
       expect(sent.toJson()['pipelineId'], sent.pipeline!.id);
     });
   });
+}
+
+/// A watched folder in memory: files by folder, and a change said by hand.
+class _Folder implements WatchedFolder {
+  String? chosen;
+  final Map<String, List<FolderFile>> _byPath = <String, List<FolderFile>>{};
+  final StreamController<void> arrived = StreamController<void>.broadcast();
+
+  void add(String folder, String name, {required int minutes}) =>
+      (_byPath[folder] ??= <FolderFile>[]).add(
+        FolderFile(
+          path: '$folder/$name',
+          name: name,
+          size: _triangle.length,
+          modified: DateTime.now().subtract(Duration(minutes: minutes)),
+        ),
+      );
+
+  @override
+  Future<FolderPlace> where() async => chosen == null
+      ? (path: '/home/me/Downloads', chosen: false)
+      : (path: chosen, chosen: true);
+
+  @override
+  Future<void> choose(String? path) async => chosen = path;
+
+  @override
+  Future<List<FolderFile>> files(String path) async =>
+      [...?_byPath[path]]..sort((a, b) => b.modified.compareTo(a.modified));
+
+  @override
+  Stream<void> changes(String path) => arrived.stream;
+
+  @override
+  Future<Uint8List> read(FolderFile file) async =>
+      Uint8List.fromList(utf8.encode(_triangle));
 }

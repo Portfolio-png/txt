@@ -16,6 +16,7 @@ import 'package:http/testing.dart';
 import 'package:paper/app/shell/app_sidebar.dart';
 import 'package:paper/app/shell/navigation_provider.dart';
 import 'package:provider/provider.dart';
+import 'package:core_erp/features/marketplace/data/marketplace_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// The workspace type on the desktop (doc 19): one build, and the server says
@@ -125,6 +126,7 @@ void main() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     ConfigService.instance.loadDefaults();
     WorkspaceStore.instance.reset();
+    MarketplaceStore.instance.debugReset();
   });
 
   tearDown(WorkspaceStore.instance.reset);
@@ -251,6 +253,10 @@ void main() {
       // 2026-12-12: "make a PM tab for this as well"). Taking an order in
       // is New Order on the Orders screen, not a screen of its own.
       expect(after, contains('pm'));
+      // There PM is the Marketplace (owner, 2026-12-16: "instead of PM, call
+      // it marketplace"); manufacturing keeps PM.
+      expect(find.text('Marketplace'), findsOneWidget);
+      expect(find.text('PM'), findsNothing);
       expect(after, isNot(contains('order_intake')));
       expect(after, isNot(contains('quotes')));
       expect(shell.navigation.selectedKey, 'orders', reason: 'moved off Inventory');
@@ -266,6 +272,8 @@ void main() {
       WorkspaceStore.instance.apply(<String, dynamic>{..._manufacturing, 'version': 3});
       await tester.pumpAndSettle();
       expect(_tiles(tester), before);
+      expect(find.text('PM'), findsOneWidget);
+      expect(find.text('Marketplace'), findsNothing);
     });
 
     testWidgets('each type keeps its own button order', (tester) async {
@@ -309,6 +317,36 @@ void main() {
       expect(find.text('Item Creation'), findsNothing);
       // Its server runs on its own PC, so it has Storage.
       expect(find.text('Storage'), findsOneWidget);
+      // The folder customers' files arrive in: only with the Marketplace's
+      // Watched Folder on.
+      expect(find.text('Incoming Files'), findsNothing);
+    });
+
+    testWidgets('the Marketplace\'s Watched Folder brings Incoming Files where orders come from files', (tester) async {
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        MarketplaceStore.prefsKey: <String>['watched_folder'],
+      });
+      MarketplaceStore.instance.debugReset();
+      WorkspaceStore.instance.apply(_cnc);
+      await _pumpSidebar(tester);
+      await _openModules(tester);
+      expect(find.text('Incoming Files'), findsOneWidget);
+
+      // Turned off from the Marketplace while Settings is open, it goes.
+      await MarketplaceStore.instance.turn(MarketplaceFeature.watchedFolder, false);
+      await tester.pumpAndSettle();
+      expect(find.text('Incoming Files'), findsNothing);
+    });
+
+    testWidgets('a manufacturing server has no Incoming Files, the Watched Folder on or not', (tester) async {
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        MarketplaceStore.prefsKey: <String>['watched_folder'],
+      });
+      MarketplaceStore.instance.debugReset();
+      WorkspaceStore.instance.apply(_manufacturing);
+      await _pumpSidebar(tester);
+      await _openModules(tester);
+      expect(find.text('Incoming Files'), findsNothing);
     });
 
     testWidgets('a manufacturing server keeps Item Creation in Settings', (tester) async {
@@ -319,6 +357,7 @@ void main() {
       expect(find.text('Set by workspace type'), findsNothing);
       // Its files are in the cloud: no Storage pane.
       expect(find.text('Storage'), findsNothing);
+      expect(find.text('Incoming Files'), findsNothing);
     });
 
     testWidgets('tapping the workspace row in Settings triggers no confirmation or switch', (tester) async {

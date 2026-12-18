@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../widgets/pm_hero.dart';
 import '../widgets/pm_cnc_order_layouts_section.dart';
 import 'package:core_erp/core/services/config_service.dart';
+import 'package:core_erp/features/marketplace/presentation/marketplace_section.dart';
 import '../widgets/pm_segmented_control_section.dart';
 import '../widgets/pm_sandbox_section.dart';
 import '../widgets/pm_ux_exploration.dart';
@@ -59,6 +60,19 @@ class _PMScreenState extends State<PMScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Where the workspace has one, this tab is the Marketplace and nothing
+    // else (owner, 2026-12-16: "remove everything we had for paper … this
+    // custom buttons and all this … from the front end for now"). The
+    // playground below stays for the other workspaces.
+    if (ConfigService.instance.marketplace) {
+      return Scaffold(
+        backgroundColor: SoftErpTheme.adaptFill(const Color(0xFFF4F5F9)),
+        body: const SingleChildScrollView(
+          padding: EdgeInsets.all(28),
+          child: MarketplaceSection(),
+        ),
+      );
+    }
     return Scaffold(
       backgroundColor: SoftErpTheme.adaptFill(const Color(0xFFF4F5F9)),
       body: SingleChildScrollView(

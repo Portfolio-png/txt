@@ -11,6 +11,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../database/pii_vault.dart';
 import 'api_version.dart';
+import 'upload_progress.dart';
 
 /// Writes made where the server could not be reached, kept until it can be.
 ///
@@ -1282,11 +1283,12 @@ class OutboxSyncEngine {
               send: (method, path, body, {key}) =>
                   call(method, path, body == null ? null : jsonEncode(body), key: key),
               upload: (url, headers, bytes) =>
-                  _uploadClient.put(url, headers: headers, body: bytes).timeout(_uploadTimeout),
+                  _putCounting(entry.id, url, headers, bytes).timeout(_uploadTimeout),
             ));
     } catch (error) {
       // Never reached the server, or its answer never reached us. Either way
       // the same key goes again later, and the server sorts out which.
+      UploadProgress.instance.retrying(entry.id);
       await _later(entry, 'The server could not be reached.', mediaLane: mediaLane);
       return false;
     }
@@ -1381,13 +1383,40 @@ class OutboxSyncEngine {
     }
     // Refused: insufficient stock, a rule broken, a key reused, an outcome the
     // server cannot vouch for. A person decides; it is never retried alone.
+    final refusal = answer is Map ? '${answer['error'] ?? 'Refused ($status).'}' : 'Refused ($status).';
     await store.update(entry.id, <String, Object?>{
       'status': OutboxStatus.conflict,
-      'last_error': answer is Map ? '${answer['error'] ?? 'Refused ($status).'}' : 'Refused ($status).',
+      'last_error': refusal,
       'server_response_json': response.body,
       'change_id': changeId,
     });
+    UploadProgress.instance.refused(entry.id, refusal);
     return true;
+  }
+
+  /// A PUT of a file's bytes to storage, in pieces, saying how many have
+  /// gone as each is taken (owner, 2026-12-16: a bar on the file while it is
+  /// uploaded). The length is said first: storage refuses a body sent in
+  /// chunks of unknown size.
+  Future<http.Response> _putCounting(
+    String entryId,
+    Uri url,
+    Map<String, String> headers,
+    Uint8List bytes,
+  ) async {
+    final progress = UploadProgress.instance;
+    progress.sending(entryId, 0, bytes.length);
+    try {
+      final request = _CountedBody(url, bytes, (sent) => progress.sending(entryId, sent, bytes.length))
+        ..headers.addAll(headers);
+      final response = await http.Response.fromStream(await _uploadClient.send(request));
+      final ok = response.statusCode >= 200 && response.statusCode < 300;
+      ok ? progress.stored(entryId) : progress.retrying(entryId);
+      return response;
+    } catch (_) {
+      progress.retrying(entryId);
+      rethrow;
+    }
   }
 
   Future<void> _later(OutboxEntry entry, String reason, {bool mediaLane = false}) async {
@@ -1700,4 +1729,32 @@ class OutboxRun {
 
   /// A PUT of [bytes] to a presigned URL outside the Paper server.
   final Future<http.Response> Function(Uri url, Map<String, String> headers, Uint8List bytes) upload;
+}
+
+/// A PUT whose body is given out a piece at a time: [onSent] hears how many
+/// bytes have been taken each time the connection asks for more, which is
+/// how far the upload has got, give or take what the network holds.
+class _CountedBody extends http.BaseRequest {
+  _CountedBody(Uri url, this.bytes, this.onSent) : super('PUT', url) {
+    contentLength = bytes.length;
+  }
+
+  static const int _piece = 64 * 1024;
+
+  final Uint8List bytes;
+  final void Function(int sent) onSent;
+
+  @override
+  http.ByteStream finalize() {
+    super.finalize();
+    return http.ByteStream(_pieces());
+  }
+
+  Stream<List<int>> _pieces() async* {
+    for (var at = 0; at < bytes.length; at += _piece) {
+      final end = min(at + _piece, bytes.length);
+      yield Uint8List.sublistView(bytes, at, end);
+      onSent(end);
+    }
+  }
 }

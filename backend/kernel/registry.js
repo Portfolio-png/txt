@@ -259,7 +259,7 @@ const MODULES = {
     // tables below have one owner rather than being nobody's.
     pathSegments: [],
     trackTables: { process_stages: 'Stage', stage_pipelines: 'Pipeline of stages' },
-    tables: ['process_stages', 'process_routes', 'process_route_steps', 'stage_pipelines', 'stage_pipeline_steps'],
+    tables: ['process_stages', 'process_routes', 'process_route_steps', 'stage_pipelines', 'stage_pipeline_steps', 'stage_pipeline_uses'],
     evacuated: true,
   },
   machines: {

@@ -40,6 +40,23 @@ async function createSchema({ run }) {
     )
   `);
   await run('CREATE INDEX IF NOT EXISTS idx_stage_pipeline_steps_stage ON stage_pipeline_steps (stage_id)');
+  // What a stage of a pipeline is done with (owner, 2026-12-17: "the user
+  // will create it themselves. Under stages, we need a new addition button"):
+  // a machine, a bench, or anything else said in words. A machine or a bench is
+  // the one in its list (ref_id), called what it was when the pipeline was
+  // saved; anything else is only its name. In the order they were added.
+  await run(`
+    CREATE TABLE IF NOT EXISTS stage_pipeline_uses (
+      pipeline_id INTEGER NOT NULL REFERENCES stage_pipelines(id) ON DELETE CASCADE,
+      seq INTEGER NOT NULL CHECK (seq > 0),
+      position INTEGER NOT NULL CHECK (position > 0),
+      kind TEXT NOT NULL CHECK (kind IN ('machine', 'bench', 'other')),
+      ref_id INTEGER,
+      name TEXT NOT NULL,
+      PRIMARY KEY (pipeline_id, seq, position),
+      CHECK ((kind = 'other') = (ref_id IS NULL))
+    )
+  `);
 }
 
 module.exports = { createSchema };

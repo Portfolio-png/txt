@@ -24,6 +24,8 @@ import 'package:core_erp/core/workspace/workspace_profile.dart';
 import 'package:core_erp/core/workspace/workspace_store.dart';
 import '../../core/services/mac_updates.dart';
 import 'package:core_erp/features/storage/storage_settings.dart';
+import 'package:core_erp/features/work_orders/presentation/widgets/incoming_folder_setting.dart';
+import 'package:core_erp/features/marketplace/data/marketplace_store.dart';
 import 'package:core_erp/features/sync_health/sync_health_screen.dart';
 import 'navigation_provider.dart';
 import 'workspace_refresh.dart';
@@ -177,8 +179,19 @@ class _AppSidebarState extends State<AppSidebar> {
   // sight while its module stays on (doc 19).
   List<_SidebarItemData> get _shownModules => _ordered('modules', [
     for (final item in _moduleItems)
-      if (ConfigService.instance.isNavKeyAllowed(item.key)) item,
+      if (ConfigService.instance.isNavKeyAllowed(item.key))
+        // Where the workspace has one, PM is the Marketplace (owner,
+        // 2026-12-16: "instead of PM, call it marketplace").
+        item.key == 'pm' && ConfigService.instance.marketplace
+            ? _marketplaceItem
+            : item,
   ]);
+
+  static const _SidebarItemData _marketplaceItem = _SidebarItemData(
+    'pm',
+    'Marketplace',
+    Icons.storefront_outlined,
+  );
 
   List<_SidebarItemData> _shownMasters({required bool canOpenSheet}) =>
       _ordered('masters', [
@@ -1267,6 +1280,7 @@ enum _SettingsPane {
   itemCreation,
   modules,
   storage,
+  incomingFiles,
   workspaceData,
   syncHealth,
 }
@@ -1388,6 +1402,22 @@ class _SettingsPreferencesDialogState
         ],
         <_SettingsNavItem>[
           _SettingsNavItem(
+            pane: _SettingsPane.incomingFiles,
+            label: 'Incoming Files',
+            icon: CupertinoIcons.tray_arrow_down,
+            tint: SoftErpTheme.adaptFill(const Color(0xFF10B981)),
+            keywords: <String>[
+              'downloads',
+              'folder',
+              'watch',
+              'upload',
+              'whatsapp',
+              'files',
+            ],
+          ),
+        ],
+        <_SettingsNavItem>[
+          _SettingsNavItem(
             pane: _SettingsPane.workspaceData,
             label: 'Workspace Data',
             icon: Icons.dataset_outlined,
@@ -1423,7 +1453,20 @@ class _SettingsPreferencesDialogState
       ];
 
   @override
+  void initState() {
+    super.initState();
+    // What the Marketplace has on decides some of the panes shown.
+    MarketplaceStore.instance.addListener(_marketChanged);
+    unawaited(MarketplaceStore.instance.load());
+  }
+
+  void _marketChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
   void dispose() {
+    MarketplaceStore.instance.removeListener(_marketChanged);
     _searchController.dispose();
     super.dispose();
   }
@@ -1446,9 +1489,15 @@ class _SettingsPreferencesDialogState
     final profile = ConfigService.instance.workspace;
     final itemForm = profile?.itemFormSettings ?? true;
     final storage = profile?.storageSettings ?? false;
+    // The folder customers' files arrive in: where orders come from files
+    // and the Marketplace's Watched Folder is on (owner, 2026-12-16).
+    final incoming =
+        (profile?.ordersFromFile ?? false) &&
+        MarketplaceStore.instance.isOn(MarketplaceFeature.watchedFolder);
     bool shown(_SettingsNavItem item) => switch (item.pane) {
       _SettingsPane.itemCreation => itemForm,
       _SettingsPane.storage => storage,
+      _SettingsPane.incomingFiles => incoming,
       _ => true,
     };
     return [
@@ -1772,6 +1821,9 @@ class _SettingsPreferencesDialogState
       case _SettingsPane.storage:
         return 'Where files are kept on this computer, and how much space '
             'they may take.';
+      case _SettingsPane.incomingFiles:
+        return 'The folder on this computer that customers\' files arrive '
+            'in.';
       case _SettingsPane.workspaceData:
         return 'Wipe operational data. Users, sessions, permissions and '
             'audit data stay intact.';
@@ -1800,6 +1852,8 @@ class _SettingsPreferencesDialogState
             ),
           ),
         ];
+      case _SettingsPane.incomingFiles:
+        return const <Widget>[IncomingFolderSetting()];
       case _SettingsPane.workspaceData:
         return _buildWorkspaceDataPane();
       case _SettingsPane.syncHealth:

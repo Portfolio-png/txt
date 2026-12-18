@@ -1694,6 +1694,12 @@
     },
     {
       "type": "table",
+      "name": "stage_pipeline_uses",
+      "table": "stage_pipeline_uses",
+      "sql": "CREATE TABLE stage_pipeline_uses ( pipeline_id INTEGER NOT NULL REFERENCES stage_pipelines(id) ON DELETE CASCADE, seq INTEGER NOT NULL CHECK (seq > 0), position INTEGER NOT NULL CHECK (position > 0), kind TEXT NOT NULL CHECK (kind IN ('machine', 'bench', 'other')), ref_id INTEGER, name TEXT NOT NULL, PRIMARY KEY (pipeline_id, seq, position), CHECK ((kind = 'other') = (ref_id IS NULL)) )"
+    },
+    {
+      "type": "table",
       "name": "stage_pipelines",
       "table": "stage_pipelines",
       "sql": "CREATE TABLE stage_pipelines ( id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, is_default INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1, created_by INTEGER, created_at TEXT NOT NULL, updated_at TEXT NOT NULL )"
@@ -4153,6 +4159,12 @@
       "name": "stage_pipeline_steps",
       "table": "stage_pipeline_steps",
       "sql": "CREATE TABLE stage_pipeline_steps ( pipeline_id INTEGER NOT NULL REFERENCES stage_pipelines(id) ON DELETE CASCADE, seq INTEGER NOT NULL CHECK (seq > 0), stage_id INTEGER NOT NULL REFERENCES process_stages(id), PRIMARY KEY (pipeline_id, seq) )"
+    },
+    {
+      "type": "table",
+      "name": "stage_pipeline_uses",
+      "table": "stage_pipeline_uses",
+      "sql": "CREATE TABLE stage_pipeline_uses ( pipeline_id INTEGER NOT NULL REFERENCES stage_pipelines(id) ON DELETE CASCADE, seq INTEGER NOT NULL CHECK (seq > 0), position INTEGER NOT NULL CHECK (position > 0), kind TEXT NOT NULL CHECK (kind IN ('machine', 'bench', 'other')), ref_id INTEGER, name TEXT NOT NULL, PRIMARY KEY (pipeline_id, seq, position), CHECK ((kind = 'other') = (ref_id IS NULL)) )"
     },
     {
       "type": "table",

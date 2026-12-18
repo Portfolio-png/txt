@@ -521,6 +521,32 @@ test('Pipelines: an order is given one, saving it starts it, and it ends when th
     assert.equal(res.body.code, 'pipeline_invalid');
     assert.equal((await lines('CNC-X')).length, 0);
 
+    // Owner, 2026-12-16: each part has its own pipeline. A part that names
+    // none goes the order's way; a wrong one is refused by its part, and
+    // nothing of the order is made.
+    res = await ctx.call('POST', '/api/work-orders/intake', {
+      clientId,
+      orderNo: 'EACH-1',
+      parts: [
+        { partName: 'Shaft', quantity: 4, pipelineId: turned.id, skipStageIds: [turned.stages[2].stageId] },
+        { partName: 'Lid', quantity: 2 },
+      ],
+    });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    const [shaft, lid] = res.body.workOrders;
+    assert.equal(shaft.pipelineName, 'Turned');
+    assert.equal(statuses(shaft), 'iws');
+    assert.equal(lid.pipelineName, 'Standard');
+    assert.equal(names(lid).length, 7);
+    res = await ctx.call('POST', '/api/work-orders/intake', {
+      clientId,
+      orderNo: 'EACH-X',
+      parts: [{ partName: 'Shaft', quantity: 4 }, { partName: 'Lid', quantity: 2, pipelineId: 999999 }],
+    });
+    assert.equal(res.body.code, 'pipeline_invalid');
+    assert.match(res.body.error, /^Part 2: /);
+    assert.equal((await lines('EACH-X')).length, 0);
+
     // Moved by hand: said as the stage it is to be at, so twice is once.
     res = await move(wo, 2);
     assert.equal(statuses(res.body.workOrder), 'diwwwww');

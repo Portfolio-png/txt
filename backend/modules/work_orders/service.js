@@ -419,6 +419,34 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
     };
   }
 
+  /// Whether [raw] says a way of its own: a pipeline, an earlier order's, the
+  /// stages it leaves out, or where they are done.
+  function namesOwnWay(raw) {
+    return ['pipelineId', 'pipelineFromWorkOrderId', 'skipStageIds', 'stagePlaces'].some(
+      (key) => raw[key] !== undefined && raw[key] !== null,
+    );
+  }
+
+  /// The way [raw] goes: the same as an earlier order's, with its stages left
+  /// out unless others are named, or one of the pipelines (the default when
+  /// none is named); what it leaves out; where each stage is done; and the
+  /// machine its cutting stage has. A refusal starts with [where].
+  async function readWay(raw, where = '') {
+    try {
+      const pipeline = raw.pipelineFromWorkOrderId
+        ? await pipelineOfJob(raw.pipelineFromWorkOrderId)
+        : await pipelineFor(raw.pipelineId);
+      const skip = readSkipped(raw.skipStageIds ?? pipeline.skipped, pipeline.stages);
+      const places = await readPlaces(raw.stagePlaces, pipeline.stages, skip);
+      return { pipeline, skip, places, cutOn: machineOfPlaces(pipeline.stages, places) };
+    } catch (error) {
+      if (where && error?.statusCode && typeof error.message === 'string') {
+        error.message = `${where}${error.message}`;
+      }
+      throw error;
+    }
+  }
+
   /// The stages to leave out, as ids. An order goes through one at least.
   function readSkipped(stageIds, stages) {
     const skip = new Set((Array.isArray(stageIds) ? stageIds : []).map((id) => parseIntSafe(id)));
@@ -642,18 +670,18 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
     if (rawParts.length > 50) {
       throw refusal(400, 'too_many_parts', 'An order holds at most 50 parts.');
     }
+    // The order's own way, for every part that does not name its own (owner,
+    // 2026-12-16: each part "can have its own pipeline attached").
+    const orderWay = await readWay(body);
     const parts = [];
     for (let i = 0; i < rawParts.length; i += 1) {
-      parts.push(await readIntakePart(rawParts[i] || {}, i, rawParts.length > 1));
+      const raw = rawParts[i] || {};
+      const part = await readIntakePart(raw, i, rawParts.length > 1);
+      part.way = namesOwnWay(raw)
+        ? await readWay(raw, rawParts.length > 1 ? `Part ${i + 1}: ` : '')
+        : orderWay;
+      parts.push(part);
     }
-    // The same as an earlier order's, with its stages left out unless others
-    // are named; or one of the pipelines.
-    const pipeline = body.pipelineFromWorkOrderId
-      ? await pipelineOfJob(body.pipelineFromWorkOrderId)
-      : await pipelineFor(body.pipelineId);
-    const skip = readSkipped(body.skipStageIds ?? pipeline.skipped, pipeline.stages);
-    const places = await readPlaces(body.stagePlaces, pipeline.stages, skip);
-    const cutOn = machineOfPlaces(pipeline.stages, places);
     const files = await orderFiles.read(body.files);
     const poDate = normalizePoDate(body.poDate);
     const poNumber = String(body.poNumber || '').trim();
@@ -723,8 +751,8 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
             clientId,
             clientName: String(client.name || ''),
             // A part with no machine of its own goes to the one its stage has.
-            machineId: part.machineId ?? cutOn?.machineId ?? null,
-            machineName: part.machineId ? part.machineName : cutOn?.machineName ?? '',
+            machineId: part.machineId ?? part.way.cutOn?.machineId ?? null,
+            machineName: part.machineId ? part.machineName : part.way.cutOn?.machineName ?? '',
             targetQty: part.quantity,
             notes: body.notes,
             programFileKey: part.programFileKey,
@@ -734,7 +762,13 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
           },
           // Saving the order starts it; a draft is not taken on yet, and
           // starts when it is (startPipelines).
-          { actorUserId, pipeline, skip, places, start: status !== 'draft' },
+          {
+            actorUserId,
+            pipeline: part.way.pipeline,
+            skip: part.way.skip,
+            places: part.way.places,
+            start: status !== 'draft',
+          },
         ),
       );
     }

@@ -204,18 +204,31 @@ class ProcessRouteService {
 
   /// Makes a pipeline, or with [id] changes that one. [stages] are names, in
   /// order: one the factory has is that stage, a new one is added to it.
+  /// [uses] says what a stage is done with, by its name.
   Future<StagePipeline> savePipeline({
     int? id,
     required String name,
     required List<String> stages,
+    Map<String, List<StageUse>> uses = const <String, List<StageUse>>{},
     bool isDefault = false,
   }) async {
     if (useMockResponses) {
-      return _mockSavePipeline(id, name, stages, isDefault);
+      return _mockSavePipeline(id, name, stages, isDefault, uses);
     }
     final body = <String, dynamic>{
       'name': name,
-      'stages': stages,
+      // A stage with nothing under it is its name alone, as a server from
+      // before stage uses takes it.
+      'stages': [
+        for (final stage in stages)
+          if (uses[stage] case final under? when under.isNotEmpty)
+            <String, dynamic>{
+              'name': stage,
+              'uses': [for (final use in under) use.toJson()],
+            }
+          else
+            stage,
+      ],
       'isDefault': isDefault,
     };
     final payload = id == null
@@ -238,6 +251,7 @@ class ProcessRouteService {
         one.name,
         [for (final stage in one.stages) stage.name],
         true,
+        {for (final stage in one.stages) stage.name: stage.uses},
       );
     }
     final payload = await _put(
@@ -278,13 +292,17 @@ class ProcessRouteService {
     ),
   ];
 
-  static List<PipelineStage> _mockStagesNamed(List<String> names) => [
+  static List<PipelineStage> _mockStagesNamed(
+    List<String> names, [
+    Map<String, List<StageUse>> uses = const <String, List<StageUse>>{},
+  ]) => [
     for (var i = 0; i < names.length; i += 1)
       PipelineStage(
         seq: i + 1,
         stageId: 100 + names[i].toLowerCase().hashCode % 100000,
         code: names[i].toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-'),
         name: names[i],
+        uses: List.unmodifiable(uses[names[i]] ?? const <StageUse>[]),
       ),
   ];
 
@@ -292,8 +310,9 @@ class ProcessRouteService {
     int? id,
     String name,
     List<String> stages,
-    bool isDefault,
-  ) {
+    bool isDefault, [
+    Map<String, List<StageUse>> uses = const <String, List<StageUse>>{},
+  ]) {
     final before = _mockPipelines.where((one) => one.id == id).firstOrNull;
     final saved = StagePipeline(
       id:
@@ -302,7 +321,7 @@ class ProcessRouteService {
               1,
       name: name.trim(),
       isDefault: isDefault || (before?.isDefault ?? false),
-      stages: _mockStagesNamed(stages),
+      stages: _mockStagesNamed(stages, uses),
     );
     final others = [
       for (final one in _mockPipelines)

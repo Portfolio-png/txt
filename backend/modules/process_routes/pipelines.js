@@ -26,6 +26,11 @@ const STANDARD = Object.freeze({
 
 const MOST_STAGES = 30;
 
+/// What a stage of a pipeline can be done with (owner, 2026-12-17: "the thing
+/// itself with Machine, Bench, Other").
+const USE_KINDS = new Set(['machine', 'bench', 'other']);
+const MOST_USES = 12;
+
 const tidy = (value) => String(value ?? '').trim().replace(/\s+/g, ' ');
 const no = (status, code, error) => ({ ok: false, status, code, error });
 
@@ -35,18 +40,58 @@ module.exports = function createPipelines({
   run,
   createStage,
   validateRouteSteps,
+  // The machines and the benches there are, as their modules list them.
+  machines = async () => [],
+  benches = async () => [],
   now = () => new Date().toISOString(),
 }) {
+  /// The machines and benches by id, asked for only when there is a use to
+  /// name: a workspace that never says one never asks.
+  async function lists() {
+    const [machineRows, benchRows] = await Promise.all([machines(), benches()]);
+    return {
+      machine: new Map(machineRows.map((one) => [Number(one.id), one])),
+      bench: new Map(benchRows.map((one) => [Number(one.id), one])),
+    };
+  }
+
   async function stagesByPipeline(ids) {
     if (!ids.length) return new Map();
+    const marks = ids.map(() => '?').join(', ');
     const rows = await all(
       `SELECT s.pipeline_id, s.seq, s.stage_id, g.code, g.name
          FROM stage_pipeline_steps s
          JOIN process_stages g ON g.id = s.stage_id
-        WHERE s.pipeline_id IN (${ids.map(() => '?').join(', ')})
+        WHERE s.pipeline_id IN (${marks})
         ORDER BY s.pipeline_id, s.seq`,
       ids,
     );
+    const useRows = await all(
+      `SELECT pipeline_id, seq, kind, ref_id, name FROM stage_pipeline_uses
+        WHERE pipeline_id IN (${marks})
+        ORDER BY pipeline_id, seq, position`,
+      ids,
+    );
+    // A machine or bench is called what it is called now; one no longer in
+    // its list is said to be gone, never quietly left out.
+    const known = useRows.some((row) => row.kind !== 'other') ? await lists() : null;
+    const uses = new Map();
+    for (const row of useRows) {
+      const at = `${row.pipeline_id}:${row.seq}`;
+      if (!uses.has(at)) uses.set(at, []);
+      if (row.kind === 'other') {
+        uses.get(at).push({ kind: 'other', id: null, name: row.name, gone: false });
+        continue;
+      }
+      const current = known[row.kind].get(Number(row.ref_id));
+      const gone = !current || (row.kind === 'machine' && current.status === 'decommissioned');
+      uses.get(at).push({
+        kind: row.kind,
+        id: Number(row.ref_id),
+        name: current?.name || row.name,
+        gone,
+      });
+    }
     const out = new Map(ids.map((id) => [id, []]));
     for (const row of rows) {
       out.get(Number(row.pipeline_id)).push({
@@ -54,9 +99,63 @@ module.exports = function createPipelines({
         stageId: Number(row.stage_id),
         code: row.code,
         name: row.name,
+        uses: uses.get(`${row.pipeline_id}:${row.seq}`) || [],
       });
     }
     return out;
+  }
+
+  /// [stages] as the app sends them: a name, or { name, uses }. Each use is
+  /// checked against its list here, so no screen has to.
+  async function readUses(stages) {
+    const said = stages.map((stage) => (stage && typeof stage === 'object' ? stage : { name: stage }));
+    const names = said.map((stage) => tidy(stage.name));
+    const raw = said.map((stage) => (Array.isArray(stage.uses) ? stage.uses : []));
+    if (!raw.some((uses) => uses.length)) return { ok: true, names, uses: raw };
+    const known = await lists();
+    const uses = [];
+    for (let i = 0; i < raw.length; i += 1) {
+      const stage = names[i];
+      if (raw[i].length > MOST_USES) {
+        return no(400, 'stage_uses_many', `${stage} can have at most ${MOST_USES} things under it.`);
+      }
+      const kept = [];
+      const seen = new Set();
+      for (const use of raw[i]) {
+        const kind = String(use?.kind || '');
+        if (!USE_KINDS.has(kind)) {
+          return no(400, 'stage_use_kind', 'Say whether it is a machine, a bench or something else.');
+        }
+        let one;
+        if (kind === 'other') {
+          const name = tidy(use.name);
+          if (!name) return no(400, 'stage_use_name', `Name what ${stage} is done with.`);
+          if (name.length > 60) return no(400, 'stage_use_long', 'Keep it under 60 characters.');
+          one = { kind, id: null, name, key: `other:${name.toLowerCase()}` };
+        } else {
+          const id = Number(use.id);
+          const row = Number.isInteger(id) && id > 0 ? known[kind].get(id) : null;
+          if (!row) {
+            return no(
+              404,
+              `${kind}_not_found`,
+              kind === 'machine' ? 'That machine is not there any more.' : 'That bench is not there any more.',
+            );
+          }
+          if (kind === 'machine' && row.status === 'decommissioned') {
+            return no(409, 'machine_decommissioned', `${row.name} is decommissioned.`);
+          }
+          one = { kind, id, name: row.name, key: `${kind}:${id}` };
+        }
+        if (seen.has(one.key)) {
+          return no(409, 'stage_use_twice', `${one.name} is already under ${stage}.`);
+        }
+        seen.add(one.key);
+        kept.push(one);
+      }
+      uses.push(kept);
+    }
+    return { ok: true, names, uses };
   }
 
   async function read(where = '', params = []) {
@@ -147,18 +246,24 @@ module.exports = function createPipelines({
     return { ok: true, ids: names.map((name) => ids.get(name.toLowerCase())) };
   }
 
-  /// Makes a pipeline, or replaces the name and stages of [id].
+  /// Makes a pipeline, or replaces the name, stages and what each stage is
+  /// done with of [id]. A stage is a name, or { name, uses: [{ kind, id, name }] }.
   async function save(id, { name, stages, isDefault = false } = {}, { userId = null } = {}) {
     const clean = tidy(name);
     if (!clean) return no(400, 'pipeline_name_required', 'Give the pipeline a name.');
     if (clean.length > 60) return no(400, 'pipeline_name_long', 'Keep the name under 60 characters.');
     const before = id ? await one(id) : null;
     if (id && !before) return no(404, 'pipeline_not_found', 'That pipeline is not there any more.');
-    const names = (Array.isArray(stages) ? stages : []).map(tidy).filter(Boolean);
-    if (!names.length) return no(400, 'pipeline_empty', 'A pipeline needs at least one stage.');
-    if (names.length > MOST_STAGES) {
+    const given = (Array.isArray(stages) ? stages : []).filter((stage) =>
+      tidy(stage && typeof stage === 'object' ? stage.name : stage),
+    );
+    if (!given.length) return no(400, 'pipeline_empty', 'A pipeline needs at least one stage.');
+    if (given.length > MOST_STAGES) {
       return no(400, 'pipeline_long', `A pipeline has at most ${MOST_STAGES} stages.`);
     }
+    const read = await readUses(given);
+    if (!read.ok) return read;
+    const { names } = read;
     const long = names.find((one) => one.length > 60);
     if (long) return no(400, 'stage_name_long', 'Keep a stage name under 60 characters.');
     const taken = await get(
@@ -168,12 +273,13 @@ module.exports = function createPipelines({
     if (taken) return no(409, 'pipeline_exists', `There is already a pipeline called ${taken.name}.`);
 
     const result = await withSavepoint(run, 'pipeline', async () => {
-      const read = await readStages(names);
-      if (!read.ok) return no(400, read.code, read.error);
+      const master = await readStages(names);
+      if (!master.ok) return no(400, master.code, master.error);
       const stamp = now();
       let pipelineId = id;
       if (id) {
         await run('UPDATE stage_pipelines SET name = ?, updated_at = ? WHERE id = ?', [clean, stamp, id]);
+        await run('DELETE FROM stage_pipeline_uses WHERE pipeline_id = ?', [id]);
         await run('DELETE FROM stage_pipeline_steps WHERE pipeline_id = ?', [id]);
       } else {
         const made = await run(
@@ -182,10 +288,18 @@ module.exports = function createPipelines({
         );
         pipelineId = made.lastID;
       }
-      for (let i = 0; i < read.ids.length; i += 1) {
+      for (let i = 0; i < master.ids.length; i += 1) {
         await run('INSERT INTO stage_pipeline_steps (pipeline_id, seq, stage_id) VALUES (?, ?, ?)', [
-          pipelineId, i + 1, read.ids[i],
+          pipelineId, i + 1, master.ids[i],
         ]);
+        const uses = read.uses[i] || [];
+        for (let j = 0; j < uses.length; j += 1) {
+          await run(
+            `INSERT INTO stage_pipeline_uses (pipeline_id, seq, position, kind, ref_id, name)
+             VALUES (?, ?, ?, ?, ?, ?)`,
+            [pipelineId, i + 1, j + 1, uses[j].kind, uses[j].id, uses[j].name],
+          );
+        }
       }
       // The default is handed on, never just put down: there is always one.
       if (isDefault) {

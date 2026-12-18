@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'package:core_erp/core/services/app_performance.dart';
+import 'package:core_erp/core/services/config_service.dart';
 import 'package:core_erp/core/theme/soft_erp_theme.dart';
 import 'package:core_erp/core/widgets/app_button.dart';
 import 'package:core_erp/core/widgets/soft_primitives.dart';
@@ -218,7 +219,9 @@ ShellTopStripConfig resolveTopStrip(String selectedKey, BuildContext context) {
         ),
       );
     case 'pm':
-      return const ShellTopStripConfig(title: 'PM');
+      return ShellTopStripConfig(
+        title: ConfigService.instance.marketplace ? 'Marketplace' : 'PM',
+      );
     default:
       return const ShellTopStripConfig(title: 'Dashboard');
   }

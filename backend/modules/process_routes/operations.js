@@ -55,10 +55,20 @@ module.exports = function processRouteOperations({ service }) {
     id: F.int,
     name: F.text,
     isDefault: F.flag,
-    stages: F.list(F.obj({ seq: F.int, stageId: F.int, code: F.text, name: F.text })),
+    stages: F.list(
+      F.obj({
+        seq: F.int,
+        stageId: F.int,
+        code: F.text,
+        name: F.text,
+        // What it is done with: a machine, a bench or anything else.
+        uses: F.list(F.obj({ kind: F.text, id: { ...F.int, nullable: true }, name: F.text, gone: F.flag })),
+      }),
+    ),
   });
   // Stages by name, in order.
-  const pipelineFields = { name: F.text, stages: F.list(F.text), isDefault: F.flag };
+  // A stage is its name, or { name, uses: [{ kind, id, name }] }.
+  const pipelineFields = { name: F.text, stages: F.list(), isDefault: F.flag };
 
   const partId = F.id;
   // Steps are a list of stage ids or of objects with stageId (or stage_id),

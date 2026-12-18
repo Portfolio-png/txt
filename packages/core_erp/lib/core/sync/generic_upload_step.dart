@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 
 import '../media/file_cache.dart';
 import 'outbox.dart';
+import 'upload_progress.dart';
 
 /// A file saved inside a record (a company's logo, a contact photo) picked on
 /// this computer and sent by the queue (Docs/architecture/18-local-first-writes.md,
@@ -53,6 +54,8 @@ abstract final class GenericUploadStep {
         answerIsRecord: false,
       ),
     );
+    // A bar on the file follows it from here (upload_progress.dart).
+    UploadProgress.instance.queued(entry.id, bytes.length);
     final local = OutboxSyncEngine.localFile(entry.id);
     // Drawn at once, and after a restart, from this computer.
     await FileCache.instance.put(local, bytes);

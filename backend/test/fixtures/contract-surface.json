@@ -9204,6 +9204,7 @@
         }
       },
       "usedBy": [
+        "process_routes",
         "search"
       ]
     },
@@ -10701,10 +10702,7 @@
           "type": "string"
         },
         "stages": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
+          "type": "array"
         },
         "isDefault": {
           "type": "boolean"
@@ -10739,6 +10737,12 @@
                   },
                   "name": {
                     "type": "string"
+                  },
+                  "uses": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
                   }
                 }
               }
@@ -10794,6 +10798,12 @@
                   },
                   "name": {
                     "type": "string"
+                  },
+                  "uses": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
                   }
                 }
               }
@@ -10845,6 +10855,9 @@
                     },
                     "name": {
                       "type": "string"
+                    },
+                    "uses": {
+                      "type": "array"
                     }
                   }
                 }
@@ -10899,6 +10912,12 @@
                   },
                   "name": {
                     "type": "string"
+                  },
+                  "uses": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
                   }
                 }
               }
@@ -10933,6 +10952,12 @@
                   },
                   "name": {
                     "type": "string"
+                  },
+                  "uses": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
                   }
                 }
               }
@@ -10986,6 +11011,12 @@
                   },
                   "name": {
                     "type": "string"
+                  },
+                  "uses": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
                   }
                 }
               }
@@ -11013,10 +11044,7 @@
           "type": "string"
         },
         "stages": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
+          "type": "array"
         },
         "isDefault": {
           "type": "boolean"
@@ -11051,6 +11079,12 @@
                   },
                   "name": {
                     "type": "string"
+                  },
+                  "uses": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
                   }
                 }
               }
@@ -11088,6 +11122,12 @@
                   },
                   "name": {
                     "type": "string"
+                  },
+                  "uses": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
                   }
                 }
               }
@@ -13931,7 +13971,9 @@
           }
         }
       },
-      "usedBy": []
+      "usedBy": [
+        "process_routes"
+      ]
     },
     {
       "name": "work_orders.create",
@@ -17955,7 +17997,9 @@
     ],
     "process_routes": [
       "items.groups.row",
-      "items.rows.get"
+      "items.rows.get",
+      "machines.list",
+      "work_orders.benches.list"
     ],
     "quotes": [
       "clients.rows.get",

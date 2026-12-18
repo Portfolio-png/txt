@@ -29,6 +29,9 @@ class ConfigService {
   /// Whether "New Order" starts from a customer's file in this workspace.
   bool get ordersFromFile => _workspace?.ordersFromFile ?? false;
 
+  /// Whether the PM tab is the Marketplace in this workspace.
+  bool get marketplace => _workspace?.marketplace ?? false;
+
   // In offline dev mode, overlay dev_config.dart live on every read so hot
   // reload shows edits. Otherwise (backend dev + release) return config as-is.
   Map<String, dynamic> get config => useDevConfig

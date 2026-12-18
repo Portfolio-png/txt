@@ -519,7 +519,16 @@ module.exports = function createProcessRouteService({ get, all, run, desk }) {
   }
 
   return {
-    pipelines: createPipelines({ get, all, run, createStage, validateRouteSteps }),
+    pipelines: createPipelines({
+      get,
+      all,
+      run,
+      createStage,
+      validateRouteSteps,
+      // What a stage can be done with, by id, as their own modules list them.
+      machines: async () => (await desk.ask('machines.list', {})).machines,
+      benches: async () => (await desk.ask('work_orders.benches.list', {})).benches,
+    }),
     partExists,
     listStages,
     createStage,

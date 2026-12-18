@@ -37,16 +37,16 @@ class OrderPipelinePicker extends StatefulWidget {
   const OrderPipelinePicker({
     super.key,
     required this.service,
-    required this.draft,
+    required this.choice,
     this.machines = _none,
     this.earlier = const <OrderPipeline>[],
   });
 
   final ProcessRouteService service;
 
-  /// The order being written. Its pipeline is null until the pipelines are
-  /// read; saved like that, the server gives it the default one.
-  final CncOrderDraft draft;
+  /// The way the part being written goes. Its pipeline is null until the
+  /// pipelines are read; saved like that, the server gives it the default one.
+  final PipelineChoice choice;
 
   static List<OrderMachine> _none() => const <OrderMachine>[];
 
@@ -73,7 +73,7 @@ class _OrderPipelinePickerState extends State<OrderPipelinePicker> {
   /// Delete was pressed once; the next press does it.
   bool _sure = false;
 
-  CncOrderDraft get _draft => widget.draft;
+  PipelineChoice get _draft => widget.choice;
   PipelineDraft? _wrote;
 
   @override

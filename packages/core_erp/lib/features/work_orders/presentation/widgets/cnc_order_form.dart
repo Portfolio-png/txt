@@ -1,11 +1,11 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../core/media/cad_3d_viewer.dart';
 import '../../../../core/theme/soft_erp_theme.dart';
 import '../../../../core/utils/typed_date.dart';
 import '../../../../core/widgets/app_button.dart';
@@ -17,17 +17,22 @@ import '../../../../core/widgets/searchable_select.dart';
 import '../../../clients/domain/client_definition.dart';
 import '../../../clients/domain/client_inputs.dart';
 import '../../../clients/presentation/providers/clients_provider.dart';
+import '../../../marketplace/data/marketplace_store.dart';
+import '../../data/watched_folder.dart';
 import '../../domain/work_order_models.dart';
 import '../providers/work_orders_provider.dart';
 import 'cnc_order_part_panel.dart';
+import 'cnc_part_side.dart';
 import 'order_files_panel.dart';
 
 /// "New Order", one column after another (owner, 2026-12-15): whose order it
 /// is and for when; Next, and the window widens for its parts, with the files
 /// the customer sent beside them. Files are not needed: "let's say they don't
 /// have a 3D file for it, then what? After all, we are a management software."
-/// The files are a third column, opened by Upload Files at the top, as Upload
-/// PO opens its panel on the other New Order. A 3D file still starts a part.
+/// The third column is opened from a part's row: its Upload (its files in the
+/// shop's folders, or the watched folder) or its pipeline (owner,
+/// 2026-12-16). There is no Upload Files for the whole order (owner,
+/// 2026-12-17).
 class CncOrderForm extends StatefulWidget {
   const CncOrderForm({super.key, required this.setup});
 
@@ -55,6 +60,18 @@ class CncOrderForm extends StatefulWidget {
 
 enum _Column { order, parts }
 
+/// What the third column shows. The order's own Upload Files is gone: files
+/// are put in only by a part's Upload, into the folders every part and every
+/// order shares (owner, 2026-12-17: "remove upload files from order creation
+/// modal ... folder structure will be common for all and will be persistent").
+enum _Side {
+  /// One part's Upload: its files, in the shop's folders.
+  upload,
+
+  /// One part's pipeline.
+  pipeline,
+}
+
 class _CncOrderFormState extends State<CncOrderForm> {
   /// As the global search opens (global_search_overlay.dart).
   static const Duration _opening = Duration(milliseconds: 400);
@@ -63,7 +80,6 @@ class _CncOrderFormState extends State<CncOrderForm> {
   final GlobalKey<EnterChainScopeState> _orderChain = GlobalKey();
   final GlobalKey<FormState> _orderForm = GlobalKey();
   final GlobalKey<FormState> _partsForm = GlobalKey();
-  final GlobalKey<OrderFilesPanelState> _files = GlobalKey();
   final GlobalKey<CncOrderPartPanelState> _parts = GlobalKey();
   final ScrollController _across = ScrollController();
 
@@ -78,8 +94,17 @@ class _CncOrderFormState extends State<CncOrderForm> {
 
   _Column _last = _Column.order;
 
-  /// The files column is open (Upload Files).
-  bool _uploading = false;
+  /// What the third column shows, or null when it is shut.
+  _Side? _side;
+
+  /// The part the third column is about, for [_Side.upload] and
+  /// [_Side.pipeline].
+  CncPartDraft? _sidePart;
+
+  /// The watched folder, made once for the window, for the Marketplace's
+  /// Watched Folder.
+  late final WatchedFolder _folder =
+      widget.setup.folder ?? LocalWatchedFolder();
 
   /// Enter was pressed past the last field: once more creates the order.
   bool _enterCreates = false;
@@ -91,6 +116,8 @@ class _CncOrderFormState extends State<CncOrderForm> {
   void initState() {
     super.initState();
     _draft.addListener(_changed);
+    // Read before any Upload is clicked: which one it opens.
+    unawaited(MarketplaceStore.instance.load());
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _orderChain.currentState?.focusFirst();
     });
@@ -114,9 +141,15 @@ class _CncOrderFormState extends State<CncOrderForm> {
   void _changed() {
     if (!mounted) return;
     final fromFiles = _draft.parts.where((part) => part.file != null).length;
-    final came = fromFiles > _fromFiles;
+    final came = fromFiles > _fromFiles && _side != _Side.upload;
     _fromFiles = fromFiles;
-    setState(() {});
+    setState(() {
+      // A part taken off takes its column with it.
+      if (_sidePart != null && !_draft.parts.contains(_sidePart)) {
+        _side = null;
+        _sidePart = null;
+      }
+    });
     if (came && _last == _Column.parts) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _parts.currentState?.focusMissing();
@@ -141,11 +174,24 @@ class _CncOrderFormState extends State<CncOrderForm> {
     });
   }
 
-  void _toggleUpload() {
-    if (_uploading) return setState(() => _uploading = false);
-    _uploading = true;
-    _open(_Column.parts, () => _files.currentState?.focusFirst());
+  /// Opens the third column on [side], of [part]; shuts it when it shows
+  /// that already.
+  void _show(_Side side, [CncPartDraft? part]) {
+    if (_side == side && identical(_sidePart, part)) {
+      return setState(() {
+        _side = null;
+        _sidePart = null;
+      });
+    }
+    _side = side;
+    _sidePart = part;
+    _open(_Column.parts, () {});
   }
+
+  void _showPart(CncPartDraft part, CncPartSide side) => _show(switch (side) {
+    CncPartSide.upload => _Side.upload,
+    CncPartSide.pipeline => _Side.pipeline,
+  }, part);
 
   void _openParts() {
     _last = _Column.parts;
@@ -201,14 +247,10 @@ class _CncOrderFormState extends State<CncOrderForm> {
 
     setState(() => _savingDraft = asDraft);
     try {
-      // A pipeline still being written is kept first, and is this order's.
-      final kept = await _draft.keepWritten(widget.setup.pipelines);
+      // A pipeline still being written is kept first, and is its part's.
+      final refused = await _draft.keepWritten(widget.setup.pipelines);
       if (!mounted) return;
-      if (!kept) {
-        return _say(
-          _draft.writing?.error ?? 'The pipeline could not be saved.',
-        );
-      }
+      if (refused != null) return _say(refused);
       String? iso(String typed) =>
           parseTypedDay(typed, from: _from)?.toIso8601String().substring(0, 10);
       final parts = _draft.intakeParts;
@@ -224,10 +266,6 @@ class _CncOrderFormState extends State<CncOrderForm> {
           endDate: iso(_completion.text),
           parts: parts,
           files: [for (final file in _draft.files) file.toRecord()],
-          pipeline: _draft.pipeline,
-          skipStageIds: _draft.skipStageIds,
-          stagePlaces: _draft.stagePlaces,
-          pipelineFromJob: _draft.likeOrder?.jobId,
         ),
       );
       if (!mounted) return;
@@ -260,8 +298,8 @@ class _CncOrderFormState extends State<CncOrderForm> {
   List<double> _widths(double most) {
     if (_last == _Column.order) return [math.min(_orderWidth, most)];
     final left = most - _orderWidth;
-    if (!_uploading) return [_orderWidth, left.clamp(400.0, 560.0)];
-    final parts = (left * 0.45).clamp(400.0, 520.0);
+    if (_side == null) return [_orderWidth, left.clamp(460.0, 600.0)];
+    final parts = (left * 0.45).clamp(460.0, 540.0);
     return [_orderWidth, (left - parts).clamp(460.0, 640.0), parts];
   }
 
@@ -297,107 +335,149 @@ class _CncOrderFormState extends State<CncOrderForm> {
           curve: _curve,
           width: width,
           height: height,
-          child: ErpFormScaffold(
-            title: 'Create New Order',
-            bodyScrollable: false,
-            headerActions: _UploadButton(
-              open: _uploading,
-              files: _draft.files.length,
-              onTap: _last == _Column.order ? null : _toggleUpload,
-            ),
-            bodyPadding: EdgeInsets.zero,
-            body: SizedBox.expand(
-              child: SingleChildScrollView(
-                controller: _across,
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _column(widths[0], _order(), first: true),
-                    // The parts stand second, before the files they come from
-                    // (owner, 2026-12-15: "switch the second column to the third").
-                    if (widths.length > 1)
-                      _column(
-                        widths.last,
-                        Form(
-                          key: _partsForm,
-                          child: CncOrderPartPanel(
-                            key: _parts,
-                            setup: widget.setup,
-                            draft: _draft,
-                            onEnd: () {
-                              if (_enterCreates) return _next();
-                              setState(() => _enterCreates = true);
-                              _parts.currentState?.hold();
-                            },
-                            onHoldChanged: (holding) {
-                              if (!holding && _enterCreates) {
-                                setState(() => _enterCreates = false);
-                              }
-                            },
+          // A 3D file's full screen fills this window and no more (owner,
+          // 2026-12-16), its corners rounded as ErpFormScaffold's are.
+          child: Cad3dExpandHost(
+            radius: 18,
+            child: ErpFormScaffold(
+              title: 'Create New Order',
+              bodyScrollable: false,
+              bodyPadding: EdgeInsets.zero,
+              body: SizedBox.expand(
+                child: SingleChildScrollView(
+                  controller: _across,
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _column(widths[0], _order(), first: true),
+                      // The parts stand second, before the files they come from
+                      // (owner, 2026-12-15: "switch the second column to the third").
+                      if (widths.length > 1)
+                        _column(
+                          widths.last,
+                          Form(
+                            key: _partsForm,
+                            child: CncOrderPartPanel(
+                              key: _parts,
+                              setup: widget.setup,
+                              draft: _draft,
+                              onEnd: () {
+                                if (_enterCreates) return _next();
+                                setState(() => _enterCreates = true);
+                                _parts.currentState?.hold();
+                              },
+                              onHoldChanged: (holding) {
+                                if (!holding && _enterCreates) {
+                                  setState(() => _enterCreates = false);
+                                }
+                              },
+                              side: switch ((_side, _sidePart)) {
+                                (_Side.upload, final part?) => (
+                                  part,
+                                  CncPartSide.upload,
+                                ),
+                                (_Side.pipeline, final part?) => (
+                                  part,
+                                  CncPartSide.pipeline,
+                                ),
+                                _ => null,
+                              },
+                              onSide: _showPart,
+                            ),
                           ),
                         ),
-                      ),
-                    if (widths.length > 2)
-                      _column(
-                        widths[1],
-                        OrderFilesPanel(
-                          key: _files,
-                          uploadFile: widget.setup.uploadFile,
-                          pickFiles: widget.setup.pickFiles,
-                          draft: _draft,
-                        ),
-                      ),
-                  ],
+                      if (widths.length > 2) _column(widths[1], _sideColumn()),
+                    ],
+                  ),
                 ),
               ),
-            ),
-            footer: Wrap(
-              alignment: WrapAlignment.end,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 10,
-              runSpacing: 8,
-              children: [
-                if (_enterCreates)
-                  Text(
-                    'Enter again creates',
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: SoftErpTheme.textSecondary,
+              footer: Wrap(
+                alignment: WrapAlignment.end,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 10,
+                runSpacing: 8,
+                children: [
+                  if (_enterCreates)
+                    Text(
+                      'Enter again creates',
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: SoftErpTheme.textSecondary,
+                      ),
                     ),
-                  ),
-                AppButton(
-                  key: const ValueKey<String>('cnc_order_cancel'),
-                  label: 'Cancel',
-                  variant: AppButtonVariant.secondary,
-                  onPressed: saving ? null : () => Navigator.of(context).pop(),
-                ),
-                if (_last == _Column.parts) ...[
                   AppButton(
-                    key: const ValueKey<String>('orders-editor-save-draft'),
-                    label: 'Save Draft',
+                    key: const ValueKey<String>('cnc_order_cancel'),
+                    label: 'Cancel',
                     variant: AppButtonVariant.secondary,
-                    isLoading: _savingDraft == true,
-                    onPressed: saving ? null : () => _save(asDraft: true),
+                    onPressed: saving
+                        ? null
+                        : () => Navigator.of(context).pop(),
                   ),
-                  AppButton(
-                    key: const ValueKey<String>('orders-editor-create-order'),
-                    label: 'Create Order',
-                    isLoading: _savingDraft == false,
-                    onPressed: saving ? null : _next,
-                  ),
-                ] else
-                  AppButton(
-                    key: const ValueKey<String>('cnc_order_next'),
-                    label: 'Next',
-                    onPressed: _draft.busy ? null : _next,
-                  ),
-              ],
+                  if (_last == _Column.parts) ...[
+                    AppButton(
+                      key: const ValueKey<String>('orders-editor-save-draft'),
+                      label: 'Save Draft',
+                      variant: AppButtonVariant.secondary,
+                      isLoading: _savingDraft == true,
+                      onPressed: saving ? null : () => _save(asDraft: true),
+                    ),
+                    AppButton(
+                      key: const ValueKey<String>('orders-editor-create-order'),
+                      label: 'Create Order',
+                      isLoading: _savingDraft == false,
+                      onPressed: saving ? null : _next,
+                    ),
+                  ] else
+                    AppButton(
+                      key: const ValueKey<String>('cnc_order_next'),
+                      label: 'Next',
+                      onPressed: _draft.busy ? null : _next,
+                    ),
+                ],
+              ),
             ),
           ),
         ),
       ),
     );
+  }
+
+  Widget _sideColumn() {
+    final part = _sidePart;
+    return switch (_side) {
+      // A part's Upload shows its files in the order's folders; with the
+      // Marketplace's Watched Folder on, the folder on this computer (owner,
+      // 2026-12-16).
+      _Side.upload when part != null =>
+        MarketplaceStore.instance.isOn(MarketplaceFeature.watchedFolder)
+            ? PartFolderPanel(
+                key: ObjectKey(part),
+                part: part,
+                draft: _draft,
+                folder: _folder,
+                uploadFile: widget.setup.uploadFile,
+                pickFolder: widget.setup.pickFolder,
+                // Uploaded: shown again only by its Upload.
+                onDone: () => setState(() {
+                  _side = null;
+                  _sidePart = null;
+                }),
+              )
+            : OrderFilesPanel(
+                key: ObjectKey(part),
+                part: part,
+                uploadFile: widget.setup.uploadFile,
+                pickFiles: widget.setup.pickFiles,
+                draft: _draft,
+              ),
+      _Side.pipeline when part != null => PartPipelinePanel(
+        key: ObjectKey(part),
+        part: part,
+        setup: widget.setup,
+      ),
+      _ => const SizedBox.shrink(),
+    };
   }
 
   Widget _column(double width, Widget child, {bool first = false}) =>
@@ -595,73 +675,3 @@ class _DayField extends StatelessWidget {
   );
 }
 
-/// Opens the files column, and closes it again; the files stay. Drawn as
-/// Upload PO is on the other New Order.
-class _UploadButton extends StatelessWidget {
-  const _UploadButton({
-    required this.open,
-    required this.files,
-    required this.onTap,
-  });
-
-  final bool open;
-  final int files;
-
-  /// Null until the order is filled in.
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final ink = onTap == null
-        ? SoftErpTheme.textSecondary
-        : open
-        ? SoftErpTheme.accentDarkInk
-        : SoftErpTheme.textPrimary;
-    return Tooltip(
-      message: onTap == null
-          ? 'Fill in the order first'
-          : open
-          ? 'Put the files away; they stay with the order'
-          : 'The customer\'s files: 3D, drawings, programs',
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          key: const ValueKey<String>('cnc_order_upload'),
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(14),
-          child: Container(
-            height: 40,
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            decoration: BoxDecoration(
-              color: open
-                  ? SoftErpTheme.adaptFill(const Color(0xFFF1EDFF))
-                  : SoftErpTheme.adaptFill(const Color(0xFFFDFDFF)),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: open
-                    ? SoftErpTheme.adapt(const Color(0xFFD7CCFF))
-                    : SoftErpTheme.border,
-              ),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(CupertinoIcons.cloud_upload, size: 19, color: ink),
-                const SizedBox(width: 8),
-                Text(
-                  // Put away, it says how many there are.
-                  open || files == 0 ? 'Upload Files' : 'Files · $files',
-                  style: TextStyle(
-                    color: ink,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}

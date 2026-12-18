@@ -30,11 +30,16 @@ String _why(Object error) =>
 /// The same panel shows an order already taken ([SavedOrderFiles]): files
 /// added there are kept at once by [keep], renamed by [rename], and none is
 /// taken off.
+///
+/// Opened by a part's Upload ([part]), it shows the same folders with only
+/// that part's files in them; + picks files that are the part's (owner,
+/// 2026-12-16).
 class OrderFilesPanel extends StatefulWidget {
   const OrderFilesPanel({
     super.key,
     required this.uploadFile,
     required this.draft,
+    this.part,
     this.pickFiles,
     this.keep,
     this.rename,
@@ -44,6 +49,9 @@ class OrderFilesPanel extends StatefulWidget {
 
   final OrderFileUpload uploadFile;
   final CncOrderDraft draft;
+
+  /// The part whose files are shown and added; the whole order's when null.
+  final CncPartDraft? part;
 
   /// The file dialog; the system's own when null.
   final OrderFilePicker? pickFiles;
@@ -82,6 +90,9 @@ class OrderFilesPanelState extends State<OrderFilesPanel> {
 
   CncOrderDraft get _draft => widget.draft;
 
+  /// The files shown: the part's, or the order's.
+  List<OrderFile> get _mine => widget.part?.files ?? _draft.files;
+
   @override
   void initState() {
     super.initState();
@@ -101,7 +112,7 @@ class OrderFilesPanelState extends State<OrderFilesPanel> {
   void _changed() {
     if (!mounted) return;
     setState(() {
-      if (!_draft.files.contains(_shown)) _shown = null;
+      if (!_mine.contains(_shown)) _shown = null;
     });
   }
 
@@ -274,7 +285,11 @@ class OrderFilesPanelState extends State<OrderFilesPanel> {
           key: key,
           bytes: one.bytes,
         );
-        _draft.addFile(file);
+        if (widget.part case final part?) {
+          _draft.addToPart(part, file);
+        } else {
+          _draft.addFile(file);
+        }
         final refused = await widget.keep?.call(file);
         if (refused != null && mounted) {
           _draft.removeFile(file);
@@ -322,12 +337,27 @@ class OrderFilesPanelState extends State<OrderFilesPanel> {
   @override
   Widget build(BuildContext context) {
     final sections = _sections;
+    final part = widget.part;
     return Column(
       key: const ValueKey<String>('order_files_panel'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (part != null) ...[
+          Text(
+            part.label,
+            key: const ValueKey<String>('part_side_title'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w600,
+              color: SoftErpTheme.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
         LabelledField(
-          label: 'Files · ${_draft.files.length}',
+          label: 'Files · ${_mine.length}',
           actions: [
             FieldNameButton(
               key: const ValueKey<String>('order_section_new'),
@@ -395,9 +425,11 @@ class OrderFilesPanelState extends State<OrderFilesPanel> {
 
   Widget _section(OrderFileSection section, {required bool first}) {
     final files = [
-      for (final f in _draft.files)
+      for (final f in _mine)
         if (f.sectionId == section.id) f,
     ];
+    // Another part's files keep the folder too.
+    final kept = _draft.files.any((f) => f.sectionId == section.id);
     final storing = _storingIn == section.id;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -409,12 +441,10 @@ class OrderFilesPanelState extends State<OrderFilesPanel> {
           action: ExcludeFocus(
             child: IconButton(
               key: ValueKey<String>('order_section_delete_${section.name}'),
-              tooltip: files.isNotEmpty || storing
+              tooltip: kept || storing
                   ? 'Take its files off first'
                   : 'Delete ${section.name}',
-              onPressed: files.isNotEmpty || storing
-                  ? null
-                  : () => _delete(section),
+              onPressed: kept || storing ? null : () => _delete(section),
               visualDensity: VisualDensity.compact,
               icon: const Icon(Icons.delete_outline_rounded, size: 18),
             ),

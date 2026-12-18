@@ -1457,7 +1457,9 @@ class _ShellContentSwitcher extends StatelessWidget {
                     'configurator_springs' => const RawMaterialsScreen(
                       kind: RawMaterialKind.springs,
                     ),
-                    'configurator_pipelines' => const OrderPipelinesScreen(),
+                    'configurator_pipelines' => OrderPipelinesScreen(
+                      machines: () => orderMachinesOf(context.read<MachinesProvider>()),
+                    ),
                     'configurator_machines' => const MachinesScreen(
                       initialTab: 0,
                     ),

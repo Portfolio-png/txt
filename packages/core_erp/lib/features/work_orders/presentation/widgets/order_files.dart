@@ -8,6 +8,7 @@ import '../../../../core/media/cad_3d_viewer.dart';
 import '../../../../core/media/cad_model.dart';
 import '../../../../core/media/cnc_program.dart';
 import '../../../../core/theme/soft_erp_theme.dart';
+import '../../../../core/widgets/upload_bar.dart';
 import '../../domain/work_order_models.dart';
 import 'cnc_file_widgets.dart';
 import 'rename_in_place.dart';
@@ -249,6 +250,13 @@ class _OrderFileTile extends StatelessWidget {
                         ),
                       ),
                     ),
+                    // On the file itself while it goes to the server.
+                    Positioned(
+                      left: 7,
+                      right: 7,
+                      bottom: 6,
+                      child: UploadBar(fileKey: file.key),
+                    ),
                     if (onRemove != null)
                       Positioned(
                         top: 3,
@@ -372,26 +380,37 @@ class OrderFilePreview extends StatelessWidget {
   const OrderFilePreview({
     super.key,
     required this.file,
-    required this.onClose,
+    this.onClose,
+    this.closeTooltip = 'Close the preview',
     this.onRetry,
+    this.actions = const <Widget>[],
   });
 
   static const double height = 190;
 
   final OrderFile file;
-  final VoidCallback onClose;
+
+  /// No close in its corner when null.
+  final VoidCallback? onClose;
+  final String closeTooltip;
 
   /// Asks for the file again after it could not be had.
   final VoidCallback? onRetry;
 
+  /// Buttons at the end of its name's line.
+  final List<Widget> actions;
+
   @override
   Widget build(BuildContext context) {
-    final close = OrderFileClose(
-      key: const ValueKey<String>('order_file_preview_close'),
-      tooltip: 'Close the preview',
-      onPressed: onClose,
-      size: 28,
-    );
+    final onClose = this.onClose;
+    final close = onClose == null
+        ? null
+        : OrderFileClose(
+            key: const ValueKey<String>('order_file_preview_close'),
+            tooltip: closeTooltip,
+            onPressed: onClose,
+            size: 28,
+          );
     final model = file.model;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -410,7 +429,8 @@ class OrderFilePreview extends StatelessWidget {
                     height: height - 22,
                     showHeader: false,
                     showFooter: false,
-                    corner: close,
+                    // Its tools, with a full screen, close or not.
+                    corner: close ?? const SizedBox.shrink(),
                   )
                 : DecoratedBox(
                     decoration: BoxDecoration(
@@ -423,7 +443,8 @@ class OrderFilePreview extends StatelessWidget {
                       child: Stack(
                         children: [
                           Positioned.fill(child: _body()),
-                          Positioned(top: 6, right: 6, child: close),
+                          if (close != null)
+                            Positioned(top: 6, right: 6, child: close),
                         ],
                       ),
                     ),
@@ -432,22 +453,44 @@ class OrderFilePreview extends StatelessWidget {
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(4, 6, 4, 8),
-          child: Text(
-            file.name,
-            key: const ValueKey<String>('order_file_preview_name'),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w600,
-              color: SoftErpTheme.textPrimary,
-            ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      file.name,
+                      key: const ValueKey<String>('order_file_preview_name'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: SoftErpTheme.textPrimary,
+                      ),
+                    ),
+                  ),
+                  ...actions,
+                ],
+              ),
+              UploadBarSlot(fileKey: file.key),
+            ],
           ),
         ),
         Divider(height: 1, color: SoftErpTheme.border),
       ],
     );
   }
+
+  /// Whether [file] can be drawn here: a model with a shape, a program, a
+  /// picture or a PDF. Anything else has no preview.
+  static bool canShow(OrderFile file) =>
+      (file.model?.hasGeometry ?? false) ||
+      file.program != null ||
+      file.kind == OrderFileKind.image ||
+      file.kind == OrderFileKind.pdf;
 
   Widget _body() {
     final bytes = file.bytes;

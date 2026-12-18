@@ -468,7 +468,7 @@ void main() {
 
     // A pipeline chosen after an order's is whole; chosen again it keeps what
     // was left out of it since.
-    final draft = CncOrderDraft();
+    final draft = PipelineChoice();
     addTearDown(draft.dispose);
     draft.chooseOrder(read.last);
     expect(draft.skipStageIds, _ids(['Turning']));
@@ -486,7 +486,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final service = ProcessRouteService(baseUrl: '', useMockResponses: true);
-    final draft = CncOrderDraft();
+    final draft = PipelineChoice();
     addTearDown(draft.dispose);
     await tester.pumpWidget(
       MaterialApp(
@@ -494,7 +494,7 @@ void main() {
           body: ListenableBuilder(
             listenable: draft,
             builder: (_, _) =>
-                OrderPipelinePicker(service: service, draft: draft),
+                OrderPipelinePicker(service: service, choice: draft),
           ),
         ),
       ),
@@ -705,14 +705,22 @@ void main() {
         );
       }),
     );
-    final draft = CncOrderDraft();
-    addTearDown(draft.dispose);
+    final order = CncOrderDraft();
+    addTearDown(order.dispose);
+    order.startParts();
+    order.parts.single
+      ..partName.text = 'Shaft'
+      ..pieces.text = '4';
+    final draft = order.parts.single.pipelineChoice;
     draft.choosePipeline(_standard);
     draft.write(null, name: 'Dies');
-    expect(draft.missing.last, 'a stage to the pipeline');
+    expect(order.missing.last, 'a stage to the pipeline');
     draft.writing!.newStage.text = 'Setup';
-    expect(draft.missing, ['a part'], reason: 'only the part is unfinished');
-    expect(await draft.keepWritten(service), isFalse);
+    expect(order.missing, isEmpty, reason: 'the pipeline is all it lacked');
+    expect(
+      await order.keepWritten(service),
+      'There is already a pipeline called Dies.',
+    );
     expect(draft.writing!.error, 'There is already a pipeline called Dies.');
     expect(draft.writing!.busy, isFalse);
     expect(draft.pipeline, _standard);
@@ -757,7 +765,7 @@ void main() {
         );
       }),
     );
-    final draft = CncOrderDraft();
+    final draft = PipelineChoice();
     addTearDown(draft.dispose);
     await tester.pumpWidget(
       MaterialApp(
@@ -765,7 +773,7 @@ void main() {
           body: ListenableBuilder(
             listenable: draft,
             builder: (_, _) =>
-                OrderPipelinePicker(service: service, draft: draft),
+                OrderPipelinePicker(service: service, choice: draft),
           ),
         ),
       ),

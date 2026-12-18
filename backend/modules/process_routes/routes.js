@@ -93,11 +93,16 @@ module.exports = function registerProcessRoutesModule(ctx) {
     stages: req.body?.stages,
     isDefault: req.body?.isDefault,
   });
-  // What Track shows of a pipeline: its name and its stages in words.
+  // What Track shows of a pipeline: its name and its stages in words, each
+  // with what it is done with: "Turning (VMC 1, Deburr bench) > Milling".
   const tracked = (pipeline) => ({
     id: pipeline.id,
     name: pipeline.name,
-    stages: pipeline.stages.map((stage) => stage.name).join(' > '),
+    stages: pipeline.stages
+      .map((stage) =>
+        stage.uses?.length ? `${stage.name} (${stage.uses.map((use) => use.name).join(', ')})` : stage.name,
+      )
+      .join(' > '),
     isDefault: pipeline.isDefault,
   });
 

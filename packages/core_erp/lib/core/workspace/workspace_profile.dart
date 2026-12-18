@@ -20,6 +20,7 @@ class WorkspaceProfile {
     this.itemFormSettings = true,
     this.storageSettings = false,
     this.mastersOrder = const <String>[],
+    this.marketplace = false,
   });
 
   /// The name the server stores: `manufacturing`, `cnc`.
@@ -85,6 +86,11 @@ class WorkspaceProfile {
   /// their own sidebar keeps that.
   final List<String> mastersOrder;
 
+  /// The PM tab is the Marketplace: features shown as cards, each turned on
+  /// or off where it is used (owner, 2026-12-16: "treat PM as a
+  /// marketplace").
+  final bool marketplace;
+
   bool hides(String navKey) => hiddenNavKeys.contains(navKey);
 
   /// Sheet-metal and general manufacturing: every screen, as the app was
@@ -129,6 +135,7 @@ class WorkspaceProfile {
     ordersFromFile: true,
     itemFormSettings: false,
     storageSettings: true,
+    marketplace: true,
     replicaTables: <String>{'work_orders'},
     hiddenNavKeys: <String>{
       'inventory',

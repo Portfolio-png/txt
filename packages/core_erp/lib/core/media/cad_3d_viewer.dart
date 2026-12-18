@@ -38,7 +38,7 @@ class _CadView {
 ///
 /// The header's last button opens the same part over the whole window, for a
 /// close look; Esc or "Exit full screen" comes back, with the part as it was
-/// turned there.
+/// turned there. Under a [Cad3dExpandHost] it fills that instead.
 class Cad3dViewer extends StatefulWidget {
   const Cad3dViewer({
     super.key,
@@ -49,17 +49,24 @@ class Cad3dViewer extends StatefulWidget {
     this.allowFullScreen = true,
     this.corner,
   }) : _view = null,
-       _filling = false;
+       _filling = false,
+       _onExit = null;
 
-  /// The viewer as the whole window, looking where [view] looks.
-  const Cad3dViewer._window({required this.model, required _CadView view})
-    : height = 0,
-      showHeader = true,
-      showFooter = true,
-      allowFullScreen = false,
-      corner = null,
-      _view = view,
-      _filling = true;
+  /// The viewer as the whole window, looking where [view] looks; [onExit]
+  /// leaves it, the window's own route being left when null.
+  const Cad3dViewer._window({
+    super.key,
+    required this.model,
+    required _CadView view,
+    VoidCallback? onExit,
+  }) : height = 0,
+       showHeader = true,
+       showFooter = true,
+       allowFullScreen = false,
+       corner = null,
+       _view = view,
+       _filling = true,
+       _onExit = onExit;
 
   /// Shows [model] over the whole window until it is closed.
   static Future<void> open(BuildContext context, CadModel model) =>
@@ -99,9 +106,190 @@ class Cad3dViewer extends StatefulWidget {
 
   final _CadView? _view;
   final bool _filling;
+  final VoidCallback? _onExit;
 
   @override
   State<Cad3dViewer> createState() => _Cad3dViewerState();
+}
+
+/// Where a viewer's full screen opens instead of over the whole window
+/// (owner, 2026-12-16: "the size of the dialog box … it will just fill the
+/// whole dialog box, nothing more"): the part grows out of its viewer until
+/// it fills this, and shrinks back into it.
+class Cad3dExpandHost extends StatefulWidget {
+  const Cad3dExpandHost({super.key, required this.child, this.radius = 0});
+
+  final Widget child;
+
+  /// The corners of what it fills.
+  final double radius;
+
+  static const Duration duration = Duration(milliseconds: 360);
+
+  @override
+  State<Cad3dExpandHost> createState() => _Cad3dExpandHostState();
+}
+
+class _Cad3dExpandHostState extends State<Cad3dExpandHost>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _grow;
+  late final CurvedAnimation _eased;
+
+  /// Holds the keys while the part is big: Esc shrinks it back. The window
+  /// already has a field focused, so nothing would come here by itself.
+  final FocusNode _keys = FocusNode(debugLabel: 'cad_3d_expanded');
+
+  /// The part shown big, and where its viewer is in here.
+  ({CadModel model, _CadView view, Rect from})? _open;
+  Completer<void>? _closed;
+
+  /// Where the keys were before: they go back there.
+  FocusNode? _before;
+
+  @override
+  void initState() {
+    super.initState();
+    _grow = AnimationController(
+      vsync: this,
+      duration: Cad3dExpandHost.duration,
+    );
+    _eased = CurvedAnimation(
+      parent: _grow,
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeInCubic,
+    );
+  }
+
+  @override
+  void dispose() {
+    _closed?.complete();
+    _eased.dispose();
+    _grow.dispose();
+    _keys.dispose();
+    super.dispose();
+  }
+
+  /// Grows [model] out of [from] until it fills this; done once it has
+  /// shrunk back.
+  Future<void> _expand(CadModel model, _CadView view, RenderBox from) {
+    final host = context.findRenderObject();
+    if (_open != null || host is! RenderBox || !host.hasSize) {
+      return Future<void>.value();
+    }
+    final at = host.globalToLocal(from.localToGlobal(Offset.zero));
+    _before = FocusManager.instance.primaryFocus;
+    final closed = _closed = Completer<void>();
+    setState(() => _open = (model: model, view: view, from: at & from.size));
+    unawaited(_grow.forward(from: 0));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _open != null) _keys.requestFocus();
+    });
+    return closed.future;
+  }
+
+  Future<void> _collapse() async {
+    if (_open == null || _grow.status == AnimationStatus.reverse) return;
+    await _grow.reverse().orCancel.catchError((_) {});
+    if (!mounted) return;
+    setState(() => _open = null);
+    final before = _before;
+    _before = null;
+    if (before != null && before.context != null) before.requestFocus();
+    _closed?.complete();
+    _closed = null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final open = _open;
+    return _Cad3dExpandScope(
+      host: this,
+      child: Stack(
+        children: [
+          widget.child,
+          if (open != null)
+            Positioned.fill(
+              child: LayoutBuilder(
+                builder: (context, box) {
+                  final full = Offset.zero & box.biggest;
+                  return AnimatedBuilder(
+                    animation: _eased,
+                    // Laid out at its full size all the way: it is only
+                    // uncovered as the panel grows.
+                    child: OverflowBox(
+                      minWidth: full.width,
+                      maxWidth: full.width,
+                      minHeight: full.height,
+                      maxHeight: full.height,
+                      child: CallbackShortcuts(
+                        bindings: <ShortcutActivator, VoidCallback>{
+                          const SingleActivator(LogicalKeyboardKey.escape):
+                              _collapse,
+                        },
+                        child: Focus(
+                          focusNode: _keys,
+                          child: Cad3dViewer._window(
+                            key: const ValueKey<String>('cad-3d-expanded'),
+                            model: open.model,
+                            view: open.view,
+                            onExit: _collapse,
+                          ),
+                        ),
+                      ),
+                    ),
+                    builder: (context, child) {
+                      final t = _eased.value;
+                      final radius = BorderRadius.circular(
+                        ui.lerpDouble(SoftErpTheme.radiusMd, widget.radius, t)!,
+                      );
+                      return Stack(
+                        children: [
+                          Positioned.fromRect(
+                            rect: Rect.lerp(open.from, full, t)!,
+                            child: IgnorePointer(
+                              ignoring: _grow.isAnimating,
+                              child: ClipRRect(
+                                key: const ValueKey<String>('cad-3d-expanding'),
+                                borderRadius: radius,
+                                child: DecoratedBox(
+                                  decoration: Blueprint.panel(
+                                    BoxDecoration(
+                                      color: SoftErpTheme.cardSurface,
+                                      borderRadius: radius,
+                                    ),
+                                  ),
+                                  child: Opacity(
+                                    opacity: ((t - 0.35) / 0.65).clamp(
+                                      0.0,
+                                      1.0,
+                                    ),
+                                    child: child,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      );
+                    },
+                  );
+                },
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Cad3dExpandScope extends InheritedWidget {
+  const _Cad3dExpandScope({required this.host, required super.child});
+
+  final _Cad3dExpandHostState host;
+
+  @override
+  bool updateShouldNotify(_Cad3dExpandScope oldWidget) =>
+      !identical(oldWidget.host, host);
 }
 
 class _Cad3dViewerState extends State<Cad3dViewer> {
@@ -180,12 +368,23 @@ class _Cad3dViewerState extends State<Cad3dViewer> {
   }
 
   Future<void> _openFullScreen() async {
-    await Cad3dViewer._openWindow(context, widget.model, _view);
+    final host = context
+        .getInheritedWidgetOfExactType<_Cad3dExpandScope>()
+        ?.host;
+    final box = context.findRenderObject();
+    if (host != null && box is RenderBox && box.hasSize) {
+      await host._expand(widget.model, _view, box);
+    } else {
+      await Cad3dViewer._openWindow(context, widget.model, _view);
+    }
     // The part was turned over there: this viewer looks the same way now.
     if (mounted) setState(() {});
   }
 
-  void _closeFullScreen() => Navigator.of(context).maybePop();
+  void _closeFullScreen() {
+    if (widget._onExit case final exit?) return exit();
+    Navigator.of(context).maybePop();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -307,6 +506,13 @@ class _Cad3dViewerState extends State<Cad3dViewer> {
           () => setState(() => _view.wireframe = !_view.wireframe),
           active: _view.wireframe,
         ),
+        if (widget.allowFullScreen && widget.model.hasGeometry)
+          tool(
+            'fullscreen',
+            Icons.open_in_full_rounded,
+            'Full screen',
+            _openFullScreen,
+          ),
         last,
       ],
     );

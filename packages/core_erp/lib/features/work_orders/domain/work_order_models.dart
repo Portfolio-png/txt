@@ -1104,6 +1104,10 @@ class WorkOrderIntakePart {
     this.cadFileName = '',
     this.programFileKey = '',
     this.programFileName = '',
+    this.pipeline,
+    this.skipStageIds = const <int>{},
+    this.stagePlaces = const <int, StagePlace>{},
+    this.pipelineFromJob,
   });
 
   /// Pieces: a count, always whole.
@@ -1114,6 +1118,28 @@ class WorkOrderIntakePart {
   final String programFileKey;
   final String programFileName;
 
+  /// What this part goes through (owner, 2026-12-16: each part "can have its
+  /// own pipeline attached"); the order's when null.
+  final StagePipeline? pipeline;
+  final Set<int> skipStageIds;
+  final Map<int, StagePlace> stagePlaces;
+  final int? pipelineFromJob;
+
+  /// The same part with its files under the keys [keyOf] gives.
+  WorkOrderIntakePart withFileKeys(String Function(String key) keyOf) =>
+      WorkOrderIntakePart(
+        quantity: quantity,
+        partName: partName,
+        cadFileKey: keyOf(cadFileKey),
+        cadFileName: cadFileName,
+        programFileKey: keyOf(programFileKey),
+        programFileName: programFileName,
+        pipeline: pipeline,
+        skipStageIds: skipStageIds,
+        stagePlaces: stagePlaces,
+        pipelineFromJob: pipelineFromJob,
+      );
+
   Map<String, dynamic> toJson() => <String, dynamic>{
     'quantity': quantity,
     if (partName.trim().isNotEmpty) 'partName': partName.trim(),
@@ -1121,8 +1147,37 @@ class WorkOrderIntakePart {
     if (cadFileName.isNotEmpty) 'cadFileName': cadFileName,
     if (programFileKey.isNotEmpty) 'programFileKey': programFileKey,
     if (programFileName.isNotEmpty) 'programFileName': programFileName,
+    ..._pipelineJson(pipeline, skipStageIds, stagePlaces, pipelineFromJob),
   };
 }
+
+/// How an order, or one part of it, says the way it goes: an earlier order's
+/// or one of the pipelines, what it leaves out and where its stages are done.
+Map<String, dynamic> _pipelineJson(
+  StagePipeline? pipeline,
+  Set<int> skipStageIds,
+  Map<int, StagePlace> stagePlaces,
+  int? pipelineFromJob,
+) => <String, dynamic>{
+  if (pipelineFromJob != null)
+    'pipelineFromWorkOrderId': pipelineFromJob
+  else if (pipeline != null)
+    'pipelineId': pipeline.id,
+  // Said even when empty for an earlier order's: nothing said is what that
+  // order leaves out.
+  if (pipeline != null && (skipStageIds.isNotEmpty || pipelineFromJob != null))
+    'skipStageIds': skipStageIds.toList(growable: false),
+  if (stagePlaces.isNotEmpty)
+    'stagePlaces': [
+      for (final MapEntry(key: stageId, value: place) in stagePlaces.entries)
+        <String, dynamic>{
+          'stageId': stageId,
+          'machineId': ?place.machineId,
+          'benchId': ?place.benchId,
+          'materialFrom': ?place.material?.name,
+        },
+    ],
+};
 
 /// The pipeline an earlier order goes through, to give another order the same
 /// (owner, 2026-12-14: it is kept "according to the order ID", to be selected
@@ -1343,17 +1398,7 @@ class WorkOrderIntake {
         cadFileName: cadFileName,
         programFileKey: keyOf(programFileKey),
         programFileName: programFileName,
-        parts: [
-          for (final p in parts)
-            WorkOrderIntakePart(
-              quantity: p.quantity,
-              partName: p.partName,
-              cadFileKey: keyOf(p.cadFileKey),
-              cadFileName: p.cadFileName,
-              programFileKey: keyOf(p.programFileKey),
-              programFileName: p.programFileName,
-            ),
-        ],
+        parts: [for (final p in parts) p.withFileKeys(keyOf)],
         pipeline: pipeline,
         skipStageIds: skipStageIds,
         stagePlaces: stagePlaces,
@@ -1389,24 +1434,7 @@ class WorkOrderIntake {
       'parts': parts.map((p) => p.toJson()).toList(growable: false),
     if (files.isNotEmpty)
       'files': files.map((f) => f.toJson()).toList(growable: false),
-    if (pipelineFromJob != null)
-      'pipelineFromWorkOrderId': pipelineFromJob
-    else if (pipeline != null)
-      'pipelineId': pipeline!.id,
-    // Said even when empty for an earlier order's: nothing said is what that
-    // order leaves out.
-    if (pipeline != null && (skipStageIds.isNotEmpty || pipelineFromJob != null))
-      'skipStageIds': skipStageIds.toList(growable: false),
-    if (stagePlaces.isNotEmpty)
-      'stagePlaces': [
-        for (final MapEntry(key: stageId, value: place) in stagePlaces.entries)
-          <String, dynamic>{
-            'stageId': stageId,
-            'machineId': ?place.machineId,
-            'benchId': ?place.benchId,
-            'materialFrom': ?place.material?.name,
-          },
-      ],
+    ..._pipelineJson(pipeline, skipStageIds, stagePlaces, pipelineFromJob),
     if (orderNo.trim().isNotEmpty) 'orderNo': orderNo.trim(),
     if (draft) 'status': 'draft',
     if (startDate != null) 'startDate': startDate,

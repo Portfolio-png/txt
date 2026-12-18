@@ -28,6 +28,19 @@ class PipelineDraft extends ChangeNotifier {
     for (final stage in before?.stages ?? const <PipelineStage>[]) stage.name,
   ];
 
+  /// What each stage is done with, by the stage's name (owner, 2026-12-17:
+  /// "the thing itself with Machine, Bench, Other"). Kept by every view of the
+  /// draft, the ones that do not show it too, so saving never loses it.
+  late final Map<String, List<StageUse>> uses = {
+    for (final stage in before?.stages ?? const <PipelineStage>[])
+      if (stage.uses.isNotEmpty) stage.name: [...stage.uses],
+  };
+
+  List<StageUse> usesOf(String stage) => uses[stage] ?? const <StageUse>[];
+
+  /// Why the last thing could not go under a stage, and which stage.
+  ({String stage, String error})? useError;
+
   /// New orders go through it when nobody chooses.
   bool isDefault;
   bool get wasDefault => before?.isDefault ?? false;
@@ -46,6 +59,7 @@ class PipelineDraft extends ChangeNotifier {
   void _typed() {
     error = null;
     stageError = null;
+    useError = null;
     _tell();
   }
 
@@ -74,8 +88,37 @@ class PipelineDraft extends ChangeNotifier {
 
   void removeStage(String stage) {
     stages.remove(stage);
+    uses.remove(stage);
     _typed();
   }
+
+  /// Puts [use] under [stage], after the others there. Refused, with
+  /// [useError], when the stage has it already.
+  bool addUse(String stage, StageUse use) {
+    final there = usesOf(stage).where((one) => one.sameAs(use)).firstOrNull;
+    if (there != null) {
+      useError = (stage: stage, error: '${there.name} is already under $stage');
+      _tell();
+      return false;
+    }
+    useError = null;
+    uses.putIfAbsent(stage, () => <StageUse>[]).add(use);
+    _tell();
+    return true;
+  }
+
+  void removeUse(String stage, StageUse use) {
+    final under = uses[stage];
+    if (under == null) return;
+    under.remove(use);
+    if (under.isEmpty) uses.remove(stage);
+    useError = null;
+    _tell();
+  }
+
+  /// A machine or bench that is no longer there: left out when it is saved.
+  bool get hasGone =>
+      stages.any((stage) => usesOf(stage).any((use) => use.gone));
 
   void moveStage(int from, int to) {
     stages.insert(to > from ? to - 1 : to, stages.removeAt(from));
@@ -95,14 +138,14 @@ class PipelineDraft extends ChangeNotifier {
   }
 
   /// Something in it is not as it was kept.
-  bool get changed =>
-      _tidy(name.text) != (before?.name ?? '') ||
-      _tidy(newStage.text).isNotEmpty ||
-      isDefault != wasDefault ||
-      !listEquals(stages, [
-        for (final stage in before?.stages ?? const <PipelineStage>[])
-          stage.name,
-      ]);
+  bool get changed {
+    final kept = before?.stages ?? const <PipelineStage>[];
+    return _tidy(name.text) != (before?.name ?? '') ||
+        _tidy(newStage.text).isNotEmpty ||
+        isDefault != wasDefault ||
+        !listEquals(stages, [for (final stage in kept) stage.name]) ||
+        kept.any((stage) => !listEquals(usesOf(stage.name), stage.uses));
+  }
 
   /// What it still needs, in words.
   List<String> get missing => [
@@ -123,6 +166,14 @@ class PipelineDraft extends ChangeNotifier {
         id: before?.id,
         name: _tidy(name.text),
         stages: [...stages, if (typed.isNotEmpty && !_has(typed)) typed],
+        // A machine or bench no longer there goes: the server would refuse it.
+        uses: {
+          for (final stage in stages)
+            stage: [
+              for (final use in usesOf(stage))
+                if (!use.gone) use,
+            ],
+        },
         isDefault: isDefault,
       ),
     );

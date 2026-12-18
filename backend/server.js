@@ -9840,6 +9840,8 @@ async function clearAllData() {
       // factory takes an order through is not a transaction in it.
       'stage_pipelines',
       'stage_pipeline_steps',
+      // Not stage_pipeline_uses: the machines and benches a stage is done
+      // with go with the rest, so a kept pipeline never names one gone.
       // Provisioning identity & workspace mode belong to this database file,
       // never wiped on Clear Data.
       'workspace_settings',
@@ -11187,8 +11189,9 @@ desk.register('process_routes', {
   operations: require('./modules/process_routes/operations')({
     service: require('./modules/process_routes/service')({ get, all, run, desk: desk.as('process_routes') }),
   }),
-  // A route is named after its part, its group and that group's parent.
-  uses: ['items.rows.get', 'items.groups.row'],
+  // A route is named after its part, its group and that group's parent. A
+  // pipeline's stage is done with a machine or a bench out of their lists.
+  uses: ['items.rows.get', 'items.groups.row', 'machines.list', 'work_orders.benches.list'],
 });
 require('./modules/process_routes/routes')({
   app,

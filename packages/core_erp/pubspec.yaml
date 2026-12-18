@@ -48,6 +48,7 @@ flutter:
 
   assets:
     - assets/sparkle.png
+    - assets/marketplace/
   # For details regarding assets in packages, see
   # https://flutter.dev/to/asset-from-package
   #

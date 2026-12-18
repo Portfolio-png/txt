@@ -10,14 +10,22 @@ import '../../../../core/widgets/labelled_field.dart';
 import '../../../../core/widgets/soft_master_data.dart';
 import '../../../process_routes/data/process_route_service.dart';
 import '../../../process_routes/domain/stage_pipeline.dart';
+import '../../domain/work_order_models.dart';
+import '../widgets/pipeline_flowchart.dart';
 import '../widgets/pipeline_writer.dart';
 
 /// The pipelines an order can go through, as a master (owner, 2026-12-15:
 /// "give pipeline tab in masters"): all of them at the left, and the one
 /// chosen at the right, its name and its stages changed right there. The same
-/// pipelines New Order offers.
+/// pipelines New Order offers. Drawn as a flowchart, each stage with what it
+/// is done with (owner, 2026-12-17).
 class OrderPipelinesScreen extends StatefulWidget {
-  const OrderPipelinesScreen({super.key});
+  const OrderPipelinesScreen({super.key, this.machines = _none});
+
+  /// The machines a stage can be done with, as they are when it is asked.
+  final List<OrderMachine> Function() machines;
+
+  static List<OrderMachine> _none() => const <OrderMachine>[];
 
   /// Ctrl+N: told to the screen that is open, which starts a new one.
   static final ValueNotifier<int> newAsked = ValueNotifier<int>(0);
@@ -250,7 +258,8 @@ class _OrderPipelinesScreenState extends State<OrderPipelinesScreen> {
                 : Align(
                     alignment: Alignment.topLeft,
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 620),
+                      // Wide enough for what hangs off the stages.
+                      constraints: const BoxConstraints(maxWidth: 1040),
                       child: Padding(
                         padding: const EdgeInsets.fromLTRB(28, 22, 28, 20),
                         child: KeyedSubtree(
@@ -351,6 +360,23 @@ class _OrderPipelinesScreenState extends State<OrderPipelinesScreen> {
     );
   }
 
+  Widget _nameField(PipelineDraft draft) => LabelledField(
+    label: 'Pipeline Name',
+    child: TextField(
+      key: const ValueKey<String>('pipeline_name'),
+      controller: draft.name,
+      focusNode: _nameFocus,
+      style: const TextStyle(fontSize: 16),
+      decoration: labelledFieldDecoration(
+        hintText: 'What to call it',
+        errorText: draft.error,
+        suffix: PipelineDefaultStar(writing: draft),
+      ).copyWith(errorStyle: const TextStyle(fontSize: 14)),
+      onEditingComplete: () {},
+      onSubmitted: (_) => _stageFocus.requestFocus(),
+    ),
+  );
+
   Widget _writing(int id, PipelineDraft draft) {
     final missing = draft.missing;
     final why = missing.isNotEmpty
@@ -361,33 +387,24 @@ class _OrderPipelinesScreenState extends State<OrderPipelinesScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        LabelledField(
-          label: 'Pipeline Name',
-          child: TextField(
-            key: const ValueKey<String>('pipeline_name'),
-            controller: draft.name,
-            focusNode: _nameFocus,
-            style: const TextStyle(fontSize: 16),
-            decoration: labelledFieldDecoration(
-              hintText: 'What to call it',
-              errorText: draft.error,
-              suffix: PipelineDefaultStar(writing: draft),
-            ).copyWith(errorStyle: const TextStyle(fontSize: 14)),
-            onEditingComplete: () {},
-            onSubmitted: (_) => _stageFocus.requestFocus(),
+        Align(
+          alignment: Alignment.topLeft,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 564),
+            child: _nameField(draft),
           ),
         ),
+        const SizedBox(height: 18),
         Expanded(
           child: Align(
             alignment: Alignment.topLeft,
-            child: PipelineWriter(
+            child: PipelineFlowchart(
               writing: draft,
               stageFocus: _stageFocus,
-              fits: true,
+              machines: widget.machines,
             ),
           ),
         ),
-        const SizedBox(height: 12),
         Row(
           children: [
             if (id != _new)
