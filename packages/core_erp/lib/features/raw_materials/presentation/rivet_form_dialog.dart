@@ -1,8 +1,11 @@
 import 'dart:async' show unawaited;
+import 'dart:typed_data';
 
+import 'package:file_selector/file_selector.dart' show XFile;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/services/entity_photos.dart';
 import '../../../core/theme/soft_erp_theme.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/enter_chain_scope.dart';
@@ -16,13 +19,18 @@ import '../data/rivet_repository.dart';
 import '../domain/rivet.dart';
 import '../domain/spring.dart' show NameToken;
 import 'naming_format_editor.dart';
+import 'raw_form_photo.dart';
 import 'rivet_drawing.dart';
 import 'vendor_prices_editor.dart';
 
 /// Add or change a rivet: the drawing on the left with each dimension
 /// labelled, the fields on the right, and the name built from them as you type.
 /// The name's blocks to rearrange, as a spring's, run the full width above
-/// the vendors (owner, 2026-12-07).
+/// the vendors (owner, 2026-12-07). Its photo sits beside the name (owner,
+/// 2026-12-18); a new rivet's is held here and put on it once it is saved.
+///
+/// Opens with the cursor in the first field; a type picked with the mouse
+/// sends it to the first field still empty, so Enter goes on from there.
 ///
 /// Opened from Raw Materials › Rivets. Answers the saved rivet, or null.
 class RivetFormDialog extends StatefulWidget {
@@ -46,6 +54,10 @@ class RivetFormDialog extends StatefulWidget {
   /// and closing do. Unset, the form pops itself with the saved rivet.
   final ValueChanged<RivetDefinition>? onSaved;
   final VoidCallback? onCancel;
+
+  /// Overrides the photo picker, for tests.
+  @visibleForTesting
+  static Future<XFile?> Function()? debugPickPhoto;
 
   static Future<RivetDefinition?> open(
     BuildContext context, {
@@ -90,6 +102,10 @@ class _RivetFormDialogState extends State<RivetFormDialog> {
   List<NameToken>? _lastFormat;
   bool _formatTouched = false;
 
+  /// The rivet's photo, picked before the rivet exists.
+  XFile? _stagedPhoto;
+  Uint8List? _stagedBytes;
+
   @override
   void initState() {
     super.initState();
@@ -119,7 +135,11 @@ class _RivetFormDialogState extends State<RivetFormDialog> {
     for (final c in <TextEditingController>[_type, ..._dims.values]) {
       c.addListener(() => setState(() {}));
     }
-    WidgetsBinding.instance.addPostFrameCallback((_) => _loadVendors());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadVendors();
+      // Opened: the cursor in the first field, for the Enter route.
+      if (mounted) _chainKey.currentState?.focusFirst();
+    });
   }
 
   void _fill(RivetDefinition? rivet) {
@@ -173,6 +193,51 @@ class _RivetFormDialogState extends State<RivetFormDialog> {
       return context.read<ItemsProvider>();
     } on ProviderNotFoundException {
       return null;
+    }
+  }
+
+  EntityPhotosProvider? get _photos {
+    try {
+      return context.read<EntityPhotosProvider>();
+    } on ProviderNotFoundException {
+      return null;
+    }
+  }
+
+  Future<void> _pickPhoto() async {
+    final file =
+        await (RivetFormDialog.debugPickPhoto?.call() ?? pickRawFormPhoto());
+    if (file == null) return;
+    final bytes = await file.readAsBytes();
+    if (!mounted) return;
+    setState(() {
+      _stagedPhoto = file;
+      _stagedBytes = bytes;
+    });
+  }
+
+  void _dropPhoto() => setState(() {
+    _stagedPhoto = null;
+    _stagedBytes = null;
+  });
+
+  /// The photo picked for a new rivet, onto the rivet just saved. The rivet
+  /// is saved either way; a photo that did not go up is said.
+  Future<void> _uploadStagedPhoto(RivetDefinition saved) async {
+    final file = _stagedPhoto;
+    final photos = _photos;
+    if (file == null || photos == null) return;
+    final error = await photos.upload(PhotoOwner.item, '${saved.itemId}', file);
+    if (!mounted) return;
+    if (error == null) {
+      _dropPhoto();
+    } else {
+      showAppToast(
+        context,
+        'Saved ${saved.name}, but its photo did not upload: $error. '
+        'Open the rivet to add it again.',
+        kind: AppToastKind.error,
+      );
     }
   }
 
@@ -234,6 +299,16 @@ class _RivetFormDialogState extends State<RivetFormDialog> {
         _dims[RivetDimension.silverLayer]!.clear();
       }
     });
+    _toFirstEmpty();
+  }
+
+  /// A pick made with the mouse: the cursor to the first box still empty
+  /// (boxes it turned on or off are redrawn on the next frame), so Enter
+  /// goes on from there rather than from the button clicked.
+  void _toFirstEmpty() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _chainKey.currentState?.focusFirstEmpty();
+    });
   }
 
   Future<void> _save() async {
@@ -267,6 +342,8 @@ class _RivetFormDialogState extends State<RivetFormDialog> {
       _lastFormat = List.of(_format);
       if (!mounted) return;
       _itemsProvider?.applyRawFormSave(saved.itemId, saved.name);
+      await _uploadStagedPhoto(saved);
+      if (!mounted) return;
       showAppToast(
         context,
         editing == null ? 'Added ${saved.name}' : 'Saved ${saved.name}',
@@ -301,14 +378,15 @@ class _RivetFormDialogState extends State<RivetFormDialog> {
     }
   }
 
-  /// New: neither a rivet being edited nor an item to give a spec to.
+  /// Enter's route: each box to type in. The unit beside a size keeps what
+  /// it shows and is not a stop — a click or Tab reaches it (owner,
+  /// 2026-12-18: Enter "is not working" when every size opened a unit list).
   List<String> get _chainFields => <String>[
-    for (final dim in RivetDimension.values) ...<String>[
-      'rivet-${dim.key}-input',
-      'rivet-${dim.key}-unit',
-    ],
+    for (final dim in RivetDimension.values) 'rivet-${dim.key}-input',
     'rivet-code',
   ];
+
+  /// New: neither a rivet being edited nor an item to give a spec to.
 
   bool get _isNew => _editing == null && widget.attachToItemId == null;
 
@@ -340,6 +418,15 @@ class _RivetFormDialogState extends State<RivetFormDialog> {
       focused: _focused,
       name: _name,
       code: _code.text,
+      photo: RawFormPhoto(
+        keyPrefix: 'rivet',
+        noun: 'rivet',
+        itemId: _editing?.itemId ?? widget.attachToItemId,
+        name: _name,
+        stagedBytes: _stagedBytes,
+        onPick: _pickPhoto,
+        onDrop: _dropPhoto,
+      ),
     );
     final fieldsPane = _fields(context);
     final showLastOrder =
@@ -529,7 +616,10 @@ class _RivetFormDialogState extends State<RivetFormDialog> {
                 ),
             ],
             selected: <RivetHeadType>{_headType},
-            onSelectionChanged: (s) => setState(() => _headType = s.first),
+            onSelectionChanged: (s) {
+              setState(() => _headType = s.first);
+              _toFirstEmpty();
+            },
           ),
           const SizedBox(height: 18),
           const _SectionTitle('Rivet Code'),
@@ -625,6 +715,7 @@ class _DrawingPane extends StatelessWidget {
     required this.focused,
     required this.name,
     required this.code,
+    required this.photo,
   });
 
   final String rivetType;
@@ -633,6 +724,9 @@ class _DrawingPane extends StatelessWidget {
   final RivetDimension? focused;
   final String name;
   final String code;
+
+  /// Beside the name: the rivet's photo.
+  final Widget photo;
 
   @override
   Widget build(BuildContext context) {
@@ -653,54 +747,68 @@ class _DrawingPane extends StatelessWidget {
             focused: focused,
           ),
           const SizedBox(height: 14),
-          Text(
-            'ITEM NAME',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 0.6,
-              color: SoftErpTheme.textSecondary,
-            ),
-          ),
-          const SizedBox(height: 6),
-          SelectableText(
-            name,
-            key: const ValueKey<String>('rivet-name-preview'),
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w800,
-              color: SoftErpTheme.textPrimary,
-              height: 1.3,
-            ),
-          ),
-          if (code.trim().isNotEmpty) ...<Widget>[
-            const SizedBox(height: 8),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: SoftErpTheme.accentSoft,
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  'Code ${code.trim()}',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
-                    color: SoftErpTheme.accentDarkInk,
-                  ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      'ITEM NAME',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.6,
+                        color: SoftErpTheme.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    SelectableText(
+                      name,
+                      key: const ValueKey<String>('rivet-name-preview'),
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        color: SoftErpTheme.textPrimary,
+                        height: 1.3,
+                      ),
+                    ),
+                    if (code.trim().isNotEmpty) ...<Widget>[
+                      const SizedBox(height: 8),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: SoftErpTheme.accentSoft,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            'Code ${code.trim()}',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              color: SoftErpTheme.accentDarkInk,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 8),
+                    Text(
+                      'Built from the blocks in Naming Format. It changes as you type.',
+                      style: TextStyle(fontSize: 14, color: SoftErpTheme.textSecondary),
+                    ),
+                  ],
                 ),
               ),
-            ),
-          ],
-          const SizedBox(height: 8),
-          Text(
-            'Built from the blocks in Naming Format. It changes as you type.',
-            style: TextStyle(fontSize: 14, color: SoftErpTheme.textSecondary),
+              const SizedBox(width: 14),
+              photo,
+            ],
           ),
         ],
       ),

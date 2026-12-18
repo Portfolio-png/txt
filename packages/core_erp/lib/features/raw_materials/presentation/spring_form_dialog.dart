@@ -1,7 +1,7 @@
 import 'dart:async' show unawaited;
 import 'dart:typed_data';
 
-import 'package:file_selector/file_selector.dart';
+import 'package:file_selector/file_selector.dart' show XFile;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -12,7 +12,6 @@ import '../../../core/widgets/enter_chain_scope.dart';
 import '../../../core/widgets/app_toast.dart';
 import '../../../core/widgets/erp_form_dialog.dart';
 import '../../../core/widgets/length_unit_field.dart';
-import '../../../core/widgets/mini_photo.dart';
 import '../../items/presentation/providers/items_provider.dart';
 import '../../vendors/presentation/providers/vendors_provider.dart';
 import '../data/naming_format_memory.dart';
@@ -20,6 +19,7 @@ import '../data/spring_repository.dart';
 import '../domain/rivet.dart' show RivetVendorPrice, validateLengthText;
 import '../domain/spring.dart';
 import 'naming_format_editor.dart';
+import 'raw_form_photo.dart';
 import 'spring_drawing.dart';
 import 'vendor_prices_editor.dart';
 
@@ -28,9 +28,13 @@ import 'vendor_prices_editor.dart';
 /// arranged as they type. The same shape as the rivet form.
 ///
 /// An Other spring has no drawing: its PHOTO takes the drawing's place, and
-/// it asks only for its Spring Type and Spring Code (owner, 2026-12-07). A
-/// new one's photo is held here and uploaded once the spring is saved — a
+/// it asks only for its Spring Type and Spring Code (owner, 2026-12-07).
+/// Every other kind has its photo beside the name (owner, 2026-12-18). A new
+/// spring's photo is held here and uploaded once the spring is saved — a
 /// record that does not exist yet has nowhere to keep it.
+///
+/// Opens with the cursor in the first field; a kind picked with the mouse
+/// sends it to the first field still empty, so Enter goes on from there.
 ///
 /// Opened from Raw Materials › Springs, or as the item editor's Spring view.
 /// Answers the saved spring, or null.
@@ -129,7 +133,7 @@ class _SpringFormDialogState extends State<SpringFormDialog> {
     });
   }
 
-  /// An Other spring's photo, picked before the spring exists.
+  /// The spring's photo, picked before the spring exists.
   XFile? _stagedPhoto;
   Uint8List? _stagedBytes;
 
@@ -167,6 +171,8 @@ class _SpringFormDialogState extends State<SpringFormDialog> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadVendors();
       _loadTypes();
+      // Opened: the cursor in the first field, for the Enter route.
+      if (mounted) _chainKey.currentState?.focusFirst();
     });
   }
 
@@ -330,13 +336,14 @@ class _SpringFormDialogState extends State<SpringFormDialog> {
     });
   }
 
+  /// Enter's route: each box to type in. The unit beside a size keeps what
+  /// it shows and is not a stop — a click or Tab reaches it (owner,
+  /// 2026-12-18: Enter "is not working" when every size opened a unit list).
   List<String> get _chainFields => <String>[
     'spring-type',
     'spring-code',
-    for (final size in SpringSize.values) ...<String>[
+    for (final size in SpringSize.values)
       size.count ? 'spring-${size.key}' : 'spring-${size.key}-input',
-      if (!size.count) 'spring-${size.key}-unit',
-    ],
     'spring-wireGauge',
     'spring-wireGrade',
     'spring-wireThickness',
@@ -378,15 +385,7 @@ class _SpringFormDialogState extends State<SpringFormDialog> {
 
   Future<void> _pickPhoto() async {
     final file =
-        await (SpringFormDialog.debugPickPhoto?.call() ??
-            openFile(
-              acceptedTypeGroups: const [
-                XTypeGroup(
-                  label: 'Images',
-                  extensions: ['png', 'jpg', 'jpeg', 'webp'],
-                ),
-              ],
-            ));
+        await (SpringFormDialog.debugPickPhoto?.call() ?? pickRawFormPhoto());
     if (file == null) return;
     final bytes = await file.readAsBytes();
     if (!mounted) return;
@@ -401,12 +400,12 @@ class _SpringFormDialogState extends State<SpringFormDialog> {
     _stagedBytes = null;
   });
 
-  /// The photo picked for a new Other spring, onto the spring just saved.
-  /// The spring is saved either way; a photo that did not go up is said.
+  /// The photo picked for a new spring, onto the spring just saved. The
+  /// spring is saved either way; a photo that did not go up is said.
   Future<void> _uploadStagedPhoto(SpringDefinition saved) async {
     final file = _stagedPhoto;
     final photos = _photos;
-    if (file == null || photos == null || !springByPhoto(saved.kind)) return;
+    if (file == null || photos == null) return;
     final error = await photos.upload(PhotoOwner.item, '${saved.itemId}', file);
     if (!mounted) return;
     if (error == null) {
@@ -455,6 +454,11 @@ class _SpringFormDialogState extends State<SpringFormDialog> {
       }
     });
     _loadLastFormat(kind);
+    // Picked with the mouse: the cursor to the first box still empty (the
+    // new kind's boxes are drawn on the next frame), so Enter goes on.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _chainKey.currentState?.focusFirstEmpty();
+    });
   }
 
   static bool _sameFormat(List<NameToken> a, List<NameToken> b) {
@@ -555,21 +559,25 @@ class _SpringFormDialogState extends State<SpringFormDialog> {
   Widget build(BuildContext context) {
     final isWide = MediaQuery.of(context).size.width >= 1000;
     final savedId = _editing?.itemId ?? widget.attachToItemId;
+    final byPhoto = springByPhoto(_kind);
+    final photo = RawFormPhoto(
+      keyPrefix: 'spring',
+      noun: 'spring',
+      itemId: savedId,
+      name: _name,
+      stagedBytes: _stagedBytes,
+      onPick: _pickPhoto,
+      onDrop: _dropPhoto,
+      large: byPhoto,
+    );
     final drawingPane = _DrawingPane(
       kind: _kind,
       marks: _marks,
       focused: _focused,
       name: _name,
       code: _code.text,
-      photo: springByPhoto(_kind)
-          ? _SpringPhoto(
-              itemId: savedId,
-              name: _name,
-              stagedBytes: _stagedBytes,
-              onPick: _pickPhoto,
-              onDrop: _dropPhoto,
-            )
-          : null,
+      photo: byPhoto ? photo : null,
+      sidePhoto: byPhoto ? null : photo,
     );
     final fieldsPane = _fields();
     final showLastOrder =
@@ -948,6 +956,7 @@ class _DrawingPane extends StatelessWidget {
     required this.name,
     required this.code,
     this.photo,
+    this.sidePhoto,
   });
 
   final SpringKind kind;
@@ -958,6 +967,9 @@ class _DrawingPane extends StatelessWidget {
 
   /// Shown in the drawing's place: an Other spring's photo.
   final Widget? photo;
+
+  /// Shown beside the name: a drawn spring's photo.
+  final Widget? sidePhoto;
 
   @override
   Widget build(BuildContext context) {
@@ -973,178 +985,70 @@ class _DrawingPane extends StatelessWidget {
         children: <Widget>[
           photo ?? SpringDrawing(kind: kind, values: marks, focused: focused),
           const SizedBox(height: 14),
-          Text(
-            'ITEM NAME',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 0.6,
-              color: SoftErpTheme.textSecondary,
-            ),
-          ),
-          const SizedBox(height: 6),
-          SelectableText(
-            name,
-            key: const ValueKey<String>('spring-name-preview'),
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w800,
-              color: SoftErpTheme.textPrimary,
-              height: 1.3,
-            ),
-          ),
-          if (code.trim().isNotEmpty) ...<Widget>[
-            const SizedBox(height: 8),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: SoftErpTheme.accentSoft,
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  'Code ${code.trim()}',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
-                    color: SoftErpTheme.accentDarkInk,
-                  ),
-                ),
-              ),
-            ),
-          ],
-          const SizedBox(height: 8),
-          Text(
-            'Built from the blocks in Naming Format. It changes as you type.',
-            style: TextStyle(fontSize: 14, color: SoftErpTheme.textSecondary),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// An Other spring's photo, where the drawing would be. Saved: the spring's
-/// own photo slot (add, replace, take on the phone). New: a photo picked now,
-/// held until the spring is saved.
-class _SpringPhoto extends StatelessWidget {
-  const _SpringPhoto({
-    required this.itemId,
-    required this.name,
-    required this.stagedBytes,
-    required this.onPick,
-    required this.onDrop,
-  });
-
-  final int? itemId;
-  final String name;
-  final Uint8List? stagedBytes;
-  final VoidCallback onPick;
-  final VoidCallback onDrop;
-
-  @override
-  Widget build(BuildContext context) {
-    return AspectRatio(
-      aspectRatio: 1.08,
-      child: LayoutBuilder(
-        builder: (context, box) {
-          if (!MiniPhoto.isAvailable(context)) {
-            return _frame(
-              const _PhotoHint(
-                icon: Icons.no_photography_outlined,
-                text: 'Photos are not kept in this window.',
-              ),
-            );
-          }
-          final id = itemId;
-          if (id != null) {
-            return MiniPhoto(
-              key: const ValueKey<String>('spring-photo'),
-              owner: PhotoOwner.item,
-              id: '$id',
-              size: box.maxWidth,
-              height: box.maxHeight,
-              fit: BoxFit.contain,
-              what: 'spring photo',
-              label: 'Add the spring’s photo',
-              note: 'for spring $name',
-            );
-          }
-          final bytes = stagedBytes;
-          return _frame(
-            InkWell(
-              key: const ValueKey<String>('spring-photo-pick'),
-              borderRadius: BorderRadius.circular(14),
-              onTap: onPick,
-              child: bytes == null
-                  ? const _PhotoHint(
-                      icon: Icons.add_a_photo_outlined,
-                      text:
-                          'Add the spring’s photo\n'
-                          'It is saved with the spring.',
-                    )
-                  : Stack(
-                      fit: StackFit.expand,
-                      children: <Widget>[
-                        Padding(
-                          padding: const EdgeInsets.all(8),
-                          child: Image.memory(bytes, fit: BoxFit.contain),
-                        ),
-                        Positioned(
-                          right: 8,
-                          top: 8,
-                          child: IconButton.filledTonal(
-                            key: const ValueKey<String>('spring-photo-drop'),
-                            tooltip: 'Take this photo out',
-                            onPressed: onDrop,
-                            icon: const Icon(Icons.close_rounded),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      'ITEM NAME',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.6,
+                        color: SoftErpTheme.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    SelectableText(
+                      name,
+                      key: const ValueKey<String>('spring-name-preview'),
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        color: SoftErpTheme.textPrimary,
+                        height: 1.3,
+                      ),
+                    ),
+                    if (code.trim().isNotEmpty) ...<Widget>[
+                      const SizedBox(height: 8),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: SoftErpTheme.accentSoft,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            'Code ${code.trim()}',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              color: SoftErpTheme.accentDarkInk,
+                            ),
                           ),
                         ),
-                      ],
+                      ),
+                    ],
+                    const SizedBox(height: 8),
+                    Text(
+                      'Built from the blocks in Naming Format. It changes as you type.',
+                      style: TextStyle(fontSize: 14, color: SoftErpTheme.textSecondary),
                     ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _frame(Widget child) => DecoratedBox(
-    decoration: BoxDecoration(
-      color: SoftErpTheme.cardSurface,
-      borderRadius: BorderRadius.circular(14),
-      border: Border.all(color: SoftErpTheme.borderStrong),
-    ),
-    child: child,
-  );
-}
-
-class _PhotoHint extends StatelessWidget {
-  const _PhotoHint({required this.icon, required this.text});
-
-  final IconData icon;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          Icon(icon, size: 48, color: SoftErpTheme.accentInk),
-          const SizedBox(height: 12),
-          Text(
-            text,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w600,
-              color: SoftErpTheme.textSecondary,
-            ),
+                  ],
+                ),
+              ),
+              if (sidePhoto != null) ...<Widget>[
+                const SizedBox(width: 14),
+                sidePhoto!,
+              ],
+            ],
           ),
         ],
       ),

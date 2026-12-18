@@ -19,6 +19,7 @@ import 'package:core_erp/features/vendors/domain/vendor_definition.dart';
 import 'package:core_erp/features/vendors/presentation/providers/vendors_provider.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -207,6 +208,29 @@ Future<void> _type(WidgetTester tester, String key, String text) async {
 String _preview(WidgetTester tester) => tester
     .widget<SelectableText>(find.byKey(const ValueKey<String>('spring-name-preview')))
     .data!;
+
+/// The chain field holding the cursor: its own key or the nearest above it.
+String? _focusedKey() {
+  final context = FocusManager.instance.primaryFocus?.context;
+  if (context == null) return null;
+  final own = context.widget.key;
+  if (own is ValueKey<String>) return own.value;
+  String? hit;
+  context.visitAncestorElements((e) {
+    final k = e.widget.key;
+    if (k is ValueKey<String>) {
+      hit = k.value;
+      return false;
+    }
+    return true;
+  });
+  return hit;
+}
+
+Future<void> _enter(WidgetTester tester) async {
+  await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+  await tester.pumpAndSettle();
+}
 
 Future<void> _openForm(WidgetTester tester, _FakeSpringRepository springs) async {
   await _pump(
@@ -515,6 +539,75 @@ void main() {
     );
   });
 
+  testWidgets('Enter: starts in the first box, goes size to size, and a kind picked '
+      'with the mouse sends the cursor on (owner, 2026-12-18)', (tester) async {
+    final springs = _FakeSpringRepository();
+    await _openForm(tester, springs);
+    expect(_focusedKey(), 'spring-type', reason: 'opened with the cursor in the first box');
+
+    await tester.enterText(find.byKey(const ValueKey<String>('spring-type')), '5 A Steel');
+    await _enter(tester);
+    await _enter(tester);
+    expect(_focusedKey(), 'spring-code');
+    await _enter(tester);
+    await _enter(tester);
+    expect(_focusedKey(), 'spring-coilLength-input');
+
+    await tester.enterText(find.byKey(const ValueKey<String>('spring-coilLength-input')), '114');
+    await _enter(tester);
+    await _enter(tester);
+    expect(_focusedKey(), 'spring-coilNumber',
+        reason: 'the unit beside a size is not a stop: Enter goes to the next box');
+
+    await tester.tap(find.byKey(const ValueKey<String>('spring-kind-conical')));
+    await tester.pumpAndSettle();
+    expect(_focusedKey(), 'spring-code',
+        reason: 'after a pick with the mouse, the first box still empty');
+  });
+
+  testWidgets('a drawn spring has its photo beside the name, put on it once saved', (
+    tester,
+  ) async {
+    final springs = _FakeSpringRepository();
+    final photoRepo = _PhotoRepo();
+    final photos = EntityPhotosProvider(repository: photoRepo, listen: false);
+    addTearDown(photos.dispose);
+    SpringFormDialog.debugPickPhoto = () async => XFile.fromData(
+      Uint8List.fromList(_png),
+      name: 'spring.png',
+      mimeType: 'image/png',
+    );
+    addTearDown(() => SpringFormDialog.debugPickPhoto = null);
+    await _pump(
+      tester,
+      springs,
+      photos: photos,
+      // Hosted, as in the item editor: the form stays open on the saved spring.
+      button: (context) => SizedBox(
+        width: 1500,
+        height: 1000,
+        child: SpringFormDialog(onSaved: (_) {}, onCancel: () {}),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(SpringDrawing), findsOneWidget, reason: 'the drawing stays');
+    await tester.tap(find.byKey(const ValueKey<String>('spring-photo-pick')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey<String>('spring-photo-drop')), findsOneWidget);
+
+    await _type(tester, 'spring-coilLength', '114');
+    await _type(tester, 'spring-coilNumber', '6');
+    await tester.tap(find.byKey(const ValueKey<String>('spring-save')));
+    await tester.pumpAndSettle();
+
+    expect(springs.created, hasLength(1));
+    expect(photoRepo.uploaded.map((u) => (u.$1, u.$2)), [('item', '71')]);
+    expect(find.byKey(const ValueKey<String>('spring-photo')), findsOneWidget,
+        reason: 'saved: the spring\'s own photo slot');
+    expect(find.byType(SpringDrawing), findsOneWidget);
+  });
+
   testWidgets('sizes can be entered in thou and OD vs ID compares across units', (tester) async {
     final springs = _FakeSpringRepository();
     await _pump(
@@ -603,7 +696,10 @@ void main() {
     await tester.pump();
     expect(coilIdField().controller!.text, '8.578');
 
-    // Re-linking recalculates immediately: 12 - 2*0.711 = 10.578.
+    // Re-linking recalculates immediately: 12 - 2*0.711 = 10.578. Typing
+    // scrolled the field into view: taps wait for the scroll to stop.
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey<String>('spring-coilId-link')));
     await tester.tap(find.byKey(const ValueKey<String>('spring-coilId-link')));
     await tester.pump();
     expect(find.byIcon(Icons.link), findsOneWidget);

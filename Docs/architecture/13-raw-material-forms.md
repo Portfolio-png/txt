@@ -291,6 +291,38 @@ Example name: **`114 x 6 (II) Double hook spring`**. Which number is which
 dimension (114, 6), what (II) means, and what other end types exist besides
 Double hook are open. A drawing like the rivet one would settle the fields.
 
+## Photos and Enter (2026-12-18)
+
+Owner: "in rivets and spring sheet, 1. give a way to add photo. 2. enter is not
+working on those sheets". Branch `fix/rivet-spring-photo-enter`.
+
+**Photo.** Every rivet and spring has a photo square beside its name
+(`raw_form_photo.dart`, shared). An Other spring keeps its large photo in the
+drawing's place. A saved item's square is its own item photo slot (`MiniPhoto`,
+owner `item`: add, replace, take on the phone). A new item's photo is held by the
+form and uploaded once the save has given it an id. If the upload fails, the item
+is still saved and a message says so. No server change: rivets and springs are
+items, and item photos already exist.
+
+**Enter.** It did move field to field, but three things made it feel dead:
+
+1. Nothing had the cursor when the form opened (the machine, client and vendor
+   forms call `focusFirst`; these two did not).
+2. The forms start with click-to-pick buttons (Rivet Type, Head Type, Spring
+   Kind). After a click the cursor stayed on the button, where Enter does nothing.
+3. Each size took five Enters: two on the value, then three on its unit box
+   (open the list, keep mm, go on), with a list popping up for every size.
+
+Now the form opens with the cursor in its first box. A pick with the mouse sends
+the cursor to the first box still empty (`EnterChainScopeState.focusFirstEmpty`,
+new). Enter goes from size to size; the unit boxes are no longer stops on Enter's
+route, but a click or Tab still reaches them.
+
+- [x] Shared photo square; rivet form; spring form (all kinds)
+- [x] Held photo uploaded after save (rivet; spring of any kind)
+- [x] Cursor on open; first empty box after a mouse pick; units off Enter's route
+- [x] Tests: `rivet_form_test` (Enter, photo), `spring_form_test` (Enter, drawn-spring photo)
+
 ## Checklist (design philosophy §6)
 
 - [x] Data shape vs view: a new canonical shape (a spec per item). The groups
@@ -313,3 +345,5 @@ Double hook are open. A drawing like the rivet one would settle the fields.
 | R4 | The item form can still rename a rivet; the next rivet save rebuilds the name from the spec | Open, low |
 | R5 | Naming-format block chips ran out of a narrow pane with a long block name ("Head Outer Diameter" overflowed by 51 px) | Fixed 2026-12-07: the chip's label wraps |
 | R3 | `saveGroup` throws "unitId is required" without a status code, so it answers 500, not 400 | Open, not touched |
+| R6 | Enter felt dead on the rivet and spring forms: no cursor on open, the cursor left on a picker button after a click, and five Enters per size because of the unit box | Fixed 2026-12-18 (see Photos and Enter) |
+| R7 | `Coil ID calculates…` tapped the link button mid-scroll: typing scrolls the field into view, and taps are ignored while a scroll animates. It surfaced when the photo square made the form taller | Fixed in the test 2026-12-18: wait for the scroll to settle |

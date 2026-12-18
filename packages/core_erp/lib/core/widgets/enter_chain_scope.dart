@@ -76,6 +76,40 @@ class EnterChainScopeState extends State<EnterChainScope> {
   /// The cursor in the first field that can take it. False when none can.
   bool focusFirst() => _focusFrom(null);
 
+  /// The cursor in the first field still empty, else the first field: where
+  /// a pick made with the mouse (a row of buttons) sends it, so Enter and
+  /// typing go on from there rather than from the button clicked. False when
+  /// no field can take it.
+  bool focusFirstEmpty() {
+    for (final key in _chain) {
+      final element = _elementFor(key);
+      if (element == null || !_isEmpty(element)) continue;
+      final node = _focusUnder(element);
+      if (node == null) continue;
+      _take(node);
+      return true;
+    }
+    return focusFirst();
+  }
+
+  /// A text box with nothing typed in it. A dropdown is never empty here:
+  /// it always shows a choice.
+  bool _isEmpty(Element element) {
+    bool? empty;
+    void walk(Element e) {
+      if (empty != null) return;
+      final w = e.widget;
+      if (w is EditableText) {
+        empty = w.controller.text.trim().isEmpty;
+        return;
+      }
+      e.visitChildren(walk);
+    }
+
+    walk(element);
+    return empty ?? false;
+  }
+
   /// The scope itself takes the cursor: the next Enter is [onEnd].
   void hold() => _holdFocus.requestFocus();
 
@@ -164,16 +198,20 @@ class EnterChainScopeState extends State<EnterChainScope> {
       final element = _elementFor(chain[i]);
       final node = element == null ? null : _focusUnder(element);
       if (node == null) continue;
-      _armed = null;
-      node.requestFocus();
-      // The Enter that moved here is spent: a dropdown landed on opens on
-      // the next one rather than taking it as the second of a pair. Once
-      // this key is through too — the keyboard's record of it may come last.
-      EnterTwice.reset();
-      unawaited(Future<void>.microtask(EnterTwice.reset));
+      _take(node);
       return true;
     }
     return false;
+  }
+
+  void _take(FocusNode node) {
+    _armed = null;
+    node.requestFocus();
+    // The Enter that moved here is spent: a dropdown landed on opens on
+    // the next one rather than taking it as the second of a pair. Once
+    // this key is through too — the keyboard's record of it may come last.
+    EnterTwice.reset();
+    unawaited(Future<void>.microtask(EnterTwice.reset));
   }
 
   void _past(String key) {

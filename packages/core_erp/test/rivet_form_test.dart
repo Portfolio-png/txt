@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+
+import 'package:core_erp/core/services/entity_photos.dart';
 import 'package:core_erp/features/groups/data/repositories/group_repository.dart';
 import 'package:core_erp/features/groups/domain/group_definition.dart';
 import 'package:core_erp/features/groups/domain/group_overview.dart';
@@ -13,7 +16,9 @@ import 'package:core_erp/features/raw_materials/presentation/rivet_form_dialog.d
 import 'package:core_erp/features/vendors/data/repositories/vendor_repository.dart';
 import 'package:core_erp/features/vendors/domain/vendor_definition.dart';
 import 'package:core_erp/features/vendors/presentation/providers/vendors_provider.dart';
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -132,11 +137,51 @@ GroupDefinition _group(String name, {String? systemKey}) => GroupDefinition(
   updatedAt: DateTime(2026),
 );
 
+class _PhotoRepo extends EntityPhotoRepository {
+  _PhotoRepo() : super(baseUrl: 'http://x');
+
+  final List<(String, String)> uploaded = [];
+
+  @override
+  Future<Map<String, EntityPhoto>> primaryPhotos(String owner, List<String> ids) async =>
+      const {};
+
+  @override
+  Future<EntityPhoto> upload(String owner, String id, XFile file, {bool isPrimary = true}) async {
+    uploaded.add((owner, id));
+    return EntityPhoto(assetId: 1, url: 'http://x/$id', fetchedAt: DateTime.now());
+  }
+}
+
+/// The chain field holding the cursor: its own key or the nearest above it.
+String? _focusedKey() {
+  final context = FocusManager.instance.primaryFocus?.context;
+  if (context == null) return null;
+  final own = context.widget.key;
+  if (own is ValueKey<String>) return own.value;
+  String? hit;
+  context.visitAncestorElements((e) {
+    final k = e.widget.key;
+    if (k is ValueKey<String>) {
+      hit = k.value;
+      return false;
+    }
+    return true;
+  });
+  return hit;
+}
+
+Future<void> _enter(WidgetTester tester) async {
+  await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+  await tester.pumpAndSettle();
+}
+
 Future<void> _pump(
   WidgetTester tester,
   _FakeRivetRepository rivets, {
   required Widget Function(BuildContext context) button,
   GroupOverview? overview,
+  EntityPhotosProvider? photos,
 }) async {
   tester.view.physicalSize = const Size(1600, 1200);
   tester.view.devicePixelRatio = 1;
@@ -148,6 +193,7 @@ Future<void> _pump(
       providers: [
         Provider<RivetRepository>.value(value: rivets),
         ChangeNotifierProvider<VendorsProvider>.value(value: vendors),
+        if (photos != null) ChangeNotifierProvider<EntityPhotosProvider>.value(value: photos),
         if (overview != null)
           ChangeNotifierProvider<GroupsProvider>(
             create: (_) => GroupsProvider(repository: _FakeGroupRepository(overview)),
@@ -266,6 +312,88 @@ void main() {
     ]);
     expect(saved?.name, 'Bimetal Rivet 3.5 X 1.3 / 2.0 X 2.0 Flat (0.25)');
     expect(find.byType(RivetFormDialog), findsNothing, reason: 'closed on save');
+  });
+
+  testWidgets('Enter: starts in the first box, goes size to size, and a type picked '
+      'with the mouse sends the cursor on (owner, 2026-12-18)', (tester) async {
+    final rivets = _FakeRivetRepository();
+    await _pump(
+      tester,
+      rivets,
+      button: (context) => ElevatedButton(
+        onPressed: () => RivetFormDialog.open(context),
+        child: const Text('open'),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(_focusedKey(), 'rivet-code', reason: 'opened with the cursor in the first box');
+
+    await tester.enterText(find.byKey(const ValueKey<String>('rivet-code')), 'R1');
+    await _enter(tester);
+    expect(_focusedKey(), 'rivet-code', reason: 'the first Enter keeps what was typed');
+    await _enter(tester);
+    expect(_focusedKey(), 'rivet-headOd-input');
+
+    await tester.enterText(find.byKey(const ValueKey<String>('rivet-headOd-input')), '3.5');
+    await _enter(tester);
+    await _enter(tester);
+    expect(_focusedKey(), 'rivet-headDia-input',
+        reason: 'the unit beside a size is not a stop: Enter goes to the next size');
+
+    await tester.tap(find.byKey(const ValueKey<String>('rivet-type-Copper')));
+    await tester.pumpAndSettle();
+    expect(_focusedKey(), 'rivet-headDia-input',
+        reason: 'after a pick with the mouse, the first box still empty');
+  });
+
+  testWidgets('a new rivet\'s photo is held, then put on the rivet once it is saved', (
+    tester,
+  ) async {
+    final rivets = _FakeRivetRepository();
+    final photoRepo = _PhotoRepo();
+    final photos = EntityPhotosProvider(repository: photoRepo, listen: false);
+    addTearDown(photos.dispose);
+    RivetFormDialog.debugPickPhoto = () async => XFile.fromData(
+      Uint8List.fromList(_png),
+      name: 'rivet.png',
+      path: 'rivet.png',
+      mimeType: 'image/png',
+    );
+    addTearDown(() => RivetFormDialog.debugPickPhoto = null);
+    await _pump(
+      tester,
+      rivets,
+      photos: photos,
+      // Hosted, as in the item editor: the form stays open on the saved rivet.
+      button: (context) => SizedBox(
+        width: 1500,
+        height: 1000,
+        child: RivetFormDialog(onSaved: (_) {}, onCancel: () {}),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(RivetDrawing), findsOneWidget, reason: 'the photo is beside the name');
+    await tester.tap(find.byKey(const ValueKey<String>('rivet-photo-pick')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey<String>('rivet-photo-drop')), findsOneWidget);
+    expect(photoRepo.uploaded, isEmpty, reason: 'nothing to put it on yet');
+
+    await tester.tap(find.byKey(const ValueKey<String>('rivet-type-Copper')));
+    await tester.pumpAndSettle();
+    await _type(tester, 'rivet-headOd', '3.5');
+    await _type(tester, 'rivet-headDia', '1.3');
+    await _type(tester, 'rivet-shankDia', '2.0');
+    await _type(tester, 'rivet-shankLength', '2.0');
+    await tester.tap(find.byKey(const ValueKey<String>('rivet-save')));
+    await tester.pumpAndSettle();
+
+    expect(rivets.created, hasLength(1));
+    expect(photoRepo.uploaded, [('item', '41')], reason: 'the photo is now the new rivet\'s');
+    expect(find.byKey(const ValueKey<String>('rivet-photo')), findsOneWidget,
+        reason: 'saved: the rivet\'s own photo slot');
+    expect(find.byKey(const ValueKey<String>('rivet-photo-pick')), findsNothing);
   });
 
   testWidgets('a missing dimension is named, and nothing is sent', (tester) async {
@@ -785,3 +913,12 @@ void main() {
     expect(find.byKey(const ValueKey<String>('name-last-order-banner')), findsNothing);
   });
 }
+
+const List<int> _png = <int>[
+  0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D,
+  0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+  0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4, 0x89, 0x00, 0x00, 0x00,
+  0x0D, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00,
+  0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00, 0x00, 0x00, 0x00, 0x49,
+  0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+];
