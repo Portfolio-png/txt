@@ -101,7 +101,11 @@ class _OrderPipelinePickerState extends State<OrderPipelinePicker> {
 
   Future<void> _load() async {
     try {
-      final read = await widget.service.pipelines();
+      // Only what an order can go through today (doc 21 P3 brings the rest).
+      final read = [
+        for (final one in await widget.service.pipelines())
+          if (one.forOrders) one,
+      ];
       if (!mounted) return;
       setState(() {
         _pipelines = read;
@@ -143,9 +147,10 @@ class _OrderPipelinePickerState extends State<OrderPipelinePicker> {
   /// What is chosen: with a stage left out, how many of its stages this order
   /// goes through.
   String _inField(StagePipeline one) {
-    final all = one.stages.length;
-    final going = one.stages
-        .where((s) => !_draft.skipStageIds.contains(s.stageId))
+    final path = one.orderStages(_draft.choices);
+    final all = path.length;
+    final going = path
+        .where((s) => !_draft.skipStageIds.contains(s.stage.stageId))
         .length;
     final name = _draft.likeOrder?.orderNo ?? one.name;
     return going == all
@@ -159,7 +164,7 @@ class _OrderPipelinePickerState extends State<OrderPipelinePicker> {
       SearchableSelectOption<_Pick>(
         value: (order: false, id: one.id),
         label: one.name,
-        subtitle: _stages(one.stages.length),
+        subtitle: _stages(one.orderStages().length),
         searchText: one.name,
         section: 'Pipelines',
       );
@@ -464,7 +469,15 @@ class _OrderPipelinePickerState extends State<OrderPipelinePicker> {
                   chosen,
                   skip: _draft.skipStageIds,
                   places: _draft.places,
+                  choices: _draft.choices,
                 ),
+                // Each decision made with the order is chosen on the
+                // stage its way starts with (doc 21 P3).
+                ways: {
+                  for (final one in chosen.orderStages(_draft.choices))
+                    one.stage.stageId: ?one.ways,
+                },
+                onWay: _draft.chooseWay,
                 onPlace: _place,
                 onUnplace: _unplace,
                 onMaterial: (stage, from) =>

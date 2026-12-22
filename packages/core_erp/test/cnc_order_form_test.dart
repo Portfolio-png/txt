@@ -28,6 +28,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/finishes_pipeline.dart';
+
 const String _program = '''
 %
 O1001 (BRACKET LEFT)
@@ -284,7 +286,11 @@ void main() {
     /// The watched folder, when a test lists one.
     WatchedFolder? watched;
     String? pickedFolder;
+
+    /// The pipelines, when a test keeps its own.
+    ProcessRouteService? routes;
     setUp(() {
+      routes = null;
       picking = null;
       watched = null;
       pickedFolder = null;
@@ -313,7 +319,8 @@ void main() {
       final workOrders = WorkOrdersProvider(repository: repo);
       addTearDown(workOrders.dispose);
       final setup = CncOrderSetup(
-        pipelines: ProcessRouteService(baseUrl: '', useMockResponses: true),
+        pipelines:
+            routes ?? ProcessRouteService(baseUrl: '', useMockResponses: true),
         machines: () => const [
           OrderMachine(id: 4, name: 'VMC 1', kind: 'VMC-1'),
           OrderMachine(
@@ -609,8 +616,10 @@ void main() {
           'partName': 'housing',
           'cadFileKey': 'key/housing.stl',
           'cadFileName': 'housing.stl',
-          // Its pipeline was looked at: it says which.
+          // Its pipeline was looked at: it says which, and the version it
+          // was looked at on (doc 21 P3).
           'pipelineId': 1,
+          'pipelineVersionId': 1001,
         },
       ]);
       expect((sent['files'] as List).single, {
@@ -935,7 +944,12 @@ void main() {
           'programFileName': 'housing.nc',
         },
         // Its pipeline was looked at: the default one is sent.
-        {'quantity': 5, 'partName': 'Lid', 'pipelineId': 1},
+        {
+          'quantity': 5,
+          'partName': 'Lid',
+          'pipelineId': 1,
+          'pipelineVersionId': 1001,
+        },
       ]);
       expect([
         for (final f in sent['files'] as List) f['fileName'],
@@ -1325,6 +1339,128 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    // Owner, 2026-12-18: a main node holds nodes under it, and an order goes
+    // through "any one of them".
+    testWidgets('a part goes through one of the nodes under a main node, the '
+        'first unless another is chosen', (tester) async {
+      repo = _Repo();
+      routes = ProcessRouteService(baseUrl: '', useMockResponses: true);
+      final standard = (await routes!.pipelines()).first;
+      await routes!.savePipeline(
+        id: standard.id,
+        name: standard.name,
+        stages: [for (final stage in standard.stages) stage.name],
+        options: {
+          'Milling': ['Face milling', 'Slot milling'],
+        },
+        isDefault: true,
+      );
+      await open(tester);
+      await toParts(tester);
+      await tapAsync(tester, 'cnc_order_part_pipeline_0');
+      await settle(tester);
+
+      // The first is on the line, with its main node's name.
+      expect(find.text('Milling · Face milling'), findsOneWidget);
+      expect(key('order_pipeline_stage_Slot milling'), findsNothing);
+
+      // Opened, it offers the others; one chosen takes its place.
+      await tapAsync(tester, 'order_pipeline_stage_Face milling');
+      expect(key('order_pipeline_way_Slot milling'), findsOneWidget);
+      await tapAsync(tester, 'order_pipeline_way_Slot milling');
+      await settle(tester);
+      expect(find.text('Milling · Slot milling'), findsOneWidget);
+      expect(find.text('Milling · Face milling'), findsNothing);
+
+      // Given a machine, it is saved with the part.
+      await tapAsync(tester, 'order_pipeline_machine_Slot milling');
+      await settle(tester);
+      await tester.runAsync(() async {
+        await tester.tap(find.text('VMC 1').last);
+        await Future<void>.delayed(const Duration(milliseconds: 80));
+      });
+      await settle(tester);
+      expect(key('order_pipeline_machine_of_Slot milling'), findsOneWidget);
+
+      await type(tester, 'cnc_order_part_name_0', 'Flange');
+      await type(tester, 'cnc_order_pieces_0', '5');
+      await tapAsync(tester, 'orders-editor-create-order');
+      await settle(tester);
+      final part = repo.taken.single.parts.single;
+      final milling = part.pipeline!.stages.firstWhere(
+        (s) => s.name == 'Milling',
+      );
+      final slot = milling.options.last;
+      final sent = part.toJson();
+      expect(sent['stageChoices'], [
+        {'groupStageId': milling.stageId, 'stageId': slot.stageId},
+      ]);
+      expect(sent['stagePlaces'], [
+        {'stageId': slot.stageId, 'machineId': 4},
+      ]);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a pipeline drawn with ways chosen with the order: a way is '
+        'several stages and may hold a decision of its own, and the ways '
+        'chosen go with the version they were chosen on', (tester) async {
+      repo = _Repo();
+      routes = ProcessRouteService(baseUrl: '', useMockResponses: true);
+      final standard = (await routes!.pipelines()).first;
+      final draft = await routes!.startPipelineDraft(standard.id);
+      await routes!.savePipelineDraft(
+        standard.id,
+        finishesPipeline(standard.id),
+        expectedRevision: draft.revision,
+      );
+      final v2 = await routes!.publishPipeline(standard.id);
+      final listed = (await routes!.pipelines()).first;
+      expect([listed.shape, listed.forOrders, listed.version], [
+        'graph',
+        true,
+        2,
+      ]);
+      await open(tester);
+      await toParts(tester);
+      await tapAsync(tester, 'cnc_order_part_pipeline_0');
+      await settle(tester);
+
+      // The first ways: anodised, then sealed.
+      expect(find.text('Finish · Anodising'), findsOneWidget);
+      expect(find.text('Finish · Sealing'), findsOneWidget);
+      expect(key('order_pipeline_stage_Painting'), findsNothing);
+
+      // Painting chosen on the stage its way starts with: its own decision
+      // comes with it.
+      await tapAsync(tester, 'order_pipeline_stage_Anodising');
+      await tapAsync(tester, 'order_pipeline_way_Painting');
+      await settle(tester);
+      expect(find.text('Finish · Painting'), findsOneWidget);
+      expect(find.text('Coat · Powder coat'), findsOneWidget);
+      expect(key('order_pipeline_stage_Sealing'), findsNothing);
+      await tapAsync(tester, 'order_pipeline_stage_Powder coat');
+      await tapAsync(tester, 'order_pipeline_way_Wet paint');
+      await settle(tester);
+      expect(find.text('Coat · Wet paint'), findsOneWidget);
+
+      await type(tester, 'cnc_order_part_name_0', 'Bracket');
+      await type(tester, 'cnc_order_pieces_0', '5');
+      await tapAsync(tester, 'orders-editor-create-order');
+      await settle(tester);
+      final part = repo.taken.single.parts.single;
+      int stageOf(String key) => v2.node(key)!.stageId!;
+      final sent = part.toJson();
+      expect(sent['pipelineVersionId'], v2.versionId);
+      expect(
+        (sent['stageChoices'] as List).toSet(),
+        {
+          {'groupStageId': stageOf('finish'), 'stageId': stageOf('paint')},
+          {'groupStageId': stageOf('coat'), 'stageId': stageOf('wet')},
+        },
+      );
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('a folder and a file are renamed where they stand', (
       tester,
     ) async {
@@ -1468,3 +1604,5 @@ class _Folder implements WatchedFolder {
   Future<Uint8List> read(FolderFile file) async =>
       Uint8List.fromList(utf8.encode(_triangle));
 }
+
+

@@ -48,6 +48,9 @@ async function createSchema({ run, all }) {
       pipeline_name TEXT NOT NULL DEFAULT '',
       pipeline_started_at TEXT,
       pipeline_completed_at TEXT,
+      pipeline_version_id INTEGER,
+      pipeline_version INTEGER,
+      pipeline_lots INTEGER NOT NULL DEFAULT 0,
       created_by INTEGER,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
@@ -68,6 +71,14 @@ async function createSchema({ run, all }) {
     ['pipeline_name', "TEXT NOT NULL DEFAULT ''"],
     ['pipeline_started_at', 'TEXT'],
     ['pipeline_completed_at', 'TEXT'],
+    // The published version of it the order was taken on (doc 21 P3): a
+    // version published later does not change what the job goes through.
+    ['pipeline_version_id', 'INTEGER'],
+    ['pipeline_version', 'INTEGER'],
+    // 1 when that version splits or decides on the floor: the job's pieces
+    // are kept as lots at each node (work_order_moves), not one stage at a
+    // time (doc 21 P4).
+    ['pipeline_lots', 'INTEGER NOT NULL DEFAULT 0'],
   ]) {
     await ensureColumnExists({ run, all }, 'work_orders', column, definition);
   }
@@ -112,10 +123,94 @@ async function createSchema({ run, all }) {
       created_by INTEGER,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL,
-      UNIQUE (work_order_id, machine_id)
+      node_key TEXT NOT NULL DEFAULT '',
+      pass INTEGER NOT NULL DEFAULT 0 CHECK (pass >= 0),
+      UNIQUE (work_order_id, machine_id, node_key, pass)
     )
   `);
+  // The node of the job's pipeline the pieces were handed out at (doc 21 P4:
+  // "hand out per stage"); '' for a job whose pieces go one stage at a time.
+  // A table made on this branch before the column keyed a machine once per
+  // job: it is made again with the wider key, rows kept. It never left a
+  // developer's machine (the module is not on main), so nothing else has one.
+  await ensureColumnExists({ run, all }, 'work_order_machines', 'node_key', "TEXT NOT NULL DEFAULT ''");
+  const keyed = await all(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'work_order_machines'`);
+  // The rework pass the pieces are on (doc 22 S2): a machine can hold pieces
+  // of the same stage on their first go and on a rework at once.
+  if (!/UNIQUE\s*\(\s*work_order_id\s*,\s*machine_id\s*,\s*node_key\s*,\s*pass\s*\)/i.test(keyed[0]?.sql || '')) {
+    await run('ALTER TABLE work_order_machines RENAME TO work_order_machines_narrow');
+    await run(`
+      CREATE TABLE work_order_machines (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        work_order_id INTEGER NOT NULL REFERENCES work_orders(id) ON DELETE CASCADE,
+        machine_id INTEGER NOT NULL,
+        machine_name TEXT NOT NULL DEFAULT '',
+        quantity_pcs INTEGER NOT NULL CHECK (quantity_pcs >= 0),
+        completed_qty INTEGER NOT NULL DEFAULT 0,
+        scrap_qty INTEGER NOT NULL DEFAULT 0,
+        status TEXT NOT NULL DEFAULT 'queued',
+        started_at TEXT,
+        completed_at TEXT,
+        created_by INTEGER,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        node_key TEXT NOT NULL DEFAULT '',
+        pass INTEGER NOT NULL DEFAULT 0 CHECK (pass >= 0),
+        UNIQUE (work_order_id, machine_id, node_key, pass)
+      )
+    `);
+    await run(`
+      INSERT INTO work_order_machines
+        (id, work_order_id, machine_id, machine_name, quantity_pcs, completed_qty, scrap_qty, status,
+         started_at, completed_at, created_by, created_at, updated_at, node_key)
+      SELECT id, work_order_id, machine_id, machine_name, quantity_pcs, completed_qty, scrap_qty, status,
+             started_at, completed_at, created_by, created_at, updated_at, node_key
+        FROM work_order_machines_narrow
+    `);
+    await run('DROP TABLE work_order_machines_narrow');
+  }
   await run(`CREATE INDEX IF NOT EXISTS idx_work_order_machines_machine ON work_order_machines (machine_id)`);
+
+  // Where a job's pieces are on a pipeline that splits or decides on the
+  // floor (doc 21 P4), as moves that are only ever added: pieces at a node
+  // are what came in less what went out. from_key NULL = came in at the
+  // Start; to_key NULL = scrapped. A move is taken back by one the other way
+  // round that names it (cancels_id), never edited or deleted (§4 E1). Every
+  // move of one action (the ways of one split) shares action_id, the id of
+  // its first move. occurred_at is floor time, recorded_at when the server
+  // heard of it (§4 E2).
+  await run(`
+    CREATE TABLE IF NOT EXISTS work_order_moves (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      work_order_id INTEGER NOT NULL REFERENCES work_orders(id) ON DELETE CASCADE,
+      version_id INTEGER,
+      from_key TEXT,
+      to_key TEXT,
+      quantity_pcs INTEGER NOT NULL CHECK (quantity_pcs > 0),
+      kind TEXT NOT NULL CHECK (kind IN ('entered', 'finished', 'split', 'decided', 'scrapped')),
+      machine_id INTEGER,
+      action_id INTEGER,
+      cancels_id INTEGER REFERENCES work_order_moves(id),
+      actor_id INTEGER,
+      occurred_at TEXT NOT NULL,
+      recorded_at TEXT NOT NULL,
+      way_key TEXT,
+      from_pass INTEGER NOT NULL DEFAULT 0 CHECK (from_pass >= 0),
+      to_pass INTEGER NOT NULL DEFAULT 0 CHECK (to_pass >= 0),
+      CHECK (from_key IS NOT NULL OR to_key IS NOT NULL)
+    )
+  `);
+  // The way a split or a floor decision sent the pieces: the node its line
+  // goes to (doc 21 P5). Two ways can bring pieces to rest at the same next
+  // stage, so where they came to rest does not say which way they went.
+  await ensureColumnExists({ run, all }, 'work_order_moves', 'way_key', 'TEXT');
+  // How many times the pieces had been sent back when they left, and when
+  // they arrived (doc 22 S2): a move down a way back arrives one more. The
+  // same stage's pieces on their first go and on a rework are kept apart.
+  for (const column of ['from_pass', 'to_pass']) {
+    await ensureColumnExists({ run, all }, 'work_order_moves', column, `INTEGER NOT NULL DEFAULT 0 CHECK (${column} >= 0)`);
+  }
+  await run(`CREATE INDEX IF NOT EXISTS idx_work_order_moves_wo ON work_order_moves (work_order_id, id)`);
 
   // The job's own copy of its pipeline's stages (see pipeline.js), named as
   // they were when the order was taken. One this order does not need stays in
@@ -135,6 +230,8 @@ async function createSchema({ run, all }) {
       bench_id INTEGER,
       bench_name TEXT NOT NULL DEFAULT '',
       material_from TEXT NOT NULL DEFAULT '' CHECK (material_from IN ('', 'self', 'client')),
+      group_name TEXT NOT NULL DEFAULT '',
+      node_key TEXT NOT NULL DEFAULT '',
       PRIMARY KEY (work_order_id, seq)
     )
   `);
@@ -148,6 +245,13 @@ async function createSchema({ run, all }) {
     ['bench_id', 'INTEGER'],
     ['bench_name', "TEXT NOT NULL DEFAULT ''"],
     ['material_from', "TEXT NOT NULL DEFAULT '' CHECK (material_from IN ('', 'self', 'client'))"],
+    // The main node this stage is the option of, by its name; '' for a stage
+    // of its own (owner, 2026-12-18: the nodes under a main node, one of
+    // which an order goes through).
+    ['group_name', "TEXT NOT NULL DEFAULT ''"],
+    // The node of the pipeline's version this stage is (doc 21 P3), so the
+    // order can be drawn on that version; '' for a job taken before.
+    ['node_key', "TEXT NOT NULL DEFAULT ''"],
   ]) {
     await ensureColumnExists({ run, all }, 'work_order_stages', column, definition);
   }
@@ -209,6 +313,51 @@ async function createSchema({ run, all }) {
     )
   `);
   await run(`CREATE INDEX IF NOT EXISTS idx_order_files_order ON order_files (order_no)`);
+
+  // The owner told that pieces have waited too long at a step (doc 22 S3):
+  // 'soon' when a quarter of the step's notify time is left, 'late' when it
+  // is over. One of each for every time pieces arrive at the step (a rework
+  // pass arrives again), kept once raised: cleared when the pieces leave,
+  // dismissed when a super admin has seen it. What it said is kept as it was
+  // said.
+  await run(`
+    CREATE TABLE IF NOT EXISTS pipeline_alerts (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      work_order_id INTEGER NOT NULL REFERENCES work_orders(id) ON DELETE CASCADE,
+      node_key TEXT NOT NULL,
+      pass INTEGER NOT NULL DEFAULT 0 CHECK (pass >= 0),
+      kind TEXT NOT NULL CHECK (kind IN ('soon', 'late')),
+      waiting_since TEXT NOT NULL,
+      due_at TEXT NOT NULL,
+      raised_at TEXT NOT NULL,
+      pieces INTEGER NOT NULL DEFAULT 0 CHECK (pieces >= 0),
+      step_name TEXT NOT NULL DEFAULT '',
+      machine_names TEXT NOT NULL DEFAULT '',
+      next_steps TEXT NOT NULL DEFAULT '',
+      message TEXT NOT NULL,
+      cleared_at TEXT,
+      dismissed_at TEXT,
+      dismissed_by INTEGER,
+      UNIQUE (work_order_id, node_key, pass, kind, waiting_since)
+    )
+  `);
+  await run(`CREATE INDEX IF NOT EXISTS idx_pipeline_alerts_open ON pipeline_alerts (cleared_at, dismissed_at)`);
+
+  // A phone that reads the alerts in the background (doc 22 S4). A sign-in
+  // lasts 12 hours and a new phone sign-in ends the last, so the phone keeps
+  // its own key instead: it can read the open alerts and nothing else. Only
+  // its hash is kept. A new key for the same person ends the old one.
+  await run(`
+    CREATE TABLE IF NOT EXISTS pipeline_alert_devices (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      key_hash TEXT NOT NULL UNIQUE,
+      label TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      last_used_at TEXT,
+      revoked_at TEXT
+    )
+  `);
 
   // A job placed on a machine before its table existed holds all its pieces
   // there. A job that has any row is left alone.

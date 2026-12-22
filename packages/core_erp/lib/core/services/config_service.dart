@@ -32,6 +32,9 @@ class ConfigService {
   /// Whether the PM tab is the Marketplace in this workspace.
   bool get marketplace => _workspace?.marketplace ?? false;
 
+  /// Whether super admins are told of pieces waiting too long at a step.
+  bool get stepAlerts => _workspace?.stepAlerts ?? false;
+
   // In offline dev mode, overlay dev_config.dart live on every read so hot
   // reload shows edits. Otherwise (backend dev + release) return config as-is.
   Map<String, dynamic> get config => useDevConfig

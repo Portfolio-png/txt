@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -24,6 +25,11 @@ import 'package:core_erp/features/delivery_challans/presentation/widgets/company
 import 'package:core_erp/features/auth/presentation/widgets/my_account_dialog.dart';
 import 'package:core_erp/features/search/presentation/providers/search_provider.dart';
 import 'package:core_erp/features/work_orders/presentation/providers/work_orders_provider.dart';
+import 'package:core_erp/features/work_orders/data/pipeline_alerts.dart';
+import 'package:core_erp/features/work_orders/presentation/widgets/cnc_order_parts_view.dart';
+import 'package:core_erp/features/work_orders/presentation/widgets/pipeline_alerts_bell.dart';
+import '../../core/services/desktop_alerts.dart';
+import '../../core/services/phone_alerts.dart';
 import '../../features/machines/presentation/providers/machine_provider.dart';
 import '../../features/dies/presentation/providers/die_provider.dart';
 import 'navigation_provider.dart';
@@ -287,6 +293,13 @@ class AppTopBar extends StatelessWidget {
                 ),
               ],
               const SizedBox(width: 10),
+              // Pieces waiting too long at a step: told to super admins where
+              // the workspace keeps pipeline alerts (doc 22 S3).
+              if (ConfigService.instance.stepAlerts &&
+                  (currentUser?.isSuperAdmin ?? false)) ...[
+                const _AlertsAction(),
+                const SizedBox(width: 2),
+              ],
               const _ScanAction(),
               const SizedBox(width: 14),
               SizedBox(
@@ -335,6 +348,69 @@ void openLookupRecord(BuildContext context, SearchResult record) {
 /// listener picks it up. This is for the other half: a code read by eye off a
 /// label that the gun refuses, which until now meant opening search and knowing
 /// which of its two fields was the right one.
+/// The alerts bell; each alert raised while the app is open is also shown as
+/// the computer's own notification, pressed to open its order.
+class _AlertsAction extends StatefulWidget {
+  const _AlertsAction();
+
+  @override
+  State<_AlertsAction> createState() => _AlertsActionState();
+}
+
+class _AlertsActionState extends State<_AlertsAction> {
+  PipelineAlertsProvider? _alerts;
+
+  void _open(BuildContext context, PipelineAlert alert) {
+    CncOrderPartsView.loadIfEmpty(context);
+    CncOrderPartsView.openInProduction(context, alert.order);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    // On an Android phone: the order a tapped notification asked for, once
+    // signed in (doc 22 S4).
+    PhoneAlerts.pendingOrder.addListener(_openPending);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _openPending());
+  }
+
+  void _openPending() {
+    final order = PhoneAlerts.pendingOrder.value;
+    if (order == null || !mounted) return;
+    PhoneAlerts.pendingOrder.value = null;
+    CncOrderPartsView.loadIfEmpty(context);
+    CncOrderPartsView.openInProduction(context, order);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final alerts = context.read<PipelineAlertsProvider>();
+    if (identical(alerts, _alerts)) return;
+    _alerts = alerts;
+    alerts.onNew = (alert) => DesktopAlerts.show(
+      alert,
+      onClick: () {
+        if (mounted) _open(context, alert);
+      },
+    );
+    // A phone keeps telling the owner with the app closed. Nothing on a
+    // desktop.
+    final service = alerts.service;
+    unawaited(PhoneAlerts.enable(newKey: service.newPhoneKey, baseUrl: service.root));
+  }
+
+  @override
+  void dispose() {
+    PhoneAlerts.pendingOrder.removeListener(_openPending);
+    _alerts?.onNew = null;
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => PipelineAlertsBell(onOpen: _open);
+}
+
 class _ScanAction extends StatelessWidget {
   const _ScanAction();
 

@@ -43,6 +43,8 @@ function rowToStageDto(row) {
     benchId: row.bench_id != null ? Number(row.bench_id) : null,
     benchName: row.bench_name || '',
     materialFrom: row.material_from || '',
+    groupName: row.group_name || '',
+    nodeKey: row.node_key || '',
   };
 }
 
@@ -105,9 +107,13 @@ function createJobPipeline({ all, run, appendLog }) {
         places.get(Number(stage.stageId)) || {};
       await run(
         `INSERT INTO work_order_stages
-           (work_order_id, seq, stage_id, stage_code, stage_name, machine_id, machine_name, bench_id, bench_name, material_from)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [woId, stage.seq, stage.stageId, stage.code, stage.name, machineId, machineName, benchId, benchName, materialFrom],
+           (work_order_id, seq, stage_id, stage_code, stage_name, machine_id, machine_name, bench_id, bench_name,
+            material_from, group_name, node_key)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          woId, stage.seq, stage.stageId, stage.code, stage.name, machineId, machineName, benchId, benchName,
+          materialFrom, stage.groupName || '', stage.nodeKey || '',
+        ],
       );
       if (machineId || benchId || materialFrom) {
         await appendLog(woId, {
@@ -124,9 +130,10 @@ function createJobPipeline({ all, run, appendLog }) {
     }
     await run(
       `UPDATE work_orders
-          SET pipeline_id = ?, pipeline_name = ?, pipeline_started_at = NULL, pipeline_completed_at = NULL, updated_at = ?
+          SET pipeline_id = ?, pipeline_name = ?, pipeline_version_id = ?, pipeline_version = ?, pipeline_lots = ?,
+              pipeline_started_at = NULL, pipeline_completed_at = NULL, updated_at = ?
         WHERE id = ?`,
-      [pipeline.id, pipeline.name, stamp, woId],
+      [pipeline.id, pipeline.name, pipeline.versionId ?? null, pipeline.version ?? null, pipeline.lots ? 1 : 0, stamp, woId],
     );
     await setSkipped(woId, skip, { actorUserId, stamp });
   }

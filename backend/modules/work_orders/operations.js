@@ -32,9 +32,36 @@ const workOrderStepShape = F.obj({
     status: F.text,
     startedAt: F.text,
     completedAt: F.text,
+    nodeKey: F.text,
+    pass: F.int,
   })),
   pipelineId: F.int,
   pipelineName: F.text,
+  // Where the pieces are on a pipeline that splits or decides on the floor
+  // (doc 21 P4): pieces per node, scrapped per node, the latest moves.
+  lots: {
+    ...F.obj({
+      entered: F.int,
+      places: F.list(F.obj({ nodeKey: F.text, pass: F.int, pieces: F.int, onMachines: F.int })),
+      scrapped: F.list(F.obj({ nodeKey: F.text, pass: F.int, pieces: F.int })),
+      visits: F.list(F.obj({ nodeKey: F.text, pass: F.int, came: F.int, left: F.int, scrapped: F.int })),
+      moves: F.list(F.obj({
+        id: F.int,
+        kind: F.text,
+        from: { ...F.text, nullable: true },
+        to: { ...F.text, nullable: true },
+        fromPass: F.int,
+        toPass: F.int,
+        pieces: F.int,
+        standing: F.int,
+        machineId: { ...F.int, nullable: true },
+        actionId: F.int,
+        cancelsId: { ...F.int, nullable: true },
+        occurredAt: F.text,
+      })),
+    }),
+    nullable: true,
+  },
   stages: F.list(F.obj({
     seq: F.int,
     stageId: F.int,
@@ -298,14 +325,14 @@ function workOrdersOperations({ get, all, run, desk }) {
 
     'work_orders.setMachinePieces': {
       permission: 'orders.update',
-      summary: 'Set how many pieces of a job a machine holds; 0 takes back what it has not made.',
-      input: { fields: { id: F.id, machineId: F.id, quantity: F.int } },
+      summary: 'Set how many pieces of a job a machine holds (at a stage, for a job divided on the floor); 0 takes back what it has not made.',
+      input: { fields: { id: F.id, machineId: F.id, quantity: F.int, nodeKey: F.text, pass: F.int } },
       output: F.obj({ workOrder: workOrderStepShape }),
       run: (input, ctx) =>
         refusing(async () => {
           const workOrder = await service.setMachinePieces(
             input.id,
-            { machineId: input.machineId, quantity: input.quantity },
+            { machineId: input.machineId, quantity: input.quantity, nodeKey: input.nodeKey, pass: input.pass },
             { actorUserId: ctx?.actor?.user?.id },
           );
           return { ok: true, workOrder };
@@ -408,6 +435,8 @@ function workOrdersOperations({ get, all, run, desk }) {
           status: F.text,
           note: F.text,
           machineId: F.int,
+          nodeKey: F.text,
+          pass: F.int,
         },
       },
       output: F.obj({ workOrder: workOrderStepShape }),
@@ -417,6 +446,189 @@ function workOrdersOperations({ get, all, run, desk }) {
             actorUserId: ctx?.actor?.user?.id,
           });
           return { ok: true, workOrder };
+        }),
+    },
+
+    'work_orders.lots.finish': {
+      permission: 'orders.update',
+      summary: 'Pieces done at a stage of a job divided on the floor move on to the next node.',
+      input: { fields: { id: F.id, nodeKey: F.key, pass: F.int, pieces: F.int, machineId: F.int, occurredAt: F.text } },
+      output: F.obj({ workOrder: workOrderStepShape }),
+      run: (input, ctx) =>
+        refusing(async () => ({
+          ok: true,
+          workOrder: await service.finishPieces(input.id, input, { actorUserId: ctx?.actor?.user?.id }),
+        })),
+    },
+
+    'work_orders.lots.scrap': {
+      permission: 'orders.update',
+      summary: 'Pieces that came out bad leave a job divided on the floor at the node they are at.',
+      input: { fields: { id: F.id, nodeKey: F.key, pass: F.int, pieces: F.int, machineId: F.int, occurredAt: F.text } },
+      output: F.obj({ workOrder: workOrderStepShape }),
+      run: (input, ctx) =>
+        refusing(async () => ({
+          ok: true,
+          workOrder: await service.scrapPieces(input.id, input, { actorUserId: ctx?.actor?.user?.id }),
+        })),
+    },
+
+    'work_orders.lots.divide': {
+      permission: 'orders.update',
+      summary: 'Every piece waiting at a split or a floor decision goes down its ways; the amounts must add up to them.',
+      input: { fields: { id: F.id, nodeKey: F.key, pass: F.int, ways: F.list(F.int), occurredAt: F.text } },
+      output: F.obj({ workOrder: workOrderStepShape }),
+      run: (input, ctx) =>
+        refusing(async () => ({
+          ok: true,
+          workOrder: await service.dividePieces(input.id, input, { actorUserId: ctx?.actor?.user?.id }),
+        })),
+    },
+
+    'work_orders.lots.takeBack': {
+      permission: 'orders.update',
+      summary: 'Take back one move (a finish, a scrap, every way of a split) made by mistake; both are kept.',
+      input: { fields: { id: F.id, moveId: F.id } },
+      output: F.obj({ workOrder: workOrderStepShape }),
+      run: (input, ctx) =>
+        refusing(async () => ({
+          ok: true,
+          workOrder: await service.takeBackMove(input.id, input.moveId, { actorUserId: ctx?.actor?.user?.id }),
+        })),
+    },
+
+    'work_orders.pipelineTracking': {
+      permission: 'orders.read',
+      summary: 'Pieces waiting at each node of a pipeline version, time a piece spends there, scrap there, and how pieces and orders went each way.',
+      input: { fields: { versionId: F.id } },
+      output: F.obj({
+        tracking: F.obj({
+          versionId: F.int,
+          orders: F.int,
+          open: F.int,
+          pieces: F.int,
+          made: F.int,
+          scrapped: F.int,
+          leadS: F.int,
+          leadOrders: F.int,
+          nodes: F.list(F.obj({
+            nodeKey: F.text,
+            waiting: F.int,
+            orders: F.int,
+            oldestS: F.int,
+            averageS: F.int,
+            timedPieces: F.int,
+            left: F.int,
+            scrapped: F.int,
+            cameBack: F.int,
+            passes: F.int,
+          })),
+          ways: F.list(F.obj({ from: F.text, to: F.text, pieces: F.int, orders: F.int })),
+        }),
+      }),
+      run: (input) =>
+        refusing(async () => ({ ok: true, tracking: await service.pipelineTracking(input.versionId) })),
+    },
+
+    // Pieces waiting at a step past its notify time (doc 22 S3): for super
+    // admins only.
+    'work_orders.alerts.list': {
+      permission: 'orders.read',
+      roles: ['super_admin'],
+      summary: 'The open alerts: pieces waiting at a step nearly or past the time set on it.',
+      input: { fields: {} },
+      output: F.obj({
+        alerts: F.list(F.obj({
+          id: F.int,
+          workOrderId: F.int,
+          woNo: F.text,
+          orderNo: F.text,
+          itemName: F.text,
+          nodeKey: F.text,
+          pass: F.int,
+          kind: F.text,
+          waitingSince: F.text,
+          dueAt: F.text,
+          raisedAt: F.text,
+          pieces: F.int,
+          stepName: F.text,
+          machineNames: F.text,
+          nextSteps: F.text,
+          message: F.text,
+        })),
+      }),
+      // Looked at again first, so the bell is right when it is opened.
+      run: () =>
+        refusing(async () => {
+          await service.alerts.check();
+          return { ok: true, alerts: await service.alerts.list() };
+        }),
+    },
+
+    'work_orders.alerts.check': {
+      permission: 'orders.read',
+      roles: ['super_admin'],
+      summary: 'Raise the alerts due at a time (now when not given) and clear those whose pieces have left.',
+      input: { fields: { at: F.text } },
+      output: F.obj({ raised: F.list(F.int), cleared: F.int }),
+      run: (input) => refusing(async () => ({ ok: true, ...(await service.alerts.check({ at: input.at })) })),
+    },
+
+    'work_orders.alerts.dismiss': {
+      permission: 'orders.read',
+      roles: ['super_admin'],
+      summary: 'An alert seen: it leaves the bell.',
+      input: { fields: { id: F.id } },
+      output: F.obj({ dismissed: F.flag }),
+      run: (input, ctx) =>
+        refusing(async () => ({
+          ok: true,
+          ...(await service.alerts.dismiss(input.id, { actorUserId: ctx?.actor?.user?.id })),
+        })),
+    },
+
+    'work_orders.alerts.devices.add': {
+      permission: 'orders.read',
+      roles: ['super_admin'],
+      summary: 'A key for this person\'s phone to read the open alerts in the background. Shown once; a new one ends the last.',
+      input: { fields: { label: F.text } },
+      output: F.obj({ deviceId: F.int, key: F.text }),
+      run: (input, ctx) =>
+        refusing(async () => ({
+          ok: true,
+          ...(await service.alerts.addDevice({ userId: ctx?.actor?.user?.id, label: input.label })),
+        })),
+    },
+
+    'work_orders.alerts.devices.revoke': {
+      permission: 'orders.read',
+      roles: ['super_admin'],
+      summary: 'End a phone\'s alerts key (one of the asker\'s own).',
+      input: { fields: { id: F.id } },
+      output: F.obj({ revoked: F.flag }),
+      run: (input, ctx) =>
+        refusing(async () => ({
+          ok: true,
+          ...(await service.alerts.revokeDevice(input.id, { userId: ctx?.actor?.user?.id })),
+        })),
+    },
+
+    'work_orders.alerts.feed': {
+      internal: true,
+      summary: 'The open alerts for a phone\'s key, or a refusal when the key is unknown, ended, or no longer a super admin\'s.',
+      input: { fields: { key: F.text } },
+      run: (input) =>
+        refusing(async () => {
+          const alerts = await service.alerts.feed(input.key);
+          if (!alerts) {
+            return {
+              ok: false,
+              status: 401,
+              code: 'alerts_key_invalid',
+              error: 'This phone is no longer set up for alerts. Sign in again.',
+            };
+          }
+          return { ok: true, alerts };
         }),
     },
 

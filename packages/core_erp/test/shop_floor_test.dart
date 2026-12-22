@@ -14,6 +14,13 @@ class _Repo implements WorkOrderRepository {
   final List<WorkOrderRecord> jobs;
   final List<(int, int, int)> handed = <(int, int, int)>[];
 
+  /// The stage each hand-out named, on a job kept as lots.
+  final List<String?> nodeKeys = <String?>[];
+  final List<(int, int?, String, int?)> progressAt = <(int, int?, String, int?)>[];
+
+  /// What the server answers for a job kept as lots.
+  WorkOrderRecord Function(int id)? lotsAnswer;
+
   WorkOrderRecord _put(int id, WorkOrderRecord Function(WorkOrderRecord) next) {
     final at = jobs.indexWhere((j) => j.id == id);
     return jobs[at] = next(jobs[at]);
@@ -32,8 +39,11 @@ class _Repo implements WorkOrderRepository {
     required int machineId,
     required String machineName,
     required int quantity,
+    String? nodeKey,
   }) async {
     handed.add((id, machineId, quantity));
+    nodeKeys.add(nodeKey);
+    if (nodeKey != null) return lotsAnswer!(id);
     return _put(
       id,
       (j) => j.withMachinePieces(
@@ -54,7 +64,13 @@ class _Repo implements WorkOrderRepository {
     int? scrapQty,
     WorkOrderStatus? status,
     String note = '',
-  }) async => _put(
+    String? nodeKey,
+  }) async => nodeKey != null
+      ? (() {
+          progressAt.add((id, machineId, nodeKey, completedDelta));
+          return lotsAnswer!(id);
+        })()
+      : _put(
     id,
     (j) => j.withProgress(
       machineId: machineId,
@@ -353,6 +369,70 @@ void main() {
     expect(provider.workOrders.single.leftToHandOut, 160);
     expect(find.text('160 of 200 pcs left'), findsOneWidget);
     expect(find.text('40 of 40 pcs made · 2 rejected · Done'), findsOneWidget);
+  });
+
+  testWidgets('a job divided on the floor is handed out stage by stage, and '
+      'what a machine makes there is counted at that stage', (tester) async {
+    // Cutting holds 6,000: VMC 1 has 4,000 of them; 4,000 wait at the split.
+    JobStage stage(int seq, String name, String node, {bool current = false}) =>
+        JobStage(seq: seq, stageId: seq, code: '', name: name, nodeKey: node, isCurrent: current);
+    WorkOrderRecord lotJob({int cutOnMachine = 4000, int made = 0}) => _job(
+      7,
+      'bracket',
+      pieces: 10000,
+    ).copyWith(
+      stages: [
+        stage(1, 'Cutting', 'cut', current: true),
+        stage(2, 'Deburring', 'deburr'),
+      ],
+      machines: [
+        HeldPieces(
+          machineId: 1,
+          machineName: 'VMC 1',
+          quantity: cutOnMachine,
+          completedQty: made,
+          status: WorkOrderStatus.inProgress,
+          nodeKey: 'cut',
+        ),
+      ],
+      lots: JobLots(
+        entered: 10000,
+        places: [
+          LotPlace(nodeKey: 'cut', pieces: 6000 - made, onMachines: cutOnMachine - made),
+          LotPlace(nodeKey: 'batch', pieces: 4000 + made),
+        ],
+      ),
+    );
+    final (repo, provider) = await pump(tester, [lotJob()]);
+    // One card for Cutting's 2,000 nobody holds; the split is no stage.
+    expect(_key('floor_hand_out_7_cut'), findsOneWidget);
+    expect(find.text('2,000 pcs waiting at Cutting'), findsOneWidget);
+    expect(_key('floor_hand_out_7'), findsNothing);
+    expect(_key('floor_hand_out_7_batch'), findsNothing);
+    // VMC 1's load says the stage.
+    expect(_key('floor_load_7_1_cut'), findsOneWidget);
+    expect(find.text('At Cutting'), findsOneWidget);
+
+    // Handed out at Cutting: the stage goes with it.
+    repo.lotsAnswer = (_) => lotJob(cutOnMachine: 6000);
+    await tester.tap(_key('floor_hand_out_7_cut'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hand out bracket · Cutting'), findsOneWidget);
+    await tester.tap(_key('hand_out_machine_1'));
+    await tester.pump();
+    await tester.tap(find.text('Give 2,000 to VMC 1'));
+    await tester.pumpAndSettle();
+    expect(repo.handed.last, (7, 1, 6000));
+    expect(repo.nodeKeys.last, 'cut');
+    expect(_key('floor_hand_out_7_cut'), findsNothing);
+    await rest(tester);
+
+    // A piece made on VMC 1 is counted at Cutting.
+    repo.lotsAnswer = (_) => lotJob(cutOnMachine: 6000, made: 1);
+    await tester.tap(_key('floor_one_7_1_cut'));
+    await tester.pumpAndSettle();
+    expect(repo.progressAt.single, (7, 1, 'cut', 1));
+    expect(provider.workOrders.single.lots!.piecesAt('batch'), 4001);
   });
 
   testWidgets('opened from an order, Production shows that order alone until '

@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/soft_erp_theme.dart';
+import '../../../process_routes/domain/stage_pipeline.dart';
 import '../../domain/work_order_models.dart';
 import 'job_pipeline.dart';
 
@@ -190,6 +191,9 @@ typedef StagePlacing =
 /// material comes in they say who brings it instead. The × at
 /// its end leaves the stage out: the line passes it by, and it keeps its place
 /// to be put back from there.
+/// The nodes under a main node, an order going through one of them.
+typedef PipelineWays = ({int mainStageId, List<PipelineStage> options});
+
 class PipelineTree extends StatefulWidget {
   const PipelineTree({
     super.key,
@@ -199,12 +203,23 @@ class PipelineTree extends StatefulWidget {
     required this.onPlace,
     required this.onUnplace,
     required this.onMaterial,
+    this.ways = const <int, PipelineWays>{},
+    this.onWay,
     this.fits = false,
   });
 
   /// What its parts are found by.
   final String name;
   final List<JobStage> stages;
+
+  /// The nodes a stage is one of, by the stage id of the one it is now: its
+  /// main node's and the others under it (owner, 2026-12-18: "any one of
+  /// them"). Opened, the stage offers them.
+  final Map<int, PipelineWays> ways;
+
+  /// Another node under a main node was chosen: the main node's stage id and
+  /// the node's.
+  final void Function(int mainStageId, int stageId)? onWay;
 
   /// Called with the id of every stage left out.
   final ValueChanged<Set<int>> onSkipped;
@@ -289,6 +304,7 @@ class _PipelineTreeState extends State<PipelineTree> {
           bench,
     ];
     final material = on && stage.takesMaterial ? stage.place.material : null;
+    final ways = widget.ways[stage.stageId];
     void skip() => widget.onSkipped(skippedAfter(widget.stages, stage));
     return [
       OnPipelineLine(
@@ -305,6 +321,31 @@ class _PipelineTreeState extends State<PipelineTree> {
           onSkip: skip,
         ),
       ),
+      if (open && ways != null && widget.onWay != null)
+        OnPipelineLine(
+          joined: false,
+          child: Padding(
+            padding: const EdgeInsets.only(left: 3),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final option in ways.options)
+                  _Dot(
+                    key: ValueKey<String>(
+                      '${widget.name}_way_${option.name}',
+                    ),
+                    label: option.name,
+                    filled: option.stageId == stage.stageId,
+                    // It stays open on the one chosen.
+                    onTap: () {
+                      setState(() => _open = option.stageId);
+                      widget.onWay!(ways.mainStageId, option.stageId);
+                    },
+                  ),
+              ],
+            ),
+          ),
+        ),
       if (open)
         OnPipelineLine(
           joined: false,
@@ -589,7 +630,7 @@ class _StageState extends State<_Stage> {
                           vertical: 8,
                         ),
                         child: Text(
-                          widget.stage.name,
+                          widget.stage.fullName,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(

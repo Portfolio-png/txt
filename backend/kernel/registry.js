@@ -71,7 +71,7 @@ const MODULES = {
     pathSegments: ['work-orders'],
     recordSource: { table: 'work_orders', idCol: 'id', label: "COALESCE(NULLIF(TRIM(wo_no), ''), 'Work Order ' || id)" },
     trackTables: { work_orders: 'Work Order' },
-    tables: ['work_orders', 'work_order_logs', 'work_order_machines', 'work_order_stages', 'work_order_scrap', 'work_benches', 'order_file_sections', 'order_files'],
+    tables: ['work_orders', 'work_order_logs', 'work_order_machines', 'work_order_stages', 'work_order_scrap', 'work_order_moves', 'work_benches', 'order_file_sections', 'order_files', 'pipeline_alerts', 'pipeline_alert_devices'],
     evacuated: true,
   },
   inventory: {
@@ -259,7 +259,7 @@ const MODULES = {
     // tables below have one owner rather than being nobody's.
     pathSegments: [],
     trackTables: { process_stages: 'Stage', stage_pipelines: 'Pipeline of stages' },
-    tables: ['process_stages', 'process_routes', 'process_route_steps', 'stage_pipelines', 'stage_pipeline_steps', 'stage_pipeline_uses'],
+    tables: ['process_stages', 'process_routes', 'process_route_steps', 'stage_pipelines', 'stage_pipeline_steps', 'stage_pipeline_uses', 'stage_pipeline_versions', 'stage_pipeline_nodes', 'stage_pipeline_lines', 'stage_pipeline_node_uses'],
     evacuated: true,
   },
   machines: {

@@ -46,7 +46,8 @@
         }
       },
       "usedBy": [
-        "people"
+        "people",
+        "work_orders"
       ]
     },
     {
@@ -10721,6 +10722,32 @@
             "isDefault": {
               "type": "boolean"
             },
+            "version": {
+              "type": "integer",
+              "nullable": true
+            },
+            "hasDraft": {
+              "type": "boolean"
+            },
+            "shape": {
+              "type": "string"
+            },
+            "forOrders": {
+              "type": "boolean"
+            },
+            "versionId": {
+              "type": "integer",
+              "nullable": true
+            },
+            "lots": {
+              "type": "boolean"
+            },
+            "nodes": {
+              "type": "array"
+            },
+            "lines": {
+              "type": "array"
+            },
             "stages": {
               "type": "array",
               "items": {
@@ -10739,6 +10766,12 @@
                     "type": "string"
                   },
                   "uses": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "options": {
                     "type": "array",
                     "items": {
                       "type": "object"
@@ -10756,22 +10789,27 @@
       "usedBy": []
     },
     {
-      "name": "process_routes.pipelines.forOrder",
+      "name": "process_routes.pipelines.createDrawn",
       "module": "process_routes",
-      "permission": null,
-      "internal": true,
+      "permission": "items.create",
+      "internal": false,
       "mode": "enforce",
       "joinsCallerTransaction": false,
-      "summary": "The pipeline an order asked for, or the default when it asked for none; null for one that is gone.",
+      "summary": "Make a pipeline to be drawn: a draft of these nodes and lines, or Start then End. Nothing is published until it is.",
       "input": {
-        "pipelineId": {
-          "type": "integer"
+        "name": {
+          "type": "string"
+        },
+        "nodes": {
+          "type": "array"
+        },
+        "lines": {
+          "type": "array"
         }
       },
       "output": {
         "pipeline": {
           "type": "object",
-          "nullable": true,
           "fields": {
             "id": {
               "type": "integer"
@@ -10781,6 +10819,32 @@
             },
             "isDefault": {
               "type": "boolean"
+            },
+            "version": {
+              "type": "integer",
+              "nullable": true
+            },
+            "hasDraft": {
+              "type": "boolean"
+            },
+            "shape": {
+              "type": "string"
+            },
+            "forOrders": {
+              "type": "boolean"
+            },
+            "versionId": {
+              "type": "integer",
+              "nullable": true
+            },
+            "lots": {
+              "type": "boolean"
+            },
+            "nodes": {
+              "type": "array"
+            },
+            "lines": {
+              "type": "array"
             },
             "stages": {
               "type": "array",
@@ -10804,6 +10868,327 @@
                     "items": {
                       "type": "object"
                     }
+                  },
+                  "options": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "graph": {
+          "type": "object",
+          "fields": {
+            "pipelineId": {
+              "type": "integer"
+            },
+            "name": {
+              "type": "string"
+            },
+            "isDefault": {
+              "type": "boolean"
+            },
+            "versionId": {
+              "type": "integer"
+            },
+            "version": {
+              "type": "integer"
+            },
+            "status": {
+              "type": "string"
+            },
+            "revision": {
+              "type": "integer"
+            },
+            "publishedAt": {
+              "type": "string",
+              "nullable": true
+            },
+            "nodes": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "key": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string"
+                  },
+                  "stageId": {
+                    "type": "integer",
+                    "nullable": true
+                  },
+                  "code": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "decidedWhen": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "icon": {
+                    "type": "string"
+                  },
+                  "note": {
+                    "type": "string"
+                  },
+                  "notifyAfterS": {
+                    "type": "integer",
+                    "nullable": true
+                  },
+                  "uses": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            },
+            "lines": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "from": {
+                    "type": "string"
+                  },
+                  "to": {
+                    "type": "string"
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "back": {
+                    "type": "boolean"
+                  },
+                  "mostTimes": {
+                    "type": "integer",
+                    "nullable": true
+                  }
+                }
+              }
+            },
+            "problems": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "code": {
+                    "type": "string"
+                  },
+                  "node": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "message": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "created": {
+          "type": "boolean"
+        }
+      },
+      "usedBy": []
+    },
+    {
+      "name": "process_routes.pipelines.discardDraft",
+      "module": "process_routes",
+      "permission": "items.update",
+      "internal": false,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "Throw the draft of a pipeline away. Its published version stays as it is.",
+      "input": {
+        "id": {
+          "type": "integer",
+          "required": true,
+          "gt": 0
+        }
+      },
+      "output": {
+        "pipeline": {
+          "type": "object",
+          "fields": {
+            "id": {
+              "type": "integer"
+            },
+            "name": {
+              "type": "string"
+            },
+            "isDefault": {
+              "type": "boolean"
+            },
+            "version": {
+              "type": "integer",
+              "nullable": true
+            },
+            "hasDraft": {
+              "type": "boolean"
+            },
+            "shape": {
+              "type": "string"
+            },
+            "forOrders": {
+              "type": "boolean"
+            },
+            "versionId": {
+              "type": "integer",
+              "nullable": true
+            },
+            "lots": {
+              "type": "boolean"
+            },
+            "nodes": {
+              "type": "array"
+            },
+            "lines": {
+              "type": "array"
+            },
+            "stages": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "seq": {
+                    "type": "integer"
+                  },
+                  "stageId": {
+                    "type": "integer"
+                  },
+                  "code": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "uses": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "options": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "usedBy": []
+    },
+    {
+      "name": "process_routes.pipelines.forOrder",
+      "module": "process_routes",
+      "permission": null,
+      "internal": true,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "The pipeline an order asked for, or the default when it asked for none; null for one that is gone.",
+      "input": {
+        "pipelineId": {
+          "type": "integer"
+        },
+        "choices": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "fields": {
+              "groupStageId": {
+                "type": "integer"
+              },
+              "stageId": {
+                "type": "integer"
+              }
+            }
+          }
+        }
+      },
+      "output": {
+        "pipeline": {
+          "type": "object",
+          "nullable": true,
+          "fields": {
+            "id": {
+              "type": "integer"
+            },
+            "name": {
+              "type": "string"
+            },
+            "isDefault": {
+              "type": "boolean"
+            },
+            "version": {
+              "type": "integer",
+              "nullable": true
+            },
+            "versionId": {
+              "type": "integer",
+              "nullable": true
+            },
+            "shape": {
+              "type": "string"
+            },
+            "forOrders": {
+              "type": "boolean"
+            },
+            "lots": {
+              "type": "boolean"
+            },
+            "refused": {
+              "type": "string",
+              "nullable": true
+            },
+            "stages": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "seq": {
+                    "type": "integer"
+                  },
+                  "stageId": {
+                    "type": "integer"
+                  },
+                  "code": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "uses": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "nodeKey": {
+                    "type": "string"
+                  },
+                  "groupName": {
+                    "type": "string"
+                  },
+                  "options": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
                   }
                 }
               }
@@ -10814,6 +11199,144 @@
       "usedBy": [
         "work_orders"
       ]
+    },
+    {
+      "name": "process_routes.pipelines.graph",
+      "module": "process_routes",
+      "permission": "items.read",
+      "internal": false,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "A version of a pipeline as a graph: the draft when there is one and none is named, else the published one. With every rule it breaks.",
+      "input": {
+        "id": {
+          "type": "integer",
+          "required": true,
+          "gt": 0
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "output": {
+        "graph": {
+          "type": "object",
+          "fields": {
+            "pipelineId": {
+              "type": "integer"
+            },
+            "name": {
+              "type": "string"
+            },
+            "isDefault": {
+              "type": "boolean"
+            },
+            "versionId": {
+              "type": "integer"
+            },
+            "version": {
+              "type": "integer"
+            },
+            "status": {
+              "type": "string"
+            },
+            "revision": {
+              "type": "integer"
+            },
+            "publishedAt": {
+              "type": "string",
+              "nullable": true
+            },
+            "nodes": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "key": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string"
+                  },
+                  "stageId": {
+                    "type": "integer",
+                    "nullable": true
+                  },
+                  "code": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "decidedWhen": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "icon": {
+                    "type": "string"
+                  },
+                  "note": {
+                    "type": "string"
+                  },
+                  "notifyAfterS": {
+                    "type": "integer",
+                    "nullable": true
+                  },
+                  "uses": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            },
+            "lines": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "from": {
+                    "type": "string"
+                  },
+                  "to": {
+                    "type": "string"
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "back": {
+                    "type": "boolean"
+                  },
+                  "mostTimes": {
+                    "type": "integer",
+                    "nullable": true
+                  }
+                }
+              }
+            },
+            "problems": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "code": {
+                    "type": "string"
+                  },
+                  "node": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "message": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "usedBy": []
     },
     {
       "name": "process_routes.pipelines.list",
@@ -10839,6 +11362,32 @@
               "isDefault": {
                 "type": "boolean"
               },
+              "version": {
+                "type": "integer",
+                "nullable": true
+              },
+              "hasDraft": {
+                "type": "boolean"
+              },
+              "shape": {
+                "type": "string"
+              },
+              "forOrders": {
+                "type": "boolean"
+              },
+              "versionId": {
+                "type": "integer",
+                "nullable": true
+              },
+              "lots": {
+                "type": "boolean"
+              },
+              "nodes": {
+                "type": "array"
+              },
+              "lines": {
+                "type": "array"
+              },
               "stages": {
                 "type": "array",
                 "items": {
@@ -10857,6 +11406,9 @@
                       "type": "string"
                     },
                     "uses": {
+                      "type": "array"
+                    },
+                    "options": {
                       "type": "array"
                     }
                   }
@@ -10896,6 +11448,32 @@
             "isDefault": {
               "type": "boolean"
             },
+            "version": {
+              "type": "integer",
+              "nullable": true
+            },
+            "hasDraft": {
+              "type": "boolean"
+            },
+            "shape": {
+              "type": "string"
+            },
+            "forOrders": {
+              "type": "boolean"
+            },
+            "versionId": {
+              "type": "integer",
+              "nullable": true
+            },
+            "lots": {
+              "type": "boolean"
+            },
+            "nodes": {
+              "type": "array"
+            },
+            "lines": {
+              "type": "array"
+            },
             "stages": {
               "type": "array",
               "items": {
@@ -10918,6 +11496,12 @@
                     "items": {
                       "type": "object"
                     }
+                  },
+                  "options": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
                   }
                 }
               }
@@ -10935,6 +11519,32 @@
             },
             "isDefault": {
               "type": "boolean"
+            },
+            "version": {
+              "type": "integer",
+              "nullable": true
+            },
+            "hasDraft": {
+              "type": "boolean"
+            },
+            "shape": {
+              "type": "string"
+            },
+            "forOrders": {
+              "type": "boolean"
+            },
+            "versionId": {
+              "type": "integer",
+              "nullable": true
+            },
+            "lots": {
+              "type": "boolean"
+            },
+            "nodes": {
+              "type": "array"
+            },
+            "lines": {
+              "type": "array"
             },
             "stages": {
               "type": "array",
@@ -10954,6 +11564,460 @@
                     "type": "string"
                   },
                   "uses": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "options": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "usedBy": []
+    },
+    {
+      "name": "process_routes.pipelines.publish",
+      "module": "process_routes",
+      "permission": "items.update",
+      "internal": false,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "Publish the draft of a pipeline. Refused with every rule it breaks named; the version published before it is retired, never deleted.",
+      "input": {
+        "id": {
+          "type": "integer",
+          "required": true,
+          "gt": 0
+        },
+        "expectedRevision": {
+          "type": "integer"
+        }
+      },
+      "output": {
+        "pipeline": {
+          "type": "object",
+          "fields": {
+            "id": {
+              "type": "integer"
+            },
+            "name": {
+              "type": "string"
+            },
+            "isDefault": {
+              "type": "boolean"
+            },
+            "version": {
+              "type": "integer",
+              "nullable": true
+            },
+            "hasDraft": {
+              "type": "boolean"
+            },
+            "shape": {
+              "type": "string"
+            },
+            "forOrders": {
+              "type": "boolean"
+            },
+            "versionId": {
+              "type": "integer",
+              "nullable": true
+            },
+            "lots": {
+              "type": "boolean"
+            },
+            "nodes": {
+              "type": "array"
+            },
+            "lines": {
+              "type": "array"
+            },
+            "stages": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "seq": {
+                    "type": "integer"
+                  },
+                  "stageId": {
+                    "type": "integer"
+                  },
+                  "code": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "uses": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "options": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "before": {
+          "type": "object",
+          "fields": {
+            "id": {
+              "type": "integer"
+            },
+            "name": {
+              "type": "string"
+            },
+            "isDefault": {
+              "type": "boolean"
+            },
+            "version": {
+              "type": "integer",
+              "nullable": true
+            },
+            "hasDraft": {
+              "type": "boolean"
+            },
+            "shape": {
+              "type": "string"
+            },
+            "forOrders": {
+              "type": "boolean"
+            },
+            "versionId": {
+              "type": "integer",
+              "nullable": true
+            },
+            "lots": {
+              "type": "boolean"
+            },
+            "nodes": {
+              "type": "array"
+            },
+            "lines": {
+              "type": "array"
+            },
+            "stages": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "seq": {
+                    "type": "integer"
+                  },
+                  "stageId": {
+                    "type": "integer"
+                  },
+                  "code": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "uses": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "options": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "graph": {
+          "type": "object",
+          "fields": {
+            "pipelineId": {
+              "type": "integer"
+            },
+            "name": {
+              "type": "string"
+            },
+            "isDefault": {
+              "type": "boolean"
+            },
+            "versionId": {
+              "type": "integer"
+            },
+            "version": {
+              "type": "integer"
+            },
+            "status": {
+              "type": "string"
+            },
+            "revision": {
+              "type": "integer"
+            },
+            "publishedAt": {
+              "type": "string",
+              "nullable": true
+            },
+            "nodes": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "key": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string"
+                  },
+                  "stageId": {
+                    "type": "integer",
+                    "nullable": true
+                  },
+                  "code": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "decidedWhen": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "icon": {
+                    "type": "string"
+                  },
+                  "note": {
+                    "type": "string"
+                  },
+                  "notifyAfterS": {
+                    "type": "integer",
+                    "nullable": true
+                  },
+                  "uses": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            },
+            "lines": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "from": {
+                    "type": "string"
+                  },
+                  "to": {
+                    "type": "string"
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "back": {
+                    "type": "boolean"
+                  },
+                  "mostTimes": {
+                    "type": "integer",
+                    "nullable": true
+                  }
+                }
+              }
+            },
+            "problems": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "code": {
+                    "type": "string"
+                  },
+                  "node": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "message": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "usedBy": []
+    },
+    {
+      "name": "process_routes.pipelines.rename",
+      "module": "process_routes",
+      "permission": "items.update",
+      "internal": false,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "Rename a pipeline, and only that: no version is made.",
+      "input": {
+        "id": {
+          "type": "integer",
+          "required": true,
+          "gt": 0
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "output": {
+        "pipeline": {
+          "type": "object",
+          "fields": {
+            "id": {
+              "type": "integer"
+            },
+            "name": {
+              "type": "string"
+            },
+            "isDefault": {
+              "type": "boolean"
+            },
+            "version": {
+              "type": "integer",
+              "nullable": true
+            },
+            "hasDraft": {
+              "type": "boolean"
+            },
+            "shape": {
+              "type": "string"
+            },
+            "forOrders": {
+              "type": "boolean"
+            },
+            "versionId": {
+              "type": "integer",
+              "nullable": true
+            },
+            "lots": {
+              "type": "boolean"
+            },
+            "nodes": {
+              "type": "array"
+            },
+            "lines": {
+              "type": "array"
+            },
+            "stages": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "seq": {
+                    "type": "integer"
+                  },
+                  "stageId": {
+                    "type": "integer"
+                  },
+                  "code": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "uses": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "options": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "before": {
+          "type": "object",
+          "fields": {
+            "id": {
+              "type": "integer"
+            },
+            "name": {
+              "type": "string"
+            },
+            "isDefault": {
+              "type": "boolean"
+            },
+            "version": {
+              "type": "integer",
+              "nullable": true
+            },
+            "hasDraft": {
+              "type": "boolean"
+            },
+            "shape": {
+              "type": "string"
+            },
+            "forOrders": {
+              "type": "boolean"
+            },
+            "versionId": {
+              "type": "integer",
+              "nullable": true
+            },
+            "lots": {
+              "type": "boolean"
+            },
+            "nodes": {
+              "type": "array"
+            },
+            "lines": {
+              "type": "array"
+            },
+            "stages": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "seq": {
+                    "type": "integer"
+                  },
+                  "stageId": {
+                    "type": "integer"
+                  },
+                  "code": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "uses": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "options": {
                     "type": "array",
                     "items": {
                       "type": "object"
@@ -10995,6 +12059,32 @@
             "isDefault": {
               "type": "boolean"
             },
+            "version": {
+              "type": "integer",
+              "nullable": true
+            },
+            "hasDraft": {
+              "type": "boolean"
+            },
+            "shape": {
+              "type": "string"
+            },
+            "forOrders": {
+              "type": "boolean"
+            },
+            "versionId": {
+              "type": "integer",
+              "nullable": true
+            },
+            "lots": {
+              "type": "boolean"
+            },
+            "nodes": {
+              "type": "array"
+            },
+            "lines": {
+              "type": "array"
+            },
             "stages": {
               "type": "array",
               "items": {
@@ -11017,11 +12107,299 @@
                     "items": {
                       "type": "object"
                     }
+                  },
+                  "options": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
                   }
                 }
               }
             }
           }
+        }
+      },
+      "usedBy": []
+    },
+    {
+      "name": "process_routes.pipelines.saveDraft",
+      "module": "process_routes",
+      "permission": "items.update",
+      "internal": false,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "Replace the draft of a pipeline with these nodes and lines, made if there is none. Kept even when it breaks a rule; each one broken is answered.",
+      "input": {
+        "id": {
+          "type": "integer",
+          "required": true,
+          "gt": 0
+        },
+        "nodes": {
+          "type": "array"
+        },
+        "lines": {
+          "type": "array"
+        },
+        "expectedRevision": {
+          "type": "integer"
+        }
+      },
+      "output": {
+        "graph": {
+          "type": "object",
+          "fields": {
+            "pipelineId": {
+              "type": "integer"
+            },
+            "name": {
+              "type": "string"
+            },
+            "isDefault": {
+              "type": "boolean"
+            },
+            "versionId": {
+              "type": "integer"
+            },
+            "version": {
+              "type": "integer"
+            },
+            "status": {
+              "type": "string"
+            },
+            "revision": {
+              "type": "integer"
+            },
+            "publishedAt": {
+              "type": "string",
+              "nullable": true
+            },
+            "nodes": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "key": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string"
+                  },
+                  "stageId": {
+                    "type": "integer",
+                    "nullable": true
+                  },
+                  "code": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "decidedWhen": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "icon": {
+                    "type": "string"
+                  },
+                  "note": {
+                    "type": "string"
+                  },
+                  "notifyAfterS": {
+                    "type": "integer",
+                    "nullable": true
+                  },
+                  "uses": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            },
+            "lines": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "from": {
+                    "type": "string"
+                  },
+                  "to": {
+                    "type": "string"
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "back": {
+                    "type": "boolean"
+                  },
+                  "mostTimes": {
+                    "type": "integer",
+                    "nullable": true
+                  }
+                }
+              }
+            },
+            "problems": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "code": {
+                    "type": "string"
+                  },
+                  "node": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "message": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "usedBy": []
+    },
+    {
+      "name": "process_routes.pipelines.startDraft",
+      "module": "process_routes",
+      "permission": "items.update",
+      "internal": false,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "The draft of a pipeline to change: the one there is, or a copy of the published version as the next one. A published version is never changed.",
+      "input": {
+        "id": {
+          "type": "integer",
+          "required": true,
+          "gt": 0
+        }
+      },
+      "output": {
+        "graph": {
+          "type": "object",
+          "fields": {
+            "pipelineId": {
+              "type": "integer"
+            },
+            "name": {
+              "type": "string"
+            },
+            "isDefault": {
+              "type": "boolean"
+            },
+            "versionId": {
+              "type": "integer"
+            },
+            "version": {
+              "type": "integer"
+            },
+            "status": {
+              "type": "string"
+            },
+            "revision": {
+              "type": "integer"
+            },
+            "publishedAt": {
+              "type": "string",
+              "nullable": true
+            },
+            "nodes": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "key": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string"
+                  },
+                  "stageId": {
+                    "type": "integer",
+                    "nullable": true
+                  },
+                  "code": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "decidedWhen": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "icon": {
+                    "type": "string"
+                  },
+                  "note": {
+                    "type": "string"
+                  },
+                  "notifyAfterS": {
+                    "type": "integer",
+                    "nullable": true
+                  },
+                  "uses": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            },
+            "lines": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "from": {
+                    "type": "string"
+                  },
+                  "to": {
+                    "type": "string"
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "back": {
+                    "type": "boolean"
+                  },
+                  "mostTimes": {
+                    "type": "integer",
+                    "nullable": true
+                  }
+                }
+              }
+            },
+            "problems": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "code": {
+                    "type": "string"
+                  },
+                  "node": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "message": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "created": {
+          "type": "boolean"
         }
       },
       "usedBy": []
@@ -11063,6 +12441,32 @@
             "isDefault": {
               "type": "boolean"
             },
+            "version": {
+              "type": "integer",
+              "nullable": true
+            },
+            "hasDraft": {
+              "type": "boolean"
+            },
+            "shape": {
+              "type": "string"
+            },
+            "forOrders": {
+              "type": "boolean"
+            },
+            "versionId": {
+              "type": "integer",
+              "nullable": true
+            },
+            "lots": {
+              "type": "boolean"
+            },
+            "nodes": {
+              "type": "array"
+            },
+            "lines": {
+              "type": "array"
+            },
             "stages": {
               "type": "array",
               "items": {
@@ -11081,6 +12485,12 @@
                     "type": "string"
                   },
                   "uses": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "options": {
                     "type": "array",
                     "items": {
                       "type": "object"
@@ -11106,6 +12516,32 @@
             "isDefault": {
               "type": "boolean"
             },
+            "version": {
+              "type": "integer",
+              "nullable": true
+            },
+            "hasDraft": {
+              "type": "boolean"
+            },
+            "shape": {
+              "type": "string"
+            },
+            "forOrders": {
+              "type": "boolean"
+            },
+            "versionId": {
+              "type": "integer",
+              "nullable": true
+            },
+            "lots": {
+              "type": "boolean"
+            },
+            "nodes": {
+              "type": "array"
+            },
+            "lines": {
+              "type": "array"
+            },
             "stages": {
               "type": "array",
               "items": {
@@ -11128,8 +12564,93 @@
                     "items": {
                       "type": "object"
                     }
+                  },
+                  "options": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
                   }
                 }
+              }
+            }
+          }
+        }
+      },
+      "usedBy": []
+    },
+    {
+      "name": "process_routes.pipelines.versionGraph",
+      "module": "process_routes",
+      "permission": null,
+      "internal": true,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "The nodes and lines of a published version, for an order taken on it to move its pieces through.",
+      "input": {
+        "versionId": {
+          "type": "integer",
+          "required": true,
+          "gt": 0
+        }
+      },
+      "output": {
+        "graph": {
+          "type": "object",
+          "nullable": true,
+          "fields": {
+            "nodes": {
+              "type": "array"
+            },
+            "lines": {
+              "type": "array"
+            }
+          }
+        }
+      },
+      "usedBy": [
+        "work_orders"
+      ]
+    },
+    {
+      "name": "process_routes.pipelines.versions",
+      "module": "process_routes",
+      "permission": "items.read",
+      "internal": false,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "Every version of a pipeline, the newest first: draft, published or retired.",
+      "input": {
+        "id": {
+          "type": "integer",
+          "required": true,
+          "gt": 0
+        }
+      },
+      "output": {
+        "versions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "fields": {
+              "versionId": {
+                "type": "integer"
+              },
+              "version": {
+                "type": "integer"
+              },
+              "status": {
+                "type": "string"
+              },
+              "revision": {
+                "type": "integer"
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "publishedAt": {
+                "type": "string",
+                "nullable": true
               }
             }
           }
@@ -13521,6 +15042,12 @@
                   },
                   "completedAt": {
                     "type": "string"
+                  },
+                  "nodeKey": {
+                    "type": "string"
+                  },
+                  "pass": {
+                    "type": "integer"
                   }
                 }
               }
@@ -13530,6 +15057,123 @@
             },
             "pipelineName": {
               "type": "string"
+            },
+            "lots": {
+              "type": "object",
+              "nullable": true,
+              "fields": {
+                "entered": {
+                  "type": "integer"
+                },
+                "places": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      },
+                      "onMachines": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "scrapped": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "visits": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "came": {
+                        "type": "integer"
+                      },
+                      "left": {
+                        "type": "integer"
+                      },
+                      "scrapped": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "moves": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "id": {
+                        "type": "integer"
+                      },
+                      "kind": {
+                        "type": "string"
+                      },
+                      "from": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "to": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "fromPass": {
+                        "type": "integer"
+                      },
+                      "toPass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      },
+                      "standing": {
+                        "type": "integer"
+                      },
+                      "machineId": {
+                        "type": "integer",
+                        "nullable": true
+                      },
+                      "actionId": {
+                        "type": "integer"
+                      },
+                      "cancelsId": {
+                        "type": "integer",
+                        "nullable": true
+                      },
+                      "occurredAt": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
             },
             "stages": {
               "type": "array",
@@ -13658,6 +15302,199 @@
       "usedBy": []
     },
     {
+      "name": "work_orders.alerts.check",
+      "module": "work_orders",
+      "permission": "orders.read",
+      "roles": [
+        "super_admin"
+      ],
+      "internal": false,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "Raise the alerts due at a time (now when not given) and clear those whose pieces have left.",
+      "input": {
+        "at": {
+          "type": "string"
+        }
+      },
+      "output": {
+        "raised": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          }
+        },
+        "cleared": {
+          "type": "integer"
+        }
+      },
+      "usedBy": []
+    },
+    {
+      "name": "work_orders.alerts.devices.add",
+      "module": "work_orders",
+      "permission": "orders.read",
+      "roles": [
+        "super_admin"
+      ],
+      "internal": false,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "A key for this person's phone to read the open alerts in the background. Shown once; a new one ends the last.",
+      "input": {
+        "label": {
+          "type": "string"
+        }
+      },
+      "output": {
+        "deviceId": {
+          "type": "integer"
+        },
+        "key": {
+          "type": "string"
+        }
+      },
+      "usedBy": []
+    },
+    {
+      "name": "work_orders.alerts.devices.revoke",
+      "module": "work_orders",
+      "permission": "orders.read",
+      "roles": [
+        "super_admin"
+      ],
+      "internal": false,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "End a phone's alerts key (one of the asker's own).",
+      "input": {
+        "id": {
+          "type": "integer",
+          "required": true,
+          "gt": 0
+        }
+      },
+      "output": {
+        "revoked": {
+          "type": "boolean"
+        }
+      },
+      "usedBy": []
+    },
+    {
+      "name": "work_orders.alerts.dismiss",
+      "module": "work_orders",
+      "permission": "orders.read",
+      "roles": [
+        "super_admin"
+      ],
+      "internal": false,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "An alert seen: it leaves the bell.",
+      "input": {
+        "id": {
+          "type": "integer",
+          "required": true,
+          "gt": 0
+        }
+      },
+      "output": {
+        "dismissed": {
+          "type": "boolean"
+        }
+      },
+      "usedBy": []
+    },
+    {
+      "name": "work_orders.alerts.feed",
+      "module": "work_orders",
+      "permission": null,
+      "internal": true,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "The open alerts for a phone's key, or a refusal when the key is unknown, ended, or no longer a super admin's.",
+      "input": {
+        "key": {
+          "type": "string"
+        }
+      },
+      "output": null,
+      "usedBy": []
+    },
+    {
+      "name": "work_orders.alerts.list",
+      "module": "work_orders",
+      "permission": "orders.read",
+      "roles": [
+        "super_admin"
+      ],
+      "internal": false,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "The open alerts: pieces waiting at a step nearly or past the time set on it.",
+      "input": {},
+      "output": {
+        "alerts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "fields": {
+              "id": {
+                "type": "integer"
+              },
+              "workOrderId": {
+                "type": "integer"
+              },
+              "woNo": {
+                "type": "string"
+              },
+              "orderNo": {
+                "type": "string"
+              },
+              "itemName": {
+                "type": "string"
+              },
+              "nodeKey": {
+                "type": "string"
+              },
+              "pass": {
+                "type": "integer"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "waitingSince": {
+                "type": "string"
+              },
+              "dueAt": {
+                "type": "string"
+              },
+              "raisedAt": {
+                "type": "string"
+              },
+              "pieces": {
+                "type": "integer"
+              },
+              "stepName": {
+                "type": "string"
+              },
+              "machineNames": {
+                "type": "string"
+              },
+              "nextSteps": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "usedBy": []
+    },
+    {
       "name": "work_orders.assignMachine",
       "module": "work_orders",
       "permission": "orders.update",
@@ -13752,6 +15589,12 @@
                   },
                   "completedAt": {
                     "type": "string"
+                  },
+                  "nodeKey": {
+                    "type": "string"
+                  },
+                  "pass": {
+                    "type": "integer"
                   }
                 }
               }
@@ -13761,6 +15604,123 @@
             },
             "pipelineName": {
               "type": "string"
+            },
+            "lots": {
+              "type": "object",
+              "nullable": true,
+              "fields": {
+                "entered": {
+                  "type": "integer"
+                },
+                "places": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      },
+                      "onMachines": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "scrapped": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "visits": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "came": {
+                        "type": "integer"
+                      },
+                      "left": {
+                        "type": "integer"
+                      },
+                      "scrapped": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "moves": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "id": {
+                        "type": "integer"
+                      },
+                      "kind": {
+                        "type": "string"
+                      },
+                      "from": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "to": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "fromPass": {
+                        "type": "integer"
+                      },
+                      "toPass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      },
+                      "standing": {
+                        "type": "integer"
+                      },
+                      "machineId": {
+                        "type": "integer",
+                        "nullable": true
+                      },
+                      "actionId": {
+                        "type": "integer"
+                      },
+                      "cancelsId": {
+                        "type": "integer",
+                        "nullable": true
+                      },
+                      "occurredAt": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
             },
             "stages": {
               "type": "array",
@@ -14062,6 +16022,12 @@
                   },
                   "completedAt": {
                     "type": "string"
+                  },
+                  "nodeKey": {
+                    "type": "string"
+                  },
+                  "pass": {
+                    "type": "integer"
                   }
                 }
               }
@@ -14071,6 +16037,123 @@
             },
             "pipelineName": {
               "type": "string"
+            },
+            "lots": {
+              "type": "object",
+              "nullable": true,
+              "fields": {
+                "entered": {
+                  "type": "integer"
+                },
+                "places": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      },
+                      "onMachines": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "scrapped": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "visits": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "came": {
+                        "type": "integer"
+                      },
+                      "left": {
+                        "type": "integer"
+                      },
+                      "scrapped": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "moves": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "id": {
+                        "type": "integer"
+                      },
+                      "kind": {
+                        "type": "string"
+                      },
+                      "from": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "to": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "fromPass": {
+                        "type": "integer"
+                      },
+                      "toPass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      },
+                      "standing": {
+                        "type": "integer"
+                      },
+                      "machineId": {
+                        "type": "integer",
+                        "nullable": true
+                      },
+                      "actionId": {
+                        "type": "integer"
+                      },
+                      "cancelsId": {
+                        "type": "integer",
+                        "nullable": true
+                      },
+                      "occurredAt": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
             },
             "stages": {
               "type": "array",
@@ -14295,6 +16378,12 @@
                     },
                     "completedAt": {
                       "type": "string"
+                    },
+                    "nodeKey": {
+                      "type": "string"
+                    },
+                    "pass": {
+                      "type": "integer"
                     }
                   }
                 }
@@ -14304,6 +16393,39 @@
               },
               "pipelineName": {
                 "type": "string"
+              },
+              "lots": {
+                "type": "object",
+                "nullable": true,
+                "fields": {
+                  "entered": {
+                    "type": "integer"
+                  },
+                  "places": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "scrapped": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "visits": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "moves": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  }
+                }
               },
               "stages": {
                 "type": "array",
@@ -14551,6 +16673,12 @@
                   },
                   "completedAt": {
                     "type": "string"
+                  },
+                  "nodeKey": {
+                    "type": "string"
+                  },
+                  "pass": {
+                    "type": "integer"
                   }
                 }
               }
@@ -14560,6 +16688,123 @@
             },
             "pipelineName": {
               "type": "string"
+            },
+            "lots": {
+              "type": "object",
+              "nullable": true,
+              "fields": {
+                "entered": {
+                  "type": "integer"
+                },
+                "places": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      },
+                      "onMachines": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "scrapped": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "visits": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "came": {
+                        "type": "integer"
+                      },
+                      "left": {
+                        "type": "integer"
+                      },
+                      "scrapped": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "moves": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "id": {
+                        "type": "integer"
+                      },
+                      "kind": {
+                        "type": "string"
+                      },
+                      "from": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "to": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "fromPass": {
+                        "type": "integer"
+                      },
+                      "toPass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      },
+                      "standing": {
+                        "type": "integer"
+                      },
+                      "machineId": {
+                        "type": "integer",
+                        "nullable": true
+                      },
+                      "actionId": {
+                        "type": "integer"
+                      },
+                      "cancelsId": {
+                        "type": "integer",
+                        "nullable": true
+                      },
+                      "occurredAt": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
             },
             "stages": {
               "type": "array",
@@ -15066,6 +17311,12 @@
                   },
                   "completedAt": {
                     "type": "string"
+                  },
+                  "nodeKey": {
+                    "type": "string"
+                  },
+                  "pass": {
+                    "type": "integer"
                   }
                 }
               }
@@ -15075,6 +17326,123 @@
             },
             "pipelineName": {
               "type": "string"
+            },
+            "lots": {
+              "type": "object",
+              "nullable": true,
+              "fields": {
+                "entered": {
+                  "type": "integer"
+                },
+                "places": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      },
+                      "onMachines": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "scrapped": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "visits": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "came": {
+                        "type": "integer"
+                      },
+                      "left": {
+                        "type": "integer"
+                      },
+                      "scrapped": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "moves": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "id": {
+                        "type": "integer"
+                      },
+                      "kind": {
+                        "type": "string"
+                      },
+                      "from": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "to": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "fromPass": {
+                        "type": "integer"
+                      },
+                      "toPass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      },
+                      "standing": {
+                        "type": "integer"
+                      },
+                      "machineId": {
+                        "type": "integer",
+                        "nullable": true
+                      },
+                      "actionId": {
+                        "type": "integer"
+                      },
+                      "cancelsId": {
+                        "type": "integer",
+                        "nullable": true
+                      },
+                      "occurredAt": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
             },
             "stages": {
               "type": "array",
@@ -15289,6 +17657,12 @@
                   },
                   "completedAt": {
                     "type": "string"
+                  },
+                  "nodeKey": {
+                    "type": "string"
+                  },
+                  "pass": {
+                    "type": "integer"
                   }
                 }
               }
@@ -15298,6 +17672,123 @@
             },
             "pipelineName": {
               "type": "string"
+            },
+            "lots": {
+              "type": "object",
+              "nullable": true,
+              "fields": {
+                "entered": {
+                  "type": "integer"
+                },
+                "places": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      },
+                      "onMachines": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "scrapped": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "visits": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "came": {
+                        "type": "integer"
+                      },
+                      "left": {
+                        "type": "integer"
+                      },
+                      "scrapped": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "moves": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "id": {
+                        "type": "integer"
+                      },
+                      "kind": {
+                        "type": "string"
+                      },
+                      "from": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "to": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "fromPass": {
+                        "type": "integer"
+                      },
+                      "toPass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      },
+                      "standing": {
+                        "type": "integer"
+                      },
+                      "machineId": {
+                        "type": "integer",
+                        "nullable": true
+                      },
+                      "actionId": {
+                        "type": "integer"
+                      },
+                      "cancelsId": {
+                        "type": "integer",
+                        "nullable": true
+                      },
+                      "occurredAt": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
             },
             "stages": {
               "type": "array",
@@ -15497,6 +17988,12 @@
                     },
                     "completedAt": {
                       "type": "string"
+                    },
+                    "nodeKey": {
+                      "type": "string"
+                    },
+                    "pass": {
+                      "type": "integer"
                     }
                   }
                 }
@@ -15506,6 +18003,39 @@
               },
               "pipelineName": {
                 "type": "string"
+              },
+              "lots": {
+                "type": "object",
+                "nullable": true,
+                "fields": {
+                  "entered": {
+                    "type": "integer"
+                  },
+                  "places": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "scrapped": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "visits": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "moves": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  }
+                }
               },
               "stages": {
                 "type": "array",
@@ -15732,6 +18262,12 @@
                     },
                     "completedAt": {
                       "type": "string"
+                    },
+                    "nodeKey": {
+                      "type": "string"
+                    },
+                    "pass": {
+                      "type": "integer"
                     }
                   }
                 }
@@ -15741,6 +18277,39 @@
               },
               "pipelineName": {
                 "type": "string"
+              },
+              "lots": {
+                "type": "object",
+                "nullable": true,
+                "fields": {
+                  "entered": {
+                    "type": "integer"
+                  },
+                  "places": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "scrapped": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "visits": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "moves": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  }
+                }
               },
               "stages": {
                 "type": "array",
@@ -15870,6 +18439,1454 @@
       "usedBy": []
     },
     {
+      "name": "work_orders.lots.divide",
+      "module": "work_orders",
+      "permission": "orders.update",
+      "internal": false,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "Every piece waiting at a split or a floor decision goes down its ways; the amounts must add up to them.",
+      "input": {
+        "id": {
+          "type": "integer",
+          "required": true,
+          "gt": 0
+        },
+        "nodeKey": {
+          "type": "string",
+          "required": true,
+          "nonEmpty": true
+        },
+        "pass": {
+          "type": "integer"
+        },
+        "ways": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          }
+        },
+        "occurredAt": {
+          "type": "string"
+        }
+      },
+      "output": {
+        "workOrder": {
+          "type": "object",
+          "fields": {
+            "id": {
+              "type": "integer"
+            },
+            "woNo": {
+              "type": "string"
+            },
+            "orderItemId": {
+              "type": "integer"
+            },
+            "orderNo": {
+              "type": "string"
+            },
+            "quoteId": {
+              "type": "integer"
+            },
+            "quoteLineId": {
+              "type": "integer"
+            },
+            "itemId": {
+              "type": "integer"
+            },
+            "itemName": {
+              "type": "string"
+            },
+            "cadFileKey": {
+              "type": "string"
+            },
+            "cadFileName": {
+              "type": "string"
+            },
+            "clientId": {
+              "type": "integer"
+            },
+            "clientName": {
+              "type": "string"
+            },
+            "machineId": {
+              "type": "integer"
+            },
+            "machineName": {
+              "type": "string"
+            },
+            "machines": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "machineId": {
+                    "type": "integer"
+                  },
+                  "machineName": {
+                    "type": "string"
+                  },
+                  "quantity": {
+                    "type": "integer"
+                  },
+                  "completedQty": {
+                    "type": "integer"
+                  },
+                  "scrapQty": {
+                    "type": "integer"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "startedAt": {
+                    "type": "string"
+                  },
+                  "completedAt": {
+                    "type": "string"
+                  },
+                  "nodeKey": {
+                    "type": "string"
+                  },
+                  "pass": {
+                    "type": "integer"
+                  }
+                }
+              }
+            },
+            "pipelineId": {
+              "type": "integer"
+            },
+            "pipelineName": {
+              "type": "string"
+            },
+            "lots": {
+              "type": "object",
+              "nullable": true,
+              "fields": {
+                "entered": {
+                  "type": "integer"
+                },
+                "places": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      },
+                      "onMachines": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "scrapped": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "visits": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "came": {
+                        "type": "integer"
+                      },
+                      "left": {
+                        "type": "integer"
+                      },
+                      "scrapped": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "moves": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "id": {
+                        "type": "integer"
+                      },
+                      "kind": {
+                        "type": "string"
+                      },
+                      "from": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "to": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "fromPass": {
+                        "type": "integer"
+                      },
+                      "toPass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      },
+                      "standing": {
+                        "type": "integer"
+                      },
+                      "machineId": {
+                        "type": "integer",
+                        "nullable": true
+                      },
+                      "actionId": {
+                        "type": "integer"
+                      },
+                      "cancelsId": {
+                        "type": "integer",
+                        "nullable": true
+                      },
+                      "occurredAt": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "stages": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "seq": {
+                    "type": "integer"
+                  },
+                  "stageId": {
+                    "type": "integer"
+                  },
+                  "code": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "startedAt": {
+                    "type": "string"
+                  },
+                  "completedAt": {
+                    "type": "string"
+                  },
+                  "machineId": {
+                    "type": "integer"
+                  },
+                  "machineName": {
+                    "type": "string"
+                  },
+                  "benchId": {
+                    "type": "integer"
+                  },
+                  "benchName": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "scrap": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "id": {
+                    "type": "integer"
+                  },
+                  "stageId": {
+                    "type": "integer"
+                  },
+                  "stageName": {
+                    "type": "string"
+                  },
+                  "machineId": {
+                    "type": "integer"
+                  },
+                  "machineName": {
+                    "type": "string"
+                  },
+                  "weightMg": {
+                    "type": "integer"
+                  },
+                  "occurredAt": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "stepSeq": {
+              "type": "integer"
+            },
+            "stageName": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string"
+            },
+            "targetQty": {
+              "type": "integer"
+            },
+            "completedQty": {
+              "type": "integer"
+            },
+            "scrapQty": {
+              "type": "integer"
+            },
+            "dispatchedQty": {
+              "type": "integer"
+            },
+            "priority": {
+              "type": "integer"
+            },
+            "challanId": {
+              "type": "integer"
+            },
+            "challanNo": {
+              "type": "string"
+            },
+            "notes": {
+              "type": "string"
+            },
+            "programFileKey": {
+              "type": "string"
+            },
+            "programFileName": {
+              "type": "string"
+            },
+            "poNumber": {
+              "type": "string"
+            },
+            "poDate": {
+              "type": "string"
+            },
+            "createdAt": {
+              "type": "string"
+            },
+            "updatedAt": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "usedBy": []
+    },
+    {
+      "name": "work_orders.lots.finish",
+      "module": "work_orders",
+      "permission": "orders.update",
+      "internal": false,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "Pieces done at a stage of a job divided on the floor move on to the next node.",
+      "input": {
+        "id": {
+          "type": "integer",
+          "required": true,
+          "gt": 0
+        },
+        "nodeKey": {
+          "type": "string",
+          "required": true,
+          "nonEmpty": true
+        },
+        "pass": {
+          "type": "integer"
+        },
+        "pieces": {
+          "type": "integer"
+        },
+        "machineId": {
+          "type": "integer"
+        },
+        "occurredAt": {
+          "type": "string"
+        }
+      },
+      "output": {
+        "workOrder": {
+          "type": "object",
+          "fields": {
+            "id": {
+              "type": "integer"
+            },
+            "woNo": {
+              "type": "string"
+            },
+            "orderItemId": {
+              "type": "integer"
+            },
+            "orderNo": {
+              "type": "string"
+            },
+            "quoteId": {
+              "type": "integer"
+            },
+            "quoteLineId": {
+              "type": "integer"
+            },
+            "itemId": {
+              "type": "integer"
+            },
+            "itemName": {
+              "type": "string"
+            },
+            "cadFileKey": {
+              "type": "string"
+            },
+            "cadFileName": {
+              "type": "string"
+            },
+            "clientId": {
+              "type": "integer"
+            },
+            "clientName": {
+              "type": "string"
+            },
+            "machineId": {
+              "type": "integer"
+            },
+            "machineName": {
+              "type": "string"
+            },
+            "machines": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "machineId": {
+                    "type": "integer"
+                  },
+                  "machineName": {
+                    "type": "string"
+                  },
+                  "quantity": {
+                    "type": "integer"
+                  },
+                  "completedQty": {
+                    "type": "integer"
+                  },
+                  "scrapQty": {
+                    "type": "integer"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "startedAt": {
+                    "type": "string"
+                  },
+                  "completedAt": {
+                    "type": "string"
+                  },
+                  "nodeKey": {
+                    "type": "string"
+                  },
+                  "pass": {
+                    "type": "integer"
+                  }
+                }
+              }
+            },
+            "pipelineId": {
+              "type": "integer"
+            },
+            "pipelineName": {
+              "type": "string"
+            },
+            "lots": {
+              "type": "object",
+              "nullable": true,
+              "fields": {
+                "entered": {
+                  "type": "integer"
+                },
+                "places": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      },
+                      "onMachines": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "scrapped": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "visits": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "came": {
+                        "type": "integer"
+                      },
+                      "left": {
+                        "type": "integer"
+                      },
+                      "scrapped": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "moves": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "id": {
+                        "type": "integer"
+                      },
+                      "kind": {
+                        "type": "string"
+                      },
+                      "from": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "to": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "fromPass": {
+                        "type": "integer"
+                      },
+                      "toPass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      },
+                      "standing": {
+                        "type": "integer"
+                      },
+                      "machineId": {
+                        "type": "integer",
+                        "nullable": true
+                      },
+                      "actionId": {
+                        "type": "integer"
+                      },
+                      "cancelsId": {
+                        "type": "integer",
+                        "nullable": true
+                      },
+                      "occurredAt": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "stages": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "seq": {
+                    "type": "integer"
+                  },
+                  "stageId": {
+                    "type": "integer"
+                  },
+                  "code": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "startedAt": {
+                    "type": "string"
+                  },
+                  "completedAt": {
+                    "type": "string"
+                  },
+                  "machineId": {
+                    "type": "integer"
+                  },
+                  "machineName": {
+                    "type": "string"
+                  },
+                  "benchId": {
+                    "type": "integer"
+                  },
+                  "benchName": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "scrap": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "id": {
+                    "type": "integer"
+                  },
+                  "stageId": {
+                    "type": "integer"
+                  },
+                  "stageName": {
+                    "type": "string"
+                  },
+                  "machineId": {
+                    "type": "integer"
+                  },
+                  "machineName": {
+                    "type": "string"
+                  },
+                  "weightMg": {
+                    "type": "integer"
+                  },
+                  "occurredAt": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "stepSeq": {
+              "type": "integer"
+            },
+            "stageName": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string"
+            },
+            "targetQty": {
+              "type": "integer"
+            },
+            "completedQty": {
+              "type": "integer"
+            },
+            "scrapQty": {
+              "type": "integer"
+            },
+            "dispatchedQty": {
+              "type": "integer"
+            },
+            "priority": {
+              "type": "integer"
+            },
+            "challanId": {
+              "type": "integer"
+            },
+            "challanNo": {
+              "type": "string"
+            },
+            "notes": {
+              "type": "string"
+            },
+            "programFileKey": {
+              "type": "string"
+            },
+            "programFileName": {
+              "type": "string"
+            },
+            "poNumber": {
+              "type": "string"
+            },
+            "poDate": {
+              "type": "string"
+            },
+            "createdAt": {
+              "type": "string"
+            },
+            "updatedAt": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "usedBy": []
+    },
+    {
+      "name": "work_orders.lots.scrap",
+      "module": "work_orders",
+      "permission": "orders.update",
+      "internal": false,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "Pieces that came out bad leave a job divided on the floor at the node they are at.",
+      "input": {
+        "id": {
+          "type": "integer",
+          "required": true,
+          "gt": 0
+        },
+        "nodeKey": {
+          "type": "string",
+          "required": true,
+          "nonEmpty": true
+        },
+        "pass": {
+          "type": "integer"
+        },
+        "pieces": {
+          "type": "integer"
+        },
+        "machineId": {
+          "type": "integer"
+        },
+        "occurredAt": {
+          "type": "string"
+        }
+      },
+      "output": {
+        "workOrder": {
+          "type": "object",
+          "fields": {
+            "id": {
+              "type": "integer"
+            },
+            "woNo": {
+              "type": "string"
+            },
+            "orderItemId": {
+              "type": "integer"
+            },
+            "orderNo": {
+              "type": "string"
+            },
+            "quoteId": {
+              "type": "integer"
+            },
+            "quoteLineId": {
+              "type": "integer"
+            },
+            "itemId": {
+              "type": "integer"
+            },
+            "itemName": {
+              "type": "string"
+            },
+            "cadFileKey": {
+              "type": "string"
+            },
+            "cadFileName": {
+              "type": "string"
+            },
+            "clientId": {
+              "type": "integer"
+            },
+            "clientName": {
+              "type": "string"
+            },
+            "machineId": {
+              "type": "integer"
+            },
+            "machineName": {
+              "type": "string"
+            },
+            "machines": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "machineId": {
+                    "type": "integer"
+                  },
+                  "machineName": {
+                    "type": "string"
+                  },
+                  "quantity": {
+                    "type": "integer"
+                  },
+                  "completedQty": {
+                    "type": "integer"
+                  },
+                  "scrapQty": {
+                    "type": "integer"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "startedAt": {
+                    "type": "string"
+                  },
+                  "completedAt": {
+                    "type": "string"
+                  },
+                  "nodeKey": {
+                    "type": "string"
+                  },
+                  "pass": {
+                    "type": "integer"
+                  }
+                }
+              }
+            },
+            "pipelineId": {
+              "type": "integer"
+            },
+            "pipelineName": {
+              "type": "string"
+            },
+            "lots": {
+              "type": "object",
+              "nullable": true,
+              "fields": {
+                "entered": {
+                  "type": "integer"
+                },
+                "places": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      },
+                      "onMachines": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "scrapped": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "visits": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "came": {
+                        "type": "integer"
+                      },
+                      "left": {
+                        "type": "integer"
+                      },
+                      "scrapped": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "moves": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "id": {
+                        "type": "integer"
+                      },
+                      "kind": {
+                        "type": "string"
+                      },
+                      "from": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "to": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "fromPass": {
+                        "type": "integer"
+                      },
+                      "toPass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      },
+                      "standing": {
+                        "type": "integer"
+                      },
+                      "machineId": {
+                        "type": "integer",
+                        "nullable": true
+                      },
+                      "actionId": {
+                        "type": "integer"
+                      },
+                      "cancelsId": {
+                        "type": "integer",
+                        "nullable": true
+                      },
+                      "occurredAt": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "stages": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "seq": {
+                    "type": "integer"
+                  },
+                  "stageId": {
+                    "type": "integer"
+                  },
+                  "code": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "startedAt": {
+                    "type": "string"
+                  },
+                  "completedAt": {
+                    "type": "string"
+                  },
+                  "machineId": {
+                    "type": "integer"
+                  },
+                  "machineName": {
+                    "type": "string"
+                  },
+                  "benchId": {
+                    "type": "integer"
+                  },
+                  "benchName": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "scrap": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "id": {
+                    "type": "integer"
+                  },
+                  "stageId": {
+                    "type": "integer"
+                  },
+                  "stageName": {
+                    "type": "string"
+                  },
+                  "machineId": {
+                    "type": "integer"
+                  },
+                  "machineName": {
+                    "type": "string"
+                  },
+                  "weightMg": {
+                    "type": "integer"
+                  },
+                  "occurredAt": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "stepSeq": {
+              "type": "integer"
+            },
+            "stageName": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string"
+            },
+            "targetQty": {
+              "type": "integer"
+            },
+            "completedQty": {
+              "type": "integer"
+            },
+            "scrapQty": {
+              "type": "integer"
+            },
+            "dispatchedQty": {
+              "type": "integer"
+            },
+            "priority": {
+              "type": "integer"
+            },
+            "challanId": {
+              "type": "integer"
+            },
+            "challanNo": {
+              "type": "string"
+            },
+            "notes": {
+              "type": "string"
+            },
+            "programFileKey": {
+              "type": "string"
+            },
+            "programFileName": {
+              "type": "string"
+            },
+            "poNumber": {
+              "type": "string"
+            },
+            "poDate": {
+              "type": "string"
+            },
+            "createdAt": {
+              "type": "string"
+            },
+            "updatedAt": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "usedBy": []
+    },
+    {
+      "name": "work_orders.lots.takeBack",
+      "module": "work_orders",
+      "permission": "orders.update",
+      "internal": false,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "Take back one move (a finish, a scrap, every way of a split) made by mistake; both are kept.",
+      "input": {
+        "id": {
+          "type": "integer",
+          "required": true,
+          "gt": 0
+        },
+        "moveId": {
+          "type": "integer",
+          "required": true,
+          "gt": 0
+        }
+      },
+      "output": {
+        "workOrder": {
+          "type": "object",
+          "fields": {
+            "id": {
+              "type": "integer"
+            },
+            "woNo": {
+              "type": "string"
+            },
+            "orderItemId": {
+              "type": "integer"
+            },
+            "orderNo": {
+              "type": "string"
+            },
+            "quoteId": {
+              "type": "integer"
+            },
+            "quoteLineId": {
+              "type": "integer"
+            },
+            "itemId": {
+              "type": "integer"
+            },
+            "itemName": {
+              "type": "string"
+            },
+            "cadFileKey": {
+              "type": "string"
+            },
+            "cadFileName": {
+              "type": "string"
+            },
+            "clientId": {
+              "type": "integer"
+            },
+            "clientName": {
+              "type": "string"
+            },
+            "machineId": {
+              "type": "integer"
+            },
+            "machineName": {
+              "type": "string"
+            },
+            "machines": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "machineId": {
+                    "type": "integer"
+                  },
+                  "machineName": {
+                    "type": "string"
+                  },
+                  "quantity": {
+                    "type": "integer"
+                  },
+                  "completedQty": {
+                    "type": "integer"
+                  },
+                  "scrapQty": {
+                    "type": "integer"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "startedAt": {
+                    "type": "string"
+                  },
+                  "completedAt": {
+                    "type": "string"
+                  },
+                  "nodeKey": {
+                    "type": "string"
+                  },
+                  "pass": {
+                    "type": "integer"
+                  }
+                }
+              }
+            },
+            "pipelineId": {
+              "type": "integer"
+            },
+            "pipelineName": {
+              "type": "string"
+            },
+            "lots": {
+              "type": "object",
+              "nullable": true,
+              "fields": {
+                "entered": {
+                  "type": "integer"
+                },
+                "places": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      },
+                      "onMachines": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "scrapped": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "visits": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "came": {
+                        "type": "integer"
+                      },
+                      "left": {
+                        "type": "integer"
+                      },
+                      "scrapped": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "moves": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "id": {
+                        "type": "integer"
+                      },
+                      "kind": {
+                        "type": "string"
+                      },
+                      "from": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "to": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "fromPass": {
+                        "type": "integer"
+                      },
+                      "toPass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      },
+                      "standing": {
+                        "type": "integer"
+                      },
+                      "machineId": {
+                        "type": "integer",
+                        "nullable": true
+                      },
+                      "actionId": {
+                        "type": "integer"
+                      },
+                      "cancelsId": {
+                        "type": "integer",
+                        "nullable": true
+                      },
+                      "occurredAt": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "stages": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "seq": {
+                    "type": "integer"
+                  },
+                  "stageId": {
+                    "type": "integer"
+                  },
+                  "code": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "startedAt": {
+                    "type": "string"
+                  },
+                  "completedAt": {
+                    "type": "string"
+                  },
+                  "machineId": {
+                    "type": "integer"
+                  },
+                  "machineName": {
+                    "type": "string"
+                  },
+                  "benchId": {
+                    "type": "integer"
+                  },
+                  "benchName": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "scrap": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "id": {
+                    "type": "integer"
+                  },
+                  "stageId": {
+                    "type": "integer"
+                  },
+                  "stageName": {
+                    "type": "string"
+                  },
+                  "machineId": {
+                    "type": "integer"
+                  },
+                  "machineName": {
+                    "type": "string"
+                  },
+                  "weightMg": {
+                    "type": "integer"
+                  },
+                  "occurredAt": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "stepSeq": {
+              "type": "integer"
+            },
+            "stageName": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string"
+            },
+            "targetQty": {
+              "type": "integer"
+            },
+            "completedQty": {
+              "type": "integer"
+            },
+            "scrapQty": {
+              "type": "integer"
+            },
+            "dispatchedQty": {
+              "type": "integer"
+            },
+            "priority": {
+              "type": "integer"
+            },
+            "challanId": {
+              "type": "integer"
+            },
+            "challanNo": {
+              "type": "string"
+            },
+            "notes": {
+              "type": "string"
+            },
+            "programFileKey": {
+              "type": "string"
+            },
+            "programFileName": {
+              "type": "string"
+            },
+            "poNumber": {
+              "type": "string"
+            },
+            "poDate": {
+              "type": "string"
+            },
+            "createdAt": {
+              "type": "string"
+            },
+            "updatedAt": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "usedBy": []
+    },
+    {
       "name": "work_orders.moveToStage",
       "module": "work_orders",
       "permission": "orders.update",
@@ -15961,6 +19978,12 @@
                   },
                   "completedAt": {
                     "type": "string"
+                  },
+                  "nodeKey": {
+                    "type": "string"
+                  },
+                  "pass": {
+                    "type": "integer"
                   }
                 }
               }
@@ -15970,6 +19993,123 @@
             },
             "pipelineName": {
               "type": "string"
+            },
+            "lots": {
+              "type": "object",
+              "nullable": true,
+              "fields": {
+                "entered": {
+                  "type": "integer"
+                },
+                "places": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      },
+                      "onMachines": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "scrapped": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "visits": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "came": {
+                        "type": "integer"
+                      },
+                      "left": {
+                        "type": "integer"
+                      },
+                      "scrapped": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "moves": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "id": {
+                        "type": "integer"
+                      },
+                      "kind": {
+                        "type": "string"
+                      },
+                      "from": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "to": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "fromPass": {
+                        "type": "integer"
+                      },
+                      "toPass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      },
+                      "standing": {
+                        "type": "integer"
+                      },
+                      "machineId": {
+                        "type": "integer",
+                        "nullable": true
+                      },
+                      "actionId": {
+                        "type": "integer"
+                      },
+                      "cancelsId": {
+                        "type": "integer",
+                        "nullable": true
+                      },
+                      "occurredAt": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
             },
             "stages": {
               "type": "array",
@@ -16125,6 +20265,112 @@
       ]
     },
     {
+      "name": "work_orders.pipelineTracking",
+      "module": "work_orders",
+      "permission": "orders.read",
+      "internal": false,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "Pieces waiting at each node of a pipeline version, time a piece spends there, scrap there, and how pieces and orders went each way.",
+      "input": {
+        "versionId": {
+          "type": "integer",
+          "required": true,
+          "gt": 0
+        }
+      },
+      "output": {
+        "tracking": {
+          "type": "object",
+          "fields": {
+            "versionId": {
+              "type": "integer"
+            },
+            "orders": {
+              "type": "integer"
+            },
+            "open": {
+              "type": "integer"
+            },
+            "pieces": {
+              "type": "integer"
+            },
+            "made": {
+              "type": "integer"
+            },
+            "scrapped": {
+              "type": "integer"
+            },
+            "leadS": {
+              "type": "integer"
+            },
+            "leadOrders": {
+              "type": "integer"
+            },
+            "nodes": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "nodeKey": {
+                    "type": "string"
+                  },
+                  "waiting": {
+                    "type": "integer"
+                  },
+                  "orders": {
+                    "type": "integer"
+                  },
+                  "oldestS": {
+                    "type": "integer"
+                  },
+                  "averageS": {
+                    "type": "integer"
+                  },
+                  "timedPieces": {
+                    "type": "integer"
+                  },
+                  "left": {
+                    "type": "integer"
+                  },
+                  "scrapped": {
+                    "type": "integer"
+                  },
+                  "cameBack": {
+                    "type": "integer"
+                  },
+                  "passes": {
+                    "type": "integer"
+                  }
+                }
+              }
+            },
+            "ways": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "from": {
+                    "type": "string"
+                  },
+                  "to": {
+                    "type": "string"
+                  },
+                  "pieces": {
+                    "type": "integer"
+                  },
+                  "orders": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "usedBy": []
+    },
+    {
       "name": "work_orders.progress",
       "module": "work_orders",
       "permission": "orders.update",
@@ -16157,6 +20403,12 @@
           "type": "string"
         },
         "machineId": {
+          "type": "integer"
+        },
+        "nodeKey": {
+          "type": "string"
+        },
+        "pass": {
           "type": "integer"
         }
       },
@@ -16234,6 +20486,12 @@
                   },
                   "completedAt": {
                     "type": "string"
+                  },
+                  "nodeKey": {
+                    "type": "string"
+                  },
+                  "pass": {
+                    "type": "integer"
                   }
                 }
               }
@@ -16243,6 +20501,123 @@
             },
             "pipelineName": {
               "type": "string"
+            },
+            "lots": {
+              "type": "object",
+              "nullable": true,
+              "fields": {
+                "entered": {
+                  "type": "integer"
+                },
+                "places": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      },
+                      "onMachines": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "scrapped": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "visits": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "came": {
+                        "type": "integer"
+                      },
+                      "left": {
+                        "type": "integer"
+                      },
+                      "scrapped": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "moves": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "id": {
+                        "type": "integer"
+                      },
+                      "kind": {
+                        "type": "string"
+                      },
+                      "from": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "to": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "fromPass": {
+                        "type": "integer"
+                      },
+                      "toPass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      },
+                      "standing": {
+                        "type": "integer"
+                      },
+                      "machineId": {
+                        "type": "integer",
+                        "nullable": true
+                      },
+                      "actionId": {
+                        "type": "integer"
+                      },
+                      "cancelsId": {
+                        "type": "integer",
+                        "nullable": true
+                      },
+                      "occurredAt": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
             },
             "stages": {
               "type": "array",
@@ -16462,6 +20837,12 @@
                   },
                   "completedAt": {
                     "type": "string"
+                  },
+                  "nodeKey": {
+                    "type": "string"
+                  },
+                  "pass": {
+                    "type": "integer"
                   }
                 }
               }
@@ -16471,6 +20852,123 @@
             },
             "pipelineName": {
               "type": "string"
+            },
+            "lots": {
+              "type": "object",
+              "nullable": true,
+              "fields": {
+                "entered": {
+                  "type": "integer"
+                },
+                "places": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      },
+                      "onMachines": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "scrapped": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "visits": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "came": {
+                        "type": "integer"
+                      },
+                      "left": {
+                        "type": "integer"
+                      },
+                      "scrapped": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "moves": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "id": {
+                        "type": "integer"
+                      },
+                      "kind": {
+                        "type": "string"
+                      },
+                      "from": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "to": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "fromPass": {
+                        "type": "integer"
+                      },
+                      "toPass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      },
+                      "standing": {
+                        "type": "integer"
+                      },
+                      "machineId": {
+                        "type": "integer",
+                        "nullable": true
+                      },
+                      "actionId": {
+                        "type": "integer"
+                      },
+                      "cancelsId": {
+                        "type": "integer",
+                        "nullable": true
+                      },
+                      "occurredAt": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
             },
             "stages": {
               "type": "array",
@@ -16614,7 +21112,7 @@
       "internal": false,
       "mode": "enforce",
       "joinsCallerTransaction": false,
-      "summary": "Set how many pieces of a job a machine holds; 0 takes back what it has not made.",
+      "summary": "Set how many pieces of a job a machine holds (at a stage, for a job divided on the floor); 0 takes back what it has not made.",
       "input": {
         "id": {
           "type": "integer",
@@ -16627,6 +21125,12 @@
           "gt": 0
         },
         "quantity": {
+          "type": "integer"
+        },
+        "nodeKey": {
+          "type": "string"
+        },
+        "pass": {
           "type": "integer"
         }
       },
@@ -16704,6 +21208,12 @@
                   },
                   "completedAt": {
                     "type": "string"
+                  },
+                  "nodeKey": {
+                    "type": "string"
+                  },
+                  "pass": {
+                    "type": "integer"
                   }
                 }
               }
@@ -16713,6 +21223,123 @@
             },
             "pipelineName": {
               "type": "string"
+            },
+            "lots": {
+              "type": "object",
+              "nullable": true,
+              "fields": {
+                "entered": {
+                  "type": "integer"
+                },
+                "places": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      },
+                      "onMachines": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "scrapped": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "visits": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "came": {
+                        "type": "integer"
+                      },
+                      "left": {
+                        "type": "integer"
+                      },
+                      "scrapped": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "moves": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "id": {
+                        "type": "integer"
+                      },
+                      "kind": {
+                        "type": "string"
+                      },
+                      "from": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "to": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "fromPass": {
+                        "type": "integer"
+                      },
+                      "toPass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      },
+                      "standing": {
+                        "type": "integer"
+                      },
+                      "machineId": {
+                        "type": "integer",
+                        "nullable": true
+                      },
+                      "actionId": {
+                        "type": "integer"
+                      },
+                      "cancelsId": {
+                        "type": "integer",
+                        "nullable": true
+                      },
+                      "occurredAt": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
             },
             "stages": {
               "type": "array",
@@ -16932,6 +21559,12 @@
                   },
                   "completedAt": {
                     "type": "string"
+                  },
+                  "nodeKey": {
+                    "type": "string"
+                  },
+                  "pass": {
+                    "type": "integer"
                   }
                 }
               }
@@ -16941,6 +21574,123 @@
             },
             "pipelineName": {
               "type": "string"
+            },
+            "lots": {
+              "type": "object",
+              "nullable": true,
+              "fields": {
+                "entered": {
+                  "type": "integer"
+                },
+                "places": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      },
+                      "onMachines": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "scrapped": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "visits": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "came": {
+                        "type": "integer"
+                      },
+                      "left": {
+                        "type": "integer"
+                      },
+                      "scrapped": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "moves": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "id": {
+                        "type": "integer"
+                      },
+                      "kind": {
+                        "type": "string"
+                      },
+                      "from": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "to": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "fromPass": {
+                        "type": "integer"
+                      },
+                      "toPass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      },
+                      "standing": {
+                        "type": "integer"
+                      },
+                      "machineId": {
+                        "type": "integer",
+                        "nullable": true
+                      },
+                      "actionId": {
+                        "type": "integer"
+                      },
+                      "cancelsId": {
+                        "type": "integer",
+                        "nullable": true
+                      },
+                      "occurredAt": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
             },
             "stages": {
               "type": "array",
@@ -17163,6 +21913,12 @@
                   },
                   "completedAt": {
                     "type": "string"
+                  },
+                  "nodeKey": {
+                    "type": "string"
+                  },
+                  "pass": {
+                    "type": "integer"
                   }
                 }
               }
@@ -17172,6 +21928,123 @@
             },
             "pipelineName": {
               "type": "string"
+            },
+            "lots": {
+              "type": "object",
+              "nullable": true,
+              "fields": {
+                "entered": {
+                  "type": "integer"
+                },
+                "places": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      },
+                      "onMachines": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "scrapped": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "visits": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "came": {
+                        "type": "integer"
+                      },
+                      "left": {
+                        "type": "integer"
+                      },
+                      "scrapped": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "moves": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "id": {
+                        "type": "integer"
+                      },
+                      "kind": {
+                        "type": "string"
+                      },
+                      "from": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "to": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "fromPass": {
+                        "type": "integer"
+                      },
+                      "toPass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      },
+                      "standing": {
+                        "type": "integer"
+                      },
+                      "machineId": {
+                        "type": "integer",
+                        "nullable": true
+                      },
+                      "actionId": {
+                        "type": "integer"
+                      },
+                      "cancelsId": {
+                        "type": "integer",
+                        "nullable": true
+                      },
+                      "occurredAt": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
             },
             "stages": {
               "type": "array",
@@ -17393,6 +22266,12 @@
                   },
                   "completedAt": {
                     "type": "string"
+                  },
+                  "nodeKey": {
+                    "type": "string"
+                  },
+                  "pass": {
+                    "type": "integer"
                   }
                 }
               }
@@ -17402,6 +22281,123 @@
             },
             "pipelineName": {
               "type": "string"
+            },
+            "lots": {
+              "type": "object",
+              "nullable": true,
+              "fields": {
+                "entered": {
+                  "type": "integer"
+                },
+                "places": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      },
+                      "onMachines": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "scrapped": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "visits": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "came": {
+                        "type": "integer"
+                      },
+                      "left": {
+                        "type": "integer"
+                      },
+                      "scrapped": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "moves": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "id": {
+                        "type": "integer"
+                      },
+                      "kind": {
+                        "type": "string"
+                      },
+                      "from": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "to": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "fromPass": {
+                        "type": "integer"
+                      },
+                      "toPass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      },
+                      "standing": {
+                        "type": "integer"
+                      },
+                      "machineId": {
+                        "type": "integer",
+                        "nullable": true
+                      },
+                      "actionId": {
+                        "type": "integer"
+                      },
+                      "cancelsId": {
+                        "type": "integer",
+                        "nullable": true
+                      },
+                      "occurredAt": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
             },
             "stages": {
               "type": "array",
@@ -17621,6 +22617,12 @@
                   },
                   "completedAt": {
                     "type": "string"
+                  },
+                  "nodeKey": {
+                    "type": "string"
+                  },
+                  "pass": {
+                    "type": "integer"
                   }
                 }
               }
@@ -17630,6 +22632,123 @@
             },
             "pipelineName": {
               "type": "string"
+            },
+            "lots": {
+              "type": "object",
+              "nullable": true,
+              "fields": {
+                "entered": {
+                  "type": "integer"
+                },
+                "places": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      },
+                      "onMachines": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "scrapped": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "visits": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "came": {
+                        "type": "integer"
+                      },
+                      "left": {
+                        "type": "integer"
+                      },
+                      "scrapped": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "moves": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "id": {
+                        "type": "integer"
+                      },
+                      "kind": {
+                        "type": "string"
+                      },
+                      "from": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "to": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "fromPass": {
+                        "type": "integer"
+                      },
+                      "toPass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      },
+                      "standing": {
+                        "type": "integer"
+                      },
+                      "machineId": {
+                        "type": "integer",
+                        "nullable": true
+                      },
+                      "actionId": {
+                        "type": "integer"
+                      },
+                      "cancelsId": {
+                        "type": "integer",
+                        "nullable": true
+                      },
+                      "occurredAt": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
             },
             "stages": {
               "type": "array",
@@ -18013,6 +23132,7 @@
       "work_orders.createFromOrder"
     ],
     "work_orders": [
+      "accounts.users.get",
       "challans.create",
       "clients.rows.get",
       "items.create",
@@ -18023,6 +23143,7 @@
       "orders.get",
       "orders.save",
       "process_routes.pipelines.forOrder",
+      "process_routes.pipelines.versionGraph",
       "process_routes.routes.list"
     ]
   }

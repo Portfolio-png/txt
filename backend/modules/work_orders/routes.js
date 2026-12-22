@@ -32,6 +32,29 @@ function registerWorkOrdersRoutes({
   );
 
   // Before '/:id', which would answer for them.
+  // The floor's numbers for one version of a pipeline (doc 21 P5).
+  app.get(
+    '/api/work-orders/pipeline-tracking',
+    requirePermission('orders.read'),
+    send('work_orders.pipelineTracking', (req) => ({ versionId: req.query.versionId })),
+  );
+  // Pieces waiting too long at a step (doc 22 S3); the desk lets super
+  // admins only.
+  app.get(
+    '/api/work-orders/alerts',
+    requirePermission('orders.read'),
+    send('work_orders.alerts.list'),
+  );
+  app.post(
+    '/api/work-orders/alerts/check',
+    requirePermission('orders.read'),
+    send('work_orders.alerts.check', (req) => ({ at: req.body?.at })),
+  );
+  app.post(
+    '/api/work-orders/alerts/:alertId/dismiss',
+    requirePermission('orders.read'),
+    send('work_orders.alerts.dismiss', (req) => ({ id: req.params.alertId })),
+  );
   app.get(
     '/api/work-orders/file-sections',
     requirePermission('orders.read'),
@@ -56,6 +79,18 @@ function registerWorkOrdersRoutes({
     '/api/work-orders/files',
     requirePermission('orders.read'),
     send('work_orders.files.list', (req) => ({ orderNo: req.query.orderNo })),
+  );
+
+  app.post(
+    '/api/work-orders/alerts/devices',
+    requirePermission('orders.read'),
+    send('work_orders.alerts.devices.add', (req) => ({ label: req.body?.label })),
+  );
+
+  app.post(
+    '/api/work-orders/alerts/devices/:deviceId/revoke',
+    requirePermission('orders.read'),
+    send('work_orders.alerts.devices.revoke', (req) => ({ id: req.params.deviceId })),
   );
 
   app.post(
@@ -141,6 +176,8 @@ function registerWorkOrdersRoutes({
       id: req.params.id,
       machineId: req.params.machineId,
       quantity: req.body?.quantity,
+      nodeKey: req.body?.nodeKey,
+      pass: req.body?.pass,
     })),
   );
 
@@ -180,7 +217,43 @@ function registerWorkOrdersRoutes({
       status: req.body?.status,
       note: req.body?.note,
       machineId: req.body?.machineId,
+      nodeKey: req.body?.nodeKey,
+      pass: req.body?.pass,
     })),
+  );
+
+  // The floor of a job divided on the floor (doc 21 P4).
+  for (const what of ['finish', 'scrap']) {
+    app.post(
+      `/api/work-orders/:id/lots/${what}`,
+      requirePermission('orders.update'),
+      send(`work_orders.lots.${what}`, (req) => ({
+        id: req.params.id,
+        nodeKey: req.body?.nodeKey,
+        pass: req.body?.pass,
+        pieces: req.body?.pieces,
+        machineId: req.body?.machineId,
+        occurredAt: req.body?.occurredAt,
+      })),
+    );
+  }
+
+  app.post(
+    '/api/work-orders/:id/lots/divide',
+    requirePermission('orders.update'),
+    send('work_orders.lots.divide', (req) => ({
+      id: req.params.id,
+      nodeKey: req.body?.nodeKey,
+      pass: req.body?.pass,
+      ways: req.body?.ways,
+      occurredAt: req.body?.occurredAt,
+    })),
+  );
+
+  app.delete(
+    '/api/work-orders/:id/moves/:moveId',
+    requirePermission('orders.update'),
+    send('work_orders.lots.takeBack', (req) => ({ id: req.params.id, moveId: req.params.moveId })),
   );
 
   app.post(
@@ -218,4 +291,29 @@ function registerWorkOrdersRoutes({
   );
 }
 
-module.exports = { registerWorkOrdersRoutes };
+/// Before the sign-in check (doc 22 S4): a phone reads the open alerts with
+/// its own key, sent as X-Alerts-Key, while its app is closed.
+function registerWorkOrdersRoutesBeforeLogin(app, { desk }) {
+  app.get('/api/work-orders/alerts/feed', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      const out = await desk
+        .as('work_orders')
+        .ask('work_orders.alerts.feed', { key: String(req.headers['x-alerts-key'] || '') });
+      res.json({ success: true, alerts: out.alerts });
+    } catch (error) {
+      // A module asking itself is told a refusal as a thrown error.
+      if (error.statusCode === 401) {
+        res.status(401).json({
+          success: false,
+          code: error.code || 'alerts_key_invalid',
+          error: 'This phone is no longer set up for alerts. Sign in again.',
+        });
+        return;
+      }
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+}
+
+module.exports = { registerWorkOrdersRoutes, registerWorkOrdersRoutesBeforeLogin };

@@ -21,6 +21,7 @@ class WorkspaceProfile {
     this.storageSettings = false,
     this.mastersOrder = const <String>[],
     this.marketplace = false,
+    this.stepAlerts = false,
   });
 
   /// The name the server stores: `manufacturing`, `cnc`.
@@ -91,6 +92,10 @@ class WorkspaceProfile {
   /// marketplace").
   final bool marketplace;
 
+  /// A super admin is told when pieces wait at a pipeline step past the
+  /// time set on it: the bell in the top bar and a notification (doc 22 S3).
+  final bool stepAlerts;
+
   bool hides(String navKey) => hiddenNavKeys.contains(navKey);
 
   /// Sheet-metal and general manufacturing: every screen, as the app was
@@ -136,6 +141,7 @@ class WorkspaceProfile {
     itemFormSettings: false,
     storageSettings: true,
     marketplace: true,
+    stepAlerts: true,
     replicaTables: <String>{'work_orders'},
     hiddenNavKeys: <String>{
       'inventory',

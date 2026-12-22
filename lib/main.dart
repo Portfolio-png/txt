@@ -41,6 +41,7 @@ import 'package:core_erp/features/inventory/data/repositories/local_first_invent
 import 'package:core_erp/features/orders/data/repositories/local_first_order_repository.dart';
 import 'package:core_erp/features/quotes/data/quote_repository.dart';
 import 'package:core_erp/features/quotes/presentation/providers/quotes_provider.dart';
+import 'package:core_erp/features/work_orders/data/pipeline_alerts.dart';
 import 'package:core_erp/features/work_orders/data/work_order_repository.dart';
 import 'package:core_erp/features/work_orders/presentation/providers/work_orders_provider.dart';
 import 'package:core_erp/app/preferences/preferences_provider.dart';
@@ -130,6 +131,7 @@ import 'package:core_erp/features/search/data/repositories/local_first_search_re
 import 'package:core_erp/features/search/presentation/providers/search_provider.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 import 'core/services/auto_updater_service.dart';
+import 'core/services/phone_alerts.dart';
 import 'core/services/mac_updates.dart';
 import 'core/services/diagnostics_log.dart';
 import 'package:core_erp/core/services/app_performance.dart';
@@ -229,6 +231,9 @@ Future<void> main() async {
   );
   // Every quit asks first (and only once at a time) — see QuitGuard.
   QuitGuard.install();
+  // Android only: the notification a tap opened the app from, and the
+  // background check for late steps (doc 22 S4).
+  await PhoneAlerts.setUp();
 
   // Read before the first frame: every list row checks it, and a row built
   // before the setting loaded would allocate an animation controller it will
@@ -803,6 +808,18 @@ class MyApp extends StatelessWidget {
               WorkOrdersProvider(repository: context.read<WorkOrderRepository>()),
           update: (context, repository, previous) =>
               previous ?? WorkOrdersProvider(repository: repository),
+        ),
+        // Pieces waiting too long at a step (doc 22 S3): made, and read, only
+        // when the bell is shown to a super admin.
+        ChangeNotifierProvider<PipelineAlertsProvider>(
+          create: (context) => PipelineAlertsProvider(
+            service: PipelineAlertsService(
+              client: _authClient(context.read<AuthProvider>()),
+              baseUrl: _apiBaseUrl,
+              useMockResponses: _effectiveDemoMode,
+            ),
+            socket: SocketService.instance,
+          ),
         ),
         ChangeNotifierProxyProvider<InventoryRepository, InventoryProvider>(
           create: (context) => InventoryProvider(

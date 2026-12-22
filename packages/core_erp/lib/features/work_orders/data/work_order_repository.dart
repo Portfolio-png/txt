@@ -79,13 +79,19 @@ abstract class WorkOrderRepository {
 
   /// Gives [machineId] [quantity] pieces of the job: how many it holds after
   /// this, not how many more, so saying it twice is the same as once. 0 takes
-  /// back what it has not made.
+  /// back what it has not made. On a job kept as lots, [nodeKey] is the stage
+  /// whose waiting pieces it takes.
   Future<WorkOrderRecord> setMachinePieces(
     int id, {
     required int machineId,
     required String machineName,
     required int quantity,
+    String? nodeKey,
   });
+
+  /// Moves a job's pieces on the floor (doc 21 P4): finished, scrapped,
+  /// divided at a split or a floor decision, or a move taken back.
+  Future<WorkOrderRecord> moveLots(int id, LotAction action);
 
   /// Puts the job at stage [seq] of its pipeline; one past the last finishes
   /// it. Said as where it is to be, so saying it twice is the same as once.
@@ -103,7 +109,8 @@ abstract class WorkOrderRepository {
   Future<SavedItem> saveAsItem(int id, {required String name});
 
   /// Pieces made, or a machine started or paused. [machineId] says which
-  /// machine; a job on one machine does not need it.
+  /// machine; a job on one machine does not need it. [nodeKey] is the stage
+  /// the machine holds pieces at, on a job kept as lots.
   Future<WorkOrderRecord> recordProgress(
     int id, {
     int? machineId,
@@ -113,6 +120,7 @@ abstract class WorkOrderRepository {
     int? scrapQty,
     WorkOrderStatus? status,
     String note = '',
+    String? nodeKey,
   });
 
   /// Records scrap weighed for a job; [entry]'s id is the server's to give.
@@ -458,6 +466,7 @@ class ApiWorkOrderRepository implements WorkOrderRepository {
           : made.withPipeline(
               pipeline,
               skip: intake.skipStageIds,
+              choices: intake.stageChoices,
               start: !intake.draft,
               updatedAt: now,
             );
@@ -561,7 +570,9 @@ class ApiWorkOrderRepository implements WorkOrderRepository {
     required int machineId,
     required String machineName,
     required int quantity,
+    String? nodeKey,
   }) async {
+    if (useMockResponses && nodeKey != null) throw StateError(_lotsNeedServer);
     if (useMockResponses) {
       final idx = _mockOrders.indexWhere((w) => w.id == id);
       if (idx < 0) throw StateError('Work order not found');
@@ -575,7 +586,7 @@ class ApiWorkOrderRepository implements WorkOrderRepository {
     final res = await _client.put(
       Uri.parse('$_root/api/work-orders/$id/machines/$machineId'),
       headers: const {'Content-Type': 'application/json'},
-      body: jsonEncode(<String, dynamic>{'quantity': quantity}),
+      body: jsonEncode(<String, dynamic>{'quantity': quantity, 'nodeKey': ?nodeKey}),
     );
     if (res.statusCode < 200 || res.statusCode >= 300) {
       throw StateError(_extractError(res, 'The pieces were not handed out'));
@@ -583,6 +594,46 @@ class ApiWorkOrderRepository implements WorkOrderRepository {
     final map = _decodeJson(res.body);
     return WorkOrderRecord.fromJson(
       (map['workOrder'] as Map).cast<String, dynamic>(),
+    );
+  }
+
+  static const _lotsNeedServer = 'Where pieces go on the floor needs the server.';
+
+  @override
+  Future<WorkOrderRecord> moveLots(int id, LotAction action) {
+    final (method, what, body, fallback) = switch (action) {
+      FinishPieces(:final nodeKey, :final pieces, :final machineId, :final pass) => (
+        'POST',
+        'lots/finish',
+        <String, dynamic>{'nodeKey': nodeKey, 'pieces': pieces, 'machineId': ?machineId, if (pass > 0) 'pass': pass},
+        'The pieces were not moved on',
+      ),
+      ScrapPieces(:final nodeKey, :final pieces, :final machineId, :final pass) => (
+        'POST',
+        'lots/scrap',
+        <String, dynamic>{'nodeKey': nodeKey, 'pieces': pieces, 'machineId': ?machineId, if (pass > 0) 'pass': pass},
+        'The pieces were not scrapped',
+      ),
+      DividePieces(:final nodeKey, :final ways, :final pass) => (
+        'POST',
+        'lots/divide',
+        <String, dynamic>{'nodeKey': nodeKey, 'ways': ways, if (pass > 0) 'pass': pass},
+        'The pieces were not divided',
+      ),
+      TakeBackMove(:final moveId) => (
+        'DELETE',
+        'moves/$moveId',
+        const <String, dynamic>{},
+        'The move was not taken back',
+      ),
+    };
+    return _putOn(
+      id,
+      what,
+      body,
+      method: method,
+      fallback: fallback,
+      mock: (job, at) => throw StateError(_lotsNeedServer),
     );
   }
 
@@ -720,7 +771,9 @@ class ApiWorkOrderRepository implements WorkOrderRepository {
     int? scrapQty,
     WorkOrderStatus? status,
     String note = '',
+    String? nodeKey,
   }) async {
+    if (useMockResponses && nodeKey != null) throw StateError(_lotsNeedServer);
     if (useMockResponses) {
       final idx = _mockOrders.indexWhere((w) => w.id == id);
       if (idx < 0) throw StateError('Work order not found');
@@ -746,6 +799,7 @@ class ApiWorkOrderRepository implements WorkOrderRepository {
         'scrapQty': ?scrapQty,
         if (status != null) 'status': status.apiValue,
         if (note.trim().isNotEmpty) 'note': note.trim(),
+        'nodeKey': ?nodeKey,
       }),
     );
     if (res.statusCode < 200 || res.statusCode >= 300) {
@@ -1108,6 +1162,7 @@ class LocalFirstWorkOrderRepository implements WorkOrderRepository {
     required int machineId,
     required String machineName,
     required int quantity,
+    String? nodeKey,
   }) async {
     final engine = _outbox();
     try {
@@ -1116,11 +1171,13 @@ class LocalFirstWorkOrderRepository implements WorkOrderRepository {
         machineId: machineId,
         machineName: machineName,
         quantity: quantity,
+        nodeKey: nodeKey,
       );
       _reader.wrote(_table);
       return updated;
     } catch (error) {
-      if (engine == null || !_isUnreachable(error)) rethrow;
+      // Where a job kept as lots has its pieces is the server's to say.
+      if (engine == null || nodeKey != null || !_isUnreachable(error)) rethrow;
     }
     final updated = (await _known(id)).withMachinePieces(
       machineId,
@@ -1178,6 +1235,15 @@ class LocalFirstWorkOrderRepository implements WorkOrderRepository {
     body: ApiWorkOrderRepository._scrapBody(entry),
     label: (_) => '${kilogramsText(entry.weightMg)} scrap',
   );
+
+  // Where pieces are on the floor is the server's to say (doc 21 P4): each
+  // move needs the server.
+  @override
+  Future<WorkOrderRecord> moveLots(int id, LotAction action) async {
+    final updated = await _remote.moveLots(id, action);
+    _reader.wrote(_table);
+    return updated;
+  }
 
   // Which entry it is, is the server's to say: it needs the server.
   @override
@@ -1255,6 +1321,7 @@ class LocalFirstWorkOrderRepository implements WorkOrderRepository {
     int? scrapQty,
     WorkOrderStatus? status,
     String note = '',
+    String? nodeKey,
   }) async {
     final engine = _outbox();
     try {
@@ -1267,11 +1334,13 @@ class LocalFirstWorkOrderRepository implements WorkOrderRepository {
         scrapQty: scrapQty,
         status: status,
         note: note,
+        nodeKey: nodeKey,
       );
       _reader.wrote(_table);
       return updated;
     } catch (error) {
-      if (engine == null || !_isUnreachable(error)) rethrow;
+      // Where a job kept as lots has its pieces is the server's to say.
+      if (engine == null || nodeKey != null || !_isUnreachable(error)) rethrow;
     }
 
     final updated = (await _known(id)).withProgress(

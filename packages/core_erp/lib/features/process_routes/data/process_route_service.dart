@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../domain/part_route.dart';
+import '../domain/pipeline_graph.dart';
+import '../domain/pipeline_tracking.dart';
 import '../domain/process_stage.dart';
 import '../domain/stage_pipeline.dart';
 
@@ -36,6 +38,15 @@ class RouteActiveException extends ProcessRouteException {
 
   final int routeId;
   final int version;
+}
+
+/// Publishing was refused: the draft breaks rules, each one named on the
+/// node it is about (doc 21).
+class PipelineInvalidException extends ProcessRouteException {
+  PipelineInvalidException(super.message, {required this.problems})
+    : super(code: 'pipeline_invalid');
+
+  final List<PipelineProblem> problems;
 }
 
 /// The client for process routing.
@@ -194,7 +205,11 @@ class ProcessRouteService {
 
   /// The pipelines an order can be given, the default first.
   Future<List<StagePipeline>> pipelines() async {
-    if (useMockResponses) return List.unmodifiable(_mockPipelines);
+    if (useMockResponses) {
+      return List.unmodifiable([
+        for (final one in _mockPipelines) _mockListed(one),
+      ]);
+    }
     final payload = await _get('/api/process-stages/pipelines');
     return [
       for (final entry in (payload['pipelines'] as List?) ?? const [])
@@ -204,30 +219,40 @@ class ProcessRouteService {
 
   /// Makes a pipeline, or with [id] changes that one. [stages] are names, in
   /// order: one the factory has is that stage, a new one is added to it.
-  /// [uses] says what a stage is done with, by its name.
+  /// [uses] says what a stage is done with, by its name; [options] the
+  /// stages under a main node, by the main node's name. A main node is done
+  /// with nothing itself.
   Future<StagePipeline> savePipeline({
     int? id,
     required String name,
     required List<String> stages,
     Map<String, List<StageUse>> uses = const <String, List<StageUse>>{},
+    Map<String, List<String>> options = const <String, List<String>>{},
     bool isDefault = false,
   }) async {
     if (useMockResponses) {
-      return _mockSavePipeline(id, name, stages, isDefault, uses);
+      return _mockSavePipeline(id, name, stages, isDefault, uses, options);
     }
+    // A stage with nothing under it is its name alone, as a server from
+    // before stage uses takes it.
+    Object said(String stage) => switch (uses[stage]) {
+      final under? when under.isNotEmpty => <String, dynamic>{
+        'name': stage,
+        'uses': [for (final use in under) use.toJson()],
+      },
+      _ => stage,
+    };
     final body = <String, dynamic>{
       'name': name,
-      // A stage with nothing under it is its name alone, as a server from
-      // before stage uses takes it.
       'stages': [
         for (final stage in stages)
-          if (uses[stage] case final under? when under.isNotEmpty)
+          if (options[stage] case final under? when under.isNotEmpty)
             <String, dynamic>{
               'name': stage,
-              'uses': [for (final use in under) use.toJson()],
+              'options': [for (final option in under) said(option)],
             }
           else
-            stage,
+            said(stage),
       ],
       'isDefault': isDefault,
     };
@@ -246,12 +271,44 @@ class ProcessRouteService {
   Future<StagePipeline> makeDefaultPipeline(int id) async {
     if (useMockResponses) {
       final one = _mockPipelines.firstWhere((each) => each.id == id);
+      final listed = _mockListed(one);
+      if (!listed.forOrders) {
+        throw ProcessRouteException(
+          listed.shape == 'none'
+              ? '${one.name} has nothing published yet.'
+              : 'New orders cannot go through ${one.name} yet: it splits pieces or decides on the floor.',
+          code: 'pipeline_not_for_orders',
+        );
+      }
+      // Drawn with ways chosen with the order: only the star moves.
+      if (listed.graph != null) {
+        for (var i = 0; i < _mockPipelines.length; i += 1) {
+          final each = _mockPipelines[i];
+          _mockPipelines[i] = StagePipeline(
+            id: each.id,
+            name: each.name,
+            isDefault: each.id == id,
+            stages: each.stages,
+          );
+        }
+        return _mockListed(_mockPipelines.firstWhere((each) => each.id == id));
+      }
       return _mockSavePipeline(
         id,
         one.name,
         [for (final stage in one.stages) stage.name],
         true,
-        {for (final stage in one.stages) stage.name: stage.uses},
+        {
+          for (final stage in one.stages) ...{
+            stage.name: stage.uses,
+            for (final option in stage.options) option.name: option.uses,
+          },
+        },
+        {
+          for (final stage in one.stages)
+            if (stage.isMain)
+              stage.name: [for (final option in stage.options) option.name],
+        },
       );
     }
     final payload = await _put(
@@ -275,6 +332,369 @@ class ProcessRouteService {
     await _delete('/api/process-stages/pipelines/$id');
   }
 
+  // --- a pipeline drawn as a graph (doc 21) --------------------------------
+  //
+  // A pipeline has versions; only a draft is changed, and publishing checks
+  // every rule. Read and changed on the server only, like the list above.
+
+  /// A version of [id] as a graph: [version] 'draft', 'published' or its
+  /// number; the draft when there is one, else the published one.
+  Future<PipelineGraph> pipelineGraph(int id, {String? version}) async {
+    if (useMockResponses) return _mockGraph(id, version);
+    final query = version == null
+        ? ''
+        : '?version=${Uri.encodeQueryComponent(version)}';
+    return _graphOf(
+      await _get('/api/process-stages/pipelines/$id/graph$query'),
+    );
+  }
+
+  /// The floor's numbers for published (or retired) version [versionId]
+  /// (doc 21 P5). The demo has no floor, so none.
+  Future<PipelineTracking> pipelineTracking(int versionId) async {
+    if (useMockResponses) return PipelineTracking(versionId: versionId);
+    final payload = await _get(
+      '/api/work-orders/pipeline-tracking?versionId=$versionId',
+    );
+    final tracking = payload['tracking'];
+    return tracking is Map<String, dynamic>
+        ? PipelineTracking.fromJson(tracking)
+        : PipelineTracking(versionId: versionId);
+  }
+
+  /// Every version of [id], newest first.
+  Future<List<PipelineVersionInfo>> pipelineVersions(int id) async {
+    if (useMockResponses) {
+      return [
+        for (final one in _mockVersionsOf(id))
+          PipelineVersionInfo(
+            versionId: one.versionId,
+            version: one.version,
+            status: one.status,
+            revision: one.revision,
+            publishedAt: one.publishedAt,
+          ),
+      ];
+    }
+    final payload = await _get('/api/process-stages/pipelines/$id/versions');
+    return [
+      for (final entry in (payload['versions'] as List?) ?? const [])
+        if (entry is Map<String, dynamic>) PipelineVersionInfo.fromJson(entry),
+    ];
+  }
+
+  /// The draft of [id] to change: the one there is, or the next version
+  /// made as a copy of the published one.
+  Future<PipelineGraph> startPipelineDraft(int id) async {
+    if (useMockResponses) return _mockStartDraft(id);
+    return _graphOf(
+      await _post(
+        '/api/process-stages/pipelines/$id/draft',
+        const <String, dynamic>{},
+      ),
+    );
+  }
+
+  /// Keeps [drawing] as the draft of [id]. Kept even when it breaks rules:
+  /// the answer names every one. [expectedRevision] is the draft's revision
+  /// it was drawn on: a draft changed since is refused (`draft_changed`).
+  Future<PipelineGraph> savePipelineDraft(
+    int id,
+    PipelineGraph drawing, {
+    int? expectedRevision,
+  }) async {
+    if (useMockResponses) {
+      return _mockSaveDraft(id, drawing, expectedRevision);
+    }
+    return _graphOf(
+      await _put('/api/process-stages/pipelines/$id/draft', {
+        ...drawing.drawingJson(),
+        'expectedRevision': ?expectedRevision,
+      }),
+    );
+  }
+
+  /// Throws the draft of [id] away; the published version stays.
+  Future<void> discardPipelineDraft(int id) async {
+    if (useMockResponses) {
+      _mockVersionsOf(id).removeWhere((one) => one.isDraft);
+      return;
+    }
+    await _delete('/api/process-stages/pipelines/$id/draft');
+  }
+
+  /// Publishes the draft of [id]. Refused with [PipelineInvalidException]
+  /// while it breaks a rule.
+  Future<PipelineGraph> publishPipeline(
+    int id, {
+    int? expectedRevision,
+  }) async {
+    if (useMockResponses) return _mockPublish(id, expectedRevision);
+    return _graphOf(
+      await _post('/api/process-stages/pipelines/$id/publish', {
+        'expectedRevision': ?expectedRevision,
+      }),
+    );
+  }
+
+  /// Makes a pipeline called [name] as a draft to be drawn: [drawing] when
+  /// given, else Start then End.
+  Future<PipelineGraph> createDrawnPipeline(
+    String name, {
+    PipelineGraph? drawing,
+  }) async {
+    if (useMockResponses) return _mockCreateDrawn(name, drawing);
+    return _graphOf(
+      await _post('/api/process-stages/pipelines/drawn', {
+        'name': name,
+        ...?drawing?.drawingJson(),
+      }),
+    );
+  }
+
+  /// Renames [id], and only that: no version is made.
+  Future<StagePipeline> renameStagePipeline(int id, String name) async {
+    if (useMockResponses) {
+      final clean = name.trim().replaceAll(RegExp(r'\s+'), ' ');
+      if (clean.isEmpty) {
+        throw ProcessRouteException(
+          'Give the pipeline a name.',
+          code: 'pipeline_name_required',
+        );
+      }
+      final at = _mockPipelines.indexWhere((one) => one.id == id);
+      if (at < 0) throw ProcessRouteException('That pipeline is not there.');
+      final one = _mockPipelines[at];
+      _mockPipelines[at] = StagePipeline(
+        id: one.id,
+        name: clean,
+        isDefault: one.isDefault,
+        stages: one.stages,
+      );
+      return _mockListed(_mockPipelines[at]);
+    }
+    final payload = await _put('/api/process-stages/pipelines/$id/name', {
+      'name': name,
+    });
+    final raw = payload['pipeline'];
+    if (raw is! Map<String, dynamic>) {
+      throw ProcessRouteException('The server did not send the pipeline back.');
+    }
+    return StagePipeline.fromJson(raw);
+  }
+
+  PipelineGraph _graphOf(Map<String, dynamic> payload) {
+    final raw = payload['graph'];
+    if (raw is! Map<String, dynamic>) {
+      throw ProcessRouteException('The server did not send the pipeline back.');
+    }
+    return PipelineGraph.fromJson(raw);
+  }
+
+  /// Demo builds keep every version in memory, newest first.
+  final Map<int, List<PipelineGraph>> _mockGraphs = {};
+
+  List<PipelineGraph> _mockVersionsOf(int id) => _mockGraphs.putIfAbsent(id, () {
+    final one = _mockPipelines.where((each) => each.id == id).firstOrNull;
+    if (one == null || one.stages.isEmpty) return <PipelineGraph>[];
+    final drawn = pipelineListToGraph(one.stages);
+    return [
+      PipelineGraph(
+        pipelineId: id,
+        name: one.name,
+        isDefault: one.isDefault,
+        versionId: id * 1000 + 1,
+        version: 1,
+        status: 'published',
+        nodes: List.unmodifiable(drawn.nodes),
+        lines: List.unmodifiable(drawn.lines),
+      ),
+    ];
+  });
+
+  StagePipeline _mockListed(StagePipeline one) {
+    final versions = _mockVersionsOf(one.id);
+    final published = versions.where((v) => v.isPublished).firstOrNull;
+    final list = published == null ? null : pipelineGraphToList(published);
+    return StagePipeline(
+      id: one.id,
+      name: one.name,
+      isDefault: one.isDefault,
+      stages: list ?? const <PipelineStage>[],
+      version: published?.version,
+      versionId: published?.versionId,
+      hasDraft: versions.any((v) => v.isDraft),
+      shape: published == null
+          ? 'none'
+          : list == null
+          ? 'graph'
+          : 'list',
+      forOrders: published != null && published.takesOrders,
+      graph: list == null ? published : null,
+    );
+  }
+
+  PipelineGraph _mockStamped(int id, PipelineGraph graph) {
+    final one = _mockPipelines.firstWhere((each) => each.id == id);
+    return graph.copyWith(
+      name: one.name,
+      isDefault: one.isDefault,
+      problems: checkPipelineGraph(graph.nodes, graph.lines),
+    );
+  }
+
+  PipelineGraph _mockGraph(int id, String? which) {
+    final versions = _mockVersionsOf(id);
+    final wanted = switch (which) {
+      'draft' => versions.where((v) => v.isDraft).firstOrNull,
+      'published' => versions.where((v) => v.isPublished).firstOrNull,
+      null =>
+        versions.where((v) => v.isDraft).firstOrNull ??
+            versions.where((v) => v.isPublished).firstOrNull,
+      final number =>
+        versions.where((v) => '${v.version}' == number).firstOrNull,
+    };
+    if (wanted == null) {
+      throw ProcessRouteException(
+        'That pipeline has no such version.',
+        code: 'version_not_found',
+      );
+    }
+    return _mockStamped(id, wanted);
+  }
+
+  PipelineGraph _mockStartDraft(int id) {
+    final versions = _mockVersionsOf(id);
+    final there = versions.where((v) => v.isDraft).firstOrNull;
+    if (there != null) return _mockStamped(id, there);
+    final published = versions.where((v) => v.isPublished).firstOrNull;
+    final next = versions.fold<int>(0, (most, v) => v.version > most ? v.version : most) + 1;
+    final draft = PipelineGraph(
+      pipelineId: id,
+      name: '',
+      versionId: id * 1000 + next,
+      version: next,
+      nodes: published?.nodes ?? PipelineGraph.blankNodes,
+      lines: published?.lines ?? PipelineGraph.blankLines,
+    );
+    versions.insert(0, draft);
+    return _mockStamped(id, draft);
+  }
+
+  PipelineGraph _mockSaveDraft(
+    int id,
+    PipelineGraph drawing,
+    int? expectedRevision,
+  ) {
+    final versions = _mockVersionsOf(id);
+    final there = versions.where((v) => v.isDraft).firstOrNull;
+    if (expectedRevision != null && there?.revision != expectedRevision) {
+      throw ProcessRouteException(
+        'Someone else changed this draft. It has been read again.',
+        code: 'draft_changed',
+      );
+    }
+    final draft = there ?? _mockStartDraft(id);
+    final nodes = [
+      for (final node in drawing.nodes)
+        node.namesStage && node.name.trim().isNotEmpty
+            ? PipelineGraphNode(
+                key: node.key,
+                kind: node.kind,
+                name: _mockStageNamed(node.name).name,
+                stageId: _mockStageNamed(node.name).id,
+                code: _mockStageNamed(node.name).code,
+                decided: node.decided,
+                uses: [for (final use in node.uses) if (!use.gone) use],
+                icon: node.icon,
+                note: node.note,
+                notifyAfterS: node.notifyAfterS,
+              )
+            : node,
+    ];
+    final saved = draft.copyWith(
+      status: 'draft',
+      revision: draft.revision + 1,
+      nodes: List.unmodifiable(nodes),
+      lines: List.unmodifiable(drawing.lines),
+    );
+    final at = versions.indexWhere((v) => v.isDraft);
+    versions[at] = saved;
+    return _mockStamped(id, saved);
+  }
+
+  ProcessStage _mockStageNamed(String name) {
+    final clean = name.trim().replaceAll(RegExp(r'\s+'), ' ');
+    for (final stage in _mockStageList) {
+      if (stage.name.toLowerCase() == clean.toLowerCase()) return stage;
+    }
+    final made = ProcessStage(
+      id: _mockStageList.fold<int>(0, (max, s) => s.id > max ? s.id : max) + 1,
+      code: clean.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-'),
+      name: clean,
+      position: _mockStageList.length + 1,
+    );
+    _mockStageList.add(made);
+    return made;
+  }
+
+  PipelineGraph _mockPublish(int id, int? expectedRevision) {
+    final versions = _mockVersionsOf(id);
+    final draft = versions.where((v) => v.isDraft).firstOrNull;
+    if (draft == null) {
+      throw ProcessRouteException('There is no draft to publish.', code: 'draft_not_found');
+    }
+    if (expectedRevision != null && draft.revision != expectedRevision) {
+      throw ProcessRouteException(
+        'Someone else changed this draft. It has been read again.',
+        code: 'draft_changed',
+      );
+    }
+    final problems = checkPipelineGraph(draft.nodes, draft.lines);
+    final one = _mockPipelines.firstWhere((each) => each.id == id);
+    if (problems.isNotEmpty) {
+      throw PipelineInvalidException(
+        '${one.name} cannot be published yet: ${problems.length == 1 ? problems.first.message : '${problems.length} things need fixing.'}',
+        problems: problems,
+      );
+    }
+    if (one.isDefault && !draft.takesOrders) {
+      throw ProcessRouteException(
+        '${one.name} is the one new orders use, and an order cannot go through this drawing from its Start to its End past a stage. Make another pipeline the default first.',
+        code: 'pipeline_default_for_orders',
+      );
+    }
+    for (var i = 0; i < versions.length; i += 1) {
+      if (versions[i].isPublished) versions[i] = versions[i].copyWith(status: 'retired');
+    }
+    final published = draft.copyWith(status: 'published', publishedAt: DateTime.now().toUtc().toIso8601String());
+    versions[versions.indexOf(draft)] = published;
+    final at = _mockPipelines.indexWhere((each) => each.id == id);
+    _mockPipelines[at] = StagePipeline(
+      id: one.id,
+      name: one.name,
+      isDefault: one.isDefault,
+      stages: pipelineGraphToList(published) ?? const <PipelineStage>[],
+    );
+    return _mockStamped(id, published);
+  }
+
+  PipelineGraph _mockCreateDrawn(String name, PipelineGraph? drawing) {
+    final clean = name.trim().replaceAll(RegExp(r'\s+'), ' ');
+    if (clean.isEmpty) {
+      throw ProcessRouteException('Give the pipeline a name.', code: 'pipeline_name_required');
+    }
+    if (_mockPipelines.any((one) => one.name.toLowerCase() == clean.toLowerCase())) {
+      throw ProcessRouteException('There is already a pipeline called $clean.', code: 'pipeline_exists');
+    }
+    final id = _mockPipelines.fold<int>(0, (max, one) => one.id > max ? one.id : max) + 1;
+    _mockPipelines.add(StagePipeline(id: id, name: clean, stages: const []));
+    _mockGraphs[id] = <PipelineGraph>[];
+    _mockStartDraft(id);
+    if (drawing == null) return _mockGraph(id, 'draft');
+    return _mockSaveDraft(id, drawing, null);
+  }
+
   late final List<StagePipeline> _mockPipelines = [
     StagePipeline(
       id: 1,
@@ -295,16 +715,25 @@ class ProcessRouteService {
   static List<PipelineStage> _mockStagesNamed(
     List<String> names, [
     Map<String, List<StageUse>> uses = const <String, List<StageUse>>{},
-  ]) => [
-    for (var i = 0; i < names.length; i += 1)
-      PipelineStage(
-        seq: i + 1,
-        stageId: 100 + names[i].toLowerCase().hashCode % 100000,
-        code: names[i].toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-'),
-        name: names[i],
-        uses: List.unmodifiable(uses[names[i]] ?? const <StageUse>[]),
-      ),
-  ];
+    Map<String, List<String>> options = const <String, List<String>>{},
+  ]) {
+    var seq = 0;
+    PipelineStage named(String name, [List<String> under = const []]) {
+      seq += 1;
+      return PipelineStage(
+        seq: seq,
+        stageId: 100 + name.toLowerCase().hashCode % 100000,
+        code: name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-'),
+        name: name,
+        uses: under.isEmpty
+            ? List.unmodifiable(uses[name] ?? const <StageUse>[])
+            : const <StageUse>[],
+        options: List.unmodifiable([for (final one in under) named(one)]),
+      );
+    }
+
+    return [for (final name in names) named(name, options[name] ?? const [])];
+  }
 
   StagePipeline _mockSavePipeline(
     int? id,
@@ -312,6 +741,7 @@ class ProcessRouteService {
     List<String> stages,
     bool isDefault, [
     Map<String, List<StageUse>> uses = const <String, List<StageUse>>{},
+    Map<String, List<String>> options = const <String, List<String>>{},
   ]) {
     final before = _mockPipelines.where((one) => one.id == id).firstOrNull;
     final saved = StagePipeline(
@@ -321,7 +751,7 @@ class ProcessRouteService {
               1,
       name: name.trim(),
       isDefault: isDefault || (before?.isDefault ?? false),
-      stages: _mockStagesNamed(stages, uses),
+      stages: _mockStagesNamed(stages, uses, options),
     );
     final others = [
       for (final one in _mockPipelines)
@@ -333,6 +763,32 @@ class ProcessRouteService {
     _mockPipelines
       ..clear()
       ..addAll([saved, ...others]);
+    // A list saved the old way is the next published version.
+    final versions = _mockGraphs[saved.id];
+    if (versions != null) {
+      final drawn = pipelineListToGraph(saved.stages);
+      final now = versions.where((v) => v.isPublished).firstOrNull;
+      final next = versions.fold<int>(0, (most, v) => v.version > most ? v.version : most) + 1;
+      if (now == null ||
+          !listEquals(now.nodes, drawn.nodes) ||
+          !listEquals(now.lines, drawn.lines)) {
+        for (var i = 0; i < versions.length; i += 1) {
+          if (versions[i].isPublished) versions[i] = versions[i].copyWith(status: 'retired');
+        }
+        versions.insert(
+          0,
+          PipelineGraph(
+            pipelineId: saved.id,
+            name: saved.name,
+            versionId: saved.id * 1000 + next,
+            version: next,
+            status: 'published',
+            nodes: List.unmodifiable(drawn.nodes),
+            lines: List.unmodifiable(drawn.lines),
+          ),
+        );
+      }
+    }
     return saved;
   }
 
@@ -747,6 +1203,17 @@ class ProcessRouteService {
         code == 'stage_exists' &&
         payload?['stage'] is Map<String, dynamic>) {
       return payload!;
+    }
+    if (response.statusCode == 422 && code == 'pipeline_invalid') {
+      throw PipelineInvalidException(
+        message?.isNotEmpty == true
+            ? message!
+            : 'The pipeline cannot be published yet.',
+        problems: [
+          for (final entry in (payload?['problems'] as List?) ?? const [])
+            if (entry is Map<String, dynamic>) PipelineProblem.fromJson(entry),
+        ],
+      );
     }
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw ProcessRouteException(

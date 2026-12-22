@@ -155,6 +155,7 @@ class CncPartDraft {
       programFileName: program?.name ?? '',
       pipeline: way.pipeline,
       skipStageIds: way.skipStageIds,
+      stageChoices: way.stageChoices,
       stagePlaces: way.stagePlaces,
       pipelineFromJob: way.likeOrder?.jobId,
     );
@@ -189,8 +190,29 @@ class PipelineChoice extends ChangeNotifier {
   }
 
   Map<int, StagePlace> get stagePlaces => {
-    for (final s in pipeline?.stages ?? const <PipelineStage>[])
-      if (!skipStageIds.contains(s.stageId)) s.stageId: ?places[s.stageId],
+    for (final one in pipeline?.orderStages(choices) ?? const <OrderStage>[])
+      if (!skipStageIds.contains(one.stage.stageId))
+        one.stage.stageId: ?places[one.stage.stageId],
+  };
+
+  /// The node under each main node this part goes through, by the main
+  /// node's stage id (owner, 2026-12-18: "any one of them"). Kept when
+  /// another pipeline is chosen, like [places]; [stageChoices] is what the
+  /// part is saved with.
+  final Map<int, int> choices = <int, int>{};
+
+  void chooseWay(int mainStageId, int stageId) {
+    choices[mainStageId] = stageId;
+    notifyListeners();
+  }
+
+  /// Only the decisions on the way it goes, each with a way it has: one
+  /// left on a way not taken would be refused.
+  Map<int, int> get stageChoices => {
+    for (final one in pipeline?.orderStages(choices) ?? const <OrderStage>[])
+      if (one.ways case (:final mainStageId, :final options)
+          when options.any((way) => way.stageId == choices[mainStageId]))
+        mainStageId: choices[mainStageId]!,
   };
 
   /// The earlier order [pipeline] is the copy of, or null when it is one of
@@ -242,7 +264,7 @@ class PipelineChoice extends ChangeNotifier {
   /// Another pipeline is gone through whole, and so is one chosen after an
   /// earlier order's. The same one, changed, keeps what was left out of it.
   void choosePipeline(StagePipeline one) {
-    final ids = {for (final s in one.stages) s.stageId};
+    final ids = one.allStageIds;
     final still = likeOrder == null && pipeline?.id == one.id
         ? skipStageIds.intersection(ids)
         : const <int>{};

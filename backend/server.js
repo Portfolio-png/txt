@@ -9073,6 +9073,11 @@ app.put(
 const assetsBeforeLoginRouter = express.Router();
 app.use(assetsBeforeLoginRouter);
 
+// A phone's background read of the alerts (doc 22 S4) carries its own key, not
+// a sign-in: registerWorkOrdersRoutesBeforeLogin fills this in further down.
+const workOrdersBeforeLoginRouter = express.Router();
+app.use(workOrdersBeforeLoginRouter);
+
 app.use('/api', (req, res, next) => {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
   res.setHeader('Pragma', 'no-cache');
@@ -9840,8 +9845,12 @@ async function clearAllData() {
       // factory takes an order through is not a transaction in it.
       'stage_pipelines',
       'stage_pipeline_steps',
-      // Not stage_pipeline_uses: the machines and benches a stage is done
-      // with go with the rest, so a kept pipeline never names one gone.
+      'stage_pipeline_versions',
+      'stage_pipeline_nodes',
+      'stage_pipeline_lines',
+      // Not stage_pipeline_uses nor stage_pipeline_node_uses: the machines and
+      // benches a stage is done with go with the rest, so a kept pipeline
+      // never names one gone.
       // Provisioning identity & workspace mode belong to this database file,
       // never wiped on Clear Data.
       'workspace_settings',
@@ -11506,10 +11515,41 @@ desk.register('work_orders', {
     'process_routes.routes.list',
     // The stages an order goes through.
     'process_routes.pipelines.forOrder',
+    'process_routes.pipelines.versionGraph',
     'machines.get',
     'challans.create',
+    // A phone's alerts key is good only while its person is an active super
+    // admin (doc 22 S4).
+    'accounts.users.get',
   ],
 });
+// Pieces waiting too long at a step (doc 22 S3): looked for every few
+// minutes; the open screens are told when an alert is raised or cleared and
+// read the alerts again themselves.
+let pipelineAlertsTimer = null;
+function startPipelineAlerts() {
+  if (pipelineAlertsTimer) return;
+  const { CHECK_EVERY_MS } = require('./modules/work_orders/alerts');
+  const workOrdersDesk = desk.as('work_orders');
+  const look = async () => {
+    try {
+      const res = await workOrdersDesk.ask('work_orders.alerts.check', {});
+      if (res.raised.length || res.cleared) {
+        changeEmitter.emit('custom-event', {
+          event: 'pipeline_alerts',
+          data: { raised: res.raised.length, cleared: res.cleared },
+        });
+      }
+    } catch (error) {
+      console.warn(`[alerts] check failed: ${error.message}`);
+    }
+  };
+  setTimeout(look, 20 * 1000).unref();
+  pipelineAlertsTimer = setInterval(look, CHECK_EVERY_MS);
+  pipelineAlertsTimer.unref();
+}
+
+require('./modules/work_orders/routes').registerWorkOrdersRoutesBeforeLogin(workOrdersBeforeLoginRouter, { desk });
 require('./modules/work_orders/routes').registerWorkOrdersRoutes({
   app,
   desk,
@@ -11965,6 +12005,7 @@ function startServer() {
         // SQLite profiling and a timed PASSIVE wal_checkpoint every few
         // minutes (kernel/telemetry.js).
         startServerTelemetry();
+        startPipelineAlerts();
         serverBackups.schedule(BACKUP_EVERY_HOURS * 60 * 60 * 1000);
         // Portal passwords stored as plain text by older versions are hashed
         // before the server takes a request.

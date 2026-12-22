@@ -60,6 +60,9 @@ dependencies:
   device_info_plus: ^13.1.0
   flutter_secure_storage: ^10.3.1
   package_info_plus: ^10.1.0
+  local_notifier: ^0.1.6
+  workmanager: ^0.10.10
+  flutter_local_notifications: ^22.3.3
 
 dev_dependencies:
   flutter_test:

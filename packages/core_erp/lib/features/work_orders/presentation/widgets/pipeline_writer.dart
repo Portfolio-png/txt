@@ -32,8 +32,19 @@ class PipelineDraft extends ChangeNotifier {
   /// "the thing itself with Machine, Bench, Other"). Kept by every view of the
   /// draft, the ones that do not show it too, so saving never loses it.
   late final Map<String, List<StageUse>> uses = {
-    for (final stage in before?.stages ?? const <PipelineStage>[])
+    for (final stage in before?.stages ?? const <PipelineStage>[]) ...{
       if (stage.uses.isNotEmpty) stage.name: [...stage.uses],
+      for (final option in stage.options)
+        if (option.uses.isNotEmpty) option.name: [...option.uses],
+    },
+  };
+
+  /// The stages under each main node, by its name (owner, 2026-12-18): kept
+  /// like [uses], by every view of the draft.
+  late final Map<String, List<String>> options = {
+    for (final stage in before?.stages ?? const <PipelineStage>[])
+      if (stage.isMain)
+        stage.name: [for (final option in stage.options) option.name],
   };
 
   List<StageUse> usesOf(String stage) => uses[stage] ?? const <StageUse>[];
@@ -70,8 +81,12 @@ class PipelineDraft extends ChangeNotifier {
   static String _tidy(String text) =>
       text.trim().replaceAll(RegExp(r'\s+'), ' ');
 
-  bool _has(String stage) =>
-      stages.any((one) => one.toLowerCase() == stage.toLowerCase());
+  /// A stage of its own, a main node or one under it: a name is in a
+  /// pipeline once.
+  bool _has(String stage) => [
+    ...stages,
+    for (final under in options.values) ...under,
+  ].any((one) => one.toLowerCase() == stage.toLowerCase());
 
   /// Puts the stage typed at the end of the others.
   void addStage() {
@@ -89,6 +104,9 @@ class PipelineDraft extends ChangeNotifier {
   void removeStage(String stage) {
     stages.remove(stage);
     uses.remove(stage);
+    for (final option in options.remove(stage) ?? const <String>[]) {
+      uses.remove(option);
+    }
     _typed();
   }
 
@@ -117,8 +135,7 @@ class PipelineDraft extends ChangeNotifier {
   }
 
   /// A machine or bench that is no longer there: left out when it is saved.
-  bool get hasGone =>
-      stages.any((stage) => usesOf(stage).any((use) => use.gone));
+  bool get hasGone => uses.values.any((under) => under.any((use) => use.gone));
 
   void moveStage(int from, int to) {
     stages.insert(to > from ? to - 1 : to, stages.removeAt(from));
@@ -144,7 +161,16 @@ class PipelineDraft extends ChangeNotifier {
         _tidy(newStage.text).isNotEmpty ||
         isDefault != wasDefault ||
         !listEquals(stages, [for (final stage in kept) stage.name]) ||
-        kept.any((stage) => !listEquals(usesOf(stage.name), stage.uses));
+        kept.any(
+          (stage) =>
+              !listEquals(usesOf(stage.name), stage.uses) ||
+              !listEquals(options[stage.name] ?? const <String>[], [
+                for (final option in stage.options) option.name,
+              ]) ||
+              stage.options.any(
+                (option) => !listEquals(usesOf(option.name), option.uses),
+              ),
+        );
   }
 
   /// What it still needs, in words.
@@ -168,11 +194,15 @@ class PipelineDraft extends ChangeNotifier {
         stages: [...stages, if (typed.isNotEmpty && !_has(typed)) typed],
         // A machine or bench no longer there goes: the server would refuse it.
         uses: {
-          for (final stage in stages)
+          for (final MapEntry(key: stage, value: under) in uses.entries)
             stage: [
-              for (final use in usesOf(stage))
+              for (final use in under)
                 if (!use.gone) use,
             ],
+        },
+        options: {
+          // Only main nodes are in it.
+          for (final stage in stages) stage: ?options[stage],
         },
         isDefault: isDefault,
       ),

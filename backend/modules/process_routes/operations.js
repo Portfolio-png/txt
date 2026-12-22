@@ -51,23 +51,90 @@ module.exports = function processRouteOperations({ service }) {
     };
   }
 
+  const stageFields = {
+    seq: F.int,
+    stageId: F.int,
+    code: F.text,
+    name: F.text,
+    // What it is done with: a machine, a bench or anything else.
+    uses: F.list(F.obj({ kind: F.text, id: { ...F.int, nullable: true }, name: F.text, gone: F.flag })),
+  };
   const pipelineShape = F.obj({
     id: F.int,
     name: F.text,
     isDefault: F.flag,
+    // Its published version, whether a draft is being drawn, and what the
+    // published one is: 'list' (New Order takes it), 'graph', or 'none'.
+    version: { ...F.int, nullable: true },
+    hasDraft: F.flag,
+    shape: F.text,
+    // Whether New Order can take it (doc 21 P3), and the published version's
+    // id; one drawn as a graph also carries its nodes and lines.
+    forOrders: F.flag,
+    versionId: { ...F.int, nullable: true },
+    // Whether an order's pieces are divided on the floor (doc 21 P4).
+    lots: F.flag,
+    nodes: F.list(),
+    lines: F.list(),
     stages: F.list(
       F.obj({
-        seq: F.int,
-        stageId: F.int,
-        code: F.text,
-        name: F.text,
-        // What it is done with: a machine, a bench or anything else.
-        uses: F.list(F.obj({ kind: F.text, id: { ...F.int, nullable: true }, name: F.text, gone: F.flag })),
+        ...stageFields,
+        // A main node: the stages under it, an order going through one of them.
+        options: F.list(F.obj(stageFields)),
       }),
     ),
   });
+  // What an order goes through on a pipeline (doc 21 P3): its published
+  // version's stages one after another, each with its node and the decision
+  // it was chosen under; `refused` says why an order cannot.
+  const forOrderShape = F.obj({
+    id: F.int,
+    name: F.text,
+    isDefault: F.flag,
+    version: { ...F.int, nullable: true },
+    versionId: { ...F.int, nullable: true },
+    shape: F.text,
+    forOrders: F.flag,
+    lots: F.flag,
+    refused: { ...F.text, nullable: true },
+    stages: F.list(F.obj({ ...stageFields, nodeKey: F.text, groupName: F.text, options: F.list(F.obj(stageFields)) })),
+  });
+  // A version of a pipeline drawn as a graph (doc 21), with every rule it
+  // breaks.
+  const useShape = F.obj({ kind: F.text, id: { ...F.int, nullable: true }, name: F.text, gone: F.flag });
+  const graphShape = F.obj({
+    pipelineId: F.int,
+    name: F.text,
+    isDefault: F.flag,
+    versionId: F.int,
+    version: F.int,
+    status: F.text,
+    revision: F.int,
+    publishedAt: { ...F.text, nullable: true },
+    nodes: F.list(
+      F.obj({
+        key: F.text,
+        kind: F.text,
+        stageId: { ...F.int, nullable: true },
+        code: F.text,
+        name: F.text,
+        decidedWhen: { ...F.text, nullable: true },
+        icon: F.text,
+        note: F.text,
+        notifyAfterS: { ...F.int, nullable: true },
+        uses: F.list(useShape),
+      }),
+    ),
+    lines: F.list(F.obj({ from: F.text, to: F.text, label: F.text, back: F.flag, mostTimes: { ...F.int, nullable: true } })),
+    problems: F.list(F.obj({ code: F.text, node: { ...F.text, nullable: true }, message: F.text })),
+  });
+  // Nodes are [{ key, kind, name, decidedWhen, uses }], lines [{ from, to,
+  // label }]; the service reads them and answers a malformed one itself.
+  const drawnFields = { nodes: F.list(), lines: F.list() };
+
   // Stages by name, in order.
-  // A stage is its name, or { name, uses: [{ kind, id, name }] }.
+  // A stage is its name, or { name, uses: [{ kind, id, name }], options: [the
+  // same, for the nodes under a main node] }.
   const pipelineFields = { name: F.text, stages: F.list(), isDefault: F.flag };
 
   const partId = F.id;
@@ -149,12 +216,107 @@ module.exports = function processRouteOperations({ service }) {
       run: (input) => service.pipelines.retire(Number(input.id)),
     },
 
+    'process_routes.pipelines.graph': {
+      permission: 'items.read',
+      summary: 'A version of a pipeline as a graph: the draft when there is one and none is named, else the published one. With every rule it breaks.',
+      input: { fields: { id: F.id, version: F.text } },
+      output: F.obj({ graph: graphShape }),
+      run: (input) => service.pipelines.graph(Number(input.id), input.version || null),
+    },
+
+    'process_routes.pipelines.versions': {
+      permission: 'items.read',
+      summary: 'Every version of a pipeline, the newest first: draft, published or retired.',
+      input: { fields: { id: F.id } },
+      output: F.obj({
+        versions: F.list(
+          F.obj({
+            versionId: F.int,
+            version: F.int,
+            status: F.text,
+            revision: F.int,
+            createdAt: F.text,
+            publishedAt: { ...F.text, nullable: true },
+          }),
+        ),
+      }),
+      run: (input) => service.pipelines.versions(Number(input.id)),
+    },
+
+    'process_routes.pipelines.startDraft': {
+      permission: 'items.update',
+      summary: 'The draft of a pipeline to change: the one there is, or a copy of the published version as the next one. A published version is never changed.',
+      input: { fields: { id: F.id } },
+      output: F.obj({ graph: graphShape, created: F.flag }),
+      run: (input, ctx) => service.pipelines.startDraft(Number(input.id), { userId: authorOf(input, ctx) }),
+    },
+
+    'process_routes.pipelines.saveDraft': {
+      permission: 'items.update',
+      summary: 'Replace the draft of a pipeline with these nodes and lines, made if there is none. Kept even when it breaks a rule; each one broken is answered.',
+      input: { fields: { id: F.id, ...drawnFields, expectedRevision: F.int } },
+      output: F.obj({ graph: graphShape }),
+      run: (input, ctx) =>
+        service.pipelines.saveDraft(Number(input.id), input, { userId: authorOf(input, ctx) }),
+    },
+
+    'process_routes.pipelines.discardDraft': {
+      permission: 'items.update',
+      summary: 'Throw the draft of a pipeline away. Its published version stays as it is.',
+      input: { fields: { id: F.id } },
+      output: F.obj({ pipeline: pipelineShape }),
+      run: (input) => service.pipelines.discardDraft(Number(input.id)),
+    },
+
+    'process_routes.pipelines.publish': {
+      permission: 'items.update',
+      summary: 'Publish the draft of a pipeline. Refused with every rule it breaks named; the version published before it is retired, never deleted.',
+      input: { fields: { id: F.id, expectedRevision: F.int } },
+      output: F.obj({ pipeline: pipelineShape, before: pipelineShape, graph: graphShape }),
+      run: (input, ctx) =>
+        service.pipelines.publish(Number(input.id), input, { userId: authorOf(input, ctx) }),
+    },
+
+    'process_routes.pipelines.createDrawn': {
+      permission: 'items.create',
+      summary: 'Make a pipeline to be drawn: a draft of these nodes and lines, or Start then End. Nothing is published until it is.',
+      input: { fields: { name: F.text, ...drawnFields } },
+      output: F.obj({ pipeline: pipelineShape, graph: graphShape, created: F.flag }),
+      run: (input, ctx) => service.pipelines.createGraph(input, { userId: authorOf(input, ctx) }),
+    },
+
+    'process_routes.pipelines.rename': {
+      permission: 'items.update',
+      summary: 'Rename a pipeline, and only that: no version is made.',
+      input: { fields: { id: F.id, name: F.text } },
+      output: F.obj({ pipeline: pipelineShape, before: pipelineShape }),
+      run: (input) => service.pipelines.rename(Number(input.id), input),
+    },
+
     'process_routes.pipelines.forOrder': {
       internal: true,
       summary: 'The pipeline an order asked for, or the default when it asked for none; null for one that is gone.',
-      input: { fields: { pipelineId: F.int } },
-      output: F.obj({ pipeline: { ...pipelineShape, nullable: true } }),
-      run: async (input) => ({ ok: true, pipeline: await service.pipelines.forOrder(Number(input.pipelineId) || null) }),
+      input: {
+        fields: {
+          pipelineId: F.int,
+          // The way chosen at each decision made when the order is taken
+          // (doc 21 P3): the decision's stage and the stage the way starts with.
+          choices: F.list(F.obj({ groupStageId: F.int, stageId: F.int })),
+        },
+      },
+      output: F.obj({ pipeline: { ...forOrderShape, nullable: true } }),
+      run: async (input) => ({
+        ok: true,
+        pipeline: await service.pipelines.forOrder(Number(input.pipelineId) || null, input.choices || []),
+      }),
+    },
+
+    'process_routes.pipelines.versionGraph': {
+      internal: true,
+      summary: 'The nodes and lines of a published version, for an order taken on it to move its pieces through.',
+      input: { fields: { versionId: F.id } },
+      output: F.obj({ graph: { ...F.obj({ nodes: F.list(), lines: F.list() }), nullable: true } }),
+      run: async (input) => ({ ok: true, graph: await service.pipelines.versionGraph(Number(input.versionId)) }),
     },
 
     'process_routes.routes.list': {

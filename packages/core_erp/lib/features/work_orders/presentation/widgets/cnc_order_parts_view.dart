@@ -367,7 +367,7 @@ class _CncOrderPartsViewState extends State<CncOrderPartsView> {
                           piecesLabel(p.targetQty),
                           p.programFileKey.isEmpty
                               ? 'no program'
-                              : p.currentStage?.name ?? 'has a program',
+                              : p.currentStage?.fullName ?? 'has a program',
                         ].join(' · '),
                         noteWarns: p.programFileKey.isEmpty,
                         onTap: () => setState(() {

@@ -551,6 +551,25 @@
   },
   "error": "Authentication required."
  },
+ "anonymous GET /api/work-orders/alerts": {
+  "status": 401,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Authentication required."
+ },
+ "anonymous GET /api/work-orders/alerts/feed": {
+  "status": 401,
+  "type": "application/json",
+  "shape": {
+   "code": "string",
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "This phone is no longer set up for alerts. Sign in again."
+ },
  "anonymous GET /api/work-orders/benches": {
   "status": 401,
   "type": "application/json",
@@ -570,6 +589,15 @@
   "error": "Authentication required."
  },
  "anonymous GET /api/work-orders/files": {
+  "status": 401,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Authentication required."
+ },
+ "anonymous GET /api/work-orders/pipeline-tracking": {
   "status": 401,
   "type": "application/json",
   "shape": {
@@ -1174,6 +1202,33 @@
   },
   "error": "Authentication required."
  },
+ "anonymous POST /api/work-orders/:id/lots/divide": {
+  "status": 401,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Authentication required."
+ },
+ "anonymous POST /api/work-orders/:id/lots/finish": {
+  "status": 401,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Authentication required."
+ },
+ "anonymous POST /api/work-orders/:id/lots/scrap": {
+  "status": 401,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Authentication required."
+ },
  "anonymous POST /api/work-orders/:id/save-as-item": {
   "status": 401,
   "type": "application/json",
@@ -1184,6 +1239,42 @@
   "error": "Authentication required."
  },
  "anonymous POST /api/work-orders/:id/scrap": {
+  "status": 401,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Authentication required."
+ },
+ "anonymous POST /api/work-orders/alerts/:alertId/dismiss": {
+  "status": 401,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Authentication required."
+ },
+ "anonymous POST /api/work-orders/alerts/check": {
+  "status": 401,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Authentication required."
+ },
+ "anonymous POST /api/work-orders/alerts/devices": {
+  "status": 401,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Authentication required."
+ },
+ "anonymous POST /api/work-orders/alerts/devices/:deviceId/revoke": {
   "status": 401,
   "type": "application/json",
   "shape": {
@@ -1346,6 +1437,15 @@
   "error": "Authentication required."
  },
  "anonymous DELETE /api/work-orders/:id": {
+  "status": 401,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Authentication required."
+ },
+ "anonymous DELETE /api/work-orders/:id/moves/:moveId": {
   "status": 401,
   "type": "application/json",
   "shape": {
@@ -2125,6 +2225,24 @@
   },
   "error": "Work order not found."
  },
+ "owner GET /api/work-orders/alerts": {
+  "status": 200,
+  "type": "application/json",
+  "shape": {
+   "alerts": [],
+   "success": "boolean"
+  }
+ },
+ "owner GET /api/work-orders/alerts/feed": {
+  "status": 401,
+  "type": "application/json",
+  "shape": {
+   "code": "string",
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "This phone is no longer set up for alerts. Sign in again."
+ },
  "owner GET /api/work-orders/benches": {
   "status": 200,
   "type": "application/json",
@@ -2150,6 +2268,19 @@
    "files": [],
    "success": "boolean"
   }
+ },
+ "owner GET /api/work-orders/pipeline-tracking": {
+  "status": 400,
+  "type": "application/json",
+  "shape": {
+   "code": "string",
+   "error": "string",
+   "problems": [
+    "{…}"
+   ],
+   "success": "boolean"
+  },
+  "error": "versionId is required"
  },
  "owner GET /api/workspace": {
   "status": 200,
@@ -2807,6 +2938,45 @@
   },
   "error": "Work order not found."
  },
+ "owner POST /api/work-orders/:id/lots/divide": {
+  "status": 400,
+  "type": "application/json",
+  "shape": {
+   "code": "string",
+   "error": "string",
+   "problems": [
+    "{…}"
+   ],
+   "success": "boolean"
+  },
+  "error": "nodeKey is required"
+ },
+ "owner POST /api/work-orders/:id/lots/finish": {
+  "status": 400,
+  "type": "application/json",
+  "shape": {
+   "code": "string",
+   "error": "string",
+   "problems": [
+    "{…}"
+   ],
+   "success": "boolean"
+  },
+  "error": "nodeKey is required"
+ },
+ "owner POST /api/work-orders/:id/lots/scrap": {
+  "status": 400,
+  "type": "application/json",
+  "shape": {
+   "code": "string",
+   "error": "string",
+   "problems": [
+    "{…}"
+   ],
+   "success": "boolean"
+  },
+  "error": "nodeKey is required"
+ },
  "owner POST /api/work-orders/:id/save-as-item": {
   "status": 404,
   "type": "application/json",
@@ -2826,6 +2996,44 @@
    "success": "boolean"
   },
   "error": "Work order not found."
+ },
+ "owner POST /api/work-orders/alerts/:alertId/dismiss": {
+  "status": 404,
+  "type": "application/json",
+  "shape": {
+   "code": "string",
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "That alert is not there any more."
+ },
+ "owner POST /api/work-orders/alerts/check": {
+  "status": 200,
+  "type": "application/json",
+  "shape": {
+   "cleared": "number",
+   "raised": [],
+   "success": "boolean"
+  }
+ },
+ "owner POST /api/work-orders/alerts/devices": {
+  "status": 200,
+  "type": "application/json",
+  "shape": {
+   "deviceId": "number",
+   "key": "string",
+   "success": "boolean"
+  }
+ },
+ "owner POST /api/work-orders/alerts/devices/:deviceId/revoke": {
+  "status": 404,
+  "type": "application/json",
+  "shape": {
+   "code": "string",
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "That phone is not set up for alerts."
  },
  "owner POST /api/work-orders/benches": {
   "status": 400,
@@ -2982,6 +3190,16 @@
   "error": "User deletion requires override flag for compliance reasons."
  },
  "owner DELETE /api/work-orders/:id": {
+  "status": 404,
+  "type": "application/json",
+  "shape": {
+   "code": "string",
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Work order not found."
+ },
+ "owner DELETE /api/work-orders/:id/moves/:moveId": {
   "status": 404,
   "type": "application/json",
   "shape": {

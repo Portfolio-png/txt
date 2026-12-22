@@ -632,6 +632,12 @@
     },
     {
       "type": "index",
+      "name": "idx_pipeline_alerts_open",
+      "table": "pipeline_alerts",
+      "sql": "CREATE INDEX idx_pipeline_alerts_open ON pipeline_alerts (cleared_at, dismissed_at)"
+    },
+    {
+      "type": "index",
       "name": "idx_po_upload_sessions_sha256",
       "table": "po_upload_sessions",
       "sql": "CREATE INDEX idx_po_upload_sessions_sha256 ON po_upload_sessions(sha256)"
@@ -782,9 +788,27 @@
     },
     {
       "type": "index",
+      "name": "idx_stage_pipeline_nodes_stage",
+      "table": "stage_pipeline_nodes",
+      "sql": "CREATE INDEX idx_stage_pipeline_nodes_stage ON stage_pipeline_nodes (stage_id)"
+    },
+    {
+      "type": "index",
       "name": "idx_stage_pipeline_steps_stage",
       "table": "stage_pipeline_steps",
       "sql": "CREATE INDEX idx_stage_pipeline_steps_stage ON stage_pipeline_steps (stage_id)"
+    },
+    {
+      "type": "index",
+      "name": "idx_stage_pipeline_versions_draft",
+      "table": "stage_pipeline_versions",
+      "sql": "CREATE UNIQUE INDEX idx_stage_pipeline_versions_draft ON stage_pipeline_versions (pipeline_id) WHERE status = 'draft'"
+    },
+    {
+      "type": "index",
+      "name": "idx_stage_pipeline_versions_published",
+      "table": "stage_pipeline_versions",
+      "sql": "CREATE UNIQUE INDEX idx_stage_pipeline_versions_published ON stage_pipeline_versions (pipeline_id) WHERE status = 'published'"
     },
     {
       "type": "index",
@@ -857,6 +881,12 @@
       "name": "idx_work_order_machines_machine",
       "table": "work_order_machines",
       "sql": "CREATE INDEX idx_work_order_machines_machine ON work_order_machines (machine_id)"
+    },
+    {
+      "type": "index",
+      "name": "idx_work_order_moves_wo",
+      "table": "work_order_moves",
+      "sql": "CREATE INDEX idx_work_order_moves_wo ON work_order_moves (work_order_id, id)"
     },
     {
       "type": "index",
@@ -1508,6 +1538,18 @@
     },
     {
       "type": "table",
+      "name": "pipeline_alert_devices",
+      "table": "pipeline_alert_devices",
+      "sql": "CREATE TABLE pipeline_alert_devices ( id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, key_hash TEXT NOT NULL UNIQUE, label TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, last_used_at TEXT, revoked_at TEXT )"
+    },
+    {
+      "type": "table",
+      "name": "pipeline_alerts",
+      "table": "pipeline_alerts",
+      "sql": "CREATE TABLE pipeline_alerts ( id INTEGER PRIMARY KEY AUTOINCREMENT, work_order_id INTEGER NOT NULL REFERENCES work_orders(id) ON DELETE CASCADE, node_key TEXT NOT NULL, pass INTEGER NOT NULL DEFAULT 0 CHECK (pass >= 0), kind TEXT NOT NULL CHECK (kind IN ('soon', 'late')), waiting_since TEXT NOT NULL, due_at TEXT NOT NULL, raised_at TEXT NOT NULL, pieces INTEGER NOT NULL DEFAULT 0 CHECK (pieces >= 0), step_name TEXT NOT NULL DEFAULT '', machine_names TEXT NOT NULL DEFAULT '', next_steps TEXT NOT NULL DEFAULT '', message TEXT NOT NULL, cleared_at TEXT, dismissed_at TEXT, dismissed_by INTEGER, UNIQUE (work_order_id, node_key, pass, kind, waiting_since) )"
+    },
+    {
+      "type": "table",
       "name": "pipeline_runs",
       "table": "pipeline_runs",
       "sql": "CREATE TABLE pipeline_runs ( id TEXT PRIMARY KEY, template_id TEXT NOT NULL REFERENCES pipeline_templates(id), template_version INTEGER NOT NULL, name TEXT, status TEXT DEFAULT 'planned', overrides_json TEXT, node_status_json TEXT, started_at TEXT, completed_at TEXT, created_at TEXT DEFAULT (datetime('now')) , output_variation_leaf_node_id INTEGER DEFAULT 0, output_variation_path_label TEXT DEFAULT '', scrap_routing TEXT DEFAULT 'inventory', node_metrics_json TEXT DEFAULT '{}', batches_json TEXT DEFAULT '[]', created_by TEXT, weight_kg REAL DEFAULT 0)"
@@ -1688,15 +1730,39 @@
     },
     {
       "type": "table",
+      "name": "stage_pipeline_lines",
+      "table": "stage_pipeline_lines",
+      "sql": "CREATE TABLE stage_pipeline_lines ( version_id INTEGER NOT NULL REFERENCES stage_pipeline_versions(id) ON DELETE CASCADE, from_key TEXT NOT NULL, to_key TEXT NOT NULL, position INTEGER NOT NULL CHECK (position > 0), label TEXT NOT NULL DEFAULT '', back INTEGER NOT NULL DEFAULT 0 CHECK (back IN (0, 1)), most_times INTEGER CHECK (most_times IS NULL OR most_times BETWEEN 1 AND 9), PRIMARY KEY (version_id, from_key, to_key), CHECK (from_key <> to_key) )"
+    },
+    {
+      "type": "table",
+      "name": "stage_pipeline_node_uses",
+      "table": "stage_pipeline_node_uses",
+      "sql": "CREATE TABLE stage_pipeline_node_uses ( version_id INTEGER NOT NULL REFERENCES stage_pipeline_versions(id) ON DELETE CASCADE, node_key TEXT NOT NULL, position INTEGER NOT NULL CHECK (position > 0), kind TEXT NOT NULL CHECK (kind IN ('machine', 'bench', 'other')), ref_id INTEGER, name TEXT NOT NULL, PRIMARY KEY (version_id, node_key, position), CHECK ((kind = 'other') = (ref_id IS NULL)) )"
+    },
+    {
+      "type": "table",
+      "name": "stage_pipeline_nodes",
+      "table": "stage_pipeline_nodes",
+      "sql": "CREATE TABLE stage_pipeline_nodes ( version_id INTEGER NOT NULL REFERENCES stage_pipeline_versions(id) ON DELETE CASCADE, node_key TEXT NOT NULL, position INTEGER NOT NULL CHECK (position > 0), kind TEXT NOT NULL CHECK (kind IN ('start', 'operation', 'split', 'decision', 'merge', 'end')), stage_id INTEGER REFERENCES process_stages(id), label TEXT NOT NULL DEFAULT '', decided_when TEXT CHECK (decided_when IN ('order', 'floor')), icon TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '', notify_after_s INTEGER CHECK (notify_after_s IS NULL OR notify_after_s > 0), PRIMARY KEY (version_id, node_key), CHECK ((kind = 'decision') = (decided_when IS NOT NULL)), CHECK ((stage_id IS NOT NULL) = (kind = 'operation' OR decided_when = 'order')) )"
+    },
+    {
+      "type": "table",
       "name": "stage_pipeline_steps",
       "table": "stage_pipeline_steps",
-      "sql": "CREATE TABLE stage_pipeline_steps ( pipeline_id INTEGER NOT NULL REFERENCES stage_pipelines(id) ON DELETE CASCADE, seq INTEGER NOT NULL CHECK (seq > 0), stage_id INTEGER NOT NULL REFERENCES process_stages(id), PRIMARY KEY (pipeline_id, seq) )"
+      "sql": "CREATE TABLE stage_pipeline_steps ( pipeline_id INTEGER NOT NULL REFERENCES stage_pipelines(id) ON DELETE CASCADE, seq INTEGER NOT NULL CHECK (seq > 0), stage_id INTEGER NOT NULL REFERENCES process_stages(id), parent_seq INTEGER, PRIMARY KEY (pipeline_id, seq) )"
     },
     {
       "type": "table",
       "name": "stage_pipeline_uses",
       "table": "stage_pipeline_uses",
       "sql": "CREATE TABLE stage_pipeline_uses ( pipeline_id INTEGER NOT NULL REFERENCES stage_pipelines(id) ON DELETE CASCADE, seq INTEGER NOT NULL CHECK (seq > 0), position INTEGER NOT NULL CHECK (position > 0), kind TEXT NOT NULL CHECK (kind IN ('machine', 'bench', 'other')), ref_id INTEGER, name TEXT NOT NULL, PRIMARY KEY (pipeline_id, seq, position), CHECK ((kind = 'other') = (ref_id IS NULL)) )"
+    },
+    {
+      "type": "table",
+      "name": "stage_pipeline_versions",
+      "table": "stage_pipeline_versions",
+      "sql": "CREATE TABLE stage_pipeline_versions ( id INTEGER PRIMARY KEY AUTOINCREMENT, pipeline_id INTEGER NOT NULL REFERENCES stage_pipelines(id) ON DELETE CASCADE, version INTEGER NOT NULL CHECK (version > 0), status TEXT NOT NULL CHECK (status IN ('draft', 'published', 'retired')), revision INTEGER NOT NULL DEFAULT 1, created_by INTEGER, created_at TEXT NOT NULL, published_by INTEGER, published_at TEXT, UNIQUE (pipeline_id, version), CHECK ((status = 'draft') = (published_at IS NULL)) )"
     },
     {
       "type": "table",
@@ -1816,7 +1882,13 @@
       "type": "table",
       "name": "work_order_machines",
       "table": "work_order_machines",
-      "sql": "CREATE TABLE work_order_machines ( id INTEGER PRIMARY KEY AUTOINCREMENT, work_order_id INTEGER NOT NULL REFERENCES work_orders(id) ON DELETE CASCADE, machine_id INTEGER NOT NULL, machine_name TEXT NOT NULL DEFAULT '', quantity_pcs INTEGER NOT NULL CHECK (quantity_pcs >= 0), completed_qty INTEGER NOT NULL DEFAULT 0, scrap_qty INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'queued', started_at TEXT, completed_at TEXT, created_by INTEGER, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, UNIQUE (work_order_id, machine_id) )"
+      "sql": "CREATE TABLE work_order_machines ( id INTEGER PRIMARY KEY AUTOINCREMENT, work_order_id INTEGER NOT NULL REFERENCES work_orders(id) ON DELETE CASCADE, machine_id INTEGER NOT NULL, machine_name TEXT NOT NULL DEFAULT '', quantity_pcs INTEGER NOT NULL CHECK (quantity_pcs >= 0), completed_qty INTEGER NOT NULL DEFAULT 0, scrap_qty INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'queued', started_at TEXT, completed_at TEXT, created_by INTEGER, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, node_key TEXT NOT NULL DEFAULT '', pass INTEGER NOT NULL DEFAULT 0 CHECK (pass >= 0), UNIQUE (work_order_id, machine_id, node_key, pass) )"
+    },
+    {
+      "type": "table",
+      "name": "work_order_moves",
+      "table": "work_order_moves",
+      "sql": "CREATE TABLE work_order_moves ( id INTEGER PRIMARY KEY AUTOINCREMENT, work_order_id INTEGER NOT NULL REFERENCES work_orders(id) ON DELETE CASCADE, version_id INTEGER, from_key TEXT, to_key TEXT, quantity_pcs INTEGER NOT NULL CHECK (quantity_pcs > 0), kind TEXT NOT NULL CHECK (kind IN ('entered', 'finished', 'split', 'decided', 'scrapped')), machine_id INTEGER, action_id INTEGER, cancels_id INTEGER REFERENCES work_order_moves(id), actor_id INTEGER, occurred_at TEXT NOT NULL, recorded_at TEXT NOT NULL, way_key TEXT, from_pass INTEGER NOT NULL DEFAULT 0 CHECK (from_pass >= 0), to_pass INTEGER NOT NULL DEFAULT 0 CHECK (to_pass >= 0), CHECK (from_key IS NOT NULL OR to_key IS NOT NULL) )"
     },
     {
       "type": "table",
@@ -1828,13 +1900,13 @@
       "type": "table",
       "name": "work_order_stages",
       "table": "work_order_stages",
-      "sql": "CREATE TABLE work_order_stages ( work_order_id INTEGER NOT NULL REFERENCES work_orders(id) ON DELETE CASCADE, seq INTEGER NOT NULL CHECK (seq > 0), stage_id INTEGER NOT NULL, stage_code TEXT NOT NULL DEFAULT '', stage_name TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'waiting' CHECK (status IN ('waiting', 'in_progress', 'done', 'skipped')), started_at TEXT, completed_at TEXT, machine_id INTEGER, machine_name TEXT NOT NULL DEFAULT '', bench_id INTEGER, bench_name TEXT NOT NULL DEFAULT '', material_from TEXT NOT NULL DEFAULT '' CHECK (material_from IN ('', 'self', 'client')), PRIMARY KEY (work_order_id, seq) )"
+      "sql": "CREATE TABLE work_order_stages ( work_order_id INTEGER NOT NULL REFERENCES work_orders(id) ON DELETE CASCADE, seq INTEGER NOT NULL CHECK (seq > 0), stage_id INTEGER NOT NULL, stage_code TEXT NOT NULL DEFAULT '', stage_name TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'waiting' CHECK (status IN ('waiting', 'in_progress', 'done', 'skipped')), started_at TEXT, completed_at TEXT, machine_id INTEGER, machine_name TEXT NOT NULL DEFAULT '', bench_id INTEGER, bench_name TEXT NOT NULL DEFAULT '', material_from TEXT NOT NULL DEFAULT '' CHECK (material_from IN ('', 'self', 'client')), group_name TEXT NOT NULL DEFAULT '', node_key TEXT NOT NULL DEFAULT '', PRIMARY KEY (work_order_id, seq) )"
     },
     {
       "type": "table",
       "name": "work_orders",
       "table": "work_orders",
-      "sql": "CREATE TABLE work_orders ( id INTEGER PRIMARY KEY AUTOINCREMENT, wo_no TEXT UNIQUE NOT NULL, order_item_id INTEGER NOT NULL, order_no TEXT NOT NULL DEFAULT '', quote_id INTEGER, quote_line_id INTEGER, item_id INTEGER NOT NULL, item_name TEXT NOT NULL DEFAULT '', cad_file_key TEXT NOT NULL DEFAULT '', cad_file_name TEXT NOT NULL DEFAULT '', client_id INTEGER, client_name TEXT NOT NULL DEFAULT '', machine_id INTEGER, machine_name TEXT NOT NULL DEFAULT '', step_seq INTEGER NOT NULL DEFAULT 1, stage_name TEXT NOT NULL DEFAULT 'CNC Machining', status TEXT NOT NULL DEFAULT 'queued', target_qty INTEGER NOT NULL DEFAULT 1, completed_qty INTEGER NOT NULL DEFAULT 0, scrap_qty INTEGER NOT NULL DEFAULT 0, dispatched_qty INTEGER NOT NULL DEFAULT 0, priority INTEGER NOT NULL DEFAULT 0, scheduled_start TEXT, started_at TEXT, completed_at TEXT, challan_id INTEGER, challan_no TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '', program_file_key TEXT NOT NULL DEFAULT '', program_file_name TEXT NOT NULL DEFAULT '', po_number TEXT NOT NULL DEFAULT '', po_date TEXT, pipeline_id INTEGER, pipeline_name TEXT NOT NULL DEFAULT '', pipeline_started_at TEXT, pipeline_completed_at TEXT, created_by INTEGER, created_at TEXT NOT NULL, updated_at TEXT NOT NULL )"
+      "sql": "CREATE TABLE work_orders ( id INTEGER PRIMARY KEY AUTOINCREMENT, wo_no TEXT UNIQUE NOT NULL, order_item_id INTEGER NOT NULL, order_no TEXT NOT NULL DEFAULT '', quote_id INTEGER, quote_line_id INTEGER, item_id INTEGER NOT NULL, item_name TEXT NOT NULL DEFAULT '', cad_file_key TEXT NOT NULL DEFAULT '', cad_file_name TEXT NOT NULL DEFAULT '', client_id INTEGER, client_name TEXT NOT NULL DEFAULT '', machine_id INTEGER, machine_name TEXT NOT NULL DEFAULT '', step_seq INTEGER NOT NULL DEFAULT 1, stage_name TEXT NOT NULL DEFAULT 'CNC Machining', status TEXT NOT NULL DEFAULT 'queued', target_qty INTEGER NOT NULL DEFAULT 1, completed_qty INTEGER NOT NULL DEFAULT 0, scrap_qty INTEGER NOT NULL DEFAULT 0, dispatched_qty INTEGER NOT NULL DEFAULT 0, priority INTEGER NOT NULL DEFAULT 0, scheduled_start TEXT, started_at TEXT, completed_at TEXT, challan_id INTEGER, challan_no TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '', program_file_key TEXT NOT NULL DEFAULT '', program_file_name TEXT NOT NULL DEFAULT '', po_number TEXT NOT NULL DEFAULT '', po_date TEXT, pipeline_id INTEGER, pipeline_name TEXT NOT NULL DEFAULT '', pipeline_started_at TEXT, pipeline_completed_at TEXT, pipeline_version_id INTEGER, pipeline_version INTEGER, pipeline_lots INTEGER NOT NULL DEFAULT 0, created_by INTEGER, created_at TEXT NOT NULL, updated_at TEXT NOT NULL )"
     },
     {
       "type": "table",
@@ -3346,6 +3418,12 @@
     },
     {
       "type": "index",
+      "name": "idx_pipeline_alerts_open",
+      "table": "pipeline_alerts",
+      "sql": "CREATE INDEX idx_pipeline_alerts_open ON pipeline_alerts (cleared_at, dismissed_at)"
+    },
+    {
+      "type": "index",
       "name": "idx_po_upload_sessions_sha256",
       "table": "po_upload_sessions",
       "sql": "CREATE INDEX idx_po_upload_sessions_sha256 ON po_upload_sessions(sha256)"
@@ -3460,9 +3538,27 @@
     },
     {
       "type": "index",
+      "name": "idx_stage_pipeline_nodes_stage",
+      "table": "stage_pipeline_nodes",
+      "sql": "CREATE INDEX idx_stage_pipeline_nodes_stage ON stage_pipeline_nodes (stage_id)"
+    },
+    {
+      "type": "index",
       "name": "idx_stage_pipeline_steps_stage",
       "table": "stage_pipeline_steps",
       "sql": "CREATE INDEX idx_stage_pipeline_steps_stage ON stage_pipeline_steps (stage_id)"
+    },
+    {
+      "type": "index",
+      "name": "idx_stage_pipeline_versions_draft",
+      "table": "stage_pipeline_versions",
+      "sql": "CREATE UNIQUE INDEX idx_stage_pipeline_versions_draft ON stage_pipeline_versions (pipeline_id) WHERE status = 'draft'"
+    },
+    {
+      "type": "index",
+      "name": "idx_stage_pipeline_versions_published",
+      "table": "stage_pipeline_versions",
+      "sql": "CREATE UNIQUE INDEX idx_stage_pipeline_versions_published ON stage_pipeline_versions (pipeline_id) WHERE status = 'published'"
     },
     {
       "type": "index",
@@ -3529,6 +3625,12 @@
       "name": "idx_work_order_machines_machine",
       "table": "work_order_machines",
       "sql": "CREATE INDEX idx_work_order_machines_machine ON work_order_machines (machine_id)"
+    },
+    {
+      "type": "index",
+      "name": "idx_work_order_moves_wo",
+      "table": "work_order_moves",
+      "sql": "CREATE INDEX idx_work_order_moves_wo ON work_order_moves (work_order_id, id)"
     },
     {
       "type": "index",
@@ -4018,6 +4120,18 @@
     },
     {
       "type": "table",
+      "name": "pipeline_alert_devices",
+      "table": "pipeline_alert_devices",
+      "sql": "CREATE TABLE pipeline_alert_devices ( id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, key_hash TEXT NOT NULL UNIQUE, label TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, last_used_at TEXT, revoked_at TEXT )"
+    },
+    {
+      "type": "table",
+      "name": "pipeline_alerts",
+      "table": "pipeline_alerts",
+      "sql": "CREATE TABLE pipeline_alerts ( id INTEGER PRIMARY KEY AUTOINCREMENT, work_order_id INTEGER NOT NULL REFERENCES work_orders(id) ON DELETE CASCADE, node_key TEXT NOT NULL, pass INTEGER NOT NULL DEFAULT 0 CHECK (pass >= 0), kind TEXT NOT NULL CHECK (kind IN ('soon', 'late')), waiting_since TEXT NOT NULL, due_at TEXT NOT NULL, raised_at TEXT NOT NULL, pieces INTEGER NOT NULL DEFAULT 0 CHECK (pieces >= 0), step_name TEXT NOT NULL DEFAULT '', machine_names TEXT NOT NULL DEFAULT '', next_steps TEXT NOT NULL DEFAULT '', message TEXT NOT NULL, cleared_at TEXT, dismissed_at TEXT, dismissed_by INTEGER, UNIQUE (work_order_id, node_key, pass, kind, waiting_since) )"
+    },
+    {
+      "type": "table",
       "name": "pipeline_runs",
       "table": "pipeline_runs",
       "sql": "CREATE TABLE pipeline_runs ( id TEXT PRIMARY KEY, template_id TEXT NOT NULL REFERENCES pipeline_templates(id), template_version INTEGER NOT NULL, name TEXT, status TEXT DEFAULT 'planned', overrides_json TEXT, node_status_json TEXT, started_at TEXT, completed_at TEXT, created_at TEXT DEFAULT (datetime('now')) , scrap_routing TEXT DEFAULT 'inventory', node_metrics_json TEXT DEFAULT '{}', batches_json TEXT DEFAULT '[]', created_by TEXT, weight_kg REAL DEFAULT 0)"
@@ -4156,15 +4270,39 @@
     },
     {
       "type": "table",
+      "name": "stage_pipeline_lines",
+      "table": "stage_pipeline_lines",
+      "sql": "CREATE TABLE stage_pipeline_lines ( version_id INTEGER NOT NULL REFERENCES stage_pipeline_versions(id) ON DELETE CASCADE, from_key TEXT NOT NULL, to_key TEXT NOT NULL, position INTEGER NOT NULL CHECK (position > 0), label TEXT NOT NULL DEFAULT '', back INTEGER NOT NULL DEFAULT 0 CHECK (back IN (0, 1)), most_times INTEGER CHECK (most_times IS NULL OR most_times BETWEEN 1 AND 9), PRIMARY KEY (version_id, from_key, to_key), CHECK (from_key <> to_key) )"
+    },
+    {
+      "type": "table",
+      "name": "stage_pipeline_node_uses",
+      "table": "stage_pipeline_node_uses",
+      "sql": "CREATE TABLE stage_pipeline_node_uses ( version_id INTEGER NOT NULL REFERENCES stage_pipeline_versions(id) ON DELETE CASCADE, node_key TEXT NOT NULL, position INTEGER NOT NULL CHECK (position > 0), kind TEXT NOT NULL CHECK (kind IN ('machine', 'bench', 'other')), ref_id INTEGER, name TEXT NOT NULL, PRIMARY KEY (version_id, node_key, position), CHECK ((kind = 'other') = (ref_id IS NULL)) )"
+    },
+    {
+      "type": "table",
+      "name": "stage_pipeline_nodes",
+      "table": "stage_pipeline_nodes",
+      "sql": "CREATE TABLE stage_pipeline_nodes ( version_id INTEGER NOT NULL REFERENCES stage_pipeline_versions(id) ON DELETE CASCADE, node_key TEXT NOT NULL, position INTEGER NOT NULL CHECK (position > 0), kind TEXT NOT NULL CHECK (kind IN ('start', 'operation', 'split', 'decision', 'merge', 'end')), stage_id INTEGER REFERENCES process_stages(id), label TEXT NOT NULL DEFAULT '', decided_when TEXT CHECK (decided_when IN ('order', 'floor')), icon TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '', notify_after_s INTEGER CHECK (notify_after_s IS NULL OR notify_after_s > 0), PRIMARY KEY (version_id, node_key), CHECK ((kind = 'decision') = (decided_when IS NOT NULL)), CHECK ((stage_id IS NOT NULL) = (kind = 'operation' OR decided_when = 'order')) )"
+    },
+    {
+      "type": "table",
       "name": "stage_pipeline_steps",
       "table": "stage_pipeline_steps",
-      "sql": "CREATE TABLE stage_pipeline_steps ( pipeline_id INTEGER NOT NULL REFERENCES stage_pipelines(id) ON DELETE CASCADE, seq INTEGER NOT NULL CHECK (seq > 0), stage_id INTEGER NOT NULL REFERENCES process_stages(id), PRIMARY KEY (pipeline_id, seq) )"
+      "sql": "CREATE TABLE stage_pipeline_steps ( pipeline_id INTEGER NOT NULL REFERENCES stage_pipelines(id) ON DELETE CASCADE, seq INTEGER NOT NULL CHECK (seq > 0), stage_id INTEGER NOT NULL REFERENCES process_stages(id), parent_seq INTEGER, PRIMARY KEY (pipeline_id, seq) )"
     },
     {
       "type": "table",
       "name": "stage_pipeline_uses",
       "table": "stage_pipeline_uses",
       "sql": "CREATE TABLE stage_pipeline_uses ( pipeline_id INTEGER NOT NULL REFERENCES stage_pipelines(id) ON DELETE CASCADE, seq INTEGER NOT NULL CHECK (seq > 0), position INTEGER NOT NULL CHECK (position > 0), kind TEXT NOT NULL CHECK (kind IN ('machine', 'bench', 'other')), ref_id INTEGER, name TEXT NOT NULL, PRIMARY KEY (pipeline_id, seq, position), CHECK ((kind = 'other') = (ref_id IS NULL)) )"
+    },
+    {
+      "type": "table",
+      "name": "stage_pipeline_versions",
+      "table": "stage_pipeline_versions",
+      "sql": "CREATE TABLE stage_pipeline_versions ( id INTEGER PRIMARY KEY AUTOINCREMENT, pipeline_id INTEGER NOT NULL REFERENCES stage_pipelines(id) ON DELETE CASCADE, version INTEGER NOT NULL CHECK (version > 0), status TEXT NOT NULL CHECK (status IN ('draft', 'published', 'retired')), revision INTEGER NOT NULL DEFAULT 1, created_by INTEGER, created_at TEXT NOT NULL, published_by INTEGER, published_at TEXT, UNIQUE (pipeline_id, version), CHECK ((status = 'draft') = (published_at IS NULL)) )"
     },
     {
       "type": "table",
@@ -4278,7 +4416,13 @@
       "type": "table",
       "name": "work_order_machines",
       "table": "work_order_machines",
-      "sql": "CREATE TABLE work_order_machines ( id INTEGER PRIMARY KEY AUTOINCREMENT, work_order_id INTEGER NOT NULL REFERENCES work_orders(id) ON DELETE CASCADE, machine_id INTEGER NOT NULL, machine_name TEXT NOT NULL DEFAULT '', quantity_pcs INTEGER NOT NULL CHECK (quantity_pcs >= 0), completed_qty INTEGER NOT NULL DEFAULT 0, scrap_qty INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'queued', started_at TEXT, completed_at TEXT, created_by INTEGER, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, UNIQUE (work_order_id, machine_id) )"
+      "sql": "CREATE TABLE work_order_machines ( id INTEGER PRIMARY KEY AUTOINCREMENT, work_order_id INTEGER NOT NULL REFERENCES work_orders(id) ON DELETE CASCADE, machine_id INTEGER NOT NULL, machine_name TEXT NOT NULL DEFAULT '', quantity_pcs INTEGER NOT NULL CHECK (quantity_pcs >= 0), completed_qty INTEGER NOT NULL DEFAULT 0, scrap_qty INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'queued', started_at TEXT, completed_at TEXT, created_by INTEGER, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, node_key TEXT NOT NULL DEFAULT '', pass INTEGER NOT NULL DEFAULT 0 CHECK (pass >= 0), UNIQUE (work_order_id, machine_id, node_key, pass) )"
+    },
+    {
+      "type": "table",
+      "name": "work_order_moves",
+      "table": "work_order_moves",
+      "sql": "CREATE TABLE work_order_moves ( id INTEGER PRIMARY KEY AUTOINCREMENT, work_order_id INTEGER NOT NULL REFERENCES work_orders(id) ON DELETE CASCADE, version_id INTEGER, from_key TEXT, to_key TEXT, quantity_pcs INTEGER NOT NULL CHECK (quantity_pcs > 0), kind TEXT NOT NULL CHECK (kind IN ('entered', 'finished', 'split', 'decided', 'scrapped')), machine_id INTEGER, action_id INTEGER, cancels_id INTEGER REFERENCES work_order_moves(id), actor_id INTEGER, occurred_at TEXT NOT NULL, recorded_at TEXT NOT NULL, way_key TEXT, from_pass INTEGER NOT NULL DEFAULT 0 CHECK (from_pass >= 0), to_pass INTEGER NOT NULL DEFAULT 0 CHECK (to_pass >= 0), CHECK (from_key IS NOT NULL OR to_key IS NOT NULL) )"
     },
     {
       "type": "table",
@@ -4290,13 +4434,13 @@
       "type": "table",
       "name": "work_order_stages",
       "table": "work_order_stages",
-      "sql": "CREATE TABLE work_order_stages ( work_order_id INTEGER NOT NULL REFERENCES work_orders(id) ON DELETE CASCADE, seq INTEGER NOT NULL CHECK (seq > 0), stage_id INTEGER NOT NULL, stage_code TEXT NOT NULL DEFAULT '', stage_name TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'waiting' CHECK (status IN ('waiting', 'in_progress', 'done', 'skipped')), started_at TEXT, completed_at TEXT, machine_id INTEGER, machine_name TEXT NOT NULL DEFAULT '', bench_id INTEGER, bench_name TEXT NOT NULL DEFAULT '', material_from TEXT NOT NULL DEFAULT '' CHECK (material_from IN ('', 'self', 'client')), PRIMARY KEY (work_order_id, seq) )"
+      "sql": "CREATE TABLE work_order_stages ( work_order_id INTEGER NOT NULL REFERENCES work_orders(id) ON DELETE CASCADE, seq INTEGER NOT NULL CHECK (seq > 0), stage_id INTEGER NOT NULL, stage_code TEXT NOT NULL DEFAULT '', stage_name TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'waiting' CHECK (status IN ('waiting', 'in_progress', 'done', 'skipped')), started_at TEXT, completed_at TEXT, machine_id INTEGER, machine_name TEXT NOT NULL DEFAULT '', bench_id INTEGER, bench_name TEXT NOT NULL DEFAULT '', material_from TEXT NOT NULL DEFAULT '' CHECK (material_from IN ('', 'self', 'client')), group_name TEXT NOT NULL DEFAULT '', node_key TEXT NOT NULL DEFAULT '', PRIMARY KEY (work_order_id, seq) )"
     },
     {
       "type": "table",
       "name": "work_orders",
       "table": "work_orders",
-      "sql": "CREATE TABLE work_orders ( id INTEGER PRIMARY KEY AUTOINCREMENT, wo_no TEXT UNIQUE NOT NULL, order_item_id INTEGER NOT NULL, order_no TEXT NOT NULL DEFAULT '', quote_id INTEGER, quote_line_id INTEGER, item_id INTEGER NOT NULL, item_name TEXT NOT NULL DEFAULT '', cad_file_key TEXT NOT NULL DEFAULT '', cad_file_name TEXT NOT NULL DEFAULT '', client_id INTEGER, client_name TEXT NOT NULL DEFAULT '', machine_id INTEGER, machine_name TEXT NOT NULL DEFAULT '', step_seq INTEGER NOT NULL DEFAULT 1, stage_name TEXT NOT NULL DEFAULT 'CNC Machining', status TEXT NOT NULL DEFAULT 'queued', target_qty INTEGER NOT NULL DEFAULT 1, completed_qty INTEGER NOT NULL DEFAULT 0, scrap_qty INTEGER NOT NULL DEFAULT 0, dispatched_qty INTEGER NOT NULL DEFAULT 0, priority INTEGER NOT NULL DEFAULT 0, scheduled_start TEXT, started_at TEXT, completed_at TEXT, challan_id INTEGER, challan_no TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '', program_file_key TEXT NOT NULL DEFAULT '', program_file_name TEXT NOT NULL DEFAULT '', po_number TEXT NOT NULL DEFAULT '', po_date TEXT, pipeline_id INTEGER, pipeline_name TEXT NOT NULL DEFAULT '', pipeline_started_at TEXT, pipeline_completed_at TEXT, created_by INTEGER, created_at TEXT NOT NULL, updated_at TEXT NOT NULL )"
+      "sql": "CREATE TABLE work_orders ( id INTEGER PRIMARY KEY AUTOINCREMENT, wo_no TEXT UNIQUE NOT NULL, order_item_id INTEGER NOT NULL, order_no TEXT NOT NULL DEFAULT '', quote_id INTEGER, quote_line_id INTEGER, item_id INTEGER NOT NULL, item_name TEXT NOT NULL DEFAULT '', cad_file_key TEXT NOT NULL DEFAULT '', cad_file_name TEXT NOT NULL DEFAULT '', client_id INTEGER, client_name TEXT NOT NULL DEFAULT '', machine_id INTEGER, machine_name TEXT NOT NULL DEFAULT '', step_seq INTEGER NOT NULL DEFAULT 1, stage_name TEXT NOT NULL DEFAULT 'CNC Machining', status TEXT NOT NULL DEFAULT 'queued', target_qty INTEGER NOT NULL DEFAULT 1, completed_qty INTEGER NOT NULL DEFAULT 0, scrap_qty INTEGER NOT NULL DEFAULT 0, dispatched_qty INTEGER NOT NULL DEFAULT 0, priority INTEGER NOT NULL DEFAULT 0, scheduled_start TEXT, started_at TEXT, completed_at TEXT, challan_id INTEGER, challan_no TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '', program_file_key TEXT NOT NULL DEFAULT '', program_file_name TEXT NOT NULL DEFAULT '', po_number TEXT NOT NULL DEFAULT '', po_date TEXT, pipeline_id INTEGER, pipeline_name TEXT NOT NULL DEFAULT '', pipeline_started_at TEXT, pipeline_completed_at TEXT, pipeline_version_id INTEGER, pipeline_version INTEGER, pipeline_lots INTEGER NOT NULL DEFAULT 0, created_by INTEGER, created_at TEXT NOT NULL, updated_at TEXT NOT NULL )"
     },
     {
       "type": "table",

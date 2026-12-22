@@ -71,10 +71,20 @@ class HeldPieces {
     this.completedQty = 0,
     this.scrapQty = 0,
     this.status = WorkOrderStatus.queued,
+    this.nodeKey = '',
+    this.pass = 0,
   });
 
   final int machineId;
   final String machineName;
+
+  /// The stage of its pipeline the pieces were handed out at, on a job kept
+  /// as lots (doc 21 P4); '' for a job that goes one stage at a time.
+  final String nodeKey;
+
+  /// The rework pass of the pieces it holds there (doc 22 S2): 0 the first
+  /// time they are at that stage.
+  final int pass;
 
   /// Pieces: a count, always whole.
   final int quantity;
@@ -85,6 +95,10 @@ class HeldPieces {
   final WorkOrderStatus status;
 
   int get remainingQty => (quantity - completedQty).clamp(0, quantity);
+
+  /// Pieces it holds and has neither made nor scrapped: what a job kept as
+  /// lots counts as still on the machine.
+  int get openQty => (quantity - completedQty - scrapQty).clamp(0, quantity);
   double get progressRatio =>
       quantity <= 0 ? 1 : (completedQty / quantity).clamp(0.0, 1.0);
   bool get isDone => status == WorkOrderStatus.done;
@@ -102,6 +116,8 @@ class HeldPieces {
     completedQty: completedQty ?? this.completedQty,
     scrapQty: scrapQty ?? this.scrapQty,
     status: status ?? this.status,
+    nodeKey: nodeKey,
+    pass: pass,
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -111,6 +127,8 @@ class HeldPieces {
     'completedQty': completedQty,
     'scrapQty': scrapQty,
     'status': status.apiValue,
+    if (nodeKey.isNotEmpty) 'nodeKey': nodeKey,
+    if (pass > 0) 'pass': pass,
   };
 
   factory HeldPieces.fromJson(Map<String, dynamic> json) => HeldPieces(
@@ -120,7 +138,287 @@ class HeldPieces {
     completedQty: _int(json['completedQty']) ?? 0,
     scrapQty: _int(json['scrapQty']) ?? 0,
     status: WorkOrderStatus.fromApi(json['status'] as String?),
+    nodeKey: '${json['nodeKey'] ?? ''}',
+    pass: _int(json['pass']) ?? 0,
   );
+}
+
+/// Pieces of a job waiting at one node of its pipeline, and how many of
+/// them machines hold (doc 21 P4).
+@immutable
+class LotPlace {
+  const LotPlace({required this.nodeKey, required this.pieces, this.onMachines = 0, this.pass = 0});
+
+  final String nodeKey;
+  final int pieces;
+  final int onMachines;
+
+  /// How many times these pieces have been sent back (doc 22 S2): 0 on their
+  /// first go, 1 on the first rework.
+  final int pass;
+
+  /// Pieces there no machine holds: what can be handed out, finished or
+  /// scrapped by hand.
+  int get free => (pieces - onMachines).clamp(0, pieces);
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'nodeKey': nodeKey,
+    'pass': pass,
+    'pieces': pieces,
+    'onMachines': onMachines,
+  };
+
+  factory LotPlace.fromJson(Map<String, dynamic> json) => LotPlace(
+    nodeKey: '${json['nodeKey'] ?? ''}',
+    pass: _int(json['pass']) ?? 0,
+    pieces: _int(json['pieces']) ?? 0,
+    onMachines: _int(json['onMachines']) ?? 0,
+  );
+}
+
+/// What came to one node of a job on one pass, as its moves stand: how many
+/// came, left and were scrapped there (doc 22 S2). An order's run shows each
+/// rework pass as steps of its own, after its pieces have moved on too.
+@immutable
+class LotVisit {
+  const LotVisit({required this.nodeKey, this.pass = 0, this.came = 0, this.left = 0, this.scrapped = 0});
+
+  final String nodeKey;
+  final int pass;
+  final int came;
+  final int left;
+  final int scrapped;
+
+  /// Pieces that left done, not scrapped.
+  int get done => (left - scrapped).clamp(0, left);
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'nodeKey': nodeKey,
+    'pass': pass,
+    'came': came,
+    'left': left,
+    'scrapped': scrapped,
+  };
+
+  factory LotVisit.fromJson(Map<String, dynamic> json) => LotVisit(
+    nodeKey: '${json['nodeKey'] ?? ''}',
+    pass: _int(json['pass']) ?? 0,
+    came: _int(json['came']) ?? 0,
+    left: _int(json['left']) ?? 0,
+    scrapped: _int(json['scrapped']) ?? 0,
+  );
+}
+
+/// One move of a job's pieces: from a node (null = came in at the Start) to
+/// a node (null = scrapped). `standing` is how many of them have not been
+/// taken back; a move that takes another back names it in `cancelsId`.
+@immutable
+class LotMove {
+  const LotMove({
+    required this.id,
+    required this.kind,
+    this.from,
+    this.to,
+    required this.pieces,
+    this.standing = 0,
+    this.machineId,
+    required this.actionId,
+    this.cancelsId,
+    this.occurredAt = '',
+    this.fromPass = 0,
+    this.toPass = 0,
+  });
+
+  final int id;
+
+  /// The rework pass the pieces were on when they left, and when they came
+  /// (doc 22 S2): one more down a way back.
+  final int fromPass;
+  final int toPass;
+
+  /// entered, finished, split, decided or scrapped.
+  final String kind;
+  final String? from;
+  final String? to;
+  final int pieces;
+  final int standing;
+  final int? machineId;
+  final int actionId;
+  final int? cancelsId;
+  final String occurredAt;
+
+  bool get takesBack => cancelsId != null;
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'id': id,
+    'kind': kind,
+    'from': from,
+    'to': to,
+    'pieces': pieces,
+    'standing': standing,
+    'machineId': machineId,
+    'actionId': actionId,
+    'cancelsId': cancelsId,
+    'occurredAt': occurredAt,
+    'fromPass': fromPass,
+    'toPass': toPass,
+  };
+
+  factory LotMove.fromJson(Map<String, dynamic> json) {
+    final id = _int(json['id']) ?? 0;
+    final from = json['from'];
+    final to = json['to'];
+    return LotMove(
+      id: id,
+      kind: '${json['kind'] ?? ''}',
+      from: from == null ? null : '$from',
+      to: to == null ? null : '$to',
+      pieces: _int(json['pieces']) ?? 0,
+      standing: _int(json['standing']) ?? 0,
+      machineId: _int(json['machineId']),
+      actionId: _int(json['actionId']) ?? id,
+      cancelsId: _int(json['cancelsId']),
+      occurredAt: '${json['occurredAt'] ?? ''}',
+      fromPass: _int(json['fromPass']) ?? 0,
+      toPass: _int(json['toPass']) ?? 0,
+    );
+  }
+}
+
+/// Where a job's pieces are when its pipeline splits or decides on the floor
+/// (doc 21 P4): kept by the server as moves, sent as the pieces at each node.
+@immutable
+class JobLots {
+  const JobLots({
+    this.entered = 0,
+    this.places = const <LotPlace>[],
+    this.scrapped = const <LotPlace>[],
+    this.moves = const <LotMove>[],
+    this.visits = const <LotVisit>[],
+  });
+
+  final int entered;
+
+  /// The nodes holding pieces, the End among them.
+  final List<LotPlace> places;
+
+  /// Pieces scrapped at each node.
+  final List<LotPlace> scrapped;
+
+  /// The latest moves, newest first.
+  final List<LotMove> moves;
+
+  /// What came to each node on each pass (doc 22 S2).
+  final List<LotVisit> visits;
+
+  /// The pieces at [nodeKey] on rework [pass] (0: their first go).
+  LotPlace? placeAt(String nodeKey, [int pass = 0]) {
+    for (final one in places) {
+      if (one.nodeKey == nodeKey && one.pass == pass) return one;
+    }
+    return null;
+  }
+
+  int piecesAt(String nodeKey, [int pass = 0]) => placeAt(nodeKey, pass)?.pieces ?? 0;
+  int freeAt(String nodeKey, [int pass = 0]) => placeAt(nodeKey, pass)?.free ?? 0;
+  int scrappedAt(String nodeKey, [int pass = 0]) {
+    for (final one in scrapped) {
+      if (one.nodeKey == nodeKey && one.pass == pass) return one.pieces;
+    }
+    return 0;
+  }
+
+  /// Pieces at [nodeKey] on every pass.
+  int piecesAll(String nodeKey) =>
+      places.where((one) => one.nodeKey == nodeKey).fold(0, (sum, one) => sum + one.pieces);
+
+  /// The passes pieces wait at [nodeKey] on, first go first.
+  List<int> passesAt(String nodeKey) =>
+      [for (final one in places) if (one.nodeKey == nodeKey && one.pieces > 0) one.pass]..sort();
+
+  LotVisit? visitAt(String nodeKey, [int pass = 0]) {
+    for (final one in visits) {
+      if (one.nodeKey == nodeKey && one.pass == pass) return one;
+    }
+    return null;
+  }
+
+  /// The last action that can still be taken back: its newest move that
+  /// stands, did not bring pieces in and takes nothing back.
+  LotMove? get lastStanding {
+    for (final one in moves) {
+      if (!one.takesBack && one.kind != 'entered' && one.standing > 0) {
+        return one;
+      }
+    }
+    return null;
+  }
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'entered': entered,
+    'places': places.map((one) => one.toJson()).toList(growable: false),
+    'scrapped': scrapped.map((one) => one.toJson()).toList(growable: false),
+    'moves': moves.map((one) => one.toJson()).toList(growable: false),
+    'visits': visits.map((one) => one.toJson()).toList(growable: false),
+  };
+
+  static JobLots? fromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final json = raw.cast<String, dynamic>();
+    List<T> listOf<T>(String key, T Function(Map<String, dynamic>) read) => [
+      for (final one in (json[key] as List?) ?? const [])
+        if (one is Map) read(one.cast<String, dynamic>()),
+    ];
+    return JobLots(
+      entered: _int(json['entered']) ?? 0,
+      places: listOf('places', LotPlace.fromJson),
+      scrapped: listOf('scrapped', LotPlace.fromJson),
+      moves: listOf('moves', LotMove.fromJson),
+      visits: listOf('visits', LotVisit.fromJson),
+    );
+  }
+}
+
+/// A change to a job's pieces on the floor (doc 21 P4). The server keeps
+/// where they are, so each is sent and answered; none is queued.
+sealed class LotAction {
+  const LotAction();
+}
+
+/// [pieces] done at stage [nodeKey] move on; off [machineId] when it names
+/// the machine that made them.
+class FinishPieces extends LotAction {
+  const FinishPieces({required this.nodeKey, required this.pieces, this.machineId, this.pass = 0});
+  final String nodeKey;
+  final int pieces;
+  final int? machineId;
+
+  /// The rework pass of the pieces (doc 22 S2); 0 their first go.
+  final int pass;
+}
+
+/// [pieces] at [nodeKey] came out bad and leave the job.
+class ScrapPieces extends LotAction {
+  const ScrapPieces({required this.nodeKey, required this.pieces, this.machineId, this.pass = 0});
+  final String nodeKey;
+  final int pieces;
+  final int? machineId;
+  final int pass;
+}
+
+/// Every piece waiting at split or floor decision [nodeKey] goes down its
+/// ways: [ways] says how many down each, in the order they are drawn.
+class DividePieces extends LotAction {
+  const DividePieces({required this.nodeKey, required this.ways, this.pass = 0});
+  final String nodeKey;
+  final List<int> ways;
+  final int pass;
+}
+
+/// Takes back the action move [moveId] was part of.
+class TakeBackMove extends LotAction {
+  const TakeBackMove(this.moveId);
+  final int moveId;
 }
 
 /// Who brings the material of an order (owner, 2026-12-15: "one is self and
@@ -212,9 +510,19 @@ class JobStage {
     this.startedAt,
     this.completedAt,
     this.place = const StagePlace(),
+    this.groupName = '',
+    this.nodeKey = '',
   });
 
   final StagePlace place;
+
+  /// Its node in the pipeline's version the order was taken on (doc 21 P3);
+  /// '' for a job taken before.
+  final String nodeKey;
+
+  /// The main node it is the chosen one under, or '' for a stage of its own
+  /// (owner, 2026-12-18: an order goes through "any one of them").
+  final String groupName;
 
   /// The material comes in here: it is asked who brings it, not a machine or a
   /// bench (server: `MATERIAL` in pipeline.js).
@@ -250,6 +558,8 @@ class JobStage {
     'status': _status,
     'startedAt': startedAt,
     'completedAt': completedAt,
+    if (groupName.isNotEmpty) 'groupName': groupName,
+    if (nodeKey.isNotEmpty) 'nodeKey': nodeKey,
     ...place.toJson(),
   };
 
@@ -264,25 +574,45 @@ class JobStage {
     startedAt: json['startedAt'] as String?,
     completedAt: json['completedAt'] as String?,
     place: StagePlace.fromJson(json),
+    groupName: '${json['groupName'] ?? ''}',
+    nodeKey: '${json['nodeKey'] ?? ''}',
   );
 
   /// [pipeline]'s stages as a job is given them, none started, without the
-  /// ones in [skip] (stage ids), each done where [places] says.
+  /// ones in [skip] (stage ids), each done where [places] says. A main node
+  /// is the node under it [choices] names, its first when none (as the
+  /// server's pathOf).
   static List<JobStage> of(
     StagePipeline pipeline, {
     Set<int> skip = const <int>{},
     Map<int, StagePlace> places = const <int, StagePlace>{},
+    Map<int, int> choices = const <int, int>{},
   }) => [
-    for (final s in pipeline.stages)
+    // A graph is walked by the ways chosen (doc 21 P3), as the server walks it.
+    for (final one in pipeline.orderStages(choices))
       JobStage(
-        seq: s.seq,
-        stageId: s.stageId,
-        code: s.code,
-        name: s.name,
-        isSkipped: skip.contains(s.stageId),
-        place: places[s.stageId] ?? const StagePlace(),
+        seq: one.seq,
+        stageId: one.stage.stageId,
+        code: one.stage.code,
+        name: one.stage.name,
+        isSkipped: skip.contains(one.stage.stageId),
+        place: places[one.stage.stageId] ?? const StagePlace(),
+        groupName: one.groupName,
+        nodeKey: one.nodeKey,
       ),
   ];
+
+  /// The stage an order goes through for [main]: itself, or the node under
+  /// it [choices] names, the first when none does.
+  static PipelineStage chosenUnder(PipelineStage main, Map<int, int> choices) {
+    if (!main.isMain) return main;
+    final wanted = choices[main.stageId];
+    return main.options.where((one) => one.stageId == wanted).firstOrNull ??
+        main.options.first;
+  }
+
+  /// 'Main · Node' for a node chosen under a main node, else its name.
+  String get fullName => groupName.isEmpty ? name : '$groupName · $name';
 
   /// The number of the stage a job with [stages] is at: 0 before the first,
   /// one past the last once every stage it goes through is finished.
@@ -363,6 +693,9 @@ class WorkOrderRecord {
     this.machines = const <HeldPieces>[],
     this.pipelineId,
     this.pipelineName = '',
+    this.pipelineVersion,
+    this.pipelineVersionId,
+    this.lots,
     this.stages = const <JobStage>[],
     this.scrap = const <ScrapEntry>[],
     this.stepSeq = 1,
@@ -411,6 +744,18 @@ class WorkOrderRecord {
   /// order. Empty for a job with none.
   final int? pipelineId;
   final String pipelineName;
+
+  /// The published version of it the order was taken on (doc 21 P3), and
+  /// that version's id; null for a job taken before versions.
+  final int? pipelineVersion;
+  final int? pipelineVersionId;
+
+  /// Where the pieces are, when its pipeline splits or decides on the floor
+  /// (doc 21 P4); null for a job that goes one stage at a time.
+  final JobLots? lots;
+
+  /// Whether its pieces are kept as lots at each node of its pipeline.
+  bool get keptAsLots => lots != null;
   final List<JobStage> stages;
 
   /// The scrap weighed for this job, oldest first.
@@ -530,6 +875,8 @@ class WorkOrderRecord {
               code: s.code,
               name: s.name,
               place: s.place,
+              groupName: s.groupName,
+              nodeKey: s.nodeKey,
               isDone: s.seq < to,
               isCurrent: s.seq == to,
               startedAt: s.seq < to
@@ -583,6 +930,8 @@ class WorkOrderRecord {
               code: s.code,
               name: s.name,
               place: s.place,
+              groupName: s.groupName,
+              nodeKey: s.nodeKey,
               isSkipped: !s.isSkipped,
             ),
       ],
@@ -611,13 +960,16 @@ class WorkOrderRecord {
   WorkOrderRecord withPipeline(
     StagePipeline pipeline, {
     Set<int> skip = const <int>{},
+    Map<int, int> choices = const <int, int>{},
     bool start = true,
     String? updatedAt,
   }) {
     final given = copyWith(
       pipelineId: pipeline.id,
       pipelineName: pipeline.name,
-      stages: JobStage.of(pipeline, skip: skip),
+      pipelineVersion: pipeline.version,
+      pipelineVersionId: pipeline.versionId,
+      stages: JobStage.of(pipeline, skip: skip, choices: choices),
       updatedAt: updatedAt,
     );
     return (start ? given._atStage(1, updatedAt) : given)._followingFloor(
@@ -630,8 +982,42 @@ class WorkOrderRecord {
   WorkOrderRecord withPipelineOver({String? updatedAt}) =>
       _atStage(stages.length + 1, updatedAt);
 
-  /// Pieces no machine holds and nobody has made (the server's own sum).
+  /// The stages of a job kept as lots with pieces waiting that no machine
+  /// holds, each with how many: one card each in "to hand out" (owner,
+  /// 2026-12-19: "hand out per stage").
+  List<({JobStage stage, int free})> get handOutStages {
+    final kept = lots;
+    if (kept == null) return const [];
+    return [
+      for (final stage in stages)
+        if (!stage.isSkipped && stage.nodeKey.isNotEmpty && kept.freeAt(stage.nodeKey) > 0)
+          (stage: stage, free: kept.freeAt(stage.nodeKey)),
+    ];
+  }
+
+  /// The job's stage at node [nodeKey], or null.
+  JobStage? stageAt(String nodeKey) {
+    for (final stage in stages) {
+      if (stage.nodeKey == nodeKey) return stage;
+    }
+    return null;
+  }
+
+  /// What [machineId] holds of this part at stage [nodeKey], on rework
+  /// [pass] (0: the pieces' first go; doc 22 S2).
+  HeldPieces? heldAt(int machineId, String nodeKey, [int pass = 0]) {
+    for (final one in machines) {
+      if (one.machineId == machineId && one.nodeKey == nodeKey && one.pass == pass) return one;
+    }
+    return null;
+  }
+
+  /// Pieces no machine holds and nobody has made (the server's own sum). On
+  /// a job kept as lots: the pieces waiting at its stages no machine holds.
   int get leftToHandOut {
+    if (keptAsLots) {
+      return handOutStages.fold(0, (sum, one) => sum + one.free);
+    }
     var held = 0;
     var madeOnMachines = 0;
     for (final one in machines) {
@@ -818,6 +1204,9 @@ class WorkOrderRecord {
     List<HeldPieces>? machines,
     int? pipelineId,
     String? pipelineName,
+    int? pipelineVersion,
+    int? pipelineVersionId,
+    JobLots? lots,
     List<JobStage>? stages,
     List<ScrapEntry>? scrap,
     WorkOrderStatus? status,
@@ -851,6 +1240,9 @@ class WorkOrderRecord {
     machines: machines ?? this.machines,
     pipelineId: pipelineId ?? this.pipelineId,
     pipelineName: pipelineName ?? this.pipelineName,
+    pipelineVersion: pipelineVersion ?? this.pipelineVersion,
+    pipelineVersionId: pipelineVersionId ?? this.pipelineVersionId,
+    lots: lots ?? this.lots,
     stages: stages ?? this.stages,
     scrap: scrap ?? this.scrap,
     stepSeq: stepSeq,
@@ -891,6 +1283,9 @@ class WorkOrderRecord {
     'machines': machines.map((m) => m.toJson()).toList(growable: false),
     'pipelineId': pipelineId,
     'pipelineName': pipelineName,
+    'pipelineVersion': pipelineVersion,
+    'pipelineVersionId': pipelineVersionId,
+    'lots': lots?.toJson(),
     'stages': stages.map((s) => s.toJson()).toList(growable: false),
     'scrap': scrap.map((s) => s.toJson()).toList(growable: false),
     'stepSeq': stepSeq,
@@ -932,6 +1327,9 @@ class WorkOrderRecord {
       machines: _machinesIn(json),
       pipelineId: _int(json['pipelineId']),
       pipelineName: '${json['pipelineName'] ?? ''}',
+      pipelineVersion: _int(json['pipelineVersion']),
+      pipelineVersionId: _int(json['pipelineVersionId']),
+      lots: JobLots.fromJson(json['lots']),
       stages: [
         for (final stage in (json['stages'] as List?) ?? const [])
           if (stage is Map) JobStage.fromJson(stage.cast<String, dynamic>()),
@@ -1106,6 +1504,7 @@ class WorkOrderIntakePart {
     this.programFileName = '',
     this.pipeline,
     this.skipStageIds = const <int>{},
+    this.stageChoices = const <int, int>{},
     this.stagePlaces = const <int, StagePlace>{},
     this.pipelineFromJob,
   });
@@ -1122,6 +1521,10 @@ class WorkOrderIntakePart {
   /// own pipeline attached"); the order's when null.
   final StagePipeline? pipeline;
   final Set<int> skipStageIds;
+
+  /// The node under each main node it goes through: the node's stage id by
+  /// the main node's. A main node not in it goes through its first.
+  final Map<int, int> stageChoices;
   final Map<int, StagePlace> stagePlaces;
   final int? pipelineFromJob;
 
@@ -1136,6 +1539,7 @@ class WorkOrderIntakePart {
         programFileName: programFileName,
         pipeline: pipeline,
         skipStageIds: skipStageIds,
+        stageChoices: stageChoices,
         stagePlaces: stagePlaces,
         pipelineFromJob: pipelineFromJob,
       );
@@ -1147,7 +1551,13 @@ class WorkOrderIntakePart {
     if (cadFileName.isNotEmpty) 'cadFileName': cadFileName,
     if (programFileKey.isNotEmpty) 'programFileKey': programFileKey,
     if (programFileName.isNotEmpty) 'programFileName': programFileName,
-    ..._pipelineJson(pipeline, skipStageIds, stagePlaces, pipelineFromJob),
+    ..._pipelineJson(
+      pipeline,
+      skipStageIds,
+      stagePlaces,
+      pipelineFromJob,
+      stageChoices,
+    ),
   };
 }
 
@@ -1157,16 +1567,27 @@ Map<String, dynamic> _pipelineJson(
   StagePipeline? pipeline,
   Set<int> skipStageIds,
   Map<int, StagePlace> stagePlaces,
-  int? pipelineFromJob,
-) => <String, dynamic>{
+  int? pipelineFromJob, [
+  Map<int, int> stageChoices = const <int, int>{},
+]) => <String, dynamic>{
   if (pipelineFromJob != null)
     'pipelineFromWorkOrderId': pipelineFromJob
-  else if (pipeline != null)
+  else if (pipeline != null) ...{
     'pipelineId': pipeline.id,
+    // The version it was written on: one published since is refused, not
+    // taken unseen (doc 21 P3).
+    'pipelineVersionId': ?pipeline.versionId,
+  },
   // Said even when empty for an earlier order's: nothing said is what that
   // order leaves out.
   if (pipeline != null && (skipStageIds.isNotEmpty || pipelineFromJob != null))
     'skipStageIds': skipStageIds.toList(growable: false),
+  // An earlier order's stages are the way it already chose.
+  if (pipelineFromJob == null && pipeline != null && stageChoices.isNotEmpty)
+    'stageChoices': [
+      for (final MapEntry(key: main, value: stageId) in stageChoices.entries)
+        <String, dynamic>{'groupStageId': main, 'stageId': stageId},
+    ],
   if (stagePlaces.isNotEmpty)
     'stagePlaces': [
       for (final MapEntry(key: stageId, value: place) in stagePlaces.entries)
@@ -1320,6 +1741,7 @@ class WorkOrderIntake {
     this.parts = const <WorkOrderIntakePart>[],
     this.pipeline,
     this.skipStageIds = const <int>{},
+    this.stageChoices = const <int, int>{},
     this.stagePlaces = const <int, StagePlace>{},
     this.pipelineFromJob,
     this.orderNo = '',
@@ -1342,6 +1764,10 @@ class WorkOrderIntake {
 
   /// The stages of [pipeline] this order does without.
   final Set<int> skipStageIds;
+
+  /// The node under each main node it goes through: the node's stage id by
+  /// the main node's. A main node not in it goes through its first.
+  final Map<int, int> stageChoices;
 
   /// Where the stages are done, by stage id.
   final Map<int, StagePlace> stagePlaces;
@@ -1401,6 +1827,7 @@ class WorkOrderIntake {
         parts: [for (final p in parts) p.withFileKeys(keyOf)],
         pipeline: pipeline,
         skipStageIds: skipStageIds,
+        stageChoices: stageChoices,
         stagePlaces: stagePlaces,
         pipelineFromJob: pipelineFromJob,
         orderNo: orderNo,
@@ -1434,7 +1861,13 @@ class WorkOrderIntake {
       'parts': parts.map((p) => p.toJson()).toList(growable: false),
     if (files.isNotEmpty)
       'files': files.map((f) => f.toJson()).toList(growable: false),
-    ..._pipelineJson(pipeline, skipStageIds, stagePlaces, pipelineFromJob),
+    ..._pipelineJson(
+      pipeline,
+      skipStageIds,
+      stagePlaces,
+      pipelineFromJob,
+      stageChoices,
+    ),
     if (orderNo.trim().isNotEmpty) 'orderNo': orderNo.trim(),
     if (draft) 'status': 'draft',
     if (startDate != null) 'startDate': startDate,

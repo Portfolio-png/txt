@@ -14,6 +14,9 @@ const {
 const { createJobScrap, rowToScrapDto, standing } = require('./scrap');
 const { createOrderFiles, isStored } = require('./files');
 const { createBenches } = require('./benches');
+const { createLots, lotsDto } = require('./lots');
+const { createTracking } = require('./tracking');
+const { createAlerts } = require('./alerts');
 
 const WORK_ORDER_STATUSES = Object.freeze([
   'queued',
@@ -49,6 +52,11 @@ function rowToMachineDto(row) {
     status: row.status || 'queued',
     startedAt: row.started_at || null,
     completedAt: row.completed_at || null,
+    // The stage of its pipeline the pieces were handed out at, on a job kept
+    // as lots (doc 21 P4); '' otherwise.
+    nodeKey: row.node_key || '',
+    // The rework pass of the pieces it holds there (doc 22 S2): 0 the first time.
+    pass: Number(row.pass || 0),
   };
 }
 
@@ -61,7 +69,8 @@ function leftToHandOut(row, held) {
   return Math.max(0, Number(row.target_qty || 0) - sum(held, 'quantity_pcs') - madeOffMachine);
 }
 
-function rowToWorkOrderDto(row, held = [], stages = [], scrap = []) {
+function rowToWorkOrderDto(row, held = [], stages = [], scrap = [], moves = []) {
+  const lots = Number(row.pipeline_lots || 0) === 1;
   return {
     id: Number(row.id),
     woNo: row.wo_no,
@@ -79,7 +88,12 @@ function rowToWorkOrderDto(row, held = [], stages = [], scrap = []) {
     machineName: row.machine_name || '',
     machines: held.map(rowToMachineDto),
     pipelineId: row.pipeline_id != null ? Number(row.pipeline_id) : null,
+    pipelineVersionId: row.pipeline_version_id != null ? Number(row.pipeline_version_id) : null,
+    pipelineVersion: row.pipeline_version != null ? Number(row.pipeline_version) : null,
     pipelineName: row.pipeline_name || '',
+    // Where the pieces are, for a job whose pipeline splits or decides on
+    // the floor (doc 21 P4); null for one that goes one stage at a time.
+    lots: lots ? lotsDto(moves, held) : null,
     stages: stages.map(rowToStageDto),
     scrap: standing(scrap).map(rowToScrapDto),
     stepSeq: Number(row.step_seq || 1),
@@ -180,6 +194,25 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
   const scraps = createJobScrap({ get, all, run, appendLog, refusal });
   const orderFiles = createOrderFiles({ get, all, run, refusal, now });
   const benches = createBenches({ get, all, run, refusal, now });
+  const lots = createLots({ get, all, run, desk, appendLog, refusal, now, followMachines });
+  const tracking = createTracking({ all, desk, refusal, now });
+  const alerts = createAlerts({ get, all, run, desk, refusal, now });
+  const movesOf = (woId) => all('SELECT * FROM work_order_moves WHERE work_order_id = ? ORDER BY id', [woId]);
+  const isLots = (row) => Number(row?.pipeline_lots || 0) === 1;
+  const refuseLots = (row, doing) => {
+    if (isLots(row)) {
+      throw refusal(409, 'job_moves_by_pieces',
+        `${row.item_name || 'This part'} is divided on the floor: ${doing} at each stage on the order's drawing or the Shop Floor.`);
+    }
+  };
+
+  /// Starts a job's pipeline: one kept as lots has its pieces come in at the
+  /// Start; any other is put at its first stage.
+  async function startJob(woId, { by = 'order_saved', actorUserId = null, stamp }) {
+    const row = await get('SELECT * FROM work_orders WHERE id = ?', [woId]);
+    if (isLots(row)) return lots.enter(row, { actorUserId, stamp });
+    return pipelines.moveTo(woId, 1, { by, actorUserId, stamp });
+  }
 
   /// A job as it is sent: with who holds its pieces, where its pipeline is and
   /// what scrap it made.
@@ -187,6 +220,7 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
     const woId = Number(row.id);
     return rowToWorkOrderDto(
       row, await heldOf(woId), await pipelines.stagesOf(woId), await scraps.scrapOf(woId),
+      isLots(row) ? await movesOf(woId) : [],
     );
   };
 
@@ -240,9 +274,12 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
     const held = await perJob('work_order_machines', 'id ASC');
     const stages = await perJob('work_order_stages', 'seq ASC');
     const scrap = await perJob('work_order_scrap', 'id ASC');
+    const moves = rows.some(isLots) ? await perJob('work_order_moves', 'id ASC') : new Map();
     return rows.map((row) => {
       const key = Number(row.id);
-      return rowToWorkOrderDto(row, held.get(key) || [], stages.get(key) || [], scrap.get(key) || []);
+      return rowToWorkOrderDto(
+        row, held.get(key) || [], stages.get(key) || [], scrap.get(key) || [], moves.get(key) || [],
+      );
     });
   }
 
@@ -274,7 +311,8 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
   /// The job's own machine columns, read off the rows that say which machine
   /// holds what: the one machine, or every name when there are several.
   async function followMachines(woId, stamp) {
-    const held = await heldOf(woId);
+    // A machine holding pieces at two stages of a job is named once.
+    const held = [...new Map((await heldOf(woId)).map((one) => [Number(one.machine_id), one])).values()];
     await run('UPDATE work_orders SET machine_id = ?, machine_name = ?, updated_at = ? WHERE id = ?', [
       held.length === 1 ? Number(held[0].machine_id) : null,
       held.map((one) => one.machine_name).filter(Boolean).join(', '),
@@ -289,14 +327,14 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
   async function writeHeld(row, machine, quantity, { actorUserId, stamp }) {
     const woId = Number(row.id);
     const before = await get(
-      'SELECT * FROM work_order_machines WHERE work_order_id = ? AND machine_id = ?',
+      "SELECT * FROM work_order_machines WHERE work_order_id = ? AND machine_id = ? AND node_key = ''",
       [woId, machine.id],
     );
     const from = Number(before?.quantity_pcs || 0);
     const made = Number(before?.completed_qty || 0);
     if (before && quantity === from) return;
     if (quantity === 0 && made === 0) {
-      await run('DELETE FROM work_order_machines WHERE work_order_id = ? AND machine_id = ?', [woId, machine.id]);
+      await run("DELETE FROM work_order_machines WHERE work_order_id = ? AND machine_id = ? AND node_key = ''", [woId, machine.id]);
     } else {
       const status =
         made >= quantity ? 'done' : before && before.status !== 'done' ? before.status : made > 0 ? 'in_progress' : 'queued';
@@ -310,7 +348,7 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
               SELECT COALESCE(SUM(m.quantity_pcs), 0) - COALESCE(SUM(m.completed_qty), 0)
                 FROM work_order_machines m WHERE m.work_order_id = w.id AND m.machine_id <> ?
             ) + w.completed_qty - ? <= w.target_qty)
-         ON CONFLICT (work_order_id, machine_id) DO UPDATE SET
+         ON CONFLICT (work_order_id, machine_id, node_key, pass) DO UPDATE SET
            machine_name = excluded.machine_name,
            quantity_pcs = excluded.quantity_pcs,
            status = excluded.status,
@@ -339,7 +377,7 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
   /// How many pieces of a job a machine is to hold. Said as the number it
   /// holds afterwards, not as a change, so the same request twice is once.
   /// 0 takes back what it has not made.
-  async function setMachinePieces(id, { machineId, quantity }, { actorUserId = null } = {}) {
+  async function setMachinePieces(id, { machineId, quantity, nodeKey, pass = 0 }, { actorUserId = null } = {}) {
     const row = await openWorkOrder(id, 'hand out');
     const woId = Number(row.id);
     const wanted = parseIntSafe(quantity);
@@ -347,6 +385,25 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
       throw refusal(400, 'quantity_invalid', 'The number of pieces is a whole number.');
     }
     const mId = parseIntSafe(machineId);
+    // A job kept as lots hands out each stage's pieces on their own (owner,
+    // 2026-12-19: "hand out per stage").
+    if (isLots(row)) {
+      if (!nodeKey) throw refusal(400, 'node_required', 'Say which stage\'s pieces the machine takes.');
+      const mine = (await heldOf(woId)).find(
+        (one) => Number(one.machine_id) === mId && one.node_key === String(nodeKey) && Number(one.pass || 0) === Number(pass || 0),
+      );
+      let name = mine?.machine_name || '';
+      if (wanted > Number(mine?.quantity_pcs || 0)) {
+        const mRes = await desk.ask('machines.get', { id: mId }).catch(() => null);
+        if (!mRes?.ok || !mRes.machine) throw refusal(400, 'machine_invalid', 'That machine is not available.');
+        name = String(mRes.machine.name || name);
+        refuseMachineDown(mRes.machine, name);
+      } else if (!mine) {
+        return getWorkOrder(woId);
+      }
+      await lots.handOut(row, { machine: { id: mId, name }, quantity: wanted, nodeKey: String(nodeKey), pass }, { actorUserId });
+      return getWorkOrder(woId);
+    }
     const held = await heldOf(woId);
     const mine = held.find((one) => Number(one.machine_id) === mId);
     const holds = Number(mine?.quantity_pcs || 0);
@@ -388,15 +445,52 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
   }
 
   /// The pipeline an order asked for, or the one orders use when it asked for
-  /// none.
-  async function pipelineFor(pipelineId) {
+  /// none, as the stages a job goes through: each main node is the node under
+  /// it [choices] names, the first when none is.
+  /// [pipelineVersionId] is the published version the order was written
+  /// on, when it says one: a version published since may have other ways, so
+  /// the order is refused rather than taken on what nobody looked at.
+  async function pipelineFor(pipelineId, choices, pipelineVersionId = null) {
+    if (choices !== undefined && choices !== null && !Array.isArray(choices)) {
+      throw refusal(400, 'stage_choices_invalid', 'Which way each main stage goes is a list.');
+    }
+    const said = (choices || []).map((one) => ({
+      groupStageId: parseIntSafe(one?.groupStageId) ?? 0,
+      stageId: parseIntSafe(one?.stageId) ?? 0,
+    }));
+    // The stages it goes through on the published version: at each decision
+    // made when the order is taken, the way chosen (doc 21 P3).
     const { pipeline } = await desk.ask('process_routes.pipelines.forOrder', {
       pipelineId: parseIntSafe(pipelineId),
+      choices: said,
     });
     if (!pipeline) {
       throw refusal(400, 'pipeline_invalid', 'That pipeline is not there any more. Choose another.');
     }
-    return pipeline;
+    const wanted = parseIntSafe(pipelineVersionId);
+    if (wanted && pipeline.versionId && wanted !== Number(pipeline.versionId)) {
+      throw refusal(
+        409,
+        'pipeline_changed',
+        `${pipeline.name} was published again (v${pipeline.version}) while this order was written. Look at its stages again.`,
+      );
+    }
+    // One with nothing published has no stages to give. One drawn with a
+    // split or a decision on the floor is taken: its pieces are kept as lots
+    // at each node (doc 21 P4).
+    if (pipeline.refused === 'choice') {
+      throw refusal(400, 'stage_choice_invalid', 'That way is not under a main stage of this pipeline.');
+    }
+    if (pipeline.refused || !pipeline.stages.length) {
+      throw refusal(
+        409,
+        'pipeline_not_for_orders',
+        pipeline.refused === 'none' || !pipeline.stages.length
+          ? `${pipeline.name} has nothing published yet. Choose another.`
+          : `Orders cannot go through ${pipeline.name}: it does not lead to its End. Choose another.`,
+      );
+    }
+    return { ...pipeline, stages: pipeline.stages.map(({ options: _, ...stage }) => stage) };
   }
 
   /// The pipeline an earlier job was given, as it has it now, and the stages it
@@ -406,7 +500,10 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
   /// been changed or deleted since.
   async function pipelineOfJob(workOrderId) {
     const id = parseIntSafe(workOrderId);
-    const row = await get('SELECT pipeline_id, pipeline_name FROM work_orders WHERE id = ?', [id]);
+    const row = await get(
+      'SELECT pipeline_id, pipeline_name, pipeline_version_id, pipeline_version, pipeline_lots FROM work_orders WHERE id = ?',
+      [id],
+    );
     const stages = row ? (await pipelines.stagesOf(id)).map(rowToStageDto) : [];
     if (!stages.length) {
       throw refusal(400, 'pipeline_invalid', 'That order has no pipeline any more. Choose another.');
@@ -414,6 +511,9 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
     return {
       id: row.pipeline_id,
       name: row.pipeline_name,
+      versionId: row.pipeline_version_id ?? null,
+      version: row.pipeline_version ?? null,
+      lots: Number(row.pipeline_lots || 0) === 1,
       stages,
       skipped: stages.filter((stage) => stage.status === 'skipped').map((stage) => stage.stageId),
     };
@@ -422,7 +522,7 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
   /// Whether [raw] says a way of its own: a pipeline, an earlier order's, the
   /// stages it leaves out, or where they are done.
   function namesOwnWay(raw) {
-    return ['pipelineId', 'pipelineFromWorkOrderId', 'skipStageIds', 'stagePlaces'].some(
+    return ['pipelineId', 'pipelineFromWorkOrderId', 'skipStageIds', 'stagePlaces', 'stageChoices', 'pipelineVersionId'].some(
       (key) => raw[key] !== undefined && raw[key] !== null,
     );
   }
@@ -433,9 +533,10 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
   /// machine its cutting stage has. A refusal starts with [where].
   async function readWay(raw, where = '') {
     try {
+      // An earlier order's stages are the way it already chose.
       const pipeline = raw.pipelineFromWorkOrderId
         ? await pipelineOfJob(raw.pipelineFromWorkOrderId)
-        : await pipelineFor(raw.pipelineId);
+        : await pipelineFor(raw.pipelineId, raw.stageChoices, raw.pipelineVersionId);
       const skip = readSkipped(raw.skipStageIds ?? pipeline.skipped, pipeline.stages);
       const places = await readPlaces(raw.stagePlaces, pipeline.stages, skip);
       return { pipeline, skip, places, cutOn: machineOfPlaces(pipeline.stages, places) };
@@ -582,7 +683,8 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
       ],
     );
     const createdId = insert.lastID;
-    if (machineId) {
+    // A job kept as lots hands out each stage's pieces when they get there.
+    if (machineId && !pipeline?.lots) {
       // Made with a machine already chosen: it holds every piece.
       await run(
         `INSERT INTO work_order_machines
@@ -601,7 +703,7 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
     if (pipeline) {
       await withSavepoint(run, 'give_pipeline', async () => {
         await pipelines.give(createdId, pipeline, { skip, places, actorUserId, stamp });
-        if (start) await pipelines.moveTo(createdId, 1, { by: 'order_saved', actorUserId, stamp });
+        if (start) await startJob(createdId, { actorUserId, stamp });
       });
     }
     return getWorkOrder(createdId);
@@ -902,6 +1004,7 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
   /// it. Back is allowed: a part that fails inspection goes back to a machine.
   async function moveToStage(id, { seq }, { actorUserId = null } = {}) {
     const row = await openWorkOrder(id, 'move');
+    refuseLots(row, 'pieces are finished, divided or scrapped');
     const woId = Number(row.id);
     const stages = await pipelines.stagesOf(woId);
     if (!stages.length) {
@@ -924,7 +1027,10 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
     const row = await openWorkOrder(id, 'change the pipeline of');
     const woId = Number(row.id);
     const stages = await pipelines.stagesOf(woId);
-    const at = stageAt(stages);
+    // A job kept as lots changes only while its pieces wait where they came
+    // in; they are put back, then come in again on the new one.
+    const wasLots = isLots(row);
+    const at = wasLots ? 0 : stageAt(stages);
     if (at > landingAt(stages, 1)) {
       const where = stages[at - 1]?.stage_name;
       throw refusal(
@@ -937,6 +1043,7 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
     const { order } = await desk.ask('orders.get', { id: Number(row.order_item_id) });
     const stamp = now();
     await withSavepoint(run, 'set_pipeline', async () => {
+      if (wasLots) await lots.unenter(row, { actorUserId, stamp });
       await pipelines.give(woId, pipeline, { actorUserId, stamp });
       await appendLog(woId, {
         eventType: 'pipeline_chosen',
@@ -945,10 +1052,10 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
         actorUserId,
         stamp,
       });
-      if (at > 0 || order?.status !== 'draft') {
-        await pipelines.moveTo(woId, 1, { by: 'order_saved', actorUserId, stamp });
+      if (at > 0 || wasLots || order?.status !== 'draft') {
+        await startJob(woId, { actorUserId, stamp });
       }
-      await pipelines.followFloor(woId, row.status, { actorUserId, stamp });
+      if (!pipeline.lots) await pipelines.followFloor(woId, row.status, { actorUserId, stamp });
     });
     return getWorkOrder(woId);
   }
@@ -969,7 +1076,9 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
     }
     const skip = readSkipped(stageIds, stages);
     const at = stageAt(stages);
-    const reached = changedBy(stages, skip).find((stage) => Number(stage.seq) <= at);
+    // On a job kept as lots a stage is reached once pieces have come to it.
+    const reached = changedBy(stages, skip).find((stage) =>
+      isLots(row) ? stage.status === 'in_progress' || stage.status === 'done' : Number(stage.seq) <= at);
     if (reached) {
       throw refusal(
         409,
@@ -996,9 +1105,7 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
     );
     const stamp = now();
     for (const { id } of waiting) {
-      await withSavepoint(run, 'start_pipeline', () =>
-        pipelines.moveTo(Number(id), 1, { by: 'order_saved', actorUserId, stamp }),
-      );
+      await withSavepoint(run, 'start_pipeline', () => startJob(Number(id), { actorUserId, stamp }));
     }
     return waiting.length;
   }
@@ -1008,6 +1115,7 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
   /// changed machine by machine (setMachinePieces), never swept onto one.
   async function assignMachine(id, { machineId, machineName = '' }, { actorUserId = null } = {}) {
     const row = await openWorkOrder(id, 'reassign');
+    refuseLots(row, 'hand out the pieces');
     const woId = Number(row.id);
     const mId = parseIntSafe(machineId);
     let name = String(machineName || '').trim();
@@ -1087,6 +1195,7 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
     const row = await openWorkOrder(id, 'update progress on');
     const woId = Number(row.id);
     const said = (key) => body[key] !== undefined && body[key] !== null;
+    if (isLots(row)) return lotProgress(row, body, { actorUserId });
     const status = body.status ? String(body.status).trim().toLowerCase() : null;
     if (status && !WORK_ORDER_STATUSES.includes(status)) {
       throw refusal(400, 'invalid_status', `Invalid work order status: ${status}`);
@@ -1193,6 +1302,48 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
     });
     return getWorkOrder(woId);
   }
+
+  /// Progress on a job kept as lots: a machine's count moves its pieces on
+  /// (lots.progress); with no machine and no count, only the job is paused or
+  /// started again.
+  async function lotProgress(row, body, { actorUserId }) {
+    const woId = Number(row.id);
+    const counting = ['completedQty', 'completedDelta', 'scrapQty', 'scrapDelta'].some(
+      (key) => body[key] !== undefined && body[key] !== null,
+    );
+    if (body.machineId || counting) {
+      await lots.progress(row, body, { actorUserId });
+      return getWorkOrder(woId);
+    }
+    const status = body.status ? String(body.status).trim().toLowerCase() : null;
+    if (status === 'paused' || (status === 'in_progress' && row.status === 'paused')) {
+      const stamp = now();
+      await run('UPDATE work_orders SET status = ?, updated_at = ? WHERE id = ?', [status, stamp, woId]);
+      await appendLog(woId, { eventType: 'progress', note: String(body.note || ''), payload: { status }, actorUserId, stamp });
+    } else if (status) {
+      throw refusal(400, 'invalid_status', 'This job is done when its pieces reach the End.');
+    }
+    return getWorkOrder(woId);
+  }
+
+  /// The floor's actions on a job kept as lots (doc 21 P4), each answering
+  /// the job as it is afterwards.
+  async function onLots(id, doing, work) {
+    const row = await openWorkOrder(id, doing);
+    if (!isLots(row)) {
+      throw refusal(409, 'job_not_divided', `${row.item_name || 'This part'} goes one stage at a time: move it by its stages.`);
+    }
+    await work(row);
+    return getWorkOrder(Number(row.id));
+  }
+  const finishPieces = (id, body, { actorUserId = null } = {}) =>
+    onLots(id, 'move pieces of', (row) => lots.finish(row, body, { actorUserId, occurredAt: body.occurredAt }));
+  const scrapPieces = (id, body, { actorUserId = null } = {}) =>
+    onLots(id, 'scrap pieces of', (row) => lots.scrap(row, body, { actorUserId, occurredAt: body.occurredAt }));
+  const dividePieces = (id, body, { actorUserId = null } = {}) =>
+    onLots(id, 'divide pieces of', (row) => lots.divide(row, body, { actorUserId, occurredAt: body.occurredAt }));
+  const takeBackMove = (id, moveId, { actorUserId = null } = {}) =>
+    onLots(id, 'take back a move on', (row) => lots.takeBack(row, moveId, { actorUserId }));
 
   async function dispatchWorkOrder(id, { quantity, notes = '' } = {}, { actorUserId = null } = {}) {
     const woId = parseIntSafe(id);
@@ -1349,6 +1500,12 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
     startPipelines,
     saveAsItem,
     recordProgress,
+    finishPieces,
+    scrapPieces,
+    dividePieces,
+    takeBackMove,
+    pipelineTracking: (versionId) => tracking.ofVersion(versionId),
+    alerts,
     addScrap,
     takeBackScrap,
     dispatchWorkOrder,

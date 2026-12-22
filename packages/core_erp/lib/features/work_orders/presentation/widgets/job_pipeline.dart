@@ -2,12 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/theme/soft_erp_theme.dart';
+import '../../../../core/utils/quantity_shorthand.dart';
 import '../../../../core/widgets/app_toast.dart';
 import '../../../process_routes/data/process_route_service.dart';
 import '../../../process_routes/domain/stage_pipeline.dart';
 import '../../../units/domain/mass.dart';
 import '../../domain/work_order_models.dart';
 import '../providers/work_orders_provider.dart';
+import 'cnc_job_dialogs.dart' show piecesLabel;
+import 'pipeline_builder.dart';
 
 TextStyle get _soft =>
     TextStyle(fontSize: 14, height: 1.35, color: SoftErpTheme.textSecondary);
@@ -89,7 +92,7 @@ class _PipelineStagesState extends State<PipelineStages> {
                   onTick: () => widget.onSkipped(skippedAfter(stages, stage)),
                 )
               : _StagePill(
-                  name: stage.name,
+                  name: stage.fullName,
                   isDone: stage.isDone,
                   isCurrent: stage.isCurrent,
                   place: stage.place.label,
@@ -193,7 +196,7 @@ class _StageTick extends StatelessWidget {
       child: Semantics(
         checked: on,
         enabled: fixed == null,
-        label: stage.name,
+        label: stage.fullName,
         child: InkWell(
           onTap: fixed == null ? onTick : null,
           borderRadius: corners,
@@ -218,7 +221,7 @@ class _StageTick extends StatelessWidget {
                   const SizedBox(width: 6),
                   Flexible(
                     child: Text(
-                      stage.name,
+                      stage.fullName,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 14,
@@ -372,7 +375,10 @@ class JobPipelineView extends StatelessWidget {
     final service = context.read<ProcessRouteService>();
     final List<StagePipeline> pipelines;
     try {
-      pipelines = await service.pipelines();
+      pipelines = [
+        for (final one in await service.pipelines())
+          if (one.forOrders) one,
+      ];
     } catch (_) {
       if (!context.mounted) return;
       showAppToast(
@@ -410,7 +416,7 @@ class JobPipelineView extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      one.stages.map((s) => s.name).join(' › '),
+                      one.orderStages().map((s) => s.stage.name).join(' › '),
                       style: _soft,
                     ),
                   ],
@@ -487,6 +493,29 @@ class JobPipelineView extends StatelessWidget {
           },
         ),
         const SizedBox(height: 8),
+        // A job kept as lots moves by its pieces, on its drawing (doc 21 P4):
+        // how far they are, not one stage at a time.
+        if (job.lots case final lots?)
+          Tooltip(
+            message: 'Press a stage, a split or a decision on the drawing '
+                'to move its pieces',
+            child: Text(
+              [
+                '${formatIndianNumber(job.completedQty)} of '
+                    '${piecesLabel(job.targetQty)} made',
+                if (job.scrapQty > 0)
+                  '${formatIndianNumber(job.scrapQty)} scrapped',
+                if (lots.entered == 0) 'Comes in when the draft is taken on',
+              ].join(' · '),
+              key: ValueKey<String>('job_lots_${job.id}'),
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: SoftErpTheme.textPrimary,
+              ),
+            ),
+          )
+        else
         Wrap(
           spacing: 12,
           runSpacing: 6,
@@ -517,7 +546,9 @@ class JobPipelineView extends StatelessWidget {
                       value: stage.seq,
                       enabled: !stage.isCurrent,
                       child: Text(
-                        stage.isCurrent ? '${stage.name} (now)' : stage.name,
+                        stage.isCurrent
+                            ? '${stage.fullName} (now)'
+                            : stage.fullName,
                         style: const TextStyle(fontSize: 15),
                       ),
                     ),
@@ -556,6 +587,80 @@ class JobPipelineView extends StatelessWidget {
             ),
           ],
         ),
+        JobDrawing(key: ValueKey<String>('job_drawing_${job.id}'), job: job),
+      ],
+    );
+  }
+}
+
+/// A job's way drawn on the version of its pipeline it was taken on (doc 21
+/// P3), opened under its stages, read only.
+class JobDrawing extends StatefulWidget {
+  const JobDrawing({super.key, required this.job});
+
+  final WorkOrderRecord job;
+
+  @override
+  State<JobDrawing> createState() => _JobDrawingState();
+}
+
+class _JobDrawingState extends State<JobDrawing> {
+  // A job kept as lots is moved on its drawing (doc 21 P4): open from the
+  // start.
+  late bool _open = widget.job.keptAsLots;
+
+  /// Sends a change to the job's pieces; answers why it was refused.
+  Future<String?> _moveLots(LotAction action) async {
+    final jobs = context.read<WorkOrdersProvider>();
+    final after = await jobs.moveLots(widget.job.id, action);
+    return after == null ? (jobs.errorMessage ?? 'That was not saved.') : null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final job = widget.job;
+    final version = job.pipelineVersion;
+    final drawn =
+        job.pipelineId != null &&
+        version != null &&
+        job.stages.any((stage) => stage.nodeKey.isNotEmpty);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Tooltip(
+          message: drawn
+              ? '${job.pipelineName}, v$version, as this order was taken'
+              : 'Taken before pipelines had versions: only its stages are kept',
+          child: TextButton.icon(
+            key: ValueKey<String>('job_drawing_toggle_${job.id}'),
+            onPressed: drawn ? () => setState(() => _open = !_open) : null,
+            icon: Icon(
+              _open ? Icons.expand_less_rounded : Icons.account_tree_rounded,
+              size: 18,
+            ),
+            label: Text(
+              _open ? 'Hide Drawing' : 'Show Drawing',
+              style: const TextStyle(fontSize: 14),
+            ),
+          ),
+        ),
+        if (_open && drawn)
+          SizedBox(
+            height: 520,
+            child: PipelineBuilder.forJob(
+              // Moved on or left out: drawn again with its marks.
+              key: ValueKey<String>('${job.pipelineId}:$version'),
+              pipeline: StagePipeline(
+                id: job.pipelineId!,
+                name: job.pipelineName,
+                stages: const <PipelineStage>[],
+              ),
+              version: version,
+              stages: job.stages,
+              lots: job.lots,
+              onLots: job.isClosed ? null : _moveLots,
+            ),
+          ),
       ],
     );
   }

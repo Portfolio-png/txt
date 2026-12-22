@@ -21,13 +21,15 @@ int? piecesTyped(String text) {
 /// [machineId] is the machine they were dropped on; without one the dialog
 /// asks for it. With [change] it sets how many that machine holds in all, to
 /// give it more or take some back. Answers the part as it is afterwards, or
-/// null when nothing was changed.
+/// null when nothing was changed. On a job kept as lots, [nodeKey] is the
+/// stage whose waiting pieces are handed out (doc 21 P4).
 Future<WorkOrderRecord?> showHandOutDialog(
   BuildContext context, {
   required WorkOrderRecord part,
   required List<OrderMachine> machines,
   int? machineId,
   bool change = false,
+  String? nodeKey,
 }) {
   final jobs = context.read<WorkOrdersProvider>();
   return showDialog<WorkOrderRecord>(
@@ -38,6 +40,7 @@ Future<WorkOrderRecord?> showHandOutDialog(
       machines: machines,
       machineId: machineId,
       change: change,
+      nodeKey: nodeKey,
     ),
   );
 }
@@ -49,12 +52,17 @@ Future<WorkOrderRecord?> showLogPiecesDialog(
   BuildContext context, {
   required WorkOrderRecord part,
   int? machineId,
+  String? nodeKey,
 }) {
   final jobs = context.read<WorkOrdersProvider>();
   return showDialog<WorkOrderRecord>(
     context: context,
-    builder: (_) =>
-        _LogPiecesDialog(jobs: jobs, part: part, machineId: machineId),
+    builder: (_) => _LogPiecesDialog(
+      jobs: jobs,
+      part: part,
+      machineId: machineId,
+      nodeKey: nodeKey,
+    ),
   );
 }
 
@@ -162,6 +170,7 @@ class _HandOutDialog extends StatefulWidget {
     required this.machines,
     required this.machineId,
     required this.change,
+    this.nodeKey,
   });
 
   final WorkOrdersProvider jobs;
@@ -169,6 +178,7 @@ class _HandOutDialog extends StatefulWidget {
   final List<OrderMachine> machines;
   final int? machineId;
   final bool change;
+  final String? nodeKey;
 
   @override
   State<_HandOutDialog> createState() => _HandOutDialogState();
@@ -182,13 +192,26 @@ class _HandOutDialogState extends State<_HandOutDialog> {
   String? _error;
 
   WorkOrderRecord get _part => widget.part;
-  HeldPieces? get _held => _part.heldBy(_machineId);
-  int get _left => _part.leftToHandOut;
+
+  /// The stage handed out at, on a job kept as lots.
+  String? get _node => widget.nodeKey;
+  String get _stageName =>
+      _node == null ? '' : (_part.stageAt(_node!)?.name ?? '');
+  HeldPieces? _holding(int? machineId) => _node == null
+      ? _part.heldBy(machineId)
+      : machineId == null
+      ? null
+      : _part.heldAt(machineId, _node!);
+  HeldPieces? get _held => _holding(_machineId);
+  int get _left =>
+      _node == null ? _part.leftToHandOut : (_part.lots?.freeAt(_node!) ?? 0);
 
   /// What can be typed: how many more when handing out, how many in all when
   /// changing what a machine holds.
   int get _most => widget.change ? (_held?.quantity ?? 0) + _left : _left;
-  int get _least => widget.change ? (_held?.completedQty ?? 0) : 1;
+  int get _least => widget.change
+      ? (_held?.completedQty ?? 0) + (_node == null ? 0 : _held?.scrapQty ?? 0)
+      : 1;
 
   String get _machineName {
     final held = _held;
@@ -263,6 +286,7 @@ class _HandOutDialogState extends State<_HandOutDialog> {
       machineId: id,
       machineName: _machineName,
       quantity: widget.change ? n : (_held?.quantity ?? 0) + n,
+      nodeKey: _node,
     );
     if (!mounted) return;
     if (after == null) {
@@ -282,10 +306,11 @@ class _HandOutDialogState extends State<_HandOutDialog> {
     final ready = _machineId != null && wrong == null;
     final held = _held;
     final half = _left ~/ 2;
+    final at = _stageName.isEmpty ? '' : ' · $_stageName';
     return _Ask(
       title: widget.change
-          ? '${_part.itemName} on $_machineName'
-          : 'Hand out ${_part.itemName}',
+          ? '${_part.itemName} on $_machineName$at'
+          : 'Hand out ${_part.itemName}$at',
       error: _error,
       saving: _saving,
       actionKey: const ValueKey<String>('hand_out_save'),
@@ -303,8 +328,11 @@ class _HandOutDialogState extends State<_HandOutDialog> {
               : [
                   if (_part.orderNo.isNotEmpty) _part.orderNo,
                   if (_part.clientName.isNotEmpty) _part.clientName,
-                  '${piecesLabel(_left)} of '
-                      '${formatIndianNumber(_part.targetQty)} left to hand out',
+                  if (_node != null)
+                    '${piecesLabel(_left)} waiting at $_stageName'
+                  else
+                    '${piecesLabel(_left)} of '
+                        '${formatIndianNumber(_part.targetQty)} left to hand out',
                 ].join(' · '),
           style: _soft,
         ),
@@ -398,7 +426,7 @@ class _HandOutDialogState extends State<_HandOutDialog> {
 
   Widget _machineTile(OrderMachine m) {
     final chosen = m.id == _machineId;
-    final holds = _part.heldBy(m.id)?.quantity;
+    final holds = _holding(m.id)?.quantity;
     final note = [
       if (!m.takesWork) m.statusLabel else if (m.kind.isNotEmpty) m.kind,
       if (holds != null) 'holds ${piecesLabel(holds)}',
@@ -480,11 +508,15 @@ class _LogPiecesDialog extends StatefulWidget {
     required this.jobs,
     required this.part,
     required this.machineId,
+    this.nodeKey,
   });
 
   final WorkOrdersProvider jobs;
   final WorkOrderRecord part;
   final int? machineId;
+
+  /// The stage the machine holds pieces at, on a job kept as lots.
+  final String? nodeKey;
 
   @override
   State<_LogPiecesDialog> createState() => _LogPiecesDialogState();
@@ -541,6 +573,7 @@ class _LogPiecesDialogState extends State<_LogPiecesDialog> {
       completedDelta: _count(_good),
       scrapDelta: _count(_scrap),
       note: _note.text,
+      nodeKey: widget.nodeKey,
     );
     if (!mounted) return;
     if (after == null) {
@@ -556,7 +589,11 @@ class _LogPiecesDialogState extends State<_LogPiecesDialog> {
   @override
   Widget build(BuildContext context) {
     final part = widget.part;
-    final held = part.heldBy(_machineId);
+    final node = widget.nodeKey;
+    final id = _machineId;
+    final held = node != null && id != null
+        ? part.heldAt(id, node)
+        : part.heldBy(_machineId);
     Widget field(String label, TextEditingController to, String key) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

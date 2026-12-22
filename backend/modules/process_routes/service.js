@@ -156,15 +156,17 @@ function pipelineName({ group, type, partName, partCode } = {}) {
 module.exports = function createProcessRouteService({ get, all, run, desk }) {
   /// Routes still standing on a stage: drafts and active ones. A retired
   /// route is history and keeps its steps whatever happens to the stage.
-  /// A pipeline still offered to orders stands on it too.
+  /// A pipeline still offered to orders stands on it too, by its published
+  /// version or the draft being drawn.
   const USES = `((SELECT COUNT(DISTINCT s.route_id)
                    FROM process_route_steps s
                    JOIN process_routes r ON r.id = s.route_id
                   WHERE s.stage_id = g.id AND r.status <> 'retired')
-               + (SELECT COUNT(DISTINCT ps.pipeline_id)
-                   FROM stage_pipeline_steps ps
-                   JOIN stage_pipelines p ON p.id = ps.pipeline_id
-                  WHERE ps.stage_id = g.id AND p.active = 1)) AS uses`;
+               + (SELECT COUNT(DISTINCT v.pipeline_id)
+                   FROM stage_pipeline_nodes n
+                   JOIN stage_pipeline_versions v ON v.id = n.version_id
+                   JOIN stage_pipelines p ON p.id = v.pipeline_id
+                  WHERE n.stage_id = g.id AND p.active = 1 AND v.status <> 'retired')) AS uses`;
 
   async function listStages({ includeInactive = false } = {}) {
     const where = includeInactive ? '' : 'WHERE g.active = 1';

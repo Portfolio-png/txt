@@ -19,6 +19,10 @@ import 'scrap_dialog.dart';
 /// Right, the machines. A part is dragged onto a machine — or handed out with
 /// its button — and the dialog asks how many pieces, so one part can be
 /// shared between machines. A machine shows what it holds and how far it is.
+///
+/// A job whose pipeline splits or decides on the floor is kept as lots (doc
+/// 21 P4): each of its stages with pieces waiting is its own card, handed out
+/// on its own, and what a machine makes there moves on to the next node.
 class ShopFloorView extends StatelessWidget {
   const ShopFloorView({
     super.key,
@@ -41,10 +45,10 @@ class ShopFloorView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final open = parts.where((p) => !p.isClosed).toList();
-    final waiting = open.where((p) => p.leftToHandOut > 0).toList();
+    final waiting = [for (final p in open) ..._cardsOf(p)];
     return LayoutBuilder(
       builder: (context, box) {
-        final left = _HandOutList(parts: waiting, machines: machines);
+        final left = _HandOutList(cards: waiting, machines: machines);
         final right = _Floor(parts: open, machines: machines, scrapMg: scrapMg);
         if (box.maxWidth < 820) {
           return Column(
@@ -72,46 +76,77 @@ class ShopFloorView extends StatelessWidget {
   }
 }
 
+/// One card in "to hand out": a part with pieces no machine has, or, on a
+/// job kept as lots, one stage of it with pieces waiting (owner, 2026-12-19:
+/// "hand out per stage").
+typedef _ToHandOut = ({WorkOrderRecord part, JobStage? stage, int left});
+
+List<_ToHandOut> _cardsOf(WorkOrderRecord part) => part.keptAsLots
+    ? [
+        for (final one in part.handOutStages)
+          (part: part, stage: one.stage, left: one.free),
+      ]
+    : [
+        if (part.leftToHandOut > 0)
+          (part: part, stage: null, left: part.leftToHandOut),
+      ];
+
+/// What a card's widgets are keyed by: the part, and its stage when it has one.
+String _cardKey(_ToHandOut card) => card.stage == null
+    ? '${card.part.id}'
+    : '${card.part.id}_${card.stage!.nodeKey}';
+
 /// Opens the pieces dialog and says what was done.
 Future<void> _handOut(
   BuildContext context,
-  WorkOrderRecord part,
+  _ToHandOut card,
   List<OrderMachine> machines, {
   int? machineId,
 }) async {
-  final before = part.leftToHandOut;
+  final part = card.part;
+  final node = card.stage?.nodeKey;
   final after = await showHandOutDialog(
     context,
     part: part,
     machines: machines,
     machineId: machineId,
+    nodeKey: node,
   );
   if (after == null) return;
-  final left = after.leftToHandOut;
+  final left = node == null
+      ? after.leftToHandOut
+      : (after.lots?.freeAt(node) ?? 0);
+  final at = card.stage == null ? '' : ' at ${card.stage!.name}';
   // Not by context: a part wholly handed out has left the list by now.
   showGlobalToast(
-    '${piecesLabel(before - left)} of ${part.itemName} handed out. '
+    '${piecesLabel(card.left - left)} of ${part.itemName}$at handed out. '
     '${left == 0 ? 'None left.' : '${formatIndianNumber(left)} left.'}',
     kind: AppToastKind.success,
   );
 }
 
 class _HandOutList extends StatelessWidget {
-  const _HandOutList({required this.parts, required this.machines});
+  const _HandOutList({required this.cards, required this.machines});
 
-  final List<WorkOrderRecord> parts;
+  final List<_ToHandOut> cards;
   final List<OrderMachine> machines;
 
   @override
   Widget build(BuildContext context) {
     // Each order once, newest first as the jobs come; its parts in the order
-    // they were added.
-    final orders = <String, List<WorkOrderRecord>>{};
-    for (final p in parts) {
-      (orders[p.orderNo] ??= <WorkOrderRecord>[]).add(p);
+    // they were added, a part's stages in pipeline order.
+    final parts = cards;
+    final orders = <String, List<_ToHandOut>>{};
+    for (final p in cards) {
+      (orders[p.part.orderNo] ??= <_ToHandOut>[]).add(p);
     }
     for (final of in orders.values) {
-      of.sort((a, b) => a.id.compareTo(b.id));
+      of.sort((a, b) {
+        final byPart = a.part.id.compareTo(b.part.id);
+        return byPart != 0
+            ? byPart
+            : (a.stage?.seq ?? 0).compareTo(b.stage?.seq ?? 0);
+      });
     }
     return Container(
       key: const ValueKey<String>('floor_to_hand_out'),
@@ -156,8 +191,8 @@ class _HandOutList extends StatelessWidget {
                           child: Text(
                             [
                               if (no.isNotEmpty) no,
-                              if (of.first.clientName.isNotEmpty)
-                                of.first.clientName,
+                              if (of.first.part.clientName.isNotEmpty)
+                                of.first.part.clientName,
                             ].join(' · '),
                             style: TextStyle(
                               fontSize: 14,
@@ -168,9 +203,9 @@ class _HandOutList extends StatelessWidget {
                         ),
                         OrderLink(
                           key: ValueKey<String>(
-                            'floor_waiting_order_${of.first.id}',
+                            'floor_waiting_order_${of.first.part.id}',
                           ),
-                          part: of.first,
+                          part: of.first.part,
                         ),
                       ],
                     ),
@@ -178,7 +213,7 @@ class _HandOutList extends StatelessWidget {
                   for (final p in of)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 8),
-                      child: _PartTile(part: p, machines: machines),
+                      child: _PartTile(card: p, machines: machines),
                     ),
                 ],
               ],
@@ -191,14 +226,17 @@ class _HandOutList extends StatelessWidget {
 }
 
 class _PartTile extends StatelessWidget {
-  const _PartTile({required this.part, required this.machines});
+  const _PartTile({required this.card, required this.machines});
 
-  final WorkOrderRecord part;
+  final _ToHandOut card;
   final List<OrderMachine> machines;
 
   @override
   Widget build(BuildContext context) {
-    final left = part.leftToHandOut;
+    final part = card.part;
+    final stage = card.stage;
+    final left = card.left;
+    final key = _cardKey(card);
     final tile = Container(
       padding: const EdgeInsets.fromLTRB(10, 10, 12, 10),
       decoration: BoxDecoration(
@@ -229,15 +267,23 @@ class _PartTile extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 2),
-                Text(
-                  left == part.targetQty
-                      ? piecesLabel(left)
-                      : '${formatIndianNumber(left)} of '
-                            '${piecesLabel(part.targetQty)} left',
-                  style: ShopFloorView.soft,
-                ),
-                if (part.currentStage case final stage?)
-                  Text('At ${stage.name}', style: ShopFloorView.soft),
+                if (stage != null)
+                  Text(
+                    '${piecesLabel(left)} waiting at ${stage.fullName}',
+                    key: ValueKey<String>('floor_waiting_at_$key'),
+                    style: ShopFloorView.soft,
+                  )
+                else ...[
+                  Text(
+                    left == part.targetQty
+                        ? piecesLabel(left)
+                        : '${formatIndianNumber(left)} of '
+                              '${piecesLabel(part.targetQty)} left',
+                    style: ShopFloorView.soft,
+                  ),
+                  if (part.currentStage case final stage?)
+                    Text('At ${stage.fullName}', style: ShopFloorView.soft),
+                ],
                 if (part.programFileKey.isEmpty)
                   Text(
                     'No program yet',
@@ -251,18 +297,18 @@ class _PartTile extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           OutlinedButton(
-            key: ValueKey<String>('floor_hand_out_${part.id}'),
-            onPressed: () => _handOut(context, part, machines),
+            key: ValueKey<String>('floor_hand_out_$key'),
+            onPressed: () => _handOut(context, card, machines),
             child: const Text('Hand out', style: TextStyle(fontSize: 14)),
           ),
         ],
       ),
     );
-    return Draggable<WorkOrderRecord>(
-      key: ValueKey<String>('floor_part_${part.id}'),
-      data: part,
+    return Draggable<_ToHandOut>(
+      key: ValueKey<String>('floor_part_$key'),
+      data: card,
       dragAnchorStrategy: pointerDragAnchorStrategy,
-      feedback: _DragChip(part: part),
+      feedback: _DragChip(card: card),
       childWhenDragging: Opacity(opacity: 0.4, child: tile),
       child: MouseRegion(cursor: SystemMouseCursors.grab, child: tile),
     );
@@ -271,9 +317,9 @@ class _PartTile extends StatelessWidget {
 
 /// What follows the pointer while a part is dragged.
 class _DragChip extends StatelessWidget {
-  const _DragChip({required this.part});
+  const _DragChip({required this.card});
 
-  final WorkOrderRecord part;
+  final _ToHandOut card;
 
   @override
   Widget build(BuildContext context) => Transform.translate(
@@ -290,7 +336,11 @@ class _DragChip extends StatelessWidget {
           border: Border.all(color: SoftErpTheme.accent, width: 1.5),
         ),
         child: Text(
-          '${part.itemName} · ${piecesLabel(part.leftToHandOut)}',
+          [
+            card.part.itemName,
+            if (card.stage != null) card.stage!.name,
+            piecesLabel(card.left),
+          ].join(' · '),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
@@ -429,7 +479,7 @@ class _MachineCard extends StatelessWidget {
         : toMake > 0
         ? ('Not started', SoftErpTheme.textSecondary)
         : ('Free', SoftErpTheme.infoText);
-    return DragTarget<WorkOrderRecord>(
+    return DragTarget<_ToHandOut>(
       onWillAcceptWithDetails: (_) => machine.takesWork,
       onAcceptWithDetails: (drop) =>
           _handOut(context, drop.data, machines, machineId: machine.id),
@@ -566,7 +616,12 @@ class _LoadTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final part = load.part;
     final held = load.held;
-    final id = '${part.id}_${held.machineId}';
+    // A job kept as lots: the stage the machine holds its pieces at.
+    final node = held.nodeKey.isEmpty ? null : held.nodeKey;
+    final stage = node == null ? null : part.stageAt(node);
+    final id = node == null
+        ? '${part.id}_${held.machineId}'
+        : '${part.id}_${held.machineId}_$node';
     final saving = context.select<WorkOrdersProvider, bool>((p) => p.isSaving);
     final paused = held.status == WorkOrderStatus.paused;
     final scrapMg = part.scrapMgOn(held.machineId);
@@ -618,6 +673,12 @@ class _LoadTile extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: ShopFloorView.soft,
                     ),
+                    if (stage != null)
+                      Text(
+                        'At ${stage.fullName}',
+                        key: ValueKey<String>('floor_load_stage_$id'),
+                        style: ShopFloorView.soft,
+                      ),
                   ],
                 ),
               ),
@@ -633,6 +694,7 @@ class _LoadTile extends StatelessWidget {
                         machines: machines,
                         machineId: held.machineId,
                         change: true,
+                        nodeKey: node,
                       ),
                 icon: const Icon(Icons.tune_rounded, size: 20),
               ),
@@ -690,6 +752,7 @@ class _LoadTile extends StatelessWidget {
                             status: held.isRunning
                                 ? WorkOrderStatus.paused
                                 : WorkOrderStatus.inProgress,
+                            nodeKey: node,
                           ),
                         ),
                   icon: Icon(
@@ -717,6 +780,7 @@ class _LoadTile extends StatelessWidget {
                             part.id,
                             machineId: held.machineId,
                             completedDelta: 1,
+                            nodeKey: node,
                           ),
                         ),
                   child: const Text('+1 made', style: TextStyle(fontSize: 14)),
@@ -729,6 +793,7 @@ class _LoadTile extends StatelessWidget {
                           context,
                           part: part,
                           machineId: held.machineId,
+                          nodeKey: node,
                         ),
                   child: const Text(
                     'Record pieces',

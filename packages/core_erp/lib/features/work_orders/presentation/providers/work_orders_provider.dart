@@ -188,14 +188,21 @@ class WorkOrdersProvider extends ChangeNotifier {
     required int machineId,
     required String machineName,
     required int quantity,
+    String? nodeKey,
   }) => _change(
     () => _repository.setMachinePieces(
       id,
       machineId: machineId,
       machineName: machineName,
       quantity: quantity,
+      nodeKey: nodeKey,
     ),
   );
+
+  /// Moves a job's pieces on the floor (doc 21 P4). Null when refused;
+  /// [errorMessage] says why.
+  Future<WorkOrderRecord?> moveLots(int id, LotAction action) =>
+      _change(() => _repository.moveLots(id, action));
 
   /// Puts a job at stage [seq] of its pipeline; one past the last finishes
   /// it. Null when refused; [errorMessage] says why.
@@ -259,6 +266,7 @@ class WorkOrdersProvider extends ChangeNotifier {
     int? scrapQty,
     WorkOrderStatus? status,
     String note = '',
+    String? nodeKey,
   }) => _change(
     () => _repository.recordProgress(
       id,
@@ -269,6 +277,7 @@ class WorkOrdersProvider extends ChangeNotifier {
       scrapQty: scrapQty,
       status: status,
       note: note,
+      nodeKey: nodeKey,
     ),
   );
 

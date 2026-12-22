@@ -12,6 +12,14 @@
 //   PUT  /api/process-stages/pipelines/:id     rename it, change its stages, make it the default
 //   PUT  /api/process-stages/pipelines/:id/default   make it the one new orders use, nothing else
 //   DELETE /api/process-stages/pipelines/:id   take it off the list
+//   PUT  /api/process-stages/pipelines/:id/name      rename it, nothing else
+//   POST /api/process-stages/pipelines/drawn         make one to be drawn (doc 21)
+//   GET  /api/process-stages/pipelines/:id/graph     a version as a graph (?version=draft|published|N)
+//   GET  /api/process-stages/pipelines/:id/versions  every version, newest first
+//   POST /api/process-stages/pipelines/:id/draft     the draft to change (made from the published one)
+//   PUT  /api/process-stages/pipelines/:id/draft     replace the draft's nodes and lines
+//   DELETE /api/process-stages/pipelines/:id/draft   throw the draft away
+//   POST /api/process-stages/pipelines/:id/publish   publish the draft, every rule checked
 //   GET  /api/items/:id/routes                 every version, active first
 //   POST /api/items/:id/routes                 save a route (draft or active)
 //   POST /api/items/:id/routes/versions        declare a new version
@@ -104,6 +112,7 @@ module.exports = function registerProcessRoutesModule(ctx) {
       )
       .join(' > '),
     isDefault: pipeline.isDefault,
+    version: pipeline.version ?? null,
   });
 
   app.get(
@@ -145,6 +154,72 @@ module.exports = function registerProcessRoutesModule(ctx) {
     pipelineRoute('process_routes.pipelines.retire', (req) => ({ id: req.params.id }), {
       track: (pipeline, req) => trackDelete('stage_pipelines', pipeline.id, tracked(pipeline), req),
     }),
+  );
+
+  // A pipeline drawn as a graph (doc 21): versions, drafts and publishing.
+  const updated = (pipeline, req, before) =>
+    trackUpdate('stage_pipelines', pipeline.id, tracked(before), tracked(pipeline), req);
+  const drawnBody = (req) => ({
+    id: req.params.id,
+    nodes: req.body?.nodes,
+    lines: req.body?.lines,
+    expectedRevision: req.body?.expectedRevision,
+  });
+  app.post(
+    '/api/process-stages/pipelines/drawn',
+    requirePermission('items.create'),
+    pipelineRoute(
+      'process_routes.pipelines.createDrawn',
+      (req) => ({ name: req.body?.name, nodes: req.body?.nodes, lines: req.body?.lines }),
+      {
+        status: 201,
+        track: (pipeline, req) => trackCreate('stage_pipelines', pipeline.id, tracked(pipeline), req),
+      },
+    ),
+  );
+  app.put(
+    '/api/process-stages/pipelines/:id/name',
+    requirePermission('items.update'),
+    pipelineRoute('process_routes.pipelines.rename', (req) => ({ id: req.params.id, name: req.body?.name }), {
+      track: updated,
+    }),
+  );
+  app.get(
+    '/api/process-stages/pipelines/:id/graph',
+    requirePermission('items.read'),
+    pipelineRoute('process_routes.pipelines.graph', (req) => ({
+      id: req.params.id,
+      version: req.query.version ? String(req.query.version) : undefined,
+    })),
+  );
+  app.get(
+    '/api/process-stages/pipelines/:id/versions',
+    requirePermission('items.read'),
+    pipelineRoute('process_routes.pipelines.versions', (req) => ({ id: req.params.id })),
+  );
+  app.post(
+    '/api/process-stages/pipelines/:id/draft',
+    requirePermission('items.update'),
+    pipelineRoute('process_routes.pipelines.startDraft', (req) => ({ id: req.params.id })),
+  );
+  app.put(
+    '/api/process-stages/pipelines/:id/draft',
+    requirePermission('items.update'),
+    pipelineRoute('process_routes.pipelines.saveDraft', drawnBody),
+  );
+  app.delete(
+    '/api/process-stages/pipelines/:id/draft',
+    requirePermission('items.update'),
+    pipelineRoute('process_routes.pipelines.discardDraft', (req) => ({ id: req.params.id })),
+  );
+  app.post(
+    '/api/process-stages/pipelines/:id/publish',
+    requirePermission('items.update'),
+    pipelineRoute(
+      'process_routes.pipelines.publish',
+      (req) => ({ id: req.params.id, expectedRevision: req.body?.expectedRevision }),
+      { track: updated },
+    ),
   );
 
   app.post('/api/process-stages', requirePermission('items.create'), async (req, res) => {

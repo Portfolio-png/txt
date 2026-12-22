@@ -279,7 +279,7 @@ class _CncOrderFormState extends State<CncOrderForm> {
           parts.length == 1
               ? '${made.orderNo}: $what.'
               : '${made.orderNo}: $what with ${parts.length} parts.',
-          if (made.currentStage case final stage?) 'It is at ${stage.name}.',
+          if (made.currentStage case final stage?) 'It is at ${stage.fullName}.',
         ].join(' '),
         kind: AppToastKind.success,
       );
