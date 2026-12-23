@@ -351,6 +351,41 @@ matched. Taking the keys from somewhere else is written to paper.log as
 `KEYS pipeline builder took the keys from …`. Tested as macOS and as Windows.
 
 
+## Keyboard path through the screen (2026-12-23, c344)
+
+Owner: "to come to that menu is quite pathetic" — the nodes worked from the keys, but
+nothing reached them. The Pipelines screen is three places side by side: the list, the
+pipeline's name, its nodes. Plain keys move like on a map; jump keys for those who learn them.
+
+| Where | Key | Does |
+|---|---|---|
+| Sidebar (Pipelines item) | → or Enter | Into the list. Tab / Shift+Tab keep walking screens; a screen opened by Tab leaves the keys on the sidebar. |
+| List | ↑ ↓ | Choose a pipeline; it opens at the right as you go |
+| List | → or Enter | Onto its nodes (the first is chosen) |
+| List | ← or Esc | Back to the sidebar |
+| List | + | New pipeline: type the name, Enter makes it and puts the keys on its nodes; Esc puts it away |
+| Nodes | ↑ on the first | The name box: Enter (or ↓) keeps a changed name and goes back to the nodes; Esc puts the old name back |
+| Nodes | ← | The list. Esc closes the open node; with none open, the list |
+| Anywhere on the screen, the sidebar too | Ctrl+Shift+1 / 2 / 3 | List / name / nodes. Control on the Mac as well (⌘⇧3 is its screenshot); digits by key place, since Shift+1 types "!" |
+| List or name | Ctrl+S / ⌘S | Publish, as on the nodes |
+
+The list and the line are outlined while they hold the keys. Opened by a click or Ctrl+Tab,
+the list takes the keys once read. How: `ScreenKeys` (core) links the sidebar and the open
+screen; `PipelineKeyPlaces` links the screen and its builder (a request for the nodes waits
+while a new pipeline is still read). Only the Pipelines screen sets `ScreenKeys.enter`, so
+every other screen's sidebar keys are as they were. Found by its test and fixed: Enter in the
+new name box read the name from the last drawing, so a typed name could be refused as empty.
+Tests: `pipelines_keyboard_path_test` (5 × macOS and Windows), also in the Windows CI job.
+
+**Fixed the same day (owner: "keyboard controls are not working good in material processing").**
+In a node's boxes ↑ ↓ jumped to the node above or below, so in a node with variants
+(material processing: its name, then each variant's name and time) the arrows left it
+instead of walking its boxes. Now ↑ ↓ walk the open node's boxes like a form, in Enter's
+order; past the first or last box, back on the line with the node still open. And a click
+on a node or its "N variants" pill always opens it: a second click used to close it, which
+closed a node the keys had just opened, so the next ↓ seemed to do nothing. The × or Esc
+closes it.
+
 ## Open (decide before the step that needs it)
 
 1. **Which Android app (S4).** Answered by building it in the main app's Android build

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
+import 'package:core_erp/core/screen_keys.dart';
 import 'package:core_erp/core/services/config_service.dart';
 import 'package:core_erp/core/widgets/app_toast.dart';
 import 'package:core_erp/core/widgets/sync_status_pill.dart';
@@ -71,6 +72,13 @@ class _AppSidebarState extends State<AppSidebar> {
     super.initState();
     WorkspaceStore.instance.addListener(_onWorkspaceChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadOrder());
+    ScreenKeys.backToSidebar = _backToSidebar;
+  }
+
+  /// ← or Esc at a screen's edge: the keys come back to its sidebar item.
+  void _backToSidebar() {
+    if (!mounted) return;
+    _requestFocus(context.read<NavigationProvider>().selectedKey);
   }
 
   /// The workspace type changed while this is open: its buttons are a
@@ -255,6 +263,12 @@ class _AppSidebarState extends State<AppSidebar> {
       'Vendors',
       Icons.storefront_outlined,
     ),
+    // Suppliers = the vendors ticked "Raw material vendor" (same companies).
+    _SidebarItemData(
+      'configurator_suppliers',
+      'Suppliers',
+      Icons.local_shipping_outlined,
+    ),
     _SidebarItemData(
       'configurator_items',
       'Items',
@@ -315,6 +329,9 @@ class _AppSidebarState extends State<AppSidebar> {
   @override
   void dispose() {
     WorkspaceStore.instance.removeListener(_onWorkspaceChanged);
+    if (ScreenKeys.backToSidebar == _backToSidebar) {
+      ScreenKeys.backToSidebar = null;
+    }
     for (final focusNode in _focusNodes.values) {
       focusNode.dispose();
     }
@@ -487,9 +504,25 @@ class _AppSidebarState extends State<AppSidebar> {
     required String selectedKey,
     required bool isConfiguratorExpanded,
   }) {
+    // → or Enter goes into a screen that can take the keys (doc 22,
+    // "Keyboard path"); every other screen keeps these keys as they were.
+    final keyboard = HardwareKeyboard.instance;
+    if (event is KeyDownEvent &&
+        (event.logicalKey == LogicalKeyboardKey.arrowRight ||
+            event.logicalKey == LogicalKeyboardKey.enter ||
+            event.logicalKey == LogicalKeyboardKey.numpadEnter) &&
+        !keyboard.isControlPressed &&
+        !keyboard.isMetaPressed &&
+        !keyboard.isAltPressed &&
+        !keyboard.isShiftPressed) {
+      return ScreenKeys.enter?.call() ?? false
+          ? KeyEventResult.handled
+          : KeyEventResult.ignored;
+    }
     if (event is! KeyDownEvent || event.logicalKey != LogicalKeyboardKey.tab) {
       return KeyEventResult.ignored;
     }
+    ScreenKeys.walked();
 
     final visibleKeys = _visibleSidebarKeys(
       isConfiguratorExpanded: isConfiguratorExpanded,

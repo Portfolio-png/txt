@@ -141,6 +141,7 @@ class WorkspaceProfile {
       'configurator_employees',
       'configurator_clients',
       'configurator_vendors',
+      'configurator_suppliers',
       'configurator_items',
       'configurator_units',
     ],

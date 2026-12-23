@@ -268,14 +268,24 @@ void main() {
     expect(host.steps[1].name, 'Pre-processing');
     expect(host.edits, 0);
 
-    // ↓ in a box keeps what was typed and moves on.
+    // ↓ in a box keeps what was typed and goes to the node's next box, as
+    // in a form; past its last box, back on the line with the node still
+    // open; the next ↓ is the next node.
     await _press(tester, LogicalKeyboardKey.enter);
     await tester.enterText(_typing, 'Facing');
     await tester.pumpAndSettle();
     await _press(tester, LogicalKeyboardKey.arrowDown);
     expect(host.steps[1].name, 'Facing');
-    expect(host.selected, 'k6');
+    expect(_typingId(tester), '1 day', reason: 'its time box');
+    expect(host.selected, 'k5');
+    await _press(tester, LogicalKeyboardKey.arrowUp);
+    expect(_typingId(tester), 'Facing', reason: '↑ is its name box again');
+    await _press(tester, LogicalKeyboardKey.arrowDown);
+    await _press(tester, LogicalKeyboardKey.arrowDown);
     expect(_typing, findsNothing);
+    expect(host.selected, 'k5');
+    await _press(tester, LogicalKeyboardKey.arrowDown);
+    expect(host.selected, 'k6');
 
     // Backspace asks; Esc keeps; − asks too, and Enter deletes.
     await _press(tester, LogicalKeyboardKey.backspace);
@@ -439,5 +449,34 @@ void main() {
     expect(search.hasFocus, isFalse);
     await _press(tester, LogicalKeyboardKey.arrowDown);
     expect(selected, 'k1');
+  }, variant: _systems);
+
+  testWidgets('in a node with variants ↓ walks its boxes: its name, each '
+      'variant\'s name and time, then back on the line', (tester) async {
+    final host = await _open(tester, _pipeline());
+    await _press(tester, LogicalKeyboardKey.arrowDown);
+    expect(host.selected, 'k1');
+    await _press(tester, LogicalKeyboardKey.enter);
+    final walked = <String>[_typingId(tester)];
+    for (var i = 0; i < 4; i++) {
+      await _press(tester, LogicalKeyboardKey.arrowDown);
+      walked.add(_typingId(tester));
+    }
+    expect(walked, [
+      'Material',
+      'Self procured',
+      '2 days',
+      'Client procured',
+      '2 days',
+    ]);
+    await _press(tester, LogicalKeyboardKey.arrowDown);
+    expect(_typing, findsNothing);
+    expect(host.selected, 'k1', reason: 'still open, on the line');
+    // ↑ from the top box is back on the line too, the node still open.
+    await _press(tester, LogicalKeyboardKey.enter);
+    await _press(tester, LogicalKeyboardKey.arrowUp);
+    expect(_typing, findsNothing);
+    expect(host.selected, 'k1');
+    expect(host.edits, 0, reason: 'walking changes nothing');
   }, variant: _systems);
 }

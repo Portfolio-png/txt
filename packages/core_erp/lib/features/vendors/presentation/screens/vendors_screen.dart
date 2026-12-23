@@ -39,20 +39,28 @@ import '../providers/vendors_provider.dart';
 import '../widgets/vendor_group_dialog.dart';
 
 class VendorsScreen extends StatefulWidget {
-  const VendorsScreen({super.key});
+  const VendorsScreen({super.key, this.suppliers = false});
+
+  /// The Suppliers master (owner, 2026-12-23: "make a new masters called
+  /// suppliers similar to vendors"; same companies, decided): the vendors
+  /// ticked as raw material vendors, die makers left out. A supplier added
+  /// here is a vendor with that tick on, so a company is kept once.
+  final bool suppliers;
 
   /// Stays on the widget, not the state: the shell and shortcut handlers open
-  /// the vendor editor without a VendorsScreen mounted.
+  /// the vendor editor without a VendorsScreen mounted. [asSupplier] words it
+  /// as a supplier and ticks raw material on a new one.
   static Future<VendorDefinition?> openEditor(
     BuildContext context, {
     VendorDefinition? vendor,
+    bool asSupplier = false,
   }) {
     return showErpFormDialog<VendorDefinition?>(
       context,
       // Wide and short, as the Machine dialog is (owner, 2026-12-01).
       maxWidth: 1180,
       maxHeight: 820,
-      child: _VendorEditorSheet(vendor: vendor),
+      child: _VendorEditorSheet(vendor: vendor, asSupplier: asSupplier),
     );
   }
 
@@ -60,7 +68,12 @@ class VendorsScreen extends StatefulWidget {
   static Widget editorPanel({
     required ValueChanged<VendorDefinition> onSaved,
     required VoidCallback onCancel,
-  }) => _VendorEditorSheet(onSaved: onSaved, onCancel: onCancel);
+    bool asSupplier = false,
+  }) => _VendorEditorSheet(
+    onSaved: onSaved,
+    onCancel: onCancel,
+    asSupplier: asSupplier,
+  );
 
   @override
   State<VendorsScreen> createState() => _VendorsScreenState();
@@ -104,11 +117,18 @@ class _VendorsScreenState extends State<VendorsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final suppliers = widget.suppliers;
     return Consumer<VendorsProvider>(
       builder: (context, vendors, _) {
         if (vendors.isLoading && vendors.vendors.isEmpty) {
           return const Center(child: CircularProgressIndicator());
         }
+        final shown = suppliers
+            ? [
+                for (final v in vendors.filteredVendors)
+                  if (v.suppliesRawMaterial) v,
+              ]
+            : vendors.filteredVendors;
         return FocusableActionDetector(
           autofocus: true,
           shortcuts: const {
@@ -119,7 +139,7 @@ class _VendorsScreenState extends State<VendorsScreen> {
           actions: {
             PrintIntent: CallbackAction<PrintIntent>(
               onInvoke: (intent) {
-                final data = vendors.filteredVendors
+                final data = shown
                     .map(
                       (v) => {
                         'id': v.id,
@@ -134,41 +154,48 @@ class _VendorsScreenState extends State<VendorsScreen> {
                       },
                     )
                     .toList();
-                ExportPreviewDialog.show(context, title: 'Vendors', data: data);
+                ExportPreviewDialog.show(
+                  context,
+                  title: suppliers ? 'Suppliers' : 'Vendors',
+                  data: data,
+                );
                 return null;
               },
             ),
           },
           child: SoftMasterDataPage(
-            title: 'Vendors',
-            subtitle:
-                'Manage inbound supplier records used by reception challans and purchasing references.',
+            title: suppliers ? 'Suppliers' : 'Vendors',
+            subtitle: suppliers
+                ? 'The vendors who supply raw material'
+                : 'Manage inbound supplier records used by reception challans and purchasing references.',
             action: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 // Drawn disabled, not hidden, when there is nothing to delete.
-                AppButton(
-                  key: const ValueKey<String>('vendors-delete-all'),
-                  label: 'Delete all',
-                  icon: Icons.delete_sweep_outlined,
-                  variant: AppButtonVariant.secondary,
-                  onPressed: vendors.vendors.isEmpty || vendors.isSaving
-                      ? null
-                      : () => runDeleteAllFlow(
-                          context,
-                          plural: 'vendors',
-                          count: vendors.vendors.length,
-                          phrase: kDeleteAllVendorsPhrase,
-                          deleteAll: vendors.deleteAll,
-                          errorMessage: () => vendors.errorMessage,
-                        ),
-                ),
-                const SizedBox(width: 10),
+                // Not on Suppliers: it deletes every vendor.
+                if (!suppliers)
+                  AppButton(
+                    key: const ValueKey<String>('vendors-delete-all'),
+                    label: 'Delete all',
+                    icon: Icons.delete_sweep_outlined,
+                    variant: AppButtonVariant.secondary,
+                    onPressed: vendors.vendors.isEmpty || vendors.isSaving
+                        ? null
+                        : () => runDeleteAllFlow(
+                            context,
+                            plural: 'vendors',
+                            count: vendors.vendors.length,
+                            phrase: kDeleteAllVendorsPhrase,
+                            deleteAll: vendors.deleteAll,
+                            errorMessage: () => vendors.errorMessage,
+                          ),
+                  ),
+                if (!suppliers) const SizedBox(width: 10),
                 AppButton(
                   label: 'Import from Excel',
                   icon: Icons.table_view_outlined,
                   variant: AppButtonVariant.secondary,
-                  onPressed: () => _openImport(context),
+                  onPressed: () => _openImport(context, asSupplier: suppliers),
                 ),
                 if (vendors.supportsGroups) ...[
                   const SizedBox(width: 10),
@@ -182,10 +209,14 @@ class _VendorsScreenState extends State<VendorsScreen> {
                 ],
                 const SizedBox(width: 10),
                 AppButton(
-                  label: 'Add Vendor',
+                  key: ValueKey<String>(
+                    suppliers ? 'suppliers-add' : 'vendors-add',
+                  ),
+                  label: suppliers ? 'Add Supplier' : 'Add Vendor',
                   icon: Icons.add,
                   isLoading: vendors.isSaving,
-                  onPressed: () => _openEditor(context),
+                  onPressed: () =>
+                      VendorsScreen.openEditor(context, asSupplier: suppliers),
                 ),
               ],
             ),
@@ -197,13 +228,14 @@ class _VendorsScreenState extends State<VendorsScreen> {
               if (vendors.errorMessage != null)
                 _MessageBanner(message: vendors.errorMessage!, isError: true),
             ],
-            body: _dieMakers == null
-                ? _sections(vendors, const [])
+            // Die makers are vendors, not material suppliers.
+            body: _dieMakers == null || suppliers
+                ? _sections(vendors, shown, const [])
                 : ChangeNotifierProvider<DieMakersProvider>.value(
                     value: _dieMakers!,
                     child: Consumer<DieMakersProvider>(
                       builder: (context, makers, _) =>
-                          _sections(vendors, makers.dieMakers),
+                          _sections(vendors, shown, makers.dieMakers),
                     ),
                   ),
           ),
@@ -212,7 +244,11 @@ class _VendorsScreenState extends State<VendorsScreen> {
     );
   }
 
-  Widget _sections(VendorsProvider vendors, List<DieMaker> dieMakers) {
+  Widget _sections(
+    VendorsProvider vendors,
+    List<VendorDefinition> shown,
+    List<DieMaker> dieMakers,
+  ) {
     final query = vendors.searchQuery.trim().toLowerCase();
     final makers = [
       for (final m in dieMakers)
@@ -220,7 +256,14 @@ class _VendorsScreenState extends State<VendorsScreen> {
             (query.isEmpty || m.searchText.toLowerCase().contains(query)))
           m,
     ];
-    if (vendors.filteredVendors.isEmpty && makers.isEmpty) {
+    if (shown.isEmpty && makers.isEmpty && widget.suppliers) {
+      return const AppEmptyState(
+        title: 'No suppliers found',
+        message: 'Add a supplier, or tick Raw material vendor on a vendor.',
+        icon: Icons.inventory_2_outlined,
+      );
+    }
+    if (shown.isEmpty && makers.isEmpty) {
       return const AppEmptyState(
         title: 'No vendors found',
         message:
@@ -229,21 +272,20 @@ class _VendorsScreenState extends State<VendorsScreen> {
       );
     }
     return _VendorSections(
-      vendors: vendors.filteredVendors,
+      vendors: shown,
       groups: vendors.groups,
       dieMakers: makers,
       isGridView: _isGridView,
+      suppliers: widget.suppliers,
     );
   }
 
-  static Future<VendorDefinition?> _openEditor(
-    BuildContext context, {
-    VendorDefinition? vendor,
-  }) => VendorsScreen.openEditor(context, vendor: vendor);
-
   /// Bulk-create vendors from the Excel template. Rows go through the same
   /// provider call as the form, so validation and permissions are identical.
-  static Future<void> _openImport(BuildContext context) async {
+  static Future<void> _openImport(
+    BuildContext context, {
+    bool asSupplier = false,
+  }) async {
     final provider = context.read<VendorsProvider>();
     await PartyImportDialog.open(
       context,
@@ -263,6 +305,7 @@ class _VendorsScreenState extends State<VendorsScreen> {
             contactName: values['contactName'] ?? '',
             phone: values['phone'] ?? '',
             email: values['email'] ?? '',
+            suppliesRawMaterial: asSupplier,
           ),
         );
         return created == null
@@ -306,12 +349,18 @@ class _VendorSections extends StatefulWidget {
     required this.groups,
     required this.dieMakers,
     required this.isGridView,
+    this.suppliers = false,
   });
 
   final List<VendorDefinition> vendors;
   final List<VendorGroup> groups;
   final List<DieMaker> dieMakers;
   final bool isGridView;
+
+  /// On Suppliers: every row is one, so the band of those in no group is
+  /// SUPPLIERS, a group none of them is in is left out, and Delete says the
+  /// company goes from Vendors too.
+  final bool suppliers;
 
   @override
   State<_VendorSections> createState() => _VendorSectionsState();
@@ -339,13 +388,20 @@ class _VendorSectionsState extends State<_VendorSections> {
         if (v.vendorGroupId == null && v.suppliesRawMaterial) v,
     ];
     if (raw.isNotEmpty) {
-      sections.add(_vendorSection('raw-material', 'Raw material vendors', raw));
+      sections.add(
+        _vendorSection(
+          'raw-material',
+          widget.suppliers ? 'Suppliers' : 'Raw material vendors',
+          raw,
+        ),
+      );
     }
     for (final group in widget.groups) {
       final members = [
         for (final v in widget.vendors)
           if (v.vendorGroupId == group.id) v,
       ];
+      if (widget.suppliers && members.isEmpty) continue;
       sections.add(
         _vendorSection('group-${group.id}', group.name, members, group: group),
       );
@@ -354,7 +410,7 @@ class _VendorSectionsState extends State<_VendorSections> {
       for (final v in widget.vendors)
         if (v.vendorGroupId == null && !v.suppliesRawMaterial) v,
     ];
-    if (rest.isNotEmpty || sections.isEmpty) {
+    if (rest.isNotEmpty || (sections.isEmpty && !widget.suppliers)) {
       sections.add(_vendorSection('ungrouped', 'Ungrouped', rest));
     }
 
@@ -383,11 +439,14 @@ class _VendorSectionsState extends State<_VendorSections> {
     title: title,
     count: members.length,
     group: group,
-    rows: [for (final v in members) _VendorRow(vendor: v)],
+    rows: [
+      for (final v in members)
+        _VendorRow(vendor: v, supplier: widget.suppliers),
+    ],
     cards: [for (final v in members) _vendorCard(context, v)],
   );
 
-  static Widget _vendorCard(BuildContext context, VendorDefinition vendor) =>
+  Widget _vendorCard(BuildContext context, VendorDefinition vendor) =>
       SoftEntityCard(
         title: vendor.name,
         subtitle: vendor.alias.trim().isEmpty
@@ -395,7 +454,11 @@ class _VendorSectionsState extends State<_VendorSections> {
             : vendor.alias,
         photoUrl: vendor.photoUrl.isNotEmpty ? vendor.photoUrl : vendor.logoUrl,
         fallbackIcon: Icons.local_shipping_outlined,
-        onTap: () => VendorsScreen.openEditor(context, vendor: vendor),
+        onTap: () => VendorsScreen.openEditor(
+          context,
+          vendor: vendor,
+          asSupplier: widget.suppliers,
+        ),
         details: [
           SoftEntityDetail(
             icon: Icons.badge_outlined,
@@ -749,9 +812,12 @@ class _DieMakerRow extends StatelessWidget {
 }
 
 class _VendorRow extends StatelessWidget {
-  const _VendorRow({required this.vendor});
+  const _VendorRow({required this.vendor, this.supplier = false});
 
   final VendorDefinition vendor;
+
+  /// Shown on Suppliers.
+  final bool supplier;
 
   @override
   Widget build(BuildContext context) {
@@ -810,7 +876,11 @@ class _VendorRow extends StatelessWidget {
             children: [
               SoftActionLink(
                 label: 'Edit',
-                onTap: () => VendorsScreen.openEditor(context, vendor: vendor),
+                onTap: () => VendorsScreen.openEditor(
+                  context,
+                  vendor: vendor,
+                  asSupplier: supplier,
+                ),
               ),
               SoftActionLink(
                 label: 'Delete',
@@ -819,9 +889,12 @@ class _VendorRow extends StatelessWidget {
                     : () async {
                         final ok = await showConfirmDialog(
                           context,
-                          title: 'Delete vendor?',
-                          message:
-                              'Permanently delete "${vendor.name}"? You can restore it later from the Action Center.',
+                          title: supplier
+                              ? 'Delete supplier?'
+                              : 'Delete vendor?',
+                          message: supplier
+                              ? 'Permanently delete "${vendor.name}"? It goes from Vendors too. You can restore it later from the Action Center.'
+                              : 'Permanently delete "${vendor.name}"? You can restore it later from the Action Center.',
                         );
                         if (ok) provider.deleteVendor(vendor.id);
                       },
@@ -835,9 +908,18 @@ class _VendorRow extends StatelessWidget {
 }
 
 class _VendorEditorSheet extends StatefulWidget {
-  const _VendorEditorSheet({this.vendor, this.onSaved, this.onCancel});
+  const _VendorEditorSheet({
+    this.vendor,
+    this.onSaved,
+    this.onCancel,
+    this.asSupplier = false,
+  });
 
   final VendorDefinition? vendor;
+
+  /// Opened from Suppliers: worded as a supplier; a new one is ticked as a
+  /// raw material vendor.
+  final bool asSupplier;
 
   /// Set when embedded: replaces popping with the saved vendor.
   final ValueChanged<VendorDefinition>? onSaved;
@@ -898,7 +980,7 @@ class _VendorEditorSheetState extends State<_VendorEditorSheet> {
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => _chainKey.currentState?.focusFirst(),
     );
-    _rawMaterial = vendor?.suppliesRawMaterial ?? false;
+    _rawMaterial = vendor?.suppliesRawMaterial ?? widget.asSupplier;
     _outsourcing = vendor?.doesOutsourcing ?? false;
     _groupId = vendor?.vendorGroupId;
     _nameController = TextEditingController(text: vendor?.name ?? '');
@@ -988,7 +1070,7 @@ class _VendorEditorSheetState extends State<_VendorEditorSheet> {
               FormBox(
                 fieldKey: const ValueKey<String>('vendor-name-field'),
                 controller: _nameController,
-                label: 'Vendor name',
+                label: widget.asSupplier ? 'Supplier name' : 'Vendor name',
                 required: true,
                 textCapitalization: TextCapitalization.words,
               ),
@@ -1113,7 +1195,9 @@ class _VendorEditorSheetState extends State<_VendorEditorSheet> {
     return Form(
       key: _formKey,
       child: ErpFormScaffold(
-        title: widget.vendor == null ? 'Vendor' : 'Edit Vendor',
+        title: widget.asSupplier
+            ? (widget.vendor == null ? 'Supplier' : 'Edit Supplier')
+            : (widget.vendor == null ? 'Vendor' : 'Edit Vendor'),
         onClose: widget.onCancel,
         errorBanner: banner == null
             ? null
@@ -1197,7 +1281,9 @@ class _VendorEditorSheetState extends State<_VendorEditorSheet> {
                 },
               ),
             AppButton(
-              label: widget.vendor == null ? 'Create Vendor' : 'Save Changes',
+              label: widget.vendor != null
+                  ? 'Save Changes'
+                  : (widget.asSupplier ? 'Create Supplier' : 'Create Vendor'),
               icon: Icons.save_outlined,
               isLoading: _isSaving || provider.isSaving,
               onPressed: _save,
@@ -1495,7 +1581,9 @@ class _VendorImagePickerFieldState extends State<_VendorImagePickerField> {
           widget.controller.text = local;
           showAppSnack(
             const SnackBar(
-              content: Text('Picture saved on this computer — it goes to the server with the save.'),
+              content: Text(
+                'Picture saved on this computer — it goes to the server with the save.',
+              ),
             ),
           );
           return;

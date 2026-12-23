@@ -55,6 +55,7 @@ jobs:
         run: >
           flutter test
           test/pipeline_journal_keys_test.dart
+          test/pipelines_keyboard_path_test.dart
           test/pipeline_journal_test.dart
           test/journal_pipeline_test.dart
           test/order_pipelines_screen_test.dart

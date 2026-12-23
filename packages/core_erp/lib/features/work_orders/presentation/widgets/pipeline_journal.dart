@@ -442,6 +442,52 @@ String _keysHelp() {
       '$save   publish';
 }
 
+/// The Pipelines screen's three places for the keys (doc 22, "Keyboard
+/// path"): the list of pipelines, the chosen one's name, its nodes. The page
+/// says how to reach the list and the name; the builder showing the nodes
+/// says how to reach them, and how to publish.
+class PipelineKeyPlaces {
+  /// The list of pipelines takes the keys.
+  VoidCallback? toList;
+
+  /// The pipeline's name box takes the keys.
+  VoidCallback? toName;
+
+  /// Set by the builder in view: its nodes take the keys.
+  VoidCallback? get onNodes => _onNodes;
+  VoidCallback? _onNodes;
+  set onNodes(VoidCallback? go) {
+    _onNodes = go;
+    // Asked for while the builder was still reading its pipeline (a new one
+    // just made): it gets them once it is there.
+    if (go == null || !_waiting) return;
+    _waiting = false;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_onNodes == go) go();
+    });
+  }
+
+  bool _waiting = false;
+
+  /// Set by the builder in view: Ctrl+S / ⌘S.
+  VoidCallback? publish;
+
+  /// The nodes take the keys, now or once a builder is in view.
+  bool toNodes() {
+    final go = _onNodes;
+    if (go == null) {
+      _waiting = true;
+      return false;
+    }
+    _waiting = false;
+    go();
+    return true;
+  }
+
+  /// The keys went somewhere else: a wait for the nodes is over.
+  void stopWaiting() => _waiting = false;
+}
+
 /// The pipeline being built (owner's Figma, "1 · Build the pipeline"): the
 /// line with a ⊕ between every two things on it, and the node pressed set
 /// at the right — its name, its time, its variants.
@@ -463,9 +509,15 @@ class PipelineJournalBuilder extends StatefulWidget {
     required this.onSelect,
     required this.latest,
     this.onStartEdit,
+    this.places,
   });
 
   final PipelineGraph graph;
+
+  /// The screen's places for the keys: ← and Esc go to the list, ↑ on the
+  /// first node to the name. With them the screen says where the keys are
+  /// when it opens; without, the line takes them on opening.
+  final PipelineKeyPlaces? places;
 
   /// The pipeline as it is now, which may be newer than [graph] when two
   /// changes come in one frame.
@@ -507,14 +559,36 @@ class _PipelineJournalBuilderState extends State<PipelineJournalBuilder> {
   @override
   void initState() {
     super.initState();
+    widget.places?.onNodes = _enterLine;
+    _keys.addListener(_outline);
     WidgetsBinding.instance.addPostFrameCallback(
-      (_) => _takeKeys(opening: true),
+      (_) => _takeKeys(opening: widget.places == null),
     );
+  }
+
+  /// The line's outline follows the keys.
+  void _outline() {
+    if (mounted) setState(() {});
+  }
+
+  /// Onto the nodes from the list or the name: the chosen node, or the
+  /// first, is chosen and the line holds the keys.
+  void _enterLine() {
+    if (!mounted) return;
+    final steps = _now;
+    if (widget.selected == null && steps.isNotEmpty) {
+      _select(steps.first.key);
+    }
+    _moving();
   }
 
   @override
   void didUpdateWidget(covariant PipelineJournalBuilder old) {
     super.didUpdateWidget(old);
+    if (old.places != widget.places) {
+      if (old.places?.onNodes == _enterLine) old.places!.onNodes = null;
+      widget.places?.onNodes = _enterLine;
+    }
     if (old.selected != widget.selected && _deleting != widget.selected) {
       _deleting = null;
     }
@@ -526,6 +600,8 @@ class _PipelineJournalBuilderState extends State<PipelineJournalBuilder> {
 
   @override
   void dispose() {
+    if (widget.places?.onNodes == _enterLine) widget.places!.onNodes = null;
+    _keys.removeListener(_outline);
     _keys.dispose();
     super.dispose();
   }
@@ -749,7 +825,21 @@ class _PipelineJournalBuilderState extends State<PipelineJournalBuilder> {
     }
   }
 
-  /// ↑ or ↓ in a box: back on the line, at the node above or below.
+  /// ↑ or ↓ in a box: the box above or below in this node's settings, as in
+  /// a form (a node with variants has a name and a time for each); past the
+  /// first or the last, back on the line with the node still open.
+  void _walkBoxes(String stepKey, String id, int by) {
+    final step = _now.where((one) => one.key == stepKey).firstOrNull;
+    final boxes = step == null ? const <String>[] : _boxes(step);
+    final to = boxes.indexOf(id) + by;
+    if (boxes.contains(id) && to >= 0 && to < boxes.length) {
+      _focus(boxes[to]);
+      return;
+    }
+    _moving();
+  }
+
+  /// ↑ or ↓ on the line: the node above or below.
   void _step(int by) {
     final steps = _now;
     if (steps.isEmpty) return;
@@ -814,8 +904,20 @@ class _PipelineJournalBuilderState extends State<PipelineJournalBuilder> {
       _step(1);
       return KeyEventResult.handled;
     }
+    final places = widget.places;
     if (key == LogicalKeyboardKey.arrowUp) {
-      _step(-1);
+      // Above the first node is the pipeline's name.
+      final first =
+          steps.isEmpty || open == null || open.key == steps.first.key;
+      if (places?.toName != null && first) {
+        places!.toName!();
+      } else {
+        _step(-1);
+      }
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowLeft && places?.toList != null) {
+      places!.toList!();
       return KeyEventResult.handled;
     }
     if (event is KeyRepeatEvent) return KeyEventResult.ignored;
@@ -829,6 +931,14 @@ class _PipelineJournalBuilderState extends State<PipelineJournalBuilder> {
         setState(() => _deleting = null);
         return KeyEventResult.handled;
       }
+    }
+    // Esc with a node open closes it (the page does); with none, out to the
+    // list.
+    if (key == LogicalKeyboardKey.escape &&
+        open == null &&
+        places?.toList != null) {
+      places!.toList!();
+      return KeyEventResult.handled;
     }
 
     if (_isEnter(event)) {
@@ -921,8 +1031,11 @@ class _PipelineJournalBuilderState extends State<PipelineJournalBuilder> {
     ],
   );
 
+  /// A node or its pill clicked: it opens (already open, it stays open; a
+  /// second click closing it lost the node the keys had just opened). The
+  /// × or Esc closes it.
   void _press(String key) {
-    _select(key == widget.selected ? null : key);
+    _select(key);
     _moving();
   }
 
@@ -1036,6 +1149,19 @@ class _PipelineJournalBuilderState extends State<PipelineJournalBuilder> {
                 ),
               ),
             ),
+            // Where the keys are: the line outlined while it holds them.
+            if (_keys.hasPrimaryFocus)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    key: const ValueKey<String>('journal_line_has_keys'),
+                    decoration: BoxDecoration(
+                      border: Border.all(color: SoftErpTheme.accent, width: 2),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                ),
+              ),
           ],
         ),
       ),
@@ -1100,7 +1226,7 @@ class _PipelineJournalBuilderState extends State<PipelineJournalBuilder> {
     id: id,
     ask: _ask,
     onEnter: () => _next(step.key, id),
-    onStep: _step,
+    onStep: (by) => _walkBoxes(step.key, id, by),
     onBack: () => _back(step.key, id),
     onPlus: id == 'time' || id.startsWith('otime:')
         ? () => _addVariant(step.key)

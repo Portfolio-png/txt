@@ -1,8 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../core/screen_keys.dart';
 import '../../../../core/theme/soft_erp_theme.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_toast.dart';
@@ -12,6 +14,7 @@ import '../../../process_routes/data/process_route_service.dart';
 import '../../../process_routes/domain/stage_pipeline.dart';
 import '../../domain/work_order_models.dart';
 import '../widgets/pipeline_builder.dart';
+import '../widgets/pipeline_journal.dart' show PipelineKeyPlaces, isTypingIn;
 import '../widgets/pipeline_node.dart' show pipelineRefusal, tidyPipelineName;
 
 /// The pipelines an order can go through, as a master (owner, 2026-12-15:
@@ -59,6 +62,18 @@ class _OrderPipelinesScreenState extends State<OrderPipelinesScreen> {
 
   final FocusNode _nameFocus = FocusNode(debugLabel: 'pipeline_name');
 
+  /// The list of pipelines, when it holds the keys (doc 22, "Keyboard
+  /// path"): ↑ ↓ choose, → or Enter go onto its nodes, ← or Esc back to the
+  /// sidebar, + makes a new one.
+  final FocusNode _listKeys = FocusNode(debugLabel: 'pipelines_list');
+
+  /// The three places the keys go: the list, the name, the nodes.
+  final PipelineKeyPlaces _places = PipelineKeyPlaces();
+
+  /// Opened by a click or Ctrl+Tab: the list takes the keys once it is
+  /// read. Opened by Tab on the sidebar: the sidebar keeps them.
+  bool _arriving = true;
+
   ProcessRouteService get _service => context.read<ProcessRouteService>();
 
   @override
@@ -67,16 +82,205 @@ class _OrderPipelinesScreenState extends State<OrderPipelinesScreen> {
     OrderPipelinesScreen.newAsked.addListener(_startNew);
     _name.addListener(_changed);
     _newName.addListener(_changed);
+    _listKeys.addListener(_changed);
+    _places
+      ..toList = _toList
+      ..toName = _toName;
+    ScreenKeys.enter = _enterFromSidebar;
+    HardwareKeyboard.instance.addHandler(_jump);
+    _arriving = !ScreenKeys.walkedJustNow;
     unawaited(_load());
   }
 
   @override
   void dispose() {
     OrderPipelinesScreen.newAsked.removeListener(_startNew);
+    HardwareKeyboard.instance.removeHandler(_jump);
+    if (ScreenKeys.enter == _enterFromSidebar) ScreenKeys.enter = null;
     _newName.dispose();
     _name.dispose();
     _nameFocus.dispose();
+    _listKeys.removeListener(_changed);
+    _listKeys.dispose();
     super.dispose();
+  }
+
+  // -- the keys ---------------------------------------------------------------
+
+  void _toList() {
+    _places.stopWaiting();
+    _listKeys.requestFocus();
+  }
+
+  /// The open pipeline's name box, when one is open.
+  void _toName() {
+    _places.stopWaiting();
+    if (_chosen == _new && _making || _pipeline != null) {
+      _nameFocus.requestFocus();
+    }
+  }
+
+  /// → or Enter on the sidebar's Pipelines: into the list.
+  bool _enterFromSidebar() {
+    if (!mounted) return false;
+    final first = _pipelines?.firstOrNull?.id;
+    if (_chosen == null && first != null) _choose(first);
+    _toList();
+    return true;
+  }
+
+  /// Once the list is read: it takes the keys, unless the sidebar is being
+  /// walked or something is being typed.
+  void _arrive() {
+    if (!mounted || !_arriving) return;
+    _arriving = false;
+    if (isTypingIn(FocusManager.instance.primaryFocus)) return;
+    _toList();
+  }
+
+  /// Ctrl+Shift+1 the list, 2 the name, 3 the nodes, from anywhere while the
+  /// screen is open (the sidebar too). Control on the Mac as well: ⌘⇧3 is
+  /// its screenshot. Matched by the key's place, since Shift+1 types "!".
+  bool _jump(KeyEvent event) {
+    if (event is! KeyDownEvent || !mounted) return false;
+    final keyboard = HardwareKeyboard.instance;
+    if (!keyboard.isControlPressed ||
+        !keyboard.isShiftPressed ||
+        keyboard.isAltPressed ||
+        keyboard.isMetaPressed) {
+      return false;
+    }
+    final place = _placeOf(event);
+    if (place == null) return false;
+    // A dialog over the screen keeps its keys.
+    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return false;
+    switch (place) {
+      case 1:
+        _toList();
+      case 2:
+        _toName();
+      default:
+        _places.toNodes();
+    }
+    return true;
+  }
+
+  static int? _placeOf(KeyEvent event) {
+    const physical = <PhysicalKeyboardKey>[
+      PhysicalKeyboardKey.digit1,
+      PhysicalKeyboardKey.digit2,
+      PhysicalKeyboardKey.digit3,
+    ];
+    const logical = <LogicalKeyboardKey>[
+      LogicalKeyboardKey.digit1,
+      LogicalKeyboardKey.digit2,
+      LogicalKeyboardKey.digit3,
+    ];
+    for (var i = 0; i < 3; i++) {
+      if (event.physicalKey == physical[i] || event.logicalKey == logical[i]) {
+        return i + 1;
+      }
+    }
+    return null;
+  }
+
+  static bool _isEnter(KeyEvent event) =>
+      event.logicalKey == LogicalKeyboardKey.enter ||
+      event.logicalKey == LogicalKeyboardKey.numpadEnter;
+
+  KeyEventResult _onListKey(FocusNode node, KeyEvent event) {
+    if (event is KeyUpEvent) return KeyEventResult.ignored;
+    final keyboard = HardwareKeyboard.instance;
+    if (keyboard.isControlPressed ||
+        keyboard.isMetaPressed ||
+        keyboard.isAltPressed) {
+      return KeyEventResult.ignored;
+    }
+    final key = event.logicalKey;
+    final ids = <int>[
+      for (final one in _pipelines ?? const <StagePipeline>[]) one.id,
+      if (_making) _new,
+    ];
+    if (key == LogicalKeyboardKey.arrowDown ||
+        key == LogicalKeyboardKey.arrowUp) {
+      if (ids.isNotEmpty) {
+        final at = ids.indexOf(_chosen ?? -1);
+        final by = key == LogicalKeyboardKey.arrowDown ? 1 : -1;
+        _choose(ids[at < 0 ? 0 : (at + by).clamp(0, ids.length - 1)]);
+      }
+      return KeyEventResult.handled;
+    }
+    if (event is KeyRepeatEvent) return KeyEventResult.ignored;
+    if (key == LogicalKeyboardKey.arrowRight || _isEnter(event)) {
+      if (_chosen == _new && _making) {
+        _toName();
+      } else if (_pipeline == null && ids.isNotEmpty) {
+        _choose(ids.first);
+      } else {
+        _places.toNodes();
+      }
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowLeft ||
+        key == LogicalKeyboardKey.escape) {
+      final back = ScreenKeys.backToSidebar;
+      if (back == null) return KeyEventResult.ignored;
+      back();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.numpadAdd ||
+        event.character == '+' ||
+        event.character == '=') {
+      _startNew();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  /// The name box's own keys: Esc puts the name back (a new one is put
+  /// away) and leaves, ↓ is Enter. Nothing while a word is being composed.
+  Widget _nameKeys(Widget field, {required bool making}) => Focus(
+    canRequestFocus: false,
+    skipTraversal: true,
+    onKeyEvent: (node, event) {
+      if (event is KeyUpEvent) return KeyEventResult.ignored;
+      final typing = making ? _newName : _name;
+      if (typing.value.composing.isValid) return KeyEventResult.ignored;
+      final key = event.logicalKey;
+      if (key == LogicalKeyboardKey.escape) {
+        if (making) {
+          setState(_putAwayNew);
+          _toList();
+        } else {
+          setState(() {
+            _name.text = _pipeline?.name ?? '';
+            _nameError = null;
+          });
+          _places.toNodes();
+        }
+        return KeyEventResult.handled;
+      }
+      if (key == LogicalKeyboardKey.arrowDown && !making) {
+        unawaited(_nameDone());
+        return KeyEventResult.handled;
+      }
+      return KeyEventResult.ignored;
+    },
+    child: field,
+  );
+
+  /// Enter in the name: a changed name is kept, then onto the nodes; a
+  /// refused one keeps the cursor, its reason under it.
+  Future<void> _nameDone() async {
+    final pipeline = _pipeline;
+    if (pipeline == null) return;
+    final typed = _name.text.trim().replaceAll(RegExp(r'\s+'), ' ');
+    if (typed.isEmpty) return;
+    if (typed != pipeline.name) {
+      await _rename(pipeline);
+      if (!mounted || _nameError != null) return;
+    }
+    _places.toNodes();
   }
 
   void _changed() {
@@ -99,6 +303,9 @@ class _OrderPipelinesScreenState extends State<OrderPipelinesScreen> {
         }
         _followName(was);
       });
+      if (_arriving) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _arrive());
+      }
     } catch (_) {
       if (mounted) setState(() => _failed = true);
     }
@@ -161,6 +368,9 @@ class _OrderPipelinesScreenState extends State<OrderPipelinesScreen> {
         _chosen = made.pipelineId;
         _name.text = made.name;
         _nameError = null;
+      });
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _places.toNodes();
       });
     } catch (error) {
       if (mounted) setState(() => _newError = pipelineRefusal(error));
@@ -265,7 +475,16 @@ class _OrderPipelinesScreenState extends State<OrderPipelinesScreen> {
       onPressed: _startNew,
     ),
     toolbar: const SizedBox.shrink(),
-    body: _body(),
+    // Ctrl+S / ⌘S from the list or the name; the builder answers its own.
+    body: CallbackShortcuts(
+      bindings: <ShortcutActivator, VoidCallback>{
+        const SingleActivator(LogicalKeyboardKey.keyS, control: true): () =>
+            _places.publish?.call(),
+        const SingleActivator(LogicalKeyboardKey.keyS, meta: true): () =>
+            _places.publish?.call(),
+      },
+      child: _body(),
+    ),
   );
 
   Widget _body() {
@@ -316,7 +535,22 @@ class _OrderPipelinesScreenState extends State<OrderPipelinesScreen> {
         children: [
           SizedBox(
             width: 280,
-            child: Material(
+            child: Focus(
+              focusNode: _listKeys,
+              onKeyEvent: _onListKey,
+              child: DecoratedBox(
+                // Where the keys are: the list outlined while it holds them.
+                position: DecorationPosition.foreground,
+                decoration: _listKeys.hasFocus
+                    ? BoxDecoration(
+                        border: Border.all(
+                          color: SoftErpTheme.accent,
+                          width: 2,
+                        ),
+                        borderRadius: BorderRadius.circular(16),
+                      )
+                    : const BoxDecoration(),
+                child: Material(
               type: MaterialType.transparency,
               child: ListView(
                 padding: const EdgeInsets.all(12),
@@ -331,6 +565,8 @@ class _OrderPipelinesScreenState extends State<OrderPipelinesScreen> {
                   if (_making)
                     _row(id: _new, name: 'New pipeline', said: 'Not made yet'),
                 ],
+              ),
+            ),
               ),
             ),
           ),
@@ -380,7 +616,10 @@ class _OrderPipelinesScreenState extends State<OrderPipelinesScreen> {
         borderRadius: BorderRadius.circular(12),
         child: InkWell(
           key: ValueKey<String>('pipelines_row_$name'),
-          onTap: () => _choose(id),
+          onTap: () {
+            _choose(id);
+            _toList();
+          },
           borderRadius: BorderRadius.circular(12),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
@@ -462,7 +701,7 @@ class _OrderPipelinesScreenState extends State<OrderPipelinesScreen> {
               width: 520,
               child: LabelledField(
                 label: 'Pipeline Name',
-                child: TextField(
+                child: _nameKeys(making: true, TextField(
                   key: const ValueKey<String>('pipeline_name'),
                   controller: _newName,
                   focusNode: _nameFocus,
@@ -473,10 +712,13 @@ class _OrderPipelinesScreenState extends State<OrderPipelinesScreen> {
                     errorText: _newError,
                   ).copyWith(errorStyle: const TextStyle(fontSize: 14)),
                   onEditingComplete: () {},
+                  // Read when Enter comes, not from the last drawing.
                   onSubmitted: (_) {
-                    if (why == null) _saveNew();
+                    if (_newName.text.trim().isNotEmpty && !_savingNew) {
+                      _saveNew();
+                    }
                   },
-                ),
+                )),
               ),
             ),
             const SizedBox(width: 10),
@@ -519,7 +761,7 @@ class _OrderPipelinesScreenState extends State<OrderPipelinesScreen> {
                 width: 564,
                 child: LabelledField(
                   label: 'Pipeline Name',
-                  child: TextField(
+                  child: _nameKeys(making: false, TextField(
                     key: const ValueKey<String>('pipeline_name'),
                     controller: _name,
                     focusNode: _nameFocus,
@@ -530,10 +772,8 @@ class _OrderPipelinesScreenState extends State<OrderPipelinesScreen> {
                       errorText: _nameError,
                     ).copyWith(errorStyle: const TextStyle(fontSize: 14)),
                     onEditingComplete: () {},
-                    onSubmitted: (_) {
-                      if (renamed && typed.isNotEmpty) _rename(pipeline);
-                    },
-                  ),
+                    onSubmitted: (_) => unawaited(_nameDone()),
+                  )),
                 ),
               ),
             ),
@@ -572,6 +812,7 @@ class _OrderPipelinesScreenState extends State<OrderPipelinesScreen> {
             pipeline: pipeline,
             onChanged: () => unawaited(_load()),
             machines: widget.machines,
+            places: _places,
           ),
         ),
         const SizedBox(height: 12),

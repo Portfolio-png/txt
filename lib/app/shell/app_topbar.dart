@@ -216,10 +216,13 @@ ShellTopStripConfig resolveTopStrip(String selectedKey, BuildContext context) {
     case 'configurator':
       return const ShellTopStripConfig(title: 'Configurator');
     case 'configurator_vendors':
+    case 'configurator_suppliers':
       final provider = context.watch<VendorsProvider>();
       return ShellTopStripConfig(
         search: ShellTopStripSearchConfig(
-          placeholder: 'Search vendors, contact, phone, GST, or address',
+          placeholder: selectedKey == 'configurator_suppliers'
+              ? 'Search suppliers, contact, phone, GST, or address'
+              : 'Search vendors, contact, phone, GST, or address',
           initialValue: provider.searchQuery,
           onChanged: provider.setSearchQuery,
         ),

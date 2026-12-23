@@ -595,6 +595,10 @@ class _PaperShortcutManagerState extends State<PaperShortcutManager> {
         _runModalShortcut(() => ClientsScreen.openEditor(context));
       case 'configurator_vendors':
         _runModalShortcut(() => VendorsScreen.openEditor(context));
+      case 'configurator_suppliers':
+        _runModalShortcut(
+          () => VendorsScreen.openEditor(context, asSupplier: true),
+        );
       case 'configurator_items':
         _runModalShortcut(
           () => ItemsScreen.openEditor(
@@ -1444,6 +1448,9 @@ class _ShellContentSwitcher extends StatelessWidget {
                     'configurator_employees' => const DepartmentsScreen(),
                     'configurator_clients' => const ClientsScreen(),
                     'configurator_vendors' => const VendorsScreen(),
+                    'configurator_suppliers' => const VendorsScreen(
+                      suppliers: true,
+                    ),
                     'configurator_items' => ItemsScreen(
                       onCreatePipeline: _pipelineCreator(outerContext),
                     ),

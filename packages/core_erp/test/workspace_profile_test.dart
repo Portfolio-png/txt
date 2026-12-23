@@ -33,6 +33,7 @@ const List<String> _navKeys = <String>[
   'configurator_employees',
   'configurator_clients',
   'configurator_vendors',
+  'configurator_suppliers',
   'configurator_items',
   'configurator_groups',
   'configurator_sets',

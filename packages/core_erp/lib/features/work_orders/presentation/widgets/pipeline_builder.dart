@@ -42,6 +42,7 @@ class PipelineBuilder extends StatefulWidget {
     required this.pipeline,
     required this.onChanged,
     this.machines = _none,
+    this.places,
   }) : job = null,
        version = null,
        lots = null,
@@ -65,7 +66,12 @@ class PipelineBuilder extends StatefulWidget {
   }) : job = stages,
        onChanged = _nothing,
        machines = _none,
-       drawing = true;
+       drawing = true,
+       places = null;
+
+  /// The Pipelines screen's places for the keys (doc 22, "Keyboard path"):
+  /// the builder says how to get onto its nodes and how to publish.
+  final PipelineKeyPlaces? places;
 
   /// One order's drawing ([PipelineBuilder.forJob]); else the list of steps
   /// is the builder (doc 22 S1), and the drawing shows only for a pipeline
@@ -171,6 +177,9 @@ class _PipelineBuilderState extends State<PipelineBuilder> {
   void dispose() {
     _typed.dispose();
     _view.dispose();
+    final places = widget.places;
+    if (places?.onNodes == _enterPage) places!.onNodes = null;
+    if (places?.publish == _publishKey) places!.publish = null;
     _focus.dispose();
     _floorPieces.dispose();
     for (final one in _wayPieces) {
@@ -551,6 +560,12 @@ class _PipelineBuilderState extends State<PipelineBuilder> {
     _focus.requestFocus();
   }
 
+  /// Onto the nodes of a pipeline not drawn as one line: the page holds the
+  /// keys (Esc, Ctrl+S / ⌘S, the list's own keys).
+  void _enterPage() => _focus.requestFocus();
+
+  void _publishKey() => unawaited(_publishFromKeys());
+
   /// The page takes the keys when nothing has them, or only the window
   /// around it does (after a button is clicked): Ctrl+S / ⌘S and Esc must
   /// work without first clicking into the page.
@@ -859,6 +874,12 @@ class _PipelineBuilderState extends State<PipelineBuilder> {
         ? null
         : JournalPipeline.read(graph);
     WidgetsBinding.instance.addPostFrameCallback((_) => _claimKeys());
+    final places = widget.places;
+    if (places != null) {
+      places.publish = _publishKey;
+      // A line builder says so itself when it is made.
+      if (journal == null) places.onNodes = _enterPage;
+    }
     return CallbackShortcuts(
       bindings: <ShortcutActivator, VoidCallback>{
         const SingleActivator(LogicalKeyboardKey.escape): () => _select(null),
@@ -902,6 +923,7 @@ class _PipelineBuilderState extends State<PipelineBuilder> {
                                 onStartEdit: !_editable && !_old && !_busy
                                     ? _edit
                                     : null,
+                                places: widget.places,
                               )
                             : PipelineSteps(
                                 graph: graph,

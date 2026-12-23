@@ -376,7 +376,11 @@ void main() {
     expect(_key('journal_option_name_k3'), findsOneWidget);
     expect(find.text('Self procured'), findsOneWidget);
     expect(find.text('Client procured'), findsOneWidget);
+    // Pressed again it stays open; its × closes it.
     await tester.tap(_key('journal_variants_k1'));
+    await tester.pumpAndSettle();
+    expect(selected, 'k1');
+    await tester.tap(_key('journal_panel_close'));
     await tester.pumpAndSettle();
     expect(selected, isNull);
 
