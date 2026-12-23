@@ -295,7 +295,16 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
       'SELECT * FROM work_order_logs WHERE work_order_id = ? ORDER BY id DESC LIMIT 100',
       [woId],
     );
-    return { ...(await dtoOf(row)), logs: logs.map(rowToLogDto) };
+    // Who did each thing, by name: what happened to an order reads as a
+    // journal (doc 22, "Version 1": "Done by Ramesh").
+    const ids = [...new Set(logs.map((log) => log.actor_user_id).filter((id) => id != null).map(Number))];
+    const names = ids.length
+      ? new Map((await desk.ask('accounts.users.byIds', { ids })).rows.map((user) => [Number(user.id), user.name]))
+      : new Map();
+    return {
+      ...(await dtoOf(row)),
+      logs: logs.map((log) => ({ ...rowToLogDto(log), actorName: names.get(Number(log.actor_user_id)) || '' })),
+    };
   }
 
   async function openWorkOrder(id, doing) {

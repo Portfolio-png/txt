@@ -23,7 +23,8 @@
         }
       },
       "usedBy": [
-        "people"
+        "people",
+        "work_orders"
       ]
     },
     {
@@ -23132,6 +23133,7 @@
       "work_orders.createFromOrder"
     ],
     "work_orders": [
+      "accounts.users.byIds",
       "accounts.users.get",
       "challans.create",
       "clients.rows.get",

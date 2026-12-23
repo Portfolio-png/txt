@@ -34,7 +34,12 @@ class _PipelineAlertsBellState extends State<PipelineAlertsBell> {
     final provider = context.watch<PipelineAlertsProvider>();
     final alerts = provider.alerts;
     final late = alerts.any((one) => one.kind == PipelineAlertKind.late);
-    final badge = late ? SoftErpTheme.dangerText : SoftErpTheme.warningText;
+    final waiting = alerts.any((one) => one.kind == PipelineAlertKind.soon);
+    final badge = late
+        ? SoftErpTheme.dangerText
+        : waiting
+        ? SoftErpTheme.warningText
+        : SoftErpTheme.successText;
     return MenuAnchor(
       controller: _menu,
       alignmentOffset: const Offset(-380, 6),
@@ -164,15 +169,26 @@ class _PipelineAlertsBellState extends State<PipelineAlertsBell> {
     PipelineAlert alert,
   ) {
     final late = alert.kind == PipelineAlertKind.late;
-    final ink = late ? SoftErpTheme.dangerText : SoftErpTheme.warningText;
-    final fill = late ? SoftErpTheme.dangerBg : SoftErpTheme.warningBg;
+    final done = alert.kind == PipelineAlertKind.done;
+    final ink = done
+        ? SoftErpTheme.successText
+        : late
+        ? SoftErpTheme.dangerText
+        : SoftErpTheme.warningText;
+    final fill = done
+        ? SoftErpTheme.successBg
+        : late
+        ? SoftErpTheme.dangerBg
+        : SoftErpTheme.warningBg;
     final now = DateTime.now();
     final waited = pipelineWaited(now.difference(alert.waitingSince));
     final step = [
       alert.stepName,
       if (alert.machineNames.isNotEmpty) 'on ${alert.machineNames}',
     ].join(' ');
-    final when = late
+    final when = done
+        ? _doneSaid(alert.message)
+        : late
         ? 'waiting $waited'
         : 'waiting $waited, due in ${pipelineWaited(alert.dueAt.difference(now))}';
     return Material(
@@ -217,7 +233,7 @@ class _PipelineAlertsBellState extends State<PipelineAlertsBell> {
                         const SizedBox(width: 10),
                         Flexible(
                           child: Text(
-                            '${alert.order} · ${alert.itemName} ×${alert.pieces}',
+                            '${alert.order} · ${alert.itemName}',
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 15,
@@ -306,3 +322,7 @@ class _NextSteps extends StatelessWidget {
     );
   }
 }
+
+/// "done by Ramesh" out of a done alert's message, or "done".
+String _doneSaid(String message) =>
+    RegExp(r': (done(?: by [^.]+)?)\.').firstMatch(message)?.group(1) ?? 'done';

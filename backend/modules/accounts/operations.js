@@ -28,7 +28,7 @@ module.exports = function accountOperations({ get, all, run, hashPin }) {
       run: async (input) => {
         const ids = [...new Set((input.ids || []).map(Number).filter((id) => Number.isInteger(id) && id > 0))];
         if (!ids.length) return { ok: true, rows: [] };
-        return { ok: true, rows: await all(`SELECT ${loginFields} FROM users WHERE id IN (${ids.map(() => '?').join(', ')})`, ids) };
+        return { ok: true, rows: await all(`SELECT ${loginFields}, name FROM users WHERE id IN (${ids.map(() => '?').join(', ')})`, ids) };
       },
     },
 

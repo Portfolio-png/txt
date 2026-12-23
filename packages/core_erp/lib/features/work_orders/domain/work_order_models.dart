@@ -38,6 +38,8 @@ class WorkOrderLog {
     this.deltaScrap = 0,
     this.note = '',
     this.createdAt = '',
+    this.payload = const <String, dynamic>{},
+    this.actorName = '',
   });
 
   final int id;
@@ -48,6 +50,13 @@ class WorkOrderLog {
   final String note;
   final String createdAt;
 
+  /// What the entry is about, as the server keeps it: the node pieces left
+  /// and the ways they went, the stage entered or left.
+  final Map<String, dynamic> payload;
+
+  /// Who did it ('' for the server itself, or a person since removed).
+  final String actorName;
+
   factory WorkOrderLog.fromJson(Map<String, dynamic> json) => WorkOrderLog(
     id: _int(json['id']) ?? 0,
     workOrderId: _int(json['workOrderId'] ?? json['work_order_id']) ?? 0,
@@ -56,6 +65,10 @@ class WorkOrderLog {
     deltaScrap: _int(json['deltaScrap'] ?? json['delta_scrap']) ?? 0,
     note: '${json['note'] ?? ''}',
     createdAt: '${json['createdAt'] ?? json['created_at'] ?? ''}',
+    payload: json['payload'] is Map
+        ? (json['payload'] as Map).cast<String, dynamic>()
+        : const <String, dynamic>{},
+    actorName: '${json['actorName'] ?? ''}',
   );
 }
 

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../core/services/config_service.dart';
 import '../../../../core/theme/soft_erp_theme.dart';
 import '../../../../core/utils/quantity_shorthand.dart';
 import '../../../../core/widgets/app_button.dart';
@@ -12,6 +13,7 @@ import '../../../../core/widgets/app_toast.dart';
 import '../../../../core/widgets/labelled_field.dart';
 import '../../../../core/widgets/searchable_select.dart';
 import '../../../process_routes/data/process_route_service.dart';
+import '../../../process_routes/domain/journal_pipeline.dart';
 import '../../../process_routes/domain/pipeline_graph.dart';
 import '../../../process_routes/domain/pipeline_tracking.dart';
 import '../../../process_routes/domain/process_stage.dart';
@@ -20,6 +22,7 @@ import '../../domain/work_order_models.dart';
 import '../providers/work_orders_provider.dart';
 import 'cnc_job_dialogs.dart' show piecesTyped;
 import 'pipeline_builder_layout.dart';
+import 'pipeline_journal.dart';
 import 'pipeline_node.dart' show pipelineRefusal, tidyPipelineName;
 import 'pipeline_steps.dart';
 
@@ -39,12 +42,11 @@ class PipelineBuilder extends StatefulWidget {
     required this.pipeline,
     required this.onChanged,
     this.machines = _none,
-    this.drawing = false,
-    this.onDrawing,
   }) : job = null,
        version = null,
        lots = null,
-       onLots = null;
+       onLots = null,
+       drawing = false;
 
   /// One order's way through the version it was taken on (doc 21 P3): the
   /// drawing alone, read only, the stages it goes through lit and each marked
@@ -63,15 +65,13 @@ class PipelineBuilder extends StatefulWidget {
   }) : job = stages,
        onChanged = _nothing,
        machines = _none,
-       drawing = true,
-       onDrawing = null;
+       drawing = true;
 
-  /// Shown as the drawing; else as the list of steps (doc 22 S1: "the list
-  /// is the builder", the drawing a second view of the same version).
+  /// One order's drawing ([PipelineBuilder.forJob]); else the list of steps
+  /// is the builder (doc 22 S1), and the drawing shows only for a pipeline
+  /// whose ways cross, which no list can show (owner, 2026-12-22: "remove
+  /// drawing tab").
   final bool drawing;
-
-  /// The list or the drawing chosen; null when it cannot be.
-  final ValueChanged<bool>? onDrawing;
 
   /// Where the job's pieces are, when its pipeline splits or decides on the
   /// floor; null otherwise.
@@ -543,9 +543,51 @@ class _PipelineBuilderState extends State<PipelineBuilder> {
   /// The builder takes the keyboard (Esc lets the chosen node go), unless
   /// something is being typed.
   void _hold() {
-    if (FocusManager.instance.primaryFocus?.context?.widget is! EditableText) {
-      _focus.requestFocus();
+    final now = FocusManager.instance.primaryFocus;
+    if (isTypingIn(now)) return;
+    // Something inside the builder already has the keys (the version 1
+    // line takes them for its own arrows): leave them there.
+    if (now != null && now.ancestors.contains(_focus)) return;
+    _focus.requestFocus();
+  }
+
+  /// The page takes the keys when nothing has them, or only the window
+  /// around it does (after a button is clicked): Ctrl+S / ⌘S and Esc must
+  /// work without first clicking into the page.
+  void _claimKeys() {
+    if (!mounted) return;
+    final now = FocusManager.instance.primaryFocus;
+    if (now == null || _focus.ancestors.contains(now)) _focus.requestFocus();
+  }
+
+  /// Why the draft cannot be published now, or null.
+  String? _cannotPublish(PipelineGraph? graph) {
+    final problems = graph?.problems ?? const <PipelineProblem>[];
+    return graph == null
+        ? null
+        : _saving
+        ? 'Wait for the last change to be kept'
+        : problems.isNotEmpty
+        ? problems.length == 1
+              ? problems.first.message
+              : '${problems.first.message} And ${problems.length - 1} more.'
+        : null;
+  }
+
+  /// ⌘S on a Mac, Ctrl+S on Windows: whatever is being typed is kept
+  /// first, then the draft is published once that change is on the server.
+  Future<void> _publishFromKeys() async {
+    if (!_editable || _busy) return;
+    final typing = FocusManager.instance.primaryFocus;
+    if (isTypingIn(typing)) typing!.unfocus();
+    await Future<void>.delayed(Duration.zero);
+    for (var waited = 0; _saving && waited < 100 && mounted; waited++) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
     }
+    if (!mounted || !_editable || _busy) return;
+    final why = _cannotPublish(_graph);
+    if (why != null) return _say(why);
+    await _publish();
   }
 
   void _select(String? key) {
@@ -811,9 +853,19 @@ class _PipelineBuilderState extends State<PipelineBuilder> {
         ),
       );
     }
+    // Version 1 (doc 22): one straight line of nodes with their options,
+    // where the workspace builds pipelines so and this one is drawn so.
+    final journal = graph == null || !ConfigService.instance.pipelineJournal
+        ? null
+        : JournalPipeline.read(graph);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _claimKeys());
     return CallbackShortcuts(
       bindings: <ShortcutActivator, VoidCallback>{
         const SingleActivator(LogicalKeyboardKey.escape): () => _select(null),
+        const SingleActivator(LogicalKeyboardKey.keyS, control: true): () =>
+            unawaited(_publishFromKeys()),
+        const SingleActivator(LogicalKeyboardKey.keyS, meta: true): () =>
+            unawaited(_publishFromKeys()),
       },
       child: Focus(
         focusNode: _focus,
@@ -834,15 +886,23 @@ class _PipelineBuilderState extends State<PipelineBuilder> {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      if (widget.drawing) ...[
-                        _library(),
-                        VerticalDivider(width: 1, color: SoftErpTheme.border),
-                      ],
                       Expanded(
                         child: graph == null
                             ? _empty()
-                            : widget.drawing
-                            ? _canvas(graph)
+                            : journal != null
+                            ? PipelineJournalBuilder(
+                                key: const ValueKey<String>('journal_builder'),
+                                graph: graph,
+                                steps: journal,
+                                editable: _editable,
+                                selected: _selected,
+                                onChange: _change,
+                                onSelect: _select,
+                                latest: () => _graph ?? graph,
+                                onStartEdit: !_editable && !_old && !_busy
+                                    ? _edit
+                                    : null,
+                              )
                             : PipelineSteps(
                                 graph: graph,
                                 title: widget.pipeline.name,
@@ -853,10 +913,23 @@ class _PipelineBuilderState extends State<PipelineBuilder> {
                                 onChange: _change,
                                 onSelect: _select,
                                 onSay: _say,
-                                onDrawing: () => widget.onDrawing?.call(true),
+                                notAList: () => Row(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    _library(),
+                                    VerticalDivider(
+                                      width: 1,
+                                      color: SoftErpTheme.border,
+                                    ),
+                                    Expanded(child: _canvas(graph)),
+                                  ],
+                                ),
                               ),
                       ),
-                      if (graph != null && selected != null) ...[
+                      if (graph != null &&
+                          selected != null &&
+                          journal == null) ...[
                         VerticalDivider(width: 1, color: SoftErpTheme.border),
                         _panel(graph, selected),
                       ],
@@ -881,22 +954,9 @@ class _PipelineBuilderState extends State<PipelineBuilder> {
   // -- the bar over the drawing ------------------------------------------------
 
   Widget _toolbar(PipelineGraph? graph) {
-    final problems = graph?.problems ?? const <PipelineProblem>[];
-    final String? why = graph == null
-        ? null
-        : _saving
-        ? 'Wait for the last change to be kept'
-        : problems.isNotEmpty
-        ? problems.length == 1
-              ? problems.first.message
-              : '${problems.first.message} And ${problems.length - 1} more.'
-        : null;
+    final String? why = _cannotPublish(graph);
     return Row(
       children: [
-        if (widget.onDrawing != null) ...[
-          _viewToggle(),
-          const SizedBox(width: 12),
-        ],
         if (graph != null) _versionChip(graph),
         const SizedBox(width: 6),
         _versions(),
@@ -964,9 +1024,12 @@ class _PipelineBuilderState extends State<PipelineBuilder> {
   }
 
   /// The list of steps, or the drawing: one version, two ways to see it.
-  Widget _viewToggle({bool? drawing, ValueChanged<bool>? onPick}) {
-    final showing = drawing ?? widget.drawing;
-    final pick = onPick ?? (bool one) => widget.onDrawing?.call(one);
+  Widget _viewToggle({
+    required bool drawing,
+    required ValueChanged<bool> onPick,
+  }) {
+    final showing = drawing;
+    final pick = onPick;
     Widget side(
       String key,
       String word,

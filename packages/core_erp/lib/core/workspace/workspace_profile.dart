@@ -22,6 +22,7 @@ class WorkspaceProfile {
     this.mastersOrder = const <String>[],
     this.marketplace = false,
     this.stepAlerts = false,
+    this.pipelineJournal = false,
   });
 
   /// The name the server stores: `manufacturing`, `cnc`.
@@ -96,6 +97,12 @@ class WorkspaceProfile {
   /// time set on it: the bell in the top bar and a notification (doc 22 S3).
   final bool stepAlerts;
 
+  /// Pipelines are built and followed as version 1 shows them (doc 22,
+  /// "Version 1"): one straight line of nodes, each a name and a time, some
+  /// with options as bubbles under them. A pipeline that is not one line
+  /// still opens the way it always did.
+  final bool pipelineJournal;
+
   bool hides(String navKey) => hiddenNavKeys.contains(navKey);
 
   /// Sheet-metal and general manufacturing: every screen, as the app was
@@ -142,6 +149,7 @@ class WorkspaceProfile {
     storageSettings: true,
     marketplace: true,
     stepAlerts: true,
+    pipelineJournal: true,
     replicaTables: <String>{'work_orders'},
     hiddenNavKeys: <String>{
       'inventory',

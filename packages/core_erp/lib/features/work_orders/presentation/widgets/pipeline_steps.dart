@@ -39,7 +39,8 @@ class PipelineSteps extends StatefulWidget {
     required this.onChange,
     required this.onSelect,
     required this.onSay,
-    required this.onDrawing,
+    this.onDrawing,
+    this.notAList,
     this.numbers,
     this.lots,
     this.floorAt,
@@ -65,8 +66,12 @@ class PipelineSteps extends StatefulWidget {
   final ValueChanged<String?> onSelect;
   final ValueChanged<String> onSay;
 
-  /// Shows it as a drawing.
-  final VoidCallback onDrawing;
+  /// Shows it as a drawing; null when there is no switch to one.
+  final VoidCallback? onDrawing;
+
+  /// What stands in for the list when its ways cross: the drawing, where the
+  /// list is the only view (the Pipelines screen); else a line saying so.
+  final Widget Function()? notAList;
 
   /// The floor's numbers for this version (doc 21 P5), when it has orders.
   final PipelineTracking? numbers;
@@ -405,7 +410,8 @@ class _PipelineStepsState extends State<PipelineSteps> {
     for (final node in _g.nodes) {
       if (node.kind.branches) rules += _g.allOut(node.key).length;
     }
-    final orders = widget.numbers?.orders ?? 0;
+    final numbers = widget.numbers;
+    final orders = numbers?.orders ?? 0;
     return CallbackShortcuts(
       bindings: <ShortcutActivator, VoidCallback>{
         const SingleActivator(LogicalKeyboardKey.escape): _close,
@@ -438,11 +444,37 @@ class _PipelineStepsState extends State<PipelineSteps> {
                         'steps_rules',
                         '$rules “If” rule${rules == 1 ? '' : 's'}',
                       ),
-                    if (orders > 0)
+                    if (numbers != null && orders > 0) ...[
                       _chip(
                         'steps_orders',
                         'Used by $orders order${orders == 1 ? '' : 's'}',
+                        tip:
+                            '${formatIndianNumber(numbers.open)} not done yet\n'
+                            '${formatIndianNumber(numbers.pieces)} pieces '
+                            'asked for',
                       ),
+                      if (numbers.made > 0)
+                        _chip(
+                          'steps_made',
+                          '${formatIndianNumber(numbers.made)} made',
+                          tip: [
+                            '${formatIndianNumber(numbers.made)} pieces made',
+                            if (numbers.scrapped > 0)
+                              '${formatIndianNumber(numbers.scrapped)} '
+                                  'scrapped',
+                          ].join('\n'),
+                        ),
+                      if (numbers.leadOrders > 0)
+                        _chip(
+                          'steps_lead',
+                          '~${spanText(numbers.leadS)} an order',
+                          tip:
+                              'An order takes ${spanText(numbers.leadS)} from '
+                              'its order to Done on average '
+                              '(${formatIndianNumber(numbers.leadOrders)} '
+                              '${numbers.leadOrders == 1 ? 'order' : 'orders'})',
+                        ),
+                    ],
                   ],
                 ),
                 const SizedBox(height: 16),
@@ -455,43 +487,53 @@ class _PipelineStepsState extends State<PipelineSteps> {
     );
   }
 
-  Widget _notAList() => Center(
-    key: const ValueKey<String>('steps_not_a_list'),
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          'Its ways cross, so it is shown as a drawing',
-          style: TextStyle(fontSize: 15, color: SoftErpTheme.textSecondary),
+  Widget _notAList() =>
+      widget.notAList?.call() ??
+      Center(
+        key: const ValueKey<String>('steps_not_a_list'),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Its ways cross, so it is shown as a drawing',
+              style: TextStyle(fontSize: 15, color: SoftErpTheme.textSecondary),
+            ),
+            if (widget.onDrawing != null) ...[
+              const SizedBox(height: 10),
+              TextButton.icon(
+                key: const ValueKey<String>('steps_open_drawing'),
+                onPressed: widget.onDrawing,
+                icon: const Icon(Icons.account_tree_outlined, size: 18),
+                label: const Text(
+                  'Open Drawing',
+                  style: TextStyle(fontSize: 14),
+                ),
+              ),
+            ],
+          ],
         ),
-        const SizedBox(height: 10),
-        TextButton.icon(
-          key: const ValueKey<String>('steps_open_drawing'),
-          onPressed: widget.onDrawing,
-          icon: const Icon(Icons.account_tree_outlined, size: 18),
-          label: const Text('Open Drawing', style: TextStyle(fontSize: 14)),
-        ),
-      ],
-    ),
-  );
+      );
 
-  Widget _chip(String key, String text) => Container(
-    key: ValueKey<String>(key),
-    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
-    decoration: BoxDecoration(
-      color: SoftErpTheme.cardSurface,
-      borderRadius: BorderRadius.circular(999),
-      border: Border.all(color: SoftErpTheme.border),
-    ),
-    child: Text(
-      text,
-      style: TextStyle(
-        fontSize: 13,
-        fontWeight: FontWeight.w500,
-        color: SoftErpTheme.textSecondary,
+  Widget _chip(String key, String text, {String? tip}) {
+    final chip = Container(
+      key: ValueKey<String>(key),
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+      decoration: BoxDecoration(
+        color: SoftErpTheme.cardSurface,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: SoftErpTheme.border),
       ),
-    ),
-  );
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w500,
+          color: SoftErpTheme.textSecondary,
+        ),
+      ),
+    );
+    return tip == null ? chip : Tooltip(message: tip, child: chip);
+  }
 
   void _see(String key) {
     if (!_seen.add(key)) throw const _NotAList();
@@ -1417,6 +1459,7 @@ class _PipelineStepsState extends State<PipelineSteps> {
             : 'If',
         note: node.note,
         trailing: [
+          if (widget.lots == null) ..._numbersOf(node),
           if (node.holdsPieces) _notify(node),
           if (widget.editable) _menu(node),
         ],
@@ -1877,31 +1920,54 @@ class _PipelineStepsState extends State<PipelineSteps> {
     );
   }
 
-  /// What the floor's numbers say of [node] (doc 21 P5), when anything waits.
+  /// What the floor's numbers say of [node] (doc 21 P5): how many pieces
+  /// wait there now, how long a piece spends there, how much is scrapped
+  /// there; the same the drawing said over it before the list was the only
+  /// view (owner, 2026-12-22: "remove drawing tab").
   List<Widget> _numbersOf(PipelineGraphNode node) {
-    final at = widget.numbers?.at(node.key);
-    if (at == null || at.waiting == 0) return const [];
+    final here = widget.numbers?.at(node.key);
+    if (here == null) return const [];
+    final scrap = here.scrapShare;
+    final word = [
+      if (here.waiting > 0) '${formatIndianNumber(here.waiting)} waiting',
+      if (here.timedPieces > 0) '~${spanText(here.averageS)}',
+      if (scrap != null && scrap > 0) '${shareText(scrap)} scrap',
+    ].join(' · ');
+    if (word.isEmpty) return const [];
+    final tip = [
+      if (here.waiting > 0)
+        '${formatIndianNumber(here.waiting)} pieces of ${here.orders} '
+            '${here.orders == 1 ? 'order' : 'orders'} wait here, the longest '
+            'for ${spanText(here.oldestS)}',
+      if (here.timedPieces > 0)
+        'A piece spends ${spanText(here.averageS)} here on average '
+            '(${formatIndianNumber(here.timedPieces)} pieces that left)',
+      if (here.scrapped > 0)
+        '${formatIndianNumber(here.scrapped)} scrapped here: '
+            '${shareText(scrap!)} of the pieces done with here',
+    ];
+    final waits = here.waiting > 0;
     return [
       Padding(
         padding: const EdgeInsets.only(left: 8),
         child: Tooltip(
-          message:
-              '${formatIndianNumber(at.waiting)} waiting, of ${at.orders} '
-              'order${at.orders == 1 ? '' : 's'}\n'
-              'Longest: ${spanText(at.oldestS)}',
+          message: tip.join('\n'),
           child: Container(
-            key: ValueKey<String>('steps_waiting_${node.key}'),
+            key: ValueKey<String>('steps_numbers_${node.key}'),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
             decoration: BoxDecoration(
-              color: SoftErpTheme.infoBg,
+              color: waits ? SoftErpTheme.infoBg : SoftErpTheme.canvas,
               borderRadius: BorderRadius.circular(999),
+              border: waits ? null : Border.all(color: SoftErpTheme.border),
             ),
             child: Text(
-              '${formatIndianNumber(at.waiting)} waiting',
+              word,
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
-                color: SoftErpTheme.infoText,
+                color: waits
+                    ? SoftErpTheme.infoText
+                    : SoftErpTheme.textSecondary,
               ),
             ),
           ),

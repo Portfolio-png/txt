@@ -326,7 +326,7 @@ async function createSchema({ run, all }) {
       work_order_id INTEGER NOT NULL REFERENCES work_orders(id) ON DELETE CASCADE,
       node_key TEXT NOT NULL,
       pass INTEGER NOT NULL DEFAULT 0 CHECK (pass >= 0),
-      kind TEXT NOT NULL CHECK (kind IN ('soon', 'late')),
+      kind TEXT NOT NULL CHECK (kind IN ('soon', 'late', 'done')),
       waiting_since TEXT NOT NULL,
       due_at TEXT NOT NULL,
       raised_at TEXT NOT NULL,
@@ -341,6 +341,37 @@ async function createSchema({ run, all }) {
       UNIQUE (work_order_id, node_key, pass, kind, waiting_since)
     )
   `);
+  // 'done' (doc 22, "Version 1": the owner is told when a node is done)
+  // came after the table: one made before is made again, rows kept. Like
+  // work_order_machines above, it never left a developer's machine.
+  const alertsSql = await all(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'pipeline_alerts'`);
+  if (!/'done'/.test(alertsSql[0]?.sql || '')) {
+    await run('DROP INDEX IF EXISTS idx_pipeline_alerts_open');
+    await run('ALTER TABLE pipeline_alerts RENAME TO pipeline_alerts_before_done');
+    await run(`
+      CREATE TABLE pipeline_alerts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        work_order_id INTEGER NOT NULL REFERENCES work_orders(id) ON DELETE CASCADE,
+        node_key TEXT NOT NULL,
+        pass INTEGER NOT NULL DEFAULT 0 CHECK (pass >= 0),
+        kind TEXT NOT NULL CHECK (kind IN ('soon', 'late', 'done')),
+        waiting_since TEXT NOT NULL,
+        due_at TEXT NOT NULL,
+        raised_at TEXT NOT NULL,
+        pieces INTEGER NOT NULL DEFAULT 0 CHECK (pieces >= 0),
+        step_name TEXT NOT NULL DEFAULT '',
+        machine_names TEXT NOT NULL DEFAULT '',
+        next_steps TEXT NOT NULL DEFAULT '',
+        message TEXT NOT NULL,
+        cleared_at TEXT,
+        dismissed_at TEXT,
+        dismissed_by INTEGER,
+        UNIQUE (work_order_id, node_key, pass, kind, waiting_since)
+      )
+    `);
+    await run('INSERT INTO pipeline_alerts SELECT * FROM pipeline_alerts_before_done');
+    await run('DROP TABLE pipeline_alerts_before_done');
+  }
   await run(`CREATE INDEX IF NOT EXISTS idx_pipeline_alerts_open ON pipeline_alerts (cleared_at, dismissed_at)`);
 
   // A phone that reads the alerts in the background (doc 22 S4). A sign-in

@@ -251,6 +251,106 @@ Decided while building:
 - The Android app id is still the template default `com.example.paper`. It must be
   chosen before the app is put on anyone's phone; it can't be changed after.
 
+## Drawing tab removed (2026-12-22, c340)
+
+Owner: "remove drawing tab". The Pipelines screen has no Steps / Drawing switch:
+the list is the only view. A pipeline whose ways cross, which no list can show,
+shows the library and the drawing in the list's place. An order keeps its own
+switch, because pieces are divided on its drawing. The floor numbers that were
+only drawn on the drawing now sit on the list: on each step and split card
+(waiting, average time there, scrap share) and in the top chips (pieces made,
+average time an order takes).
+
+Version 1 (owner, 2026-12-22, after two corrections): clients come from Tally
+and know WhatsApp and YouTube, so the interface is taught across versions: v1
+journal, v2 structure, v3 insights. **In v1 the pipeline itself is the
+journal.** The owner builds it as nodes and lines, like n8n but simpler: a node
+is a name and a time ("Pre-processing · 1 day"). A node can have options, each
+with its own time, drawn as small bubbles on the line just below the node,
+side by side on the one straight line (owner rejected full child nodes,
+bubbles inside the card, and a line that forks through them): Material → "Self procured · 2
+days" / "Client procured · 2 days"; Turning → one bubble per machine.
+On an order, once an option is picked the others are hidden and the picked
+bubble sticks to the bottom of its node ("✓ Client procured · 21 Dec" on
+Material, "Traub · till 4:30 pm" on Turning). The line has no forks. An operator picks the
+option and marks the node done; the owner's Android phone gets "order · node ·
+status" when a node is done or when its time is up. No pieces in v1. The whole
+product being made is "the pipeline", never "material pipeline".
+
+What exists vs what v1 needs: decisions made on the floor, a notify time per
+step, time-up alerts and Android alerts are built (S1-S4). Built in c341
+(below): a notification when a node is done, each option with its own time as a
+bubble below its node. Still to do: hiding pieces, If rules and numbers for v1
+behind workspace flags.
+
+Mockups: Figma design file "Linesight Pipeline Mockups", page "Version 1 —
+Pipeline is the journal" (build the pipeline, one order on its pipeline with
+"What happened", operator marks a node, owner's lock screen). Rejected first
+take (journal as a chat) kept on page "Not this — journal as a chat"; the page
+"Later versions — structure & insights" is the v2/v3 picture.
+
+## Version 1 as built (2026-12-22, c341)
+
+Owner: "now build this in the app", from the Figma page "Version 1 — Pipeline is
+the journal". Behind the workspace flag `pipelineJournal` (CNC on; manufacturing
+never sees it).
+
+- **Same data, new view.** No new table. A step with options is stored as a floor
+  decision (the step's name), one operation per option (its own notify time) and a
+  merge; a plain step is one operation. `journal_pipeline.dart` reads a graph that is
+  one straight line into steps and writes steps back. Option names become stages in
+  the stage master, as any operation's name does.
+- **Builder.** The line of nodes, ⊕ between each pair, option bubbles under their
+  node; the right panel holds the name, the time (or the options with a time each),
+  Add an option (a plain node gets two), × on an option (down to one turns it back
+  into a plain node with that time), Delete this node. A pipeline that is not one
+  line (a split, an order decision, a back line) opens the way it always did.
+- **An order.** Each node is done, now, time up or still to come. The option an
+  order took is stuck to its node; the others are hidden. A node with options and
+  pieces waiting shows its options as buttons; picking one sends all pieces that
+  way. "Mark X done" finishes the pieces there (or moves a stage-mode order on).
+  "What happened" at the right reads the order log with who did each thing.
+- **Done alerts.** The server raises a `done` alert for a step finished in the last
+  24 hours ("SO-1042 · Bracket — Pre-processing: done by Ramesh. Next: Turning") and
+  drops it 24 hours later. Soon and late alerts no longer count pieces, and an
+  option is told with its node ("Material · Client procured"). On the first start
+  of this server, steps finished in the day before are told once.
+
+Not built yet: the panel's "Tell me on my phone" switches (every node tells the
+owner on done and on time up), "Time up" lines in What happened, and turning off
+pieces, If rules and numbers elsewhere for version 1.
+
+**Variants pill (2026-12-23, c342).** Owner: "show 2 variants while making pipelines and clicking on will open the right sidebar to show the variations name". While building, a node's options are no longer bubbles on the line: one pill "N variants" sticks to the node's foot, the way the picked option sticks to it on an order. Pressing the pill (or the node) opens the right panel, where the variants are named and timed. The word on screen is now "variant" (Variants, Add a variant, Variant 1).
+
+## Keyboard only (2026-12-23, c343)
+
+Owner: "the last time these guys used something was a calculator"; the build is Windows and can only be tried on the client's PC.
+
+| Key | On the line (a node chosen) | In a box |
+|---|---|---|
+| ↑ ↓ | Node above / below; its settings follow; it is scrolled into view | Keeps what was typed, back on the line at the node above / below |
+| A typed key | Starts the node's name with it | Types |
+| Enter | Opens the name (on an empty line: the first node; on a shown version: Edit) | Next box: name → time, or each variant's name → time; after the last box, a new node under this one |
+| + (Shift+=, =, numpad +) | Adds a variant, cursor in its name | In a time box: adds a variant |
+| Backspace, Delete, −, numpad − | "Delete X?" — Enter deletes, Esc keeps | Deletes a character |
+| Esc | Closes the panel | Puts the box back; a node made by Enter and not named yet goes again |
+| Ctrl+S (Windows) / ⌘S (Mac) | Publish | Keeps the box, waits for the save, then publishes |
+
+Times are typed: `2` = 2 days, `1.5` = 36 hours, `4h`, `30m`, `1w`, `1 day 4 hours`; Hindi digits and capitals read too. One that cannot be read turns red and keeps the cursor.
+
+Windows care: no Alt / F-keys / Home / End / Insert; keys matched by the character typed (layouts, numpad); Enter in a box arrives as its submit, so a Hindi keyboard finishes its word; a builder narrower than 760 (a 1366×768 laptop at 125%) lays a 360-wide panel over the line and moves the line left. Keys the line has no action for are written once to paper.log (`KEYS …`), so a key that does nothing on the client's PC can be read from here.
+
+Checked: `pipeline_journal_keys_test.dart` presses every key as macOS and as Windows; `order_pipelines_screen_test.dart` presses Ctrl+S and ⌘S. `.github/workflows/windows-tests.yml` runs them on a Windows machine with a release Windows build, on pushes to `main` and `feat/*`. Not checked from here: the client's physical keyboard and Hindi typing tool.
+
+**Fixed the same day (owner on the Mac: "nothing's happening … with keyboard").** Clicking
+Pipelines in the sidebar left the keys on the sidebar item, so the line never got them.
+The builder now takes the keys when it opens, unless a box is being typed in, and a
+click anywhere on the line takes them back. A box is recognised by the EditableText
+above its focus (`isTypingIn`); the old check looked at the wrong widget and never
+matched. Taking the keys from somewhere else is written to paper.log as
+`KEYS pipeline builder took the keys from …`. Tested as macOS and as Windows.
+
+
 ## Open (decide before the step that needs it)
 
 1. **Which Android app (S4).** Answered by building it in the main app's Android build
@@ -277,6 +377,7 @@ flowchart LR
 - [x] S2 rework loops (2026-12-22, c337)
 - [x] S3 alerts: server + Windows app (2026-12-22, c338; Windows build not run yet)
 - [x] S4 Android alerts (2026-12-22, c339; built, not yet run on a phone)
+- [x] Version 1: the pipeline is the journal (2026-12-22, c341)
 
 ## Bugs log
 

@@ -1,0 +1,678 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../../../core/theme/soft_erp_theme.dart';
+import '../../../../core/widgets/app_toast.dart';
+import '../../../process_routes/data/process_route_service.dart';
+import '../../../process_routes/domain/journal_pipeline.dart';
+import '../../../process_routes/domain/pipeline_graph.dart';
+import '../../domain/work_order_models.dart';
+import '../providers/work_orders_provider.dart';
+import 'job_pipeline.dart';
+import 'pipeline_journal.dart';
+
+/// One order on its pipeline, as version 1 follows it (doc 22, "Version 1";
+/// the owner's Figma, "2 · One order on the pipeline"): the line of nodes
+/// with what each is now — done, now, time up, still to come — the option
+/// a node was done with stuck under it and the others gone, and what
+/// happened, by whom, at the right.
+///
+/// An order whose pipeline is not one straight line, or that has none, is
+/// shown as it always was ([JobPipelineView]).
+class JobJournal extends StatefulWidget {
+  const JobJournal({super.key, required this.job});
+
+  final WorkOrderRecord job;
+
+  @override
+  State<JobJournal> createState() => _JobJournalState();
+}
+
+/// What one node of an order is now.
+class _NodeNow {
+  const _NodeNow({
+    required this.look,
+    required this.sub,
+    this.subIcon,
+    this.picked,
+    this.bubbleLook = JournalBubbleLook.picked,
+    this.bubbleTime = '',
+    this.choices = false,
+    this.finish,
+    this.finishWhy,
+  });
+
+  final JournalLook look;
+  final String sub;
+  final IconData? subIcon;
+
+  /// The option it was done with, or is being done with.
+  final JournalOption? picked;
+  final JournalBubbleLook bubbleLook;
+  final String bubbleTime;
+
+  /// Its options are to be picked from now.
+  final bool choices;
+
+  /// Marks it done; null when it cannot be now ([finishWhy] says why).
+  final VoidCallback? finish;
+  final String? finishWhy;
+}
+
+class _JobJournalState extends State<JobJournal> {
+  List<JournalStep>? _steps;
+  bool _loading = true;
+  List<WorkOrderLog> _log = const <WorkOrderLog>[];
+  bool _busy = false;
+
+  WorkOrderRecord get _job => widget.job;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadGraph();
+    _loadLog();
+  }
+
+  @override
+  void didUpdateWidget(covariant JobJournal old) {
+    super.didUpdateWidget(old);
+    if (old.job.id != _job.id ||
+        old.job.pipelineVersion != _job.pipelineVersion ||
+        old.job.pipelineId != _job.pipelineId) {
+      _loadGraph();
+    }
+    if (!identical(old.job, _job)) _loadLog();
+  }
+
+  Future<void> _loadGraph() async {
+    final id = _job.pipelineId;
+    final version = _job.pipelineVersion;
+    if (id == null || version == null) {
+      setState(() {
+        _steps = null;
+        _loading = false;
+      });
+      return;
+    }
+    setState(() => _loading = true);
+    PipelineGraph? graph;
+    try {
+      graph = await context.read<ProcessRouteService>().pipelineGraph(
+        id,
+        version: '$version',
+      );
+    } catch (_) {
+      graph = null;
+    }
+    if (!mounted) return;
+    setState(() {
+      _steps = graph == null ? null : JournalPipeline.read(graph);
+      _loading = false;
+    });
+  }
+
+  Future<void> _loadLog() async {
+    final read = await context.read<WorkOrdersProvider>().fetchWithLog(_job.id);
+    if (!mounted || read == null) return;
+    setState(() => _log = read.logs);
+  }
+
+  Future<void> _act(
+    Future<WorkOrderRecord?> Function(WorkOrdersProvider) to,
+  ) async {
+    if (_busy) return;
+    final jobs = context.read<WorkOrdersProvider>();
+    setState(() => _busy = true);
+    final after = await to(jobs);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (after == null) {
+      showAppToast(
+        context,
+        jobs.errorMessage ?? 'That was not saved.',
+        kind: AppToastKind.error,
+      );
+    }
+  }
+
+  // -- times ----------------------------------------------------------------
+
+  static DateTime? _at(String? stamp) =>
+      DateTime.tryParse(stamp ?? '')?.toLocal();
+
+  String _day(DateTime at) =>
+      MaterialLocalizations.of(context).formatShortMonthDay(at);
+
+  String _clock(DateTime at) =>
+      TimeOfDay.fromDateTime(at).format(context).toLowerCase();
+
+  /// "till 4:30 pm" today, "till 24 Dec" on another day.
+  String _till(DateTime at) {
+    final now = DateTime.now();
+    final today =
+        at.year == now.year && at.month == now.month && at.day == now.day;
+    return 'till ${today ? _clock(at) : _day(at)}';
+  }
+
+  // -- where the pieces are -------------------------------------------------
+
+  /// When pieces last came to [key], kept as lots.
+  DateTime? _cameAt(JobLots lots, String key) {
+    for (final move in lots.moves) {
+      if (move.to == key && !move.takesBack && move.standing > 0) {
+        return _at(move.occurredAt);
+      }
+    }
+    return null;
+  }
+
+  /// When pieces last left [key], kept as lots.
+  DateTime? _leftAt(JobLots lots, String key) {
+    for (final move in lots.moves) {
+      if (move.from == key && !move.takesBack && move.standing > 0) {
+        return _at(move.occurredAt);
+      }
+    }
+    return null;
+  }
+
+  bool _visited(JobLots lots, String key) =>
+      lots.visits.any((visit) => visit.nodeKey == key && visit.came > 0);
+
+  /// A node being done now: time up once its time is over.
+  (JournalLook, String) _running(DateTime? since, int? seconds) {
+    if (since != null && seconds != null) {
+      final due = since.add(Duration(seconds: seconds));
+      if (DateTime.now().isAfter(due)) return (JournalLook.timeUp, 'Time up');
+    }
+    return (JournalLook.now, 'Now');
+  }
+
+  _NodeNow _onLots(JobLots lots, JournalStep step) {
+    final closed = _job.isClosed;
+    VoidCallback? finishOf(String key) {
+      final free = lots.freeAt(key);
+      if (closed || free <= 0) return null;
+      return () => _act(
+        (jobs) =>
+            jobs.moveLots(_job.id, FinishPieces(nodeKey: key, pieces: free)),
+      );
+    }
+
+    if (!step.hasOptions) {
+      if (lots.piecesAll(step.key) > 0) {
+        final (look, sub) = _running(
+          _cameAt(lots, step.key),
+          step.notifyAfterS,
+        );
+        return _NodeNow(
+          look: look,
+          sub: sub,
+          finish: finishOf(step.key),
+          finishWhy: 'Its pieces are on a machine',
+        );
+      }
+      if (_visited(lots, step.key)) {
+        final left = _leftAt(lots, step.key);
+        return _NodeNow(
+          look: JournalLook.done,
+          sub: left == null ? 'Done' : 'Done · ${_day(left)}',
+        );
+      }
+      return _waiting(step);
+    }
+
+    if (lots.piecesAll(step.key) > 0) {
+      return const _NodeNow(
+        look: JournalLook.now,
+        sub: 'Pick one',
+        choices: true,
+      );
+    }
+    final picked = step.options
+        .where((option) => _visited(lots, option.key))
+        .firstOrNull;
+    if (picked == null) return _waiting(step);
+    if (lots.piecesAll(picked.key) > 0) {
+      final since = _cameAt(lots, picked.key);
+      final (look, sub) = _running(since, picked.notifyAfterS);
+      final due = since == null || picked.notifyAfterS == null
+          ? null
+          : since.add(Duration(seconds: picked.notifyAfterS!));
+      return _NodeNow(
+        look: look,
+        sub: sub,
+        picked: picked,
+        bubbleLook: look == JournalLook.timeUp
+            ? JournalBubbleLook.timeUp
+            : JournalBubbleLook.now,
+        bubbleTime: look == JournalLook.timeUp
+            ? 'time up'
+            : due == null
+            ? ''
+            : _till(due),
+        finish: finishOf(picked.key),
+        finishWhy: 'Its pieces are on a machine',
+      );
+    }
+    final left = _leftAt(lots, picked.key);
+    return _NodeNow(
+      look: JournalLook.done,
+      sub: left == null ? 'Done' : 'Done · ${_day(left)}',
+      picked: picked,
+      bubbleTime: left == null ? '' : _day(left),
+    );
+  }
+
+  _NodeNow _onStages(JournalStep step, List<JobStage> going) {
+    final stage = going.where((one) => one.nodeKey == step.key).firstOrNull;
+    if (stage == null) return _waiting(step);
+    if (stage.isSkipped) {
+      return const _NodeNow(look: JournalLook.waiting, sub: 'Left out');
+    }
+    if (stage.isCurrent) {
+      final (look, sub) = _running(_at(stage.startedAt), step.notifyAfterS);
+      return _NodeNow(
+        look: look,
+        sub: sub,
+        finish: _job.isClosed
+            ? null
+            : () => _act((jobs) => jobs.moveToStage(_job.id, stage.seq + 1)),
+      );
+    }
+    if (stage.isDone) {
+      final done = _at(stage.completedAt);
+      return _NodeNow(
+        look: JournalLook.done,
+        sub: done == null ? 'Done' : 'Done · ${_day(done)}',
+      );
+    }
+    return _waiting(step);
+  }
+
+  _NodeNow _waiting(JournalStep step) => _NodeNow(
+    look: JournalLook.waiting,
+    sub: step.hasOptions ? 'Pick one' : journalTime(step.notifyAfterS),
+    subIcon: step.hasOptions || step.notifyAfterS == null
+        ? null
+        : Icons.schedule_rounded,
+  );
+
+  // -- drawing ---------------------------------------------------------------
+
+  Widget _node(JournalStep step, _NodeNow now) {
+    final card = JournalCard(
+      key: ValueKey<String>('job_journal_node_${step.key}'),
+      name: step.name,
+      icon: journalIcon(step),
+      sub: now.sub,
+      subIcon: now.subIcon,
+      subAccent: now.choices,
+      look: now.look,
+      bottomRoom: now.picked == null ? 0 : 14,
+    );
+    final picked = now.picked;
+    final Widget drawn = picked == null
+        ? card
+        : Stack(
+            clipBehavior: Clip.none,
+            alignment: Alignment.bottomCenter,
+            children: [
+              Padding(padding: const EdgeInsets.only(bottom: 18), child: card),
+              JournalBubble(
+                key: ValueKey<String>('job_journal_picked_${picked.key}'),
+                name: picked.name,
+                time: now.bubbleTime,
+                look: now.bubbleLook,
+              ),
+            ],
+          );
+    final actions = <Widget>[
+      if (now.choices)
+        for (final (i, option) in step.options.indexed)
+          JournalBubble(
+            key: ValueKey<String>('job_journal_pick_${option.key}'),
+            name: option.name,
+            time: journalTime(option.notifyAfterS),
+            onTap: _busy || _job.isClosed ? null : () => _pick(step, i),
+          ),
+      if (now.look == JournalLook.now || now.look == JournalLook.timeUp)
+        if (!now.choices)
+          Tooltip(
+            message: now.finish == null ? (now.finishWhy ?? '') : '',
+            child: FilledButton.icon(
+              key: ValueKey<String>('job_journal_done_${step.key}'),
+              onPressed: _busy ? null : now.finish,
+              icon: const Icon(Icons.check_rounded, size: 18),
+              label: Text(
+                'Mark ${step.name} done',
+                style: const TextStyle(fontSize: 15),
+              ),
+            ),
+          ),
+    ];
+    return Column(
+      children: [
+        drawn,
+        if (actions.isNotEmpty) ...[
+          if (now.choices)
+            JournalBubbles(bubbles: actions)
+          else
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Wrap(spacing: 8, runSpacing: 8, children: actions),
+            ),
+        ] else if (step.hasOptions && now.picked == null)
+          Opacity(
+            opacity: 0.6,
+            child: JournalBubbles(
+              bubbles: [
+                for (final option in step.options)
+                  JournalBubble(
+                    name: option.name,
+                    time: journalTime(option.notifyAfterS),
+                  ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// Every piece waiting at [step] goes the way of its option [i].
+  void _pick(JournalStep step, int i) {
+    final lots = _job.lots;
+    if (lots == null) return;
+    final pieces = lots.piecesAt(step.key);
+    _act(
+      (jobs) => jobs.moveLots(
+        _job.id,
+        DividePieces(
+          nodeKey: step.key,
+          ways: [
+            for (var n = 0; n < step.options.length; n += 1)
+              n == i ? pieces : 0,
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// A node's name for what happened: an option said with its node.
+  Map<String, String> _titles(List<JournalStep> steps) => {
+    for (final step in steps) ...{
+      step.key: step.name,
+      for (final option in step.options)
+        option.key: JournalPipeline.optionTitle(step, option),
+    },
+  };
+
+  Widget _happened(List<JournalStep> steps) {
+    final titles = _titles(steps);
+    final stageNodes = {
+      for (final stage in _job.stages) stage.seq: stage.nodeKey,
+    };
+    final rows = <Widget>[];
+    for (final log in _log) {
+      final by = log.actorName.isEmpty ? '' : ' by ${log.actorName}';
+      final payload = log.payload;
+      final (String title, String what, IconData icon, Color ink)? row =
+          switch (log.eventType) {
+            'created' => (
+              'Order came in',
+              [
+                _job.clientName,
+                _job.itemName,
+              ].where((one) => one.isNotEmpty).join(' · '),
+              Icons.bolt_rounded,
+              SoftErpTheme.textSecondary,
+            ),
+            'pieces_finished' => (
+              titles['${payload['from']}'] ?? log.note,
+              'Done$by',
+              Icons.check_rounded,
+              SoftErpTheme.successText,
+            ),
+            'lot_decided' => (
+              titles['${payload['from']}'] ?? log.note,
+              '${_wayTaken(payload)} picked$by',
+              Icons.call_split_rounded,
+              SoftErpTheme.accent,
+            ),
+            'stage_entered' => (
+              titles[stageNodes[(payload['seq'] as num?)?.toInt()]] ?? log.note,
+              'Started$by',
+              Icons.schedule_rounded,
+              SoftErpTheme.accent,
+            ),
+            'stage_exited' => (
+              titles[stageNodes[(payload['seq'] as num?)?.toInt()]] ?? log.note,
+              'Left$by',
+              Icons.check_rounded,
+              SoftErpTheme.successText,
+            ),
+            'move_taken_back' => (
+              titles['${payload['to']}'] ?? log.note,
+              'Taken back$by',
+              Icons.undo_rounded,
+              SoftErpTheme.warningText,
+            ),
+            _ => null,
+          };
+      if (row == null) continue;
+      final (title, what, icon, ink) = row;
+      final at = _at(log.createdAt);
+      rows.add(
+        Padding(
+          key: ValueKey<String>('job_journal_log_${log.id}'),
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: SoftErpTheme.sectionSurface,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, size: 18, color: ink),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: SoftErpTheme.textPrimary,
+                      ),
+                    ),
+                    if (what.isNotEmpty)
+                      Text(what, style: TextStyle(fontSize: 14, color: ink)),
+                    if (at != null)
+                      Text(
+                        '${_day(at)} · ${_clock(at)}',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: SoftErpTheme.textSecondary,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    return Padding(
+      key: const ValueKey<String>('job_journal_happened'),
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'What happened',
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              color: SoftErpTheme.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 4),
+          if (rows.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                'Nothing yet',
+                style: TextStyle(
+                  fontSize: 14,
+                  color: SoftErpTheme.textSecondary,
+                ),
+              ),
+            )
+          else
+            for (final (i, row) in rows.indexed) ...[
+              if (i > 0) Divider(height: 1, color: SoftErpTheme.border),
+              row,
+            ],
+        ],
+      ),
+    );
+  }
+
+  static String _wayTaken(Map<String, dynamic> payload) {
+    final ways = payload['ways'];
+    if (ways is! List) return 'One';
+    for (final way in ways) {
+      if (way is Map && ((way['pieces'] as num?) ?? 0) > 0) {
+        return '${way['way'] ?? 'One'}';
+      }
+    }
+    return 'One';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading) {
+      return const SizedBox(
+        height: 80,
+        child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+      );
+    }
+    final steps = _steps;
+    if (steps == null || _job.stages.isEmpty) return JobPipelineView(job: _job);
+    final lots = _job.lots;
+    final going = _job.stages;
+    final nows = [
+      for (final step in steps)
+        lots != null ? _onLots(lots, step) : _onStages(step, going),
+    ];
+    final current = [
+      for (final (i, now) in nows.indexed)
+        if (now.look == JournalLook.now || now.look == JournalLook.timeUp)
+          now.picked == null
+              ? steps[i].name
+              : '${steps[i].name} on ${now.picked!.name}',
+    ];
+    final allDone =
+        nows.isNotEmpty && nows.every((now) => now.look == JournalLook.done);
+    final came = _at(_job.createdAt);
+    final green = SoftErpTheme.successText;
+    final line = Padding(
+      padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
+      child: Column(
+        children: [
+          Center(
+            child: Column(
+              children: [
+                JournalEnd(
+                  icon: Icons.bolt_rounded,
+                  label: came == null
+                      ? 'Order came in'
+                      : 'Order came in · ${_day(came)}',
+                  reached: true,
+                ),
+                for (final (i, step) in steps.indexed) ...[
+                  JournalStretch(
+                    height: 34,
+                    colour: nows[i].look == JournalLook.waiting ? null : green,
+                  ),
+                  _node(step, nows[i]),
+                ],
+                JournalStretch(height: 34, colour: allDone ? green : null),
+                JournalEnd(
+                  icon: Icons.check_rounded,
+                  label: 'Done',
+                  reached: allDone,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+    return Column(
+      key: ValueKey<String>('job_journal_${_job.id}'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (current.isNotEmpty || allDone)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Container(
+              key: ValueKey<String>('job_journal_now_${_job.id}'),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+              margin: const EdgeInsets.only(bottom: 10),
+              decoration: BoxDecoration(
+                color: allDone
+                    ? SoftErpTheme.successBg
+                    : SoftErpTheme.accentSoft,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(
+                allDone ? 'Every node is done' : 'Now: ${current.join(', ')}',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: allDone ? green : SoftErpTheme.accentInk,
+                ),
+              ),
+            ),
+          ),
+        // As tall as its line or what happened, whichever is longer: the
+        // page around it scrolls.
+        IntrinsicHeight(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: SoftErpTheme.canvas,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: SoftErpTheme.border),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: line),
+                  VerticalDivider(width: 1, color: SoftErpTheme.border),
+                  SizedBox(
+                    width: 340,
+                    child: ColoredBox(
+                      color: SoftErpTheme.cardSurface,
+                      child: _happened(steps),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}

@@ -156,7 +156,7 @@ class PhoneAlerts {
   }
 
   static Future<void> _show(Map<String, dynamic> alert) async {
-    final late = alert['kind'] == 'late';
+    final kind = '${alert['kind'] ?? ''}';
     final order = '${alert['orderNo'] ?? ''}'.isNotEmpty
         ? '${alert['orderNo']}'
         : '${alert['woNo'] ?? ''}';
@@ -164,13 +164,17 @@ class PhoneAlerts {
     await _notifications.show(
       id: alert['id'] as int,
       title:
-          '${late ? 'Late' : 'Soon late'}: $order · ${alert['stepName'] ?? ''}',
+          '${switch (kind) {
+            'done' => 'Done',
+            'late' => 'Time up',
+            _ => 'Soon late',
+          }}: $order · ${alert['stepName'] ?? ''}',
       body: message,
       notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
           _channelId,
           _channelName,
-          channelDescription: 'Pieces waiting at a step too long',
+          channelDescription: 'Steps done, and steps past their time',
           importance: Importance.high,
           priority: Priority.high,
           styleInformation: BigTextStyleInformation(message),

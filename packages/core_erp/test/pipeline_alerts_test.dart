@@ -35,8 +35,9 @@ Map<String, dynamic> _alert(
     'stepName': step,
     'machineNames': '',
     'nextSteps': 'Machine the parts → Inspect → Pack and ship',
-    'message':
-        'SO-1042 · Bracket ×$pieces — $step, waiting 2 days. Next: Machine the parts → Inspect → Pack and ship',
+    'message': kind == 'done'
+        ? 'SO-1042 · Bracket — $step: done by Ramesh. Next: Machine the parts → Inspect → Pack and ship'
+        : 'SO-1042 · Bracket — $step: time up, waiting 2 days. Next: Machine the parts → Inspect → Pack and ship',
   };
 }
 
@@ -151,6 +152,7 @@ void main() {
           waited: const Duration(hours: 20),
         ),
         _alert(1),
+        _alert(3, kind: 'done', step: 'Pre-processing'),
       ];
     final alerts = PipelineAlertsProvider(
       service: PipelineAlertsService(
@@ -177,7 +179,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(
-      find.descendant(of: _key('alerts_badge'), matching: find.text('2')),
+      find.descendant(of: _key('alerts_badge'), matching: find.text('3')),
       findsOneWidget,
     );
 
@@ -186,11 +188,17 @@ void main() {
     expect(_key('alerts_panel'), findsOneWidget);
     expect(find.text('Late'), findsOneWidget);
     expect(find.text('Soon'), findsOneWidget);
-    expect(find.text('SO-1042 · Bracket ×12'), findsOneWidget);
-    expect(find.text('SO-1042 · Bracket ×2'), findsOneWidget);
+    // Version 1 (doc 22): a node done is told too, with who did it; no
+    // pieces are counted.
+    expect(find.text('Done'), findsOneWidget);
+    expect(
+      find.textContaining('Pre-processing, done by Ramesh', findRichText: true),
+      findsOneWidget,
+    );
+    expect(find.text('SO-1042 · Bracket'), findsNWidgets(3));
     expect(
       find.textContaining('Next: Machine the parts', findRichText: true),
-      findsNWidgets(2),
+      findsNWidgets(3),
     );
     expect(
       find.textContaining(
@@ -206,9 +214,9 @@ void main() {
 
     await tester.tap(_key('alerts_dismiss_2'));
     await tester.pumpAndSettle();
-    expect(find.text('SO-1042 · Bracket ×2'), findsNothing);
+    expect(find.text('SO-1042 · Bracket'), findsNWidgets(2));
     expect(
-      find.descendant(of: _key('alerts_badge'), matching: find.text('1')),
+      find.descendant(of: _key('alerts_badge'), matching: find.text('2')),
       findsOneWidget,
     );
 

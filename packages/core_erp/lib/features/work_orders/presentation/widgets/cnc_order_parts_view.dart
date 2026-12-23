@@ -11,6 +11,7 @@ import '../../../../core/media/cad_3d_viewer.dart';
 import '../../../../core/media/cad_model.dart';
 import '../../../../core/media/cnc_program.dart';
 import '../../../../core/navigation/app_navigation.dart';
+import '../../../../core/services/config_service.dart';
 import '../../../../core/theme/soft_erp_theme.dart';
 import '../../../../core/utils/quantity_shorthand.dart';
 import '../../../../core/widgets/app_toast.dart';
@@ -22,6 +23,7 @@ import '../providers/work_orders_provider.dart';
 import 'cnc_file_widgets.dart';
 import 'cnc_job_dialogs.dart';
 import 'cnc_order_part_panel.dart';
+import 'job_journal.dart';
 import 'job_pipeline.dart';
 import 'order_files.dart';
 
@@ -402,7 +404,12 @@ class _CncOrderPartsViewState extends State<CncOrderPartsView> {
           style: _label,
         ),
         const SizedBox(height: 8),
-        JobPipelineView(job: part),
+        // Version 1 (doc 22): the order on its line of nodes, with what
+        // happened, where the workspace follows pipelines so.
+        if (ConfigService.instance.pipelineJournal)
+          JobJournal(key: ValueKey<int>(part.id), job: part)
+        else
+          JobPipelineView(job: part),
         Divider(height: 28, color: SoftErpTheme.border),
         Expanded(child: files),
       ],

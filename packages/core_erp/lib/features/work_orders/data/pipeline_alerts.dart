@@ -42,9 +42,11 @@ class PipelineAlert {
       itemName: '${json['itemName'] ?? ''}',
       nodeKey: '${json['nodeKey'] ?? ''}',
       pass: whole(json['pass']),
-      kind: json['kind'] == 'late'
-          ? PipelineAlertKind.late
-          : PipelineAlertKind.soon,
+      kind: switch (json['kind']) {
+        'late' => PipelineAlertKind.late,
+        'done' => PipelineAlertKind.done,
+        _ => PipelineAlertKind.soon,
+      },
       waitingSince: when(json['waitingSince']),
       dueAt: when(json['dueAt']),
       raisedAt: when(json['raisedAt']),
@@ -90,7 +92,10 @@ enum PipelineAlertKind {
   soon('Soon'),
 
   /// The time is over.
-  late('Late');
+  late('Late'),
+
+  /// The step was marked done (doc 22, "Version 1").
+  done('Done');
 
   const PipelineAlertKind(this.label);
   final String label;

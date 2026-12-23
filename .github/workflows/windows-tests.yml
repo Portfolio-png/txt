@@ -1,0 +1,79 @@
+name: Windows tests
+
+# The CNC client runs Linesight on a Windows PC that nobody here can test on
+# (doc 22, "Keyboard only"). This runs, on a real Windows machine:
+#
+# - the pipeline builder's keyboard tests, which press every key the way
+#   both Windows and macOS send it;
+# - a Windows build of the app, so a plugin or a line of code that does not
+#   build on Windows is caught before a release is made for the client.
+#
+# It runs on pushes to main and to feat/* branches, on pull requests to main,
+# and by hand (Actions → Windows tests → Run workflow).
+
+on:
+  push:
+    branches: [ "main", "feat/**" ]
+    paths:
+      - "lib/**"
+      - "packages/**"
+      - "windows/**"
+      - "pubspec.yaml"
+      - ".github/workflows/windows-tests.yml"
+  pull_request:
+    branches: [ "main" ]
+    paths:
+      - "lib/**"
+      - "packages/**"
+      - "windows/**"
+      - "pubspec.yaml"
+      - ".github/workflows/windows-tests.yml"
+  workflow_dispatch:
+
+jobs:
+  keyboard:
+    name: Pipeline keyboard tests on Windows
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: packages/core_erp
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          # Same pin as flutter-tests.yml: the version the app is built with.
+          flutter-version: '3.41.0'
+          cache: true
+
+      - name: Flutter pub get
+        run: flutter pub get
+
+      - name: Test
+        run: >
+          flutter test
+          test/pipeline_journal_keys_test.dart
+          test/pipeline_journal_test.dart
+          test/journal_pipeline_test.dart
+          test/order_pipelines_screen_test.dart
+
+  build:
+    name: Windows build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.41.0'
+          cache: true
+
+      - name: Flutter pub get
+        run: flutter pub get
+
+      - name: Build (Windows, release)
+        run: flutter build windows --release

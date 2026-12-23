@@ -4,6 +4,7 @@ import 'package:core_erp/core/sync/die_raw_plan_local_store.dart';
 import 'package:core_erp/core/services/dropdown_hidden_values.dart';
 import 'package:core_erp/core/services/config_service.dart';
 import 'package:core_erp/core/services/quit_guard.dart';
+import 'package:core_erp/core/app_flow_hooks.dart';
 import 'package:provider/provider.dart';
 import 'package:core_erp/core/navigation/app_navigation.dart';
 import 'package:core_erp/core/theme/paper_theme_mode.dart';
@@ -263,6 +264,9 @@ Future<void> main() async {
     version = '${info.version}+${info.buildNumber}';
   } catch (_) {}
   await DiagnosticsLog.instance.start(version: version);
+  // The pipeline builder writes keys it has no action for here, so a key
+  // that does nothing on a client's Windows PC can be read from paper.log.
+  AppFlowHooks.diagnostic ??= DiagnosticsLog.instance.write;
 
   await SentryFlutter.init(
     (options) {

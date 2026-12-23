@@ -336,6 +336,10 @@ class DieSheetSuggestions {
 class AppFlowHooks {
   const AppFlowHooks._();
 
+  /// Writes one line to the app's own log file (paper.log), which this
+  /// package cannot reach: [level] is a short tag such as `KEYS`.
+  static void Function(String level, String message)? diagnostic;
+
   /// Writes one row in the machines master from a part's machine sheet — a new
   /// one, or the one [MachineSheetDraft.machineId] names.
   ///
@@ -417,8 +421,7 @@ class AppFlowHooks {
   machineInspector;
 
   /// The same, for one item (part).
-  static Widget Function(BuildContext context, String itemId)?
-  itemInspector;
+  static Widget Function(BuildContext context, String itemId)? itemInspector;
 
   /// Whether a read-only inspector exists for this link type.
   static bool canInspect(String type) => switch (type) {

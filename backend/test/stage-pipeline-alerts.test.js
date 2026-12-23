@@ -79,11 +79,14 @@ test('pieces waiting at a step are told soon, then late, once each arrival; '
       ok(out);
       return { raised: out.body.raised, cleared: out.body.cleared };
     };
-    const open = async () => {
+    // Reading the bell looks at the floor at the real time first, so the
+    // stages done here are told as done at once: they are read on their own.
+    const everyOpen = async () => {
       const out = await ctx.call('GET', '/api/work-orders/alerts');
       ok(out);
       return out.body.alerts;
     };
+    const open = async () => (await everyOpen()).filter((one) => one.kind !== 'done');
 
     // Not yet: 1 day of 2.
     assert.deepEqual(await check(DAY), { raised: [], cleared: 0 });
@@ -104,7 +107,7 @@ test('pieces waiting at a step are told soon, then late, once each arrival; '
     assert.equal(soon.nextSteps, 'Machine the parts → Inspect → Passed?');
     assert.match(
       soon.message,
-      /^SO-1042 · Bracket ×12 — Check material, waiting 1 day 12 hours \(due in 11 hours\)\. Next: Machine the parts → Inspect → Passed\?$/,
+      /^SO-1042 · Bracket — Check material: due in 11 hours, waiting 1 day 12 hours\. Next: Machine the parts → Inspect → Passed\?$/,
     );
     assert.equal(Date.parse(soon.dueAt) - Date.parse(soon.waitingSince), 2 * DAY * 1000);
 
@@ -119,7 +122,7 @@ test('pieces waiting at a step are told soon, then late, once each arrival; '
     assert.equal(out.raised.length, 1);
     alerts = await open();
     assert.deepEqual(alerts.map((one) => [one.kind, one.nodeKey]), [['late', 's1']]);
-    assert.match(alerts[0].message, /^SO-1042 · Bracket ×12 — Check material, waiting 2 days\. Next: /);
+    assert.match(alerts[0].message, /^SO-1042 · Bracket — Check material: time up, waiting 2 days\. Next: /);
 
     // The material is checked and the parts machined: the alert is cleared.
     for (const nodeKey of ['s1', 's2']) {
@@ -154,8 +157,9 @@ test('pieces waiting at a step are told soon, then late, once each arrival; '
 
     // The reworked pieces scrapped: nothing timed waits.
     ok(await ctx.call('POST', `/api/work-orders/${id}/lots/scrap`, { nodeKey: 's3', pass: 1, pieces: 2 }));
+    // (The stages told as done at the real time are put away too, a day on.)
     out = await check(4 * DAY + 60);
-    assert.equal(out.cleared, 1);
+    assert.ok(out.cleared >= 1);
     assert.deepEqual(await open(), []);
 
     // An order that goes one stage at a time: from when its stage started.
@@ -179,11 +183,128 @@ test('pieces waiting at a step are told soon, then late, once each arrival; '
     ok(res);
     assert.equal(res.body.workOrders[0].lots, null, 'one stage at a time');
     out = await check(5 * HOUR + 120);
-    assert.equal(out.raised.length, 1);
-    alerts = await open();
+    alerts = await everyOpen();
     const one = alerts.find((alert) => alert.orderNo === 'SO-1043');
     assert.deepEqual([one.kind, one.nodeKey, one.pieces, one.nextSteps], ['late', 'a', 5, 'Deburr']);
-    assert.match(one.message, /^SO-1043 · Shaft ×5 — Turning, waiting 5 hours\. Next: Deburr$/);
+    assert.match(one.message, /^SO-1043 · Shaft — Turning: time up, waiting 5 hours\. Next: Deburr$/);
+    // SO-1042's stages were told as done when they were done, and put away
+    // a day on: told once, never again.
+    assert.equal(alerts.filter((alert) => alert.kind === 'done' && alert.orderNo === 'SO-1042').length, 0);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('version 1: an option is told with its node; the owner is told when a '
+  + 'node is done and by whom, once, and it is put away a day later', async () => {
+  const ctx = await boot();
+  const ok = (res, status = 200) => assert.equal(res.status, status, JSON.stringify(res.body));
+  const at = (seconds) => new Date(ctx.t0 + seconds * 1000).toISOString();
+  try {
+    const step = (key, name, notifyAfterS = null) => ({ key, kind: 'operation', name, uses: [], notifyAfterS });
+    let res = await ctx.call('POST', '/api/process-stages/pipelines/drawn', {
+      name: 'Our pipeline',
+      nodes: [
+        { key: 'start', kind: 'start', name: 'Start' },
+        { key: 'm', kind: 'decision', name: 'Material', decidedWhen: 'floor' },
+        step('self', 'Self procured', 2 * DAY),
+        step('client', 'Client procured', 2 * DAY),
+        { key: 'mm', kind: 'merge', name: '' },
+        step('pre', 'Pre-processing', DAY),
+        { key: 'end', kind: 'end', name: 'End' },
+      ],
+      lines: [
+        { from: 'start', to: 'm' },
+        { from: 'm', to: 'self', label: 'Self procured' },
+        { from: 'm', to: 'client', label: 'Client procured' },
+        { from: 'self', to: 'mm' },
+        { from: 'client', to: 'mm' },
+        { from: 'mm', to: 'pre' },
+        { from: 'pre', to: 'end' },
+      ],
+    });
+    ok(res, 201);
+    const pipelineId = res.body.pipeline.id;
+    res = await ctx.call('POST', `/api/process-stages/pipelines/${pipelineId}/publish`, { expectedRevision: res.body.graph.revision });
+    ok(res);
+    const cRes = await ctx.call('POST', '/api/clients', { name: 'Shree Engineering' });
+    res = await ctx.call('POST', '/api/work-orders/intake', {
+      clientId: cRes.body.client?.id || cRes.body.id,
+      orderNo: 'SO-1042',
+      parts: [{ partName: 'Flange shaft', quantity: 1, pipelineId, pipelineVersionId: res.body.graph.versionId }],
+    });
+    ok(res);
+    const id = res.body.workOrders[0].id;
+    const check = async (seconds) => {
+      const out = await ctx.call('POST', '/api/work-orders/alerts/check', { at: at(seconds) });
+      ok(out);
+      return out.body;
+    };
+    const open = async () => (await ctx.call('GET', '/api/work-orders/alerts')).body.alerts;
+
+    // Client procured is picked; its 2 days run out.
+    ok(await ctx.call('POST', `/api/work-orders/${id}/lots/divide`, { nodeKey: 'm', ways: [0, 1] }));
+    await check(2 * DAY + 120);
+    let alerts = await open();
+    assert.deepEqual(alerts.map((one) => [one.kind, one.stepName]), [['late', 'Material · Client procured']]);
+    assert.match(alerts[0].message, /^SO-1042 · Flange shaft — Material · Client procured: time up, waiting 2 days\. Next: Pre-processing$/);
+
+    // The material comes in, marked done now: told once, with who did it.
+    ok(await ctx.call('POST', `/api/work-orders/${id}/lots/finish`, { nodeKey: 'client', pieces: 1 }));
+    const asked = new Date(Date.now() + 60 * 1000).toISOString();
+    let out = await ctx.call('POST', '/api/work-orders/alerts/check', { at: asked });
+    ok(out);
+    alerts = await open();
+    const done = alerts.find((one) => one.kind === 'done');
+    assert.ok(done, JSON.stringify(alerts));
+    assert.equal(done.stepName, 'Material · Client procured');
+    assert.equal(done.nextSteps, 'Pre-processing');
+    assert.match(done.message, /^SO-1042 · Flange shaft — Material · Client procured: done by .+\. Next: Pre-processing$/);
+    assert.equal(alerts.filter((one) => one.kind === 'late').length, 0, 'the late one is cleared: the pieces left');
+    out = await ctx.call('POST', '/api/work-orders/alerts/check', { at: asked });
+    assert.deepEqual(out.body.raised, [], 'said once');
+
+    // The order, read, says who did each thing.
+    const job = (await ctx.call('GET', `/api/work-orders/${id}`)).body;
+    const finished = (job.workOrder || job).logs.find((log) => log.eventType === 'pieces_finished');
+    assert.ok(finished.actorName, 'the log names who did it');
+
+    // A day after it was raised it is put away.
+    out = await ctx.call('POST', '/api/work-orders/alerts/check', {
+      at: new Date(Date.parse(asked) + DAY * 1000 + 60 * 1000).toISOString(),
+    });
+    ok(out);
+    assert.equal((await open()).filter((one) => one.kind === 'done').length, 0);
+
+    // One stage at a time: a stage left for the next is done.
+    res = await ctx.call('POST', '/api/process-stages/pipelines/drawn', {
+      name: 'Straight',
+      nodes: [
+        { key: 'start', kind: 'start', name: 'Start' },
+        step('a', 'Turning', 4 * HOUR),
+        step('b', 'Deburr'),
+        { key: 'end', kind: 'end', name: 'End' },
+      ],
+      lines: [{ from: 'start', to: 'a' }, { from: 'a', to: 'b' }, { from: 'b', to: 'end' }],
+    });
+    ok(res, 201);
+    const straightId = res.body.pipeline.id;
+    res = await ctx.call('POST', `/api/process-stages/pipelines/${straightId}/publish`, { expectedRevision: res.body.graph.revision });
+    ok(res);
+    res = await ctx.call('POST', '/api/work-orders/intake', {
+      clientId: cRes.body.client?.id || cRes.body.id,
+      orderNo: 'SO-1043',
+      parts: [{ partName: 'Shaft', quantity: 5, pipelineId: straightId, pipelineVersionId: res.body.graph.versionId }],
+    });
+    ok(res);
+    const straight = res.body.workOrders[0].id;
+    ok(await ctx.call('PUT', `/api/work-orders/${straight}/stage`, { seq: 2 }));
+    out = await ctx.call('POST', '/api/work-orders/alerts/check', { at: new Date(Date.now() + 60 * 1000).toISOString() });
+    ok(out);
+    const turned = (await open()).find((one) => one.kind === 'done' && one.orderNo === 'SO-1043');
+    assert.ok(turned);
+    assert.equal(turned.nodeKey, 'a');
+    assert.match(turned.message, /^SO-1043 · Shaft — Turning: done by .+\. Next: Deburr$/);
   } finally {
     await ctx.close();
   }

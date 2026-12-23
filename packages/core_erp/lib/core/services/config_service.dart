@@ -35,6 +35,9 @@ class ConfigService {
   /// Whether super admins are told of pieces waiting too long at a step.
   bool get stepAlerts => _workspace?.stepAlerts ?? false;
 
+  /// Pipelines as version 1 shows them (doc 22).
+  bool get pipelineJournal => _workspace?.pipelineJournal ?? false;
+
   // In offline dev mode, overlay dev_config.dart live on every read so hot
   // reload shows edits. Otherwise (backend dev + release) return config as-is.
   Map<String, dynamic> get config => useDevConfig

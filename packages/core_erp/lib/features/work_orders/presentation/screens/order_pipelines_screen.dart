@@ -42,10 +42,6 @@ class _OrderPipelinesScreenState extends State<OrderPipelinesScreen> {
   bool _failed = false;
   int? _chosen;
 
-  /// Shown as the drawing rather than the list of steps (doc 22 S1), kept
-  /// while another pipeline is chosen.
-  bool _drawing = false;
-
   /// Delete was pressed once; the next press does it.
   bool _sure = false;
   bool _deleting = false;
@@ -576,8 +572,6 @@ class _OrderPipelinesScreenState extends State<OrderPipelinesScreen> {
             pipeline: pipeline,
             onChanged: () => unawaited(_load()),
             machines: widget.machines,
-            drawing: _drawing,
-            onDrawing: (drawing) => setState(() => _drawing = drawing),
           ),
         ),
         const SizedBox(height: 12),

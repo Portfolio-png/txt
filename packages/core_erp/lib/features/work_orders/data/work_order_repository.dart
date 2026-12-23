@@ -901,6 +901,10 @@ class LocalFirstWorkOrderRepository implements WorkOrderRepository {
        _clock = clock ?? DateTime.now;
 
   final WorkOrderRepository _remote;
+
+  /// The server itself: what the local copy does not keep, such as a job's
+  /// log, is read from it.
+  WorkOrderRepository get remote => _remote;
   final ReplicaReader _reader;
   final OutboxSyncEngine? Function() _outbox;
   final DateTime Function() _clock;

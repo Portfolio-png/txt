@@ -31,10 +31,13 @@ class DesktopAlerts {
     if (!_desktop) return;
     await _setUp();
     if (!_ready) return;
-    final late = alert.kind == PipelineAlertKind.late;
     final notification = LocalNotification(
       title:
-          '${late ? 'Late' : 'Soon late'}: ${alert.order} · ${alert.stepName}',
+          '${switch (alert.kind) {
+            PipelineAlertKind.done => 'Done',
+            PipelineAlertKind.late => 'Time up',
+            PipelineAlertKind.soon => 'Soon late',
+          }}: ${alert.order} · ${alert.stepName}',
       body: alert.message,
     );
     notification.onClick = onClick;

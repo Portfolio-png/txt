@@ -11521,6 +11521,8 @@ desk.register('work_orders', {
     // A phone's alerts key is good only while its person is an active super
     // admin (doc 22 S4).
     'accounts.users.get',
+    // Who did each thing on an order, by name (doc 22, "Version 1").
+    'accounts.users.byIds',
   ],
 });
 // Pieces waiting too long at a step (doc 22 S3): looked for every few

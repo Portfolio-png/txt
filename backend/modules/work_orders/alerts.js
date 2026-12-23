@@ -16,6 +16,11 @@
 // (the arrival's time is part of its key), and cleared when the pieces leave
 // or the order is closed. Only super admins read them.
 //
+// 'done' (doc 22, "Version 1"; owner, 2026-12-22: "if the operator working
+// on it has given the status completed, then the owner will get the
+// notification") is raised for every stage the order's log says was done in
+// the last day, with who did it, and put away a day after it was raised.
+//
 // Read off what the floor recorded at every check; the alerts themselves are
 // the only thing written, so what the owner was told stays as it was told.
 // ---------------------------------------------------------------------------
@@ -30,6 +35,9 @@ const SOON_LEFT = 0.25;
 const CHECK_EVERY_MS = 5 * 60 * 1000;
 /// At most this many steps are named after "Next:".
 const MOST_NEXT = 4;
+/// How far back a check looks for stages done, and how long a 'done' alert
+/// stays (milliseconds).
+const DONE_KEPT_MS = 24 * 3600 * 1000;
 
 const CLOSED = ['done', 'dispatched', 'cancelled'];
 
@@ -72,6 +80,17 @@ function nextOnGraph(graph, key) {
     if (at.kind === 'decision' && ways.length !== 1) break;
   }
   return names;
+}
+
+/// What a step is called on a phone: an option of a node is said with its
+/// node, "Material · Client procured" (doc 22, "Version 1").
+function titleOf(graph, key) {
+  const byKey = new Map(graph.nodes.map((node) => [node.key, node]));
+  const node = byKey.get(key);
+  const name = node?.name || 'A step';
+  const into = graph.lines.filter((line) => line.to === key && !line.back);
+  const from = into.length === 1 ? byKey.get(into[0].from) : null;
+  return from?.kind === 'decision' && from.decidedWhen !== 'order' && from.name ? `${from.name} · ${name}` : name;
 }
 
 const said = (names) => {
@@ -229,16 +248,18 @@ function createAlerts({ get, all, run, desk, refusal, now }) {
         const kind = nowMs >= dueMs ? 'late' : nowMs >= soonMs ? 'soon' : null;
         if (!kind) continue;
 
-        const step = node.name || 'A step';
+        const step = titleOf(graph, here.nodeKey);
         const stepName = here.pass ? `${step} (rework ${here.pass})` : step;
         const machineNames = here.machines.join(', ');
         const nextSteps = said(here.next);
         const order = row.order_no || row.wo_no || `Order ${row.id}`;
         const part = row.item_name || 'Part';
         const left = Math.round((dueMs - nowMs) / 1000);
-        const message = `${order} · ${part} ×${here.pieces} — ${stepName}`
-          + `${machineNames ? ` on ${machineNames}` : ''}, waiting ${waited((nowMs - sinceMs) / 1000)}`
-          + `${kind === 'soon' ? ` (due in ${waited(left)})` : ''}. Next: ${nextSteps}`;
+        // Order, node, status (doc 22, "Version 1": no pieces).
+        const message = `${order} · ${part} — ${stepName}`
+          + `${machineNames ? ` on ${machineNames}` : ''}: `
+          + `${kind === 'late' ? 'time up' : `due in ${waited(left)}`}, waiting ${waited((nowMs - sinceMs) / 1000)}`
+          + `. Next: ${nextSteps}`;
         const res = await run(
           `INSERT OR IGNORE INTO pipeline_alerts (
              work_order_id, node_key, pass, kind, waiting_since, due_at, raised_at,
@@ -262,16 +283,91 @@ function createAlerts({ get, all, run, desk, refusal, now }) {
       }
     }
 
-    // What no longer waits: the pieces left, or the order was closed.
+    raised.push(...(await raiseDone(nowMs, iso, graphOf)));
+
+    // What no longer waits: the pieces left, or the order was closed. A done
+    // one is put away a day after it was raised.
     let cleared = 0;
     const open = await all('SELECT * FROM pipeline_alerts WHERE cleared_at IS NULL');
     for (const alert of open) {
+      if (alert.kind === 'done') {
+        if (nowMs - (ms(alert.raised_at) ?? nowMs) < DONE_KEPT_MS) continue;
+        await run('UPDATE pipeline_alerts SET cleared_at = ? WHERE id = ?', [iso, alert.id]);
+        cleared += 1;
+        continue;
+      }
       const key = [alert.work_order_id, alert.node_key, Number(alert.pass || 0), alert.waiting_since].join('|');
       if (waiting.has(key)) continue;
       await run('UPDATE pipeline_alerts SET cleared_at = ? WHERE id = ?', [iso, alert.id]);
       cleared += 1;
     }
     return { raised, cleared };
+  }
+
+  /// A 'done' alert for each stage the log says was done in the last day:
+  /// pieces finished at a stage (a job kept as lots), or a stage left for a
+  /// later one (one stage at a time). Each is raised once.
+  async function raiseDone(nowMs, iso, graphOf) {
+    const since = new Date(nowMs - DONE_KEPT_MS).toISOString();
+    const logs = await all(
+      `SELECT l.id, l.event_type, l.payload_json, l.actor_user_id, l.created_at,
+              w.id AS wo_id, w.wo_no, w.order_no, w.item_name, w.pipeline_version_id
+         FROM work_order_logs l
+         JOIN work_orders w ON w.id = l.work_order_id
+        WHERE l.event_type IN ('pieces_finished', 'stage_exited')
+          AND l.created_at >= ? AND l.created_at <= ?
+          AND w.pipeline_version_id IS NOT NULL
+        ORDER BY l.id`,
+      [since, iso],
+    );
+    if (!logs.length) return [];
+    const ids = [...new Set(logs.map((log) => log.actor_user_id).filter((id) => id != null).map(Number))];
+    const names = ids.length
+      ? new Map(((await desk.ask('accounts.users.byIds', { ids }).catch(() => null))?.rows || [])
+        .map((user) => [Number(user.id), user.name]))
+      : new Map();
+    const raised = [];
+    for (const log of logs) {
+      let payload = {};
+      try {
+        payload = JSON.parse(log.payload_json || '{}');
+      } catch (_) {}
+      const graph = await graphOf(Number(log.pipeline_version_id));
+      if (!graph) continue;
+      let nodeKey = null;
+      let pass = 0;
+      if (log.event_type === 'pieces_finished') {
+        nodeKey = payload.from || null;
+        pass = Number(payload.fromPass || 0);
+      } else {
+        // Left for a later stage, not put back to an earlier one.
+        const stage = await get(
+          'SELECT node_key, status FROM work_order_stages WHERE work_order_id = ? AND seq = ?',
+          [log.wo_id, Number(payload.seq)],
+        );
+        if (stage?.status === 'done') nodeKey = stage.node_key || null;
+      }
+      if (!nodeKey || !graph.nodes.some((node) => node.key === nodeKey && node.kind === 'operation')) continue;
+      const step = titleOf(graph, nodeKey);
+      const stepName = pass ? `${step} (rework ${pass})` : step;
+      const by = names.get(Number(log.actor_user_id)) || '';
+      const nextSteps = said(nextOnGraph(graph, nodeKey));
+      const order = log.order_no || log.wo_no || `Order ${log.wo_id}`;
+      const part = log.item_name || 'Part';
+      const message = `${order} · ${part} — ${stepName}: done${by ? ` by ${by}` : ''}. Next: ${nextSteps}`;
+      const res = await run(
+        `INSERT OR IGNORE INTO pipeline_alerts (
+           work_order_id, node_key, pass, kind, waiting_since, due_at, raised_at,
+           pieces, step_name, machine_names, next_steps, message
+         ) VALUES (?, ?, ?, 'done', ?, ?, ?, ?, ?, '', ?, ?)`,
+        [
+          log.wo_id, nodeKey, pass, log.created_at, log.created_at, iso,
+          Math.max(0, Number(payload.pieces || 0)), stepName, nextSteps, message,
+        ],
+      );
+      if (res?.changes) raised.push(Number(res.lastID));
+    }
+    return raised;
   }
 
   /// The alerts still open: neither cleared nor dismissed, latest first.
@@ -345,4 +441,4 @@ function createAlerts({ get, all, run, desk, refusal, now }) {
   return { check, list, dismiss, addDevice, revokeDevice, feed };
 }
 
-module.exports = { createAlerts, waitingOf, nextOnGraph, waited, CHECK_EVERY_MS, SOON_LEFT };
+module.exports = { createAlerts, waitingOf, nextOnGraph, titleOf, waited, CHECK_EVERY_MS, SOON_LEFT, DONE_KEPT_MS };

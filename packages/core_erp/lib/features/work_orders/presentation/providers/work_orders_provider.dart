@@ -199,6 +199,21 @@ class WorkOrdersProvider extends ChangeNotifier {
     ),
   );
 
+  /// One job as the server has it now, with what happened to it (its log).
+  /// Null when it is not there or cannot be read.
+  Future<WorkOrderRecord?> fetchWithLog(int id) async {
+    try {
+      final repository = _repository;
+      // The local copy keeps no log: the server is asked.
+      return await (repository is LocalFirstWorkOrderRepository
+              ? repository.remote
+              : repository)
+          .getWorkOrder(id);
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Moves a job's pieces on the floor (doc 21 P4). Null when refused;
   /// [errorMessage] says why.
   Future<WorkOrderRecord?> moveLots(int id, LotAction action) =>
