@@ -12,6 +12,7 @@ const {
   MATERIAL, MATERIAL_FROM, changedBy, createJobPipeline, landingAt, machineOfPlaces, rowToStageDto, stageAt,
 } = require('./pipeline');
 const { createJobScrap, rowToScrapDto, standing } = require('./scrap');
+const { createNodeReports } = require('./reports');
 const { createOrderFiles, isStored } = require('./files');
 const { createBenches } = require('./benches');
 const { createLots, lotsDto } = require('./lots');
@@ -192,6 +193,7 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
 
   const pipelines = createJobPipeline({ all, run, appendLog });
   const scraps = createJobScrap({ get, all, run, appendLog, refusal });
+  const reports = createNodeReports({ get, all, run, refusal });
   const orderFiles = createOrderFiles({ get, all, run, refusal, now });
   const benches = createBenches({ get, all, run, refusal, now });
   const lots = createLots({ get, all, run, desk, appendLog, refusal, now, followMachines });
@@ -1351,6 +1353,72 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
     onLots(id, 'scrap pieces of', (row) => lots.scrap(row, body, { actorUserId, occurredAt: body.occurredAt }));
   const dividePieces = (id, body, { actorUserId = null } = {}) =>
     onLots(id, 'divide pieces of', (row) => lots.divide(row, body, { actorUserId, occurredAt: body.occurredAt }));
+  /// A report on a stage of a job divided on the floor: from the phone, or
+  /// from the desktop when the manager is away (skill cnc-owner-manager).
+  async function reportNode(id, body, { actorUserId = null } = {}) {
+    const row = await openWorkOrder(id, 'report on');
+    const said = reports.read(body);
+    const logReport = async (node, pass, written, stamp) => {
+      await appendLog(Number(row.id), {
+        eventType: 'node_reported',
+        note: `${node.name}: ${said.state === 'done' ? 'done' : 'still working'}`,
+        payload: {
+          reportId: written.id, nodeKey: node.key, pass, state: said.state, pieces: said.pieces,
+          weightMg: said.weightMg, note: said.note, photoKey: said.photoKey, source: said.source,
+          occurredAt: written.occurredAt,
+        },
+        actorUserId,
+        stamp,
+      });
+    };
+    if (isLots(row)) {
+      await lots.report(row, body, { actorUserId }, async (state, node, pass, full) => {
+        const written = await reports.add(row, node.key, pass, said, {
+          actorUserId, stamp: full.stamp, occurredAt: body.occurredAt,
+        });
+        if (!written) return null;
+        await logReport(node, pass, written, full.stamp);
+        return { state: said.state, pieces: said.pieces };
+      });
+      return getWorkOrder(Number(row.id));
+    }
+    // A job that goes one stage at a time: only the stage it is at takes a
+    // report, all its pieces are there, and Done moves it to the next one.
+    const woId = Number(row.id);
+    const part = row.item_name || 'This part';
+    const stages = await pipelines.stagesOf(woId);
+    const key = String(body?.nodeKey || '').trim();
+    const stage = stages.find((one) => String(one.node_key || '') === key);
+    if (!stage || stage.status === 'skipped') {
+      throw refusal(400, 'node_not_stage', `${part} does not go through that stage.`);
+    }
+    if (Number(stage.seq) !== stageAt(stages)) {
+      const now = stages.find((one) => one.status === 'in_progress');
+      throw refusal(
+        409,
+        'stage_not_current',
+        `${part} is ${now ? `at ${now.stage_name}` : 'not on a stage'}, not at ${stage.stage_name}.`,
+      );
+    }
+    const here = Math.max(0, Number(row.target_qty || 0) - Number(row.scrap_qty || 0));
+    if (said.pieces > here) {
+      throw refusal(409, 'not_enough_here', `${stage.stage_name} has ${here} pieces.`);
+    }
+    const stamp = now();
+    await withSavepoint(run, 'report_stage', async () => {
+      const written = await reports.add(row, key, 0, said, {
+        actorUserId, stamp, occurredAt: body.occurredAt,
+      });
+      if (!written) return;
+      await logReport({ key, name: stage.stage_name }, 0, written, stamp);
+      if (said.state === 'done') {
+        await pipelines.moveTo(woId, landingAt(stages, Number(stage.seq) + 1), {
+          by: 'person', actorUserId, stamp,
+        });
+      }
+    });
+    return getWorkOrder(woId);
+  }
   const takeBackMove = (id, moveId, { actorUserId = null } = {}) =>
     onLots(id, 'take back a move on', (row) => lots.takeBack(row, moveId, { actorUserId }));
 
@@ -1510,6 +1578,7 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
     saveAsItem,
     recordProgress,
     finishPieces,
+    reportNode,
     scrapPieces,
     dividePieces,
     takeBackMove,

@@ -13,6 +13,10 @@
   feature-to-metric clustering — follow `.claude/skills/design-philosophy/SKILL.md` (and
   `Docs/architecture/10-design-philosophy.md`). Run its §6 pre-implementation checklist
   before building any feature or client-specific screen.
+- **CNC owner and manager.** For anything CNC-only about orders on their pipeline, node
+  reports, the manager's phone app, the owner's desktop Production screen or pieces and
+  kg on a node — follow `.claude/skills/cnc-owner-manager/SKILL.md`. Owner = desktop,
+  manager = phone and reports; data flows phone → desktop. Read its §0 first.
 
 ## Architecture notes
 

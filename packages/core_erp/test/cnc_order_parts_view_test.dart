@@ -3,6 +3,8 @@ import 'package:core_erp/features/work_orders/presentation/screens/work_orders_s
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:core_erp/core/services/config_service.dart';
+import 'package:core_erp/core/workspace/workspace_profile.dart';
 import 'package:core_erp/core/navigation/app_navigation.dart';
 import 'package:core_erp/features/clients/data/repositories/api_client_repository.dart';
 import 'package:core_erp/features/clients/presentation/providers/clients_provider.dart';
@@ -577,5 +579,37 @@ void main() {
       ),
     );
     expect(found, isEmpty);
+  });
+
+  testWidgets('with the journal on, every part of the order gets its own '
+      'pipeline row, and a row picks the part shown below', (tester) async {
+    ConfigService.instance.applyWorkspace(WorkspaceProfile.cnc);
+    addTearDown(() => ConfigService.instance.applyWorkspace(null));
+    await pump(tester, [
+      _part(1, line: 71, cad: 'housing.stl', program: 'housing.nc'),
+      _part(2, line: 72, cad: 'lid.stl'),
+      _part(3, line: 99, cad: 'other.stl'),
+    ]);
+    expect(tester.takeException(), isNull);
+    expect(find.text('PIPELINES · housing'), findsOneWidget);
+    expect(find.byKey(const ValueKey('order_part_line_1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('order_part_line_2')), findsOneWidget);
+    expect(find.byKey(const ValueKey('order_part_line_3')), findsNothing);
+    expect(
+      find.byKey(const ValueKey('order_part_main_cad/housing.stl')),
+      findsOneWidget,
+    );
+
+    // On the part's name, beside its line.
+    await tester.tapAt(
+      tester.getRect(find.byKey(const ValueKey('order_part_line_2'))).topLeft +
+          const Offset(30, 24),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('PIPELINES · lid'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('order_part_main_cad/lid.stl')),
+      findsOneWidget,
+    );
   });
 }

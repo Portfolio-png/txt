@@ -890,6 +890,12 @@
     },
     {
       "type": "index",
+      "name": "idx_work_order_node_reports_wo",
+      "table": "work_order_node_reports",
+      "sql": "CREATE INDEX idx_work_order_node_reports_wo ON work_order_node_reports (work_order_id, node_key)"
+    },
+    {
+      "type": "index",
       "name": "idx_work_order_scrap_wo",
       "table": "work_order_scrap",
       "sql": "CREATE INDEX idx_work_order_scrap_wo ON work_order_scrap (work_order_id)"
@@ -1889,6 +1895,12 @@
       "name": "work_order_moves",
       "table": "work_order_moves",
       "sql": "CREATE TABLE work_order_moves ( id INTEGER PRIMARY KEY AUTOINCREMENT, work_order_id INTEGER NOT NULL REFERENCES work_orders(id) ON DELETE CASCADE, version_id INTEGER, from_key TEXT, to_key TEXT, quantity_pcs INTEGER NOT NULL CHECK (quantity_pcs > 0), kind TEXT NOT NULL CHECK (kind IN ('entered', 'finished', 'split', 'decided', 'scrapped')), machine_id INTEGER, action_id INTEGER, cancels_id INTEGER REFERENCES work_order_moves(id), actor_id INTEGER, occurred_at TEXT NOT NULL, recorded_at TEXT NOT NULL, way_key TEXT, from_pass INTEGER NOT NULL DEFAULT 0 CHECK (from_pass >= 0), to_pass INTEGER NOT NULL DEFAULT 0 CHECK (to_pass >= 0), CHECK (from_key IS NOT NULL OR to_key IS NOT NULL) )"
+    },
+    {
+      "type": "table",
+      "name": "work_order_node_reports",
+      "table": "work_order_node_reports",
+      "sql": "CREATE TABLE work_order_node_reports ( id INTEGER PRIMARY KEY AUTOINCREMENT, work_order_id INTEGER NOT NULL REFERENCES work_orders(id) ON DELETE CASCADE, node_key TEXT NOT NULL, pass INTEGER NOT NULL DEFAULT 0, state TEXT NOT NULL CHECK (state IN ('working', 'done')), pieces INTEGER NOT NULL CHECK (pieces >= 0), weight_mg INTEGER CHECK (weight_mg IS NULL OR weight_mg >= 0), note TEXT NOT NULL DEFAULT '', photo_key TEXT NOT NULL DEFAULT '', source TEXT NOT NULL CHECK (source IN ('desktop', 'phone')), request_key TEXT UNIQUE, created_by INTEGER, occurred_at TEXT NOT NULL, recorded_at TEXT NOT NULL )"
     },
     {
       "type": "table",
@@ -3634,6 +3646,12 @@
     },
     {
       "type": "index",
+      "name": "idx_work_order_node_reports_wo",
+      "table": "work_order_node_reports",
+      "sql": "CREATE INDEX idx_work_order_node_reports_wo ON work_order_node_reports (work_order_id, node_key)"
+    },
+    {
+      "type": "index",
       "name": "idx_work_order_scrap_wo",
       "table": "work_order_scrap",
       "sql": "CREATE INDEX idx_work_order_scrap_wo ON work_order_scrap (work_order_id)"
@@ -4423,6 +4441,12 @@
       "name": "work_order_moves",
       "table": "work_order_moves",
       "sql": "CREATE TABLE work_order_moves ( id INTEGER PRIMARY KEY AUTOINCREMENT, work_order_id INTEGER NOT NULL REFERENCES work_orders(id) ON DELETE CASCADE, version_id INTEGER, from_key TEXT, to_key TEXT, quantity_pcs INTEGER NOT NULL CHECK (quantity_pcs > 0), kind TEXT NOT NULL CHECK (kind IN ('entered', 'finished', 'split', 'decided', 'scrapped')), machine_id INTEGER, action_id INTEGER, cancels_id INTEGER REFERENCES work_order_moves(id), actor_id INTEGER, occurred_at TEXT NOT NULL, recorded_at TEXT NOT NULL, way_key TEXT, from_pass INTEGER NOT NULL DEFAULT 0 CHECK (from_pass >= 0), to_pass INTEGER NOT NULL DEFAULT 0 CHECK (to_pass >= 0), CHECK (from_key IS NOT NULL OR to_key IS NOT NULL) )"
+    },
+    {
+      "type": "table",
+      "name": "work_order_node_reports",
+      "table": "work_order_node_reports",
+      "sql": "CREATE TABLE work_order_node_reports ( id INTEGER PRIMARY KEY AUTOINCREMENT, work_order_id INTEGER NOT NULL REFERENCES work_orders(id) ON DELETE CASCADE, node_key TEXT NOT NULL, pass INTEGER NOT NULL DEFAULT 0, state TEXT NOT NULL CHECK (state IN ('working', 'done')), pieces INTEGER NOT NULL CHECK (pieces >= 0), weight_mg INTEGER CHECK (weight_mg IS NULL OR weight_mg >= 0), note TEXT NOT NULL DEFAULT '', photo_key TEXT NOT NULL DEFAULT '', source TEXT NOT NULL CHECK (source IN ('desktop', 'phone')), request_key TEXT UNIQUE, created_by INTEGER, occurred_at TEXT NOT NULL, recorded_at TEXT NOT NULL )"
     },
     {
       "type": "table",

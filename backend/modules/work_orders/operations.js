@@ -461,6 +461,23 @@ function workOrdersOperations({ get, all, run, desk }) {
         })),
     },
 
+    'work_orders.lots.report': {
+      permission: 'orders.update',
+      summary: 'A report on a stage of a job divided on the floor: still working or done, pieces, weight in milligrams, a note and a photo. Done moves those pieces on.',
+      input: {
+        fields: {
+          id: F.id, nodeKey: F.key, pass: F.int, state: F.text, pieces: F.int, weightMg: F.int,
+          note: F.text, photoKey: F.text, source: F.text, requestKey: F.text, occurredAt: F.text,
+        },
+      },
+      output: F.obj({ workOrder: workOrderStepShape }),
+      run: (input, ctx) =>
+        refusing(async () => ({
+          ok: true,
+          workOrder: await service.reportNode(input.id, input, { actorUserId: ctx?.actor?.user?.id }),
+        })),
+    },
+
     'work_orders.lots.scrap': {
       permission: 'orders.update',
       summary: 'Pieces that came out bad leave a job divided on the floor at the node they are at.',

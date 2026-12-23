@@ -4,6 +4,7 @@ import '../widgets/set_order_dialogs.dart';
 import '../../../quotes/presentation/providers/quotes_provider.dart';
 import '../../../work_orders/presentation/widgets/cnc_job_dialogs.dart';
 import '../../../work_orders/presentation/widgets/cnc_order_parts_view.dart';
+import '../../../work_orders/presentation/widgets/order_side_panel.dart';
 import '../../../work_orders/presentation/widgets/order_files_panel.dart';
 import '../../../inventory/domain/inventory_set_definition.dart';
 import '../../../inventory/presentation/providers/inventory_provider.dart';
@@ -174,8 +175,8 @@ class OrdersScreen extends StatefulWidget {
               padding: const EdgeInsets.all(24),
               child: LayoutBuilder(
                 builder: (ctx, constraints) {
-                  return SizedBox(
-                    width: math.min(1440, constraints.maxWidth),
+                  return OrderSidePanelHost(
+                    maxWidth: constraints.maxWidth,
                     height: math.min(
                       _orderDetailsHeight(ctx, group),
                       constraints.maxHeight,
@@ -657,8 +658,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
               padding: const EdgeInsets.all(24),
               child: LayoutBuilder(
                 builder: (context, constraints) {
-                  return SizedBox(
-                    width: math.min(1440, constraints.maxWidth),
+                  return OrderSidePanelHost(
+                    maxWidth: constraints.maxWidth,
                     height: math.min(
                       _orderDetailsHeight(context, orderGroup),
                       constraints.maxHeight,

@@ -289,6 +289,29 @@ async function createSchema({ run, all }) {
   `);
   await run(`CREATE INDEX IF NOT EXISTS idx_work_order_scrap_wo ON work_order_scrap (work_order_id)`);
 
+  // Reports on a stage (owner, 2026-12-23; reports.js): still working or
+  // done, pieces and weight side by side, a note and a photo, from the
+  // manager's phone or the owner's desktop. Rows are only added.
+  await run(`
+    CREATE TABLE IF NOT EXISTS work_order_node_reports (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      work_order_id INTEGER NOT NULL REFERENCES work_orders(id) ON DELETE CASCADE,
+      node_key TEXT NOT NULL,
+      pass INTEGER NOT NULL DEFAULT 0,
+      state TEXT NOT NULL CHECK (state IN ('working', 'done')),
+      pieces INTEGER NOT NULL CHECK (pieces >= 0),
+      weight_mg INTEGER CHECK (weight_mg IS NULL OR weight_mg >= 0),
+      note TEXT NOT NULL DEFAULT '',
+      photo_key TEXT NOT NULL DEFAULT '',
+      source TEXT NOT NULL CHECK (source IN ('desktop', 'phone')),
+      request_key TEXT UNIQUE,
+      created_by INTEGER,
+      occurred_at TEXT NOT NULL,
+      recorded_at TEXT NOT NULL
+    )
+  `);
+  await run(`CREATE INDEX IF NOT EXISTS idx_work_order_node_reports_wo ON work_order_node_reports (work_order_id, node_key)`);
+
   // The customer's files on an order, and the sections they are kept in (see
   // files.js). A section is only ever retired, so a file always has its name.
   await run(`

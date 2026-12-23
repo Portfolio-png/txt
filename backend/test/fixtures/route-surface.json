@@ -408,6 +408,7 @@
   "POST /api/work-orders/:id/dispatch",
   "POST /api/work-orders/:id/lots/divide",
   "POST /api/work-orders/:id/lots/finish",
+  "POST /api/work-orders/:id/lots/report",
   "POST /api/work-orders/:id/lots/scrap",
   "POST /api/work-orders/:id/save-as-item",
   "POST /api/work-orders/:id/scrap",

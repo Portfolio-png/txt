@@ -428,6 +428,50 @@ class DividePieces extends LotAction {
   final int pass;
 }
 
+/// How a stage stands in a report on it.
+enum NodeReportState {
+  working('working', 'Still working'),
+  done('done', 'Done');
+
+  const NodeReportState(this.wire, this.label);
+  final String wire;
+  final String label;
+}
+
+/// Where a report on a stage was sent from.
+enum NodeReportSource { desktop, phone }
+
+/// A report on stage [nodeKey] (owner, 2026-12-23; skill cnc-owner-manager):
+/// how it stands, its [pieces] and [weightMg] side by side, a [note] and a
+/// photo. Sent from the manager's phone, or from the desktop when the
+/// manager is away. Done moves [pieces] on, as [FinishPieces] does.
+class ReportNode extends LotAction {
+  const ReportNode({
+    required this.nodeKey,
+    required this.state,
+    required this.pieces,
+    required this.requestKey,
+    this.weightMg,
+    this.note = '',
+    this.photoKey = '',
+    this.pass = 0,
+    this.source = NodeReportSource.desktop,
+  });
+  final String nodeKey;
+  final NodeReportState state;
+  final int pieces;
+
+  /// Whole milligrams; null when it was not weighed.
+  final int? weightMg;
+  final String note;
+  final String photoKey;
+  final int pass;
+  final NodeReportSource source;
+
+  /// The same report sent twice is kept once.
+  final String requestKey;
+}
+
 /// Takes back the action move [moveId] was part of.
 class TakeBackMove extends LotAction {
   const TakeBackMove(this.moveId);

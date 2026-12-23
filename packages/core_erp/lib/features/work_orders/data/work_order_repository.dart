@@ -614,6 +614,22 @@ class ApiWorkOrderRepository implements WorkOrderRepository {
         <String, dynamic>{'nodeKey': nodeKey, 'pieces': pieces, 'machineId': ?machineId, if (pass > 0) 'pass': pass},
         'The pieces were not scrapped',
       ),
+      ReportNode() => (
+        'POST',
+        'lots/report',
+        <String, dynamic>{
+          'nodeKey': action.nodeKey,
+          'state': action.state.wire,
+          'pieces': action.pieces,
+          'weightMg': ?action.weightMg,
+          if (action.note.isNotEmpty) 'note': action.note,
+          if (action.photoKey.isNotEmpty) 'photoKey': action.photoKey,
+          if (action.pass > 0) 'pass': action.pass,
+          'source': action.source.name,
+          'requestKey': action.requestKey,
+        },
+        'The report was not sent',
+      ),
       DividePieces(:final nodeKey, :final ways, :final pass) => (
         'POST',
         'lots/divide',

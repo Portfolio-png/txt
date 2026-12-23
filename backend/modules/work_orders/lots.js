@@ -515,6 +515,21 @@ function createLots({ get, all, run, desk, appendLog, refusal, now, followMachin
     });
   }
 
+  /// A report on a stage (reports.js): [write] keeps it, and a report that
+  /// says done moves its pieces on, in the same change. A report sent twice
+  /// moves nothing the second time.
+  function report(row, { nodeKey, pass = 0 }, ctx = {}, write) {
+    return change(row, 'lots_report', ctx, async (state, full) => {
+      const node = restingStage(state, nodeKey, 'reported on');
+      const atPass = passOf(pass);
+      const written = await write(state, node, atPass, full);
+      if (written?.state === 'done') {
+        await finishIn(state, node, atPass, pieceCount(written.pieces, 'Pieces done'), null, full);
+      }
+      return written;
+    });
+  }
+
   /// Pieces that came out bad leave the job at the place they are at.
   function scrap(row, { nodeKey, pass = 0, pieces, machineId = null }, ctx = {}) {
     return change(row, 'lots_scrap', ctx, async (state, full) => {
@@ -761,7 +776,7 @@ function createLots({ get, all, run, desk, appendLog, refusal, now, followMachin
     });
   }
 
-  return { enter, unenter, finish, scrap, divide, takeBack, handOut, progress, graphOf };
+  return { enter, unenter, finish, report, scrap, divide, takeBack, handOut, progress, graphOf };
 }
 
 module.exports = { createLots, jobGraph, lotsDto, project, placeOf, placeParts };

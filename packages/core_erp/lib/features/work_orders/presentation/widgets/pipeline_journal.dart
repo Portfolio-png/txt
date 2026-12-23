@@ -76,12 +76,16 @@ class JournalEnd extends StatelessWidget {
         children: [
           Icon(icon, size: 18, color: ink),
           const SizedBox(width: 8),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w600,
-              color: ink,
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: ink,
+              ),
             ),
           ),
         ],
@@ -294,12 +298,16 @@ class JournalBubble extends StatelessWidget {
             ),
             const SizedBox(width: 6),
           ],
-          Text(
-            name,
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              color: ink,
+          Flexible(
+            child: Text(
+              name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: ink,
+              ),
             ),
           ),
           if (time.isNotEmpty)
@@ -1790,4 +1798,147 @@ class _TimeFieldState extends State<_TimeField> with _Boxed<_TimeField> {
       ),
     );
   }
+}
+
+/// How a node of an order is coloured in its short row of capsules.
+enum JobLineLook {
+  /// Its pieces have gone on.
+  done,
+
+  /// Its pieces are here, within its time.
+  now,
+
+  /// Its pieces are here and one of its options is to be picked.
+  pick,
+
+  /// Its pieces are here past its time.
+  timeUp,
+
+  /// Nothing has reached it yet.
+  waiting,
+}
+
+/// One node of an order in its short row: a capsule with the node's name and
+/// what it is now, coloured by [look].
+class JobLineCapsule extends StatelessWidget {
+  const JobLineCapsule({
+    super.key,
+    required this.name,
+    required this.detail,
+    required this.look,
+    this.selected = false,
+  });
+
+  final String name;
+
+  /// The option taken, the time left, "Pick one" or "Time up"; may be empty.
+  final String detail;
+  final JobLineLook look;
+
+  /// Its report is open beside the order: drawn with a ring round it.
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final (Color fill, Color edge, Color ink, IconData icon, double width) =
+        switch (look) {
+          JobLineLook.done => (
+            SoftErpTheme.successBg,
+            SoftErpTheme.successBorder,
+            SoftErpTheme.successText,
+            Icons.check_rounded,
+            1.0,
+          ),
+          JobLineLook.now => (
+            SoftErpTheme.accentSurface,
+            SoftErpTheme.accent,
+            SoftErpTheme.accent,
+            Icons.schedule_rounded,
+            2.0,
+          ),
+          JobLineLook.pick => (
+            SoftErpTheme.warningBg,
+            SoftErpTheme.warningBorder,
+            SoftErpTheme.warningText,
+            Icons.call_split_rounded,
+            1.0,
+          ),
+          JobLineLook.timeUp => (
+            SoftErpTheme.dangerBg,
+            SoftErpTheme.dangerText,
+            SoftErpTheme.dangerText,
+            Icons.alarm_rounded,
+            2.0,
+          ),
+          JobLineLook.waiting => (
+            SoftErpTheme.sectionSurface,
+            SoftErpTheme.border,
+            SoftErpTheme.textSecondary,
+            Icons.radio_button_unchecked_rounded,
+            1.0,
+          ),
+        };
+    final nameInk = look == JobLineLook.waiting
+        ? SoftErpTheme.textPrimary
+        : ink;
+    return Container(
+      height: 36,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(
+        color: fill,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: edge, width: width),
+        boxShadow: selected
+            ? [
+                BoxShadow(
+                  color: SoftErpTheme.accent.withAlpha(90),
+                  spreadRadius: 4,
+                ),
+              ]
+            : null,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 16, color: ink),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: name,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: nameInk,
+                    ),
+                  ),
+                  if (detail.isNotEmpty)
+                    TextSpan(
+                      text: ' · $detail',
+                      style: TextStyle(color: ink),
+                    ),
+                ],
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 14),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The arrow between two capsules of an order's short row.
+class JobLineArrow extends StatelessWidget {
+  const JobLineArrow({super.key});
+
+  @override
+  Widget build(BuildContext context) => Icon(
+    Icons.arrow_right_alt_rounded,
+    size: 20,
+    color: SoftErpTheme.textMuted,
+  );
 }

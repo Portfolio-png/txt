@@ -239,6 +239,24 @@ function registerWorkOrdersRoutes({
   }
 
   app.post(
+    '/api/work-orders/:id/lots/report',
+    requirePermission('orders.update'),
+    send('work_orders.lots.report', (req) => ({
+      id: req.params.id,
+      nodeKey: req.body?.nodeKey,
+      pass: req.body?.pass,
+      state: req.body?.state,
+      pieces: req.body?.pieces,
+      weightMg: req.body?.weightMg,
+      note: req.body?.note,
+      photoKey: req.body?.photoKey,
+      source: req.body?.source,
+      requestKey: req.body?.requestKey,
+      occurredAt: req.body?.occurredAt,
+    })),
+  );
+
+  app.post(
     '/api/work-orders/:id/lots/divide',
     requirePermission('orders.update'),
     send('work_orders.lots.divide', (req) => ({

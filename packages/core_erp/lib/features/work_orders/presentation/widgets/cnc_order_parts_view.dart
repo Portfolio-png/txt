@@ -25,6 +25,8 @@ import 'cnc_job_dialogs.dart';
 import 'cnc_order_part_panel.dart';
 import 'job_journal.dart';
 import 'job_pipeline.dart';
+import 'node_report_panel.dart';
+import 'order_side_panel.dart';
 import 'order_files.dart';
 
 /// An order's parts as the order details show them (owner, 2026-12-12:
@@ -129,6 +131,69 @@ class _CncOrderPartsViewState extends State<CncOrderPartsView> {
     letterSpacing: 0.3,
     color: SoftErpTheme.textSecondary,
   );
+
+  /// The window this view sits in, which can open a panel beside itself.
+  OrderSidePanelController? _host;
+  Object? _reportId;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _host = OrderSidePanelHost.of(context);
+  }
+
+  @override
+  void dispose() {
+    // A report open for a part of this view goes with it (another tab).
+    final host = _host;
+    final id = _reportId;
+    if (host != null && id != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => host.close(id));
+    }
+    super.dispose();
+  }
+
+  static String _reportKey(int partId, String nodeKey) =>
+      'report-$partId-$nodeKey';
+
+  /// Opens the report on a stage of [part] beside the order's window
+  /// (owner, 2026-12-23): the same report the manager sends from the phone.
+  void _report(WorkOrderRecord part, JournalNodeAt at) {
+    final host = _host;
+    if (host == null) return;
+    final id = _reportKey(part.id, at.nodeKey);
+    final upload =
+        widget.uploadFile ?? context.read<QuotesProvider>().uploadCadFile;
+    final own = widget.fetchFile;
+    final quotes = own == null ? context.read<QuotesProvider>() : null;
+    Future<Uint8List?> fetch(String key) => own != null
+        ? own(key)
+        : quotes!.fetchCadBytes(objectKey: key);
+    setState(() {
+      _selectedId = part.id;
+      _showCode = false;
+      _reportId = id;
+    });
+    host.open(
+      id,
+      (_) => NodeReportPanel(
+        jobId: part.id,
+        nodeKey: at.nodeKey,
+        stageName: at.stageName,
+        option: at.option,
+        idle: at.idle,
+        subtitle: [
+          part.orderNo,
+          part.itemName,
+          part.clientName,
+        ].where((one) => one.isNotEmpty).join(' · '),
+        onClose: () => host.close(id),
+        upload: upload,
+        pickFiles: widget.pickFiles,
+        fetch: fetch,
+      ),
+    );
+  }
 
   Future<Uint8List?> _fetch(String key) {
     final own = widget.fetchFile;
@@ -397,22 +462,116 @@ class _CncOrderPartsViewState extends State<CncOrderPartsView> {
       children: [
         Text(
           [
-            'PIPELINE',
-            if (part.pipelineName.isNotEmpty) part.pipelineName,
+            others.isEmpty ? 'PIPELINE' : 'PIPELINES',
+            if (others.isEmpty && part.pipelineName.isNotEmpty)
+              part.pipelineName,
             if (others.isNotEmpty) part.itemName,
           ].join(' · '),
           style: _label,
         ),
         const SizedBox(height: 8),
-        // Version 1 (doc 22): the order on its line of nodes, with what
-        // happened, where the workspace follows pipelines so.
+        // Version 1 (doc 22): every part on one short row of coloured
+        // capsules, its action under it, reached by Tab and Enter; the part
+        // picked here is the one whose files are shown below.
         if (ConfigService.instance.pipelineJournal)
-          JobJournal(key: ValueKey<int>(part.id), job: part)
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 380),
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final p in parts)
+                    _partLine(
+                      p,
+                      selected: p.id == part.id,
+                      many: parts.length > 1,
+                    ),
+                ],
+              ),
+            ),
+          )
         else
           JobPipelineView(job: part),
         Divider(height: 28, color: SoftErpTheme.border),
         Expanded(child: files),
       ],
+    );
+  }
+
+  /// One part of the order on its short row of capsules; tapping it (or
+  /// Enter on it) shows its files below.
+  Widget _partLine(
+    WorkOrderRecord p, {
+    required bool selected,
+    required bool many,
+  }) {
+    final name = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          p.itemName,
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+            color: SoftErpTheme.textPrimary,
+          ),
+        ),
+        Text(
+          [
+            piecesLabel(p.targetQty),
+            if (p.woNo.isNotEmpty) p.woNo,
+          ].join(' · '),
+          style: _soft,
+        ),
+      ],
+    );
+    final open = OrderSidePanelHost.openIdOf(context);
+    final mine = 'report-${p.id}-';
+    final line = JobJournal(
+      key: ValueKey<String>('order_part_journal_${p.id}'),
+      job: p,
+      compact: true,
+      onReport: _host == null ? null : (at) => _report(p, at),
+      reporting: open is String && open.startsWith(mine)
+          ? open.substring(mine.length)
+          : null,
+    );
+    final edge = selected && many ? SoftErpTheme.accent : SoftErpTheme.border;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: SoftErpTheme.cardSurface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: edge, width: selected && many ? 2 : 1),
+        ),
+        child: InkWell(
+          key: ValueKey<String>('order_part_line_${p.id}'),
+          borderRadius: BorderRadius.circular(14),
+          onTap: () => setState(() {
+            _selectedId = p.id;
+            _showCode = false;
+          }),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: LayoutBuilder(
+              builder: (context, box) => box.maxWidth < 560
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [name, const SizedBox(height: 10), line],
+                    )
+                  : Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(width: 190, child: name),
+                        Expanded(child: line),
+                      ],
+                    ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 
