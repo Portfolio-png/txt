@@ -1,0 +1,107 @@
+name: CNC demo (Windows)
+
+# One zip that runs the Linesight CNC demo on a single Windows PC: the app,
+# the CNC server, a Node to run it and "Start Linesight demo". Nothing leaves
+# that PC; no phone, no cloud server. For showing the product, not for a
+# client install (no installer, no signing, the app's Windows name is still
+# the template's).
+#
+# Run by hand: Actions → CNC demo (Windows) → Run workflow, on the branch to
+# show (or push a change to the demo's files). The zip is the run's artifact
+# "linesight-cnc-demo-windows".
+
+on:
+  workflow_dispatch:
+  # "Run workflow" shows only for a workflow on main; until this one is
+  # there, pushing a change to the demo's own files builds it.
+  push:
+    branches: [ "feat/**" ]
+    paths:
+      - ".github/workflows/cnc-demo-windows.yml"
+      - "scripts/cnc-demo/**"
+      - "backend/scripts/cnc-demo-seed.js"
+
+permissions:
+  contents: read
+
+jobs:
+  demo:
+    name: Build the CNC demo zip
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          # Same pin as the other workflows: the version the app is built with.
+          flutter-version: '3.41.0'
+          cache: true
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Flutter pub get
+        run: flutter pub get
+
+      # Talks to the server on the same PC (http://localhost:18080, the
+      # app's default) and signs in by itself with the demo's account.
+      - name: Build the app (Windows, release)
+        run: flutter build windows --release --build-name=1.0.${{ github.run_number }} --build-number=${{ github.run_number }}
+
+      - name: Install the server's packages
+        working-directory: backend
+        run: npm ci --omit=dev
+
+      - name: Put the demo together
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $out = "dist/LinesightDemo"
+          New-Item -ItemType Directory -Force -Path "$out/app", "$out/server", "$out/node" | Out-Null
+          Copy-Item -Recurse "build/windows/x64/runner/Release/*" "$out/app"
+          # The server as it is in the repository, without its tests.
+          $skip = @("test", "journey", "deploy", "uploads", "backups")
+          Get-ChildItem backend -Force | Where-Object { $skip -notcontains $_.Name -and $_.Name -notmatch '\.(db|sqlite|sqlite3)$' } |
+            ForEach-Object { Copy-Item -Recurse $_.FullName "$out/server" }
+          Copy-Item (Get-Command node).Source "$out/node/node.exe"
+          Copy-Item "scripts/cnc-demo/*" $out
+
+      # The demo on a real Windows machine, the way the PC will run it: the
+      # bundle's own Node and server, the demo filled in, five parts there.
+      - name: Try the demo server on Windows
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $out = (Resolve-Path "dist/LinesightDemo").Path
+          $data = Join-Path $env:RUNNER_TEMP "LinesightDemo"
+          $env:DB_PATH = "$data/paper.db"
+          $env:PAPER_UPLOAD_DIR = "$data/uploads"
+          $env:PAPER_STORAGE_KEY_DIR = "$data/storage-keys"
+          $env:WORKSPACE_MODE = "cnc"
+          $env:PORT = "18080"
+          $env:PAPER_SUPER_ADMIN_EMAIL = "super@paper.local"
+          $env:PAPER_SUPER_ADMIN_PASSWORD = "Paper@12345"
+          $server = Start-Process -FilePath "$out/node/node.exe" -ArgumentList "server.js" -WorkingDirectory "$out/server" -PassThru -RedirectStandardOutput "$data-server.log" -RedirectStandardError "$data-server.err"
+          try {
+            & "$out/node/node.exe" "$out/server/scripts/cnc-demo-seed.js" http://localhost:18080 super@paper.local Paper@12345
+            if ($LASTEXITCODE -ne 0) { throw "The demo could not be filled in." }
+            $login = Invoke-RestMethod -Method Post -Uri http://localhost:18080/api/auth/login -ContentType "application/json" -Body '{"email":"super@paper.local","password":"Paper@12345"}'
+            $jobs = Invoke-RestMethod -Uri http://localhost:18080/api/work-orders -Headers @{ Authorization = "Bearer $($login.token)" }
+            $list = if ($jobs.workOrders) { $jobs.workOrders } else { $jobs.data }
+            if (@($list).Count -ne 5) { throw "Expected 5 demo parts, found $(@($list).Count)." }
+            Write-Host "The demo server runs on Windows with $(@($list).Count) parts."
+          } finally {
+            Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue
+            Get-Content "$data-server.err" -ErrorAction SilentlyContinue | Select-Object -Last 20
+          }
+
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: linesight-cnc-demo-windows
+          path: dist/LinesightDemo
+          retention-days: 14
