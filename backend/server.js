@@ -11984,7 +11984,8 @@ function startServer() {
   console.log(`Booting Paper backend on port ${PORT} using ${DB_PATH}`);
   return new Promise((resolve, reject) => {
     
-    const server = app.listen(PORT, '0.0.0.0', async () => {
+    // HOST=127.0.0.1 keeps a one-PC server (the Windows demo) off the network.
+    const server = app.listen(PORT, process.env.HOST || '0.0.0.0', async () => {
       console.log(`Paper backend listening on port ${PORT}`);
       
       // Initialize Bonjour mDNS

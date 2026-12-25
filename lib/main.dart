@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import 'app/bundled_server_gate.dart';
+import 'core/services/bundled_server.dart';
 import 'package:flutter/foundation.dart';
 import 'package:core_erp/core/sync/die_raw_plan_local_store.dart';
 import 'package:core_erp/core/services/dropdown_hidden_values.dart';
@@ -317,7 +320,13 @@ Future<void> main() async {
         );
         DiagnosticsLog.instance.write('SELFTEST', 'sent to Sentry');
       }
-      runApp(const MyApp());
+      // The Windows demo starts its own server first (doc 19); every other
+      // build goes straight in.
+      runApp(
+        BundledServer.wanted
+            ? BundledServerGate(baseUrl: _apiBaseUrl, child: const MyApp())
+            : const MyApp(),
+      );
       // New Mac builds from this server (Sparkle). Release builds only: a
       // developer's `flutter run` never replaces itself.
       if (kReleaseMode && !_isDemoMode) {

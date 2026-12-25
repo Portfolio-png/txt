@@ -20,6 +20,8 @@ on:
       - ".github/workflows/cnc-demo-windows.yml"
       - "scripts/cnc-demo/**"
       - "backend/scripts/cnc-demo-seed.js"
+      - "lib/core/services/bundled_server.dart"
+      - "lib/app/bundled_server_gate.dart"
 
 permissions:
   contents: read
@@ -47,10 +49,10 @@ jobs:
       - name: Flutter pub get
         run: flutter pub get
 
-      # Talks to the server on the same PC (http://localhost:18080, the
-      # app's default) and signs in by itself with the demo's account.
+      # Starts the server beside it by itself (PAPER_BUNDLED_SERVER), talks
+      # to it on this PC only, and signs in with the demo's account.
       - name: Build the app (Windows, release)
-        run: flutter build windows --release --build-name=1.0.${{ github.run_number }} --build-number=${{ github.run_number }}
+        run: flutter build windows --release --build-name=1.0.${{ github.run_number }} --build-number=${{ github.run_number }} --dart-define=PAPER_BUNDLED_SERVER=true --dart-define=PAPER_API_BASE_URL=http://127.0.0.1:18080
 
       - name: Install the server's packages
         working-directory: backend
@@ -68,7 +70,8 @@ jobs:
           Get-ChildItem backend -Force | Where-Object { $skip -notcontains $_.Name -and $_.Name -notmatch '\.(db|sqlite|sqlite3)$' } |
             ForEach-Object { Copy-Item -Recurse $_.FullName "$out/server" }
           Copy-Item (Get-Command node).Source "$out/node/node.exe"
-          Copy-Item "scripts/cnc-demo/*" $out
+          Copy-Item "scripts/cnc-demo/demo-server.js" "$out/server"
+          Copy-Item "scripts/cnc-demo/*" $out -Exclude "demo-server.js"
 
       # The demo on a real Windows machine, the way the PC will run it: the
       # bundle's own Node and server, the demo filled in, five parts there.
@@ -85,18 +88,22 @@ jobs:
           $env:PORT = "18080"
           $env:PAPER_SUPER_ADMIN_EMAIL = "super@paper.local"
           $env:PAPER_SUPER_ADMIN_PASSWORD = "Paper@12345"
-          $server = Start-Process -FilePath "$out/node/node.exe" -ArgumentList "server.js" -WorkingDirectory "$out/server" -PassThru -RedirectStandardOutput "$data-server.log" -RedirectStandardError "$data-server.err"
+          $env:HOST = "127.0.0.1"
+          $env:PAPER_DEMO_LOG = "$data-server.log"
+          New-Item -ItemType Directory -Force -Path $data | Out-Null
+          # Started the way the app starts it: the wrapper, its output in a log.
+          $server = Start-Process -FilePath "$out/node/node.exe" -ArgumentList "demo-server.js" -WorkingDirectory "$out/server" -PassThru
           try {
-            & "$out/node/node.exe" "$out/server/scripts/cnc-demo-seed.js" http://localhost:18080 super@paper.local Paper@12345
+            & "$out/node/node.exe" "$out/server/scripts/cnc-demo-seed.js" http://127.0.0.1:18080 super@paper.local Paper@12345
             if ($LASTEXITCODE -ne 0) { throw "The demo could not be filled in." }
-            $login = Invoke-RestMethod -Method Post -Uri http://localhost:18080/api/auth/login -ContentType "application/json" -Body '{"email":"super@paper.local","password":"Paper@12345"}'
-            $jobs = Invoke-RestMethod -Uri http://localhost:18080/api/work-orders -Headers @{ Authorization = "Bearer $($login.token)" }
+            $login = Invoke-RestMethod -Method Post -Uri http://127.0.0.1:18080/api/auth/login -ContentType "application/json" -Body '{"email":"super@paper.local","password":"Paper@12345"}'
+            $jobs = Invoke-RestMethod -Uri http://127.0.0.1:18080/api/work-orders -Headers @{ Authorization = "Bearer $($login.token)" }
             $list = if ($jobs.workOrders) { $jobs.workOrders } else { $jobs.data }
             if (@($list).Count -ne 5) { throw "Expected 5 demo parts, found $(@($list).Count)." }
             Write-Host "The demo server runs on Windows with $(@($list).Count) parts."
           } finally {
             Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue
-            Get-Content "$data-server.err" -ErrorAction SilentlyContinue | Select-Object -Last 20
+            Get-Content "$data-server.log" -ErrorAction SilentlyContinue | Select-Object -Last 20
           }
 
       - name: Upload
