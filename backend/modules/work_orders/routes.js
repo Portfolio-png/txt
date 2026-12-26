@@ -32,6 +32,8 @@ function registerWorkOrdersRoutes({
   );
 
   // Before '/:id', which would answer for them.
+  // The owner's week on his phone (skill cnc-owner-manager §0.5).
+  app.get('/api/work-orders/week', requirePermission('orders.read'), send('work_orders.week', () => ({})));
   // The floor's numbers for one version of a pipeline (doc 21 P5).
   app.get(
     '/api/work-orders/pipeline-tracking',
@@ -251,6 +253,20 @@ function registerWorkOrdersRoutes({
       note: req.body?.note,
       photoKey: req.body?.photoKey,
       source: req.body?.source,
+      requestKey: req.body?.requestKey,
+      occurredAt: req.body?.occurredAt,
+    })),
+  );
+
+  // The owner's note on a stage (skill cnc-owner-manager §0.5).
+  app.post(
+    '/api/work-orders/:id/notes',
+    requirePermission('orders.update'),
+    send('work_orders.notes.add', (req) => ({
+      id: req.params.id,
+      nodeKey: req.body?.nodeKey,
+      pass: req.body?.pass,
+      text: req.body?.text,
       requestKey: req.body?.requestKey,
       occurredAt: req.body?.occurredAt,
     })),

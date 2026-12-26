@@ -20619,6 +20619,371 @@
       "usedBy": []
     },
     {
+      "name": "work_orders.notes.add",
+      "module": "work_orders",
+      "permission": "orders.update",
+      "internal": false,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "The owner's note on a stage of an order: text only, never pieces or weight. Shown in What happened and on the manager's phone.",
+      "input": {
+        "id": {
+          "type": "integer",
+          "required": true,
+          "gt": 0
+        },
+        "nodeKey": {
+          "type": "string",
+          "required": true,
+          "nonEmpty": true
+        },
+        "pass": {
+          "type": "integer"
+        },
+        "text": {
+          "type": "string"
+        },
+        "requestKey": {
+          "type": "string"
+        },
+        "occurredAt": {
+          "type": "string"
+        }
+      },
+      "output": {
+        "workOrder": {
+          "type": "object",
+          "fields": {
+            "id": {
+              "type": "integer"
+            },
+            "woNo": {
+              "type": "string"
+            },
+            "orderItemId": {
+              "type": "integer"
+            },
+            "orderNo": {
+              "type": "string"
+            },
+            "quoteId": {
+              "type": "integer"
+            },
+            "quoteLineId": {
+              "type": "integer"
+            },
+            "itemId": {
+              "type": "integer"
+            },
+            "itemName": {
+              "type": "string"
+            },
+            "cadFileKey": {
+              "type": "string"
+            },
+            "cadFileName": {
+              "type": "string"
+            },
+            "clientId": {
+              "type": "integer"
+            },
+            "clientName": {
+              "type": "string"
+            },
+            "machineId": {
+              "type": "integer"
+            },
+            "machineName": {
+              "type": "string"
+            },
+            "machines": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "machineId": {
+                    "type": "integer"
+                  },
+                  "machineName": {
+                    "type": "string"
+                  },
+                  "quantity": {
+                    "type": "integer"
+                  },
+                  "completedQty": {
+                    "type": "integer"
+                  },
+                  "scrapQty": {
+                    "type": "integer"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "startedAt": {
+                    "type": "string"
+                  },
+                  "completedAt": {
+                    "type": "string"
+                  },
+                  "nodeKey": {
+                    "type": "string"
+                  },
+                  "pass": {
+                    "type": "integer"
+                  }
+                }
+              }
+            },
+            "pipelineId": {
+              "type": "integer"
+            },
+            "pipelineName": {
+              "type": "string"
+            },
+            "lots": {
+              "type": "object",
+              "nullable": true,
+              "fields": {
+                "entered": {
+                  "type": "integer"
+                },
+                "places": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      },
+                      "onMachines": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "scrapped": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "visits": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "came": {
+                        "type": "integer"
+                      },
+                      "left": {
+                        "type": "integer"
+                      },
+                      "scrapped": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "moves": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "id": {
+                        "type": "integer"
+                      },
+                      "kind": {
+                        "type": "string"
+                      },
+                      "from": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "to": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "fromPass": {
+                        "type": "integer"
+                      },
+                      "toPass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      },
+                      "standing": {
+                        "type": "integer"
+                      },
+                      "machineId": {
+                        "type": "integer",
+                        "nullable": true
+                      },
+                      "actionId": {
+                        "type": "integer"
+                      },
+                      "cancelsId": {
+                        "type": "integer",
+                        "nullable": true
+                      },
+                      "occurredAt": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "stages": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "seq": {
+                    "type": "integer"
+                  },
+                  "stageId": {
+                    "type": "integer"
+                  },
+                  "code": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "startedAt": {
+                    "type": "string"
+                  },
+                  "completedAt": {
+                    "type": "string"
+                  },
+                  "machineId": {
+                    "type": "integer"
+                  },
+                  "machineName": {
+                    "type": "string"
+                  },
+                  "benchId": {
+                    "type": "integer"
+                  },
+                  "benchName": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "scrap": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "id": {
+                    "type": "integer"
+                  },
+                  "stageId": {
+                    "type": "integer"
+                  },
+                  "stageName": {
+                    "type": "string"
+                  },
+                  "machineId": {
+                    "type": "integer"
+                  },
+                  "machineName": {
+                    "type": "string"
+                  },
+                  "weightMg": {
+                    "type": "integer"
+                  },
+                  "occurredAt": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "stepSeq": {
+              "type": "integer"
+            },
+            "stageName": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string"
+            },
+            "targetQty": {
+              "type": "integer"
+            },
+            "completedQty": {
+              "type": "integer"
+            },
+            "scrapQty": {
+              "type": "integer"
+            },
+            "dispatchedQty": {
+              "type": "integer"
+            },
+            "priority": {
+              "type": "integer"
+            },
+            "challanId": {
+              "type": "integer"
+            },
+            "challanNo": {
+              "type": "string"
+            },
+            "notes": {
+              "type": "string"
+            },
+            "programFileKey": {
+              "type": "string"
+            },
+            "programFileName": {
+              "type": "string"
+            },
+            "poNumber": {
+              "type": "string"
+            },
+            "poDate": {
+              "type": "string"
+            },
+            "createdAt": {
+              "type": "string"
+            },
+            "updatedAt": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "usedBy": []
+    },
+    {
       "name": "work_orders.pipelines.start",
       "module": "work_orders",
       "permission": null,
@@ -23251,6 +23616,108 @@
             },
             "updatedAt": {
               "type": "string"
+            }
+          }
+        }
+      },
+      "usedBy": []
+    },
+    {
+      "name": "work_orders.week",
+      "module": "work_orders",
+      "permission": "orders.read",
+      "internal": false,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "The owner's week: where orders waited longest by stage, time-ups by stage and machine, and what got done since Monday.",
+      "input": {},
+      "output": {
+        "weekStart": {
+          "type": "string"
+        },
+        "waits": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "fields": {
+              "name": {
+                "type": "string"
+              },
+              "averageS": {
+                "type": "integer"
+              },
+              "pieces": {
+                "type": "integer"
+              },
+              "ordersNow": {
+                "type": "integer"
+              }
+            }
+          }
+        },
+        "timeUps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "fields": {
+              "stepName": {
+                "type": "string"
+              },
+              "machineNames": {
+                "type": "string"
+              },
+              "times": {
+                "type": "integer"
+              }
+            }
+          }
+        },
+        "done": {
+          "type": "object",
+          "fields": {
+            "orders": {
+              "type": "integer"
+            },
+            "nodes": {
+              "type": "integer"
+            },
+            "notes": {
+              "type": "integer"
+            }
+          }
+        },
+        "latest": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "fields": {
+              "id": {
+                "type": "integer"
+              },
+              "workOrderId": {
+                "type": "integer"
+              },
+              "orderNo": {
+                "type": "string"
+              },
+              "itemName": {
+                "type": "string"
+              },
+              "eventType": {
+                "type": "string"
+              },
+              "note": {
+                "type": "string"
+              },
+              "payload": {
+                "type": "object"
+              },
+              "actorName": {
+                "type": "string"
+              },
+              "createdAt": {
+                "type": "string"
+              }
             }
           }
         }

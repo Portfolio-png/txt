@@ -136,6 +136,8 @@ import 'package:core_erp/features/search/presentation/providers/search_provider.
 import 'package:sentry_flutter/sentry_flutter.dart';
 import 'core/services/auto_updater_service.dart';
 import 'core/services/phone_alerts.dart';
+import 'app/owner_phone_host.dart';
+import 'package:core_erp/features/owner_phone/owner_phone_shell.dart';
 import 'core/services/mac_updates.dart';
 import 'core/services/diagnostics_log.dart';
 import 'package:core_erp/core/services/app_performance.dart';
@@ -1680,6 +1682,19 @@ class _AuthGateState extends State<_AuthGate> {
     } else if (!authenticated) {
       _lastRefreshToken = null;
     }
-    return authenticated ? const AppShell() : const LoginScreen();
+    if (!authenticated) return const LoginScreen();
+    // The owner's own phone app (skill cnc-owner-manager §0.5): a super
+    // admin on a phone-sized screen, where the workspace says so. Everyone
+    // else, and every manufacturing server, gets the usual shell.
+    return ListenableBuilder(
+      listenable: WorkspaceStore.instance,
+      builder: (context, _) => OwnerPhoneShell.wanted(
+            ownerPhoneApp: WorkspaceStore.instance.profile.ownerPhoneApp,
+            superAdmin: auth.isSuperAdmin,
+            size: MediaQuery.sizeOf(context),
+          )
+          ? const OwnerPhoneHost()
+          : const AppShell(),
+    );
   }
 }

@@ -49,8 +49,10 @@ function standingMoves(moves) {
 }
 
 /// [graph] (nodes, lines) and the jobs taken on it: each { row, stages, moves }.
-/// [now] in milliseconds.
-function trackVersion(graph, jobs, { now }) {
+/// [now] in milliseconds. With [since] (milliseconds), a piece's time at a
+/// node counts only when it left there at or after it (the owner's week).
+function trackVersion(graph, jobs, { now, since = null }) {
+  const counts = (when) => since == null || (when != null && when >= since);
   const byKey = new Map(graph.nodes.map((node) => [node.key, node]));
   const outOf = new Map(graph.nodes.map((node) => [node.key, []]));
   for (const line of graph.lines) outOf.get(line.from)?.push(line);
@@ -118,7 +120,7 @@ function trackVersion(graph, jobs, { now }) {
           here.waiting += pieceCount;
           here._orders.add(id);
           if (from != null) here.oldestS = Math.max(here.oldestS, seconds(now - from));
-        } else if (stage.status === 'done' && from != null && at(stage.completed_at) != null) {
+        } else if (stage.status === 'done' && from != null && at(stage.completed_at) != null && counts(at(stage.completed_at))) {
           const here = nodeOf(stage.node_key);
           here.spentS += seconds(at(stage.completed_at) - from) * pieceCount;
           here.timedPieces += pieceCount;
@@ -147,8 +149,10 @@ function trackVersion(graph, jobs, { now }) {
         while (want > 0 && queue.length) {
           const first = queue[0];
           const take = Math.min(want, first.pieces);
-          here.spentS += seconds(when - first.when) * take;
-          here.timedPieces += take;
+          if (counts(when)) {
+            here.spentS += seconds(when - first.when) * take;
+            here.timedPieces += take;
+          }
           first.pieces -= take;
           want -= take;
           if (!first.pieces) queue.shift();

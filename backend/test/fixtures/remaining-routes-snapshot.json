@@ -606,6 +606,15 @@
   },
   "error": "Authentication required."
  },
+ "anonymous GET /api/work-orders/week": {
+  "status": 401,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Authentication required."
+ },
  "anonymous GET /api/workspace": {
   "status": 401,
   "type": "application/json",
@@ -1230,6 +1239,15 @@
   "error": "Authentication required."
  },
  "anonymous POST /api/work-orders/:id/lots/scrap": {
+  "status": 401,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Authentication required."
+ },
+ "anonymous POST /api/work-orders/:id/notes": {
   "status": 401,
   "type": "application/json",
   "shape": {
@@ -2291,6 +2309,22 @@
   },
   "error": "versionId is required"
  },
+ "owner GET /api/work-orders/week": {
+  "status": 200,
+  "type": "application/json",
+  "shape": {
+   "done": {
+    "nodes": "number",
+    "notes": "number",
+    "orders": "number"
+   },
+   "latest": [],
+   "success": "boolean",
+   "timeUps": [],
+   "waits": [],
+   "weekStart": "string"
+  }
+ },
  "owner GET /api/workspace": {
   "status": 200,
   "type": "application/json",
@@ -2987,6 +3021,19 @@
   "error": "nodeKey is required"
  },
  "owner POST /api/work-orders/:id/lots/scrap": {
+  "status": 400,
+  "type": "application/json",
+  "shape": {
+   "code": "string",
+   "error": "string",
+   "problems": [
+    "{…}"
+   ],
+   "success": "boolean"
+  },
+  "error": "nodeKey is required"
+ },
+ "owner POST /api/work-orders/:id/notes": {
   "status": 400,
   "type": "application/json",
   "shape": {

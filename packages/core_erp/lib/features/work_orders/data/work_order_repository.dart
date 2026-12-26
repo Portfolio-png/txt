@@ -636,6 +636,17 @@ class ApiWorkOrderRepository implements WorkOrderRepository {
         <String, dynamic>{'nodeKey': nodeKey, 'ways': ways, if (pass > 0) 'pass': pass},
         'The pieces were not divided',
       ),
+      NoteNode() => (
+        'POST',
+        'notes',
+        <String, dynamic>{
+          'nodeKey': action.nodeKey,
+          'text': action.text,
+          if (action.pass > 0) 'pass': action.pass,
+          'requestKey': action.requestKey,
+        },
+        'The note was not added',
+      ),
       TakeBackMove(:final moveId) => (
         'DELETE',
         'moves/$moveId',

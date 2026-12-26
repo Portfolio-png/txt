@@ -478,6 +478,42 @@ function workOrdersOperations({ get, all, run, desk }) {
         })),
     },
 
+    'work_orders.notes.add': {
+      permission: 'orders.update',
+      summary: "The owner's note on a stage of an order: text only, never pieces or weight. Shown in What happened and on the manager's phone.",
+      input: { fields: { id: F.id, nodeKey: F.key, pass: F.int, text: F.text, requestKey: F.text, occurredAt: F.text } },
+      output: F.obj({ workOrder: workOrderStepShape }),
+      run: (input, ctx) =>
+        refusing(async () => ({
+          ok: true,
+          workOrder: await service.noteNode(input.id, input, { actorUserId: ctx?.actor?.user?.id }),
+        })),
+    },
+
+    'work_orders.week': {
+      permission: 'orders.read',
+      summary: "The owner's week: where orders waited longest by stage, time-ups by stage and machine, and what got done since Monday.",
+      input: { fields: {} },
+      output: F.obj({
+        weekStart: F.text,
+        waits: F.list(F.obj({ name: F.text, averageS: F.int, pieces: F.int, ordersNow: F.int })),
+        timeUps: F.list(F.obj({ stepName: F.text, machineNames: F.text, times: F.int })),
+        done: F.obj({ orders: F.int, nodes: F.int, notes: F.int }),
+        latest: F.list(F.obj({
+          id: F.int,
+          workOrderId: F.int,
+          orderNo: F.text,
+          itemName: F.text,
+          eventType: F.text,
+          note: F.text,
+          payload: F.none,
+          actorName: F.text,
+          createdAt: F.text,
+        })),
+      }),
+      run: () => refusing(async () => ({ ok: true, ...(await service.weekSummary()) })),
+    },
+
     'work_orders.lots.scrap': {
       permission: 'orders.update',
       summary: 'Pieces that came out bad leave a job divided on the floor at the node they are at.',

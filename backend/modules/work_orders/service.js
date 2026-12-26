@@ -13,6 +13,8 @@ const {
 } = require('./pipeline');
 const { createJobScrap, rowToScrapDto, standing } = require('./scrap');
 const { createNodeReports } = require('./reports');
+const { createNodeNotes } = require('./notes');
+const { createWeek } = require('./week');
 const { createOrderFiles, isStored } = require('./files');
 const { createBenches } = require('./benches');
 const { createLots, lotsDto } = require('./lots');
@@ -194,10 +196,12 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
   const pipelines = createJobPipeline({ all, run, appendLog });
   const scraps = createJobScrap({ get, all, run, appendLog, refusal });
   const reports = createNodeReports({ get, all, run, refusal });
+  const notes = createNodeNotes({ get, all, run, refusal });
   const orderFiles = createOrderFiles({ get, all, run, refusal, now });
   const benches = createBenches({ get, all, run, refusal, now });
   const lots = createLots({ get, all, run, desk, appendLog, refusal, now, followMachines });
   const tracking = createTracking({ all, desk, refusal, now });
+  const week = createWeek({ all, get, desk, now });
   const alerts = createAlerts({ get, all, run, desk, refusal, now });
   const movesOf = (woId) => all('SELECT * FROM work_order_moves WHERE work_order_id = ? ORDER BY id', [woId]);
   const isLots = (row) => Number(row?.pipeline_lots || 0) === 1;
@@ -1419,6 +1423,41 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
     });
     return getWorkOrder(woId);
   }
+  /// The owner's note on a stage of an order (skill cnc-owner-manager §0.5):
+  /// text only. Kept in work_order_node_notes and told in What happened.
+  async function noteNode(id, body, { actorUserId = null } = {}) {
+    const woId = parseIntSafe(id);
+    const row = await get('SELECT * FROM work_orders WHERE id = ?', [woId]);
+    if (!row) throw refusal(404, 'work_order_not_found', 'Work order not found.');
+    const said = notes.read(body);
+    const part = row.item_name || 'This part';
+    let stageName = '';
+    if (isLots(row)) {
+      const graph = await lots.graphOf(row.pipeline_version_id);
+      const node = graph.nodes.find((one) => one.key === said.nodeKey && one.kind === 'operation');
+      stageName = node?.name || '';
+    } else {
+      const stage = (await pipelines.stagesOf(woId)).find((one) => String(one.node_key || '') === said.nodeKey);
+      stageName = stage?.stage_name || '';
+    }
+    if (!stageName) throw refusal(400, 'node_not_stage', `${part} does not go through that stage.`);
+    const stamp = now();
+    await withSavepoint(run, 'note_stage', async () => {
+      const written = await notes.add(row, said, { actorUserId, stamp, occurredAt: body.occurredAt });
+      if (!written) return;
+      await appendLog(woId, {
+        eventType: 'node_noted',
+        note: `${stageName}: ${said.text}`,
+        payload: {
+          noteId: written.id, nodeKey: said.nodeKey, pass: said.pass, text: said.text,
+          occurredAt: written.occurredAt,
+        },
+        actorUserId,
+        stamp,
+      });
+    });
+    return getWorkOrder(woId);
+  }
   const takeBackMove = (id, moveId, { actorUserId = null } = {}) =>
     onLots(id, 'take back a move on', (row) => lots.takeBack(row, moveId, { actorUserId }));
 
@@ -1565,6 +1604,7 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
   return {
     listWorkOrders,
     getWorkOrder,
+    noteNode,
     createWorkOrder,
     createFromOrder,
     intakeOrder,
@@ -1583,6 +1623,7 @@ function createWorkOrdersService({ get, all, run, desk, now = () => new Date().t
     dividePieces,
     takeBackMove,
     pipelineTracking: (versionId) => tracking.ofVersion(versionId),
+    weekSummary: () => week.summary(),
     alerts,
     addScrap,
     takeBackScrap,

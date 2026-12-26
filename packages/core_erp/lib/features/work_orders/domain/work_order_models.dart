@@ -472,6 +472,25 @@ class ReportNode extends LotAction {
   final String requestKey;
 }
 
+/// The owner's note on stage [nodeKey] (owner, 2026-12-26; skill
+/// cnc-owner-manager §0.5): text only, never pieces or weight, and it moves
+/// nothing. Shown in What happened and on the manager's phone. Sent with the
+/// lots' actions so every job, kept as lots or not, takes it the same way.
+class NoteNode extends LotAction {
+  const NoteNode({
+    required this.nodeKey,
+    required this.text,
+    required this.requestKey,
+    this.pass = 0,
+  });
+  final String nodeKey;
+  final String text;
+  final int pass;
+
+  /// The same note sent twice is kept once.
+  final String requestKey;
+}
+
 /// Takes back the action move [moveId] was part of.
 class TakeBackMove extends LotAction {
   const TakeBackMove(this.moveId);

@@ -135,10 +135,12 @@ class _NodeReportPanelState extends State<NodeReportPanel> {
     return null;
   }
 
-  /// The reports already sent on this stage, newest first.
+  /// The reports already sent on this stage, and the owner's notes on it
+  /// (skill cnc-owner-manager §0.5), newest first.
   List<WorkOrderLog> get _reports => [
     for (final log in _log)
-      if (log.eventType == 'node_reported' &&
+      if ((log.eventType == 'node_reported' ||
+              log.eventType == 'node_noted') &&
           log.payload['nodeKey'] == widget.nodeKey)
         log,
   ];
@@ -647,7 +649,8 @@ class _NodeReportPanelState extends State<NodeReportPanel> {
 
   Widget _entry(WorkOrderLog log) {
     final payload = log.payload;
-    final note = '${payload['note'] ?? ''}'.trim();
+    final isNote = log.eventType == 'node_noted';
+    final note = '${payload[isNote ? 'text' : 'note'] ?? ''}'.trim();
     final photoKey = '${payload['photoKey'] ?? ''}'.trim();
     final from = payload['source'] == 'phone' ? 'phone' : 'desktop';
     final fetch = widget.fetch;
@@ -658,11 +661,15 @@ class _NodeReportPanelState extends State<NodeReportPanel> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(
-            payload['state'] == 'done'
+            isNote
+                ? Icons.sticky_note_2_outlined
+                : payload['state'] == 'done'
                 ? Icons.check_circle_outline_rounded
                 : Icons.history_rounded,
             size: 20,
-            color: payload['state'] == 'done'
+            color: isNote
+                ? SoftErpTheme.accent
+                : payload['state'] == 'done'
                 ? SoftErpTheme.successText
                 : SoftErpTheme.textSecondary,
           ),
@@ -672,7 +679,7 @@ class _NodeReportPanelState extends State<NodeReportPanel> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  nodeReportLine(payload),
+                  isNote ? 'Note' : nodeReportLine(payload),
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
@@ -683,7 +690,7 @@ class _NodeReportPanelState extends State<NodeReportPanel> {
                 Text(
                   [
                     if (log.actorName.isNotEmpty) log.actorName,
-                    from,
+                    if (!isNote) from,
                     _when('${payload['occurredAt'] ?? log.createdAt}'),
                   ].where((one) => one.isNotEmpty).join(' · '),
                   style: TextStyle(

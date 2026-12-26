@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../../../core/services/socket_service.dart';
+import 'owner_week.dart';
 
 /// Pieces waiting at a step nearly or past the time set on it (doc 22 S3):
 /// what the owner is told, as the server said it.
@@ -181,6 +182,19 @@ class PipelineAlertsService {
 
   /// The server, without a slash at the end.
   String get root => _root;
+
+  /// The owner's week (skill cnc-owner-manager §0.5).
+  Future<OwnerWeek> week() async {
+    if (useMockResponses) return OwnerWeek(weekStart: DateTime.now());
+    final res = await _client.get(Uri.parse('$_root/api/work-orders/week'));
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw StateError(_error(res, 'The week could not be read.'));
+    }
+    final body = jsonDecode(utf8.decode(res.bodyBytes));
+    return OwnerWeek.fromJson(
+      body is Map ? body.cast<String, dynamic>() : const <String, dynamic>{},
+    );
+  }
 
   /// An alert seen: it leaves the bell.
   Future<void> dismiss(int id) async {

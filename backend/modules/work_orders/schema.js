@@ -312,6 +312,23 @@ async function createSchema({ run, all }) {
   `);
   await run(`CREATE INDEX IF NOT EXISTS idx_work_order_node_reports_wo ON work_order_node_reports (work_order_id, node_key)`);
 
+  // The owner's notes on a stage (owner, 2026-12-26; notes.js): text only,
+  // never pieces or weight. Rows are only added.
+  await run(`
+    CREATE TABLE IF NOT EXISTS work_order_node_notes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      work_order_id INTEGER NOT NULL REFERENCES work_orders(id) ON DELETE CASCADE,
+      node_key TEXT NOT NULL,
+      pass INTEGER NOT NULL DEFAULT 0,
+      text TEXT NOT NULL,
+      request_key TEXT UNIQUE,
+      created_by INTEGER,
+      occurred_at TEXT NOT NULL,
+      recorded_at TEXT NOT NULL
+    )
+  `);
+  await run(`CREATE INDEX IF NOT EXISTS idx_work_order_node_notes_wo ON work_order_node_notes (work_order_id, node_key)`);
+
   // The customer's files on an order, and the sections they are kept in (see
   // files.js). A section is only ever retired, so a file always has its name.
   await run(`

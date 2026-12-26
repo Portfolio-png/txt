@@ -1031,7 +1031,7 @@ void main() {
       FinishPieces() => cut,
       DividePieces() => divided,
       TakeBackMove() => cut,
-      ScrapPieces() || ReportNode() => repo.job,
+      ScrapPieces() || ReportNode() || NoteNode() => repo.job,
     };
     final jobs = WorkOrdersProvider(repository: repo);
     await jobs.loadWorkOrders();

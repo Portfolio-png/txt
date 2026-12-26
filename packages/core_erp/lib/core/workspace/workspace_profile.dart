@@ -23,6 +23,7 @@ class WorkspaceProfile {
     this.marketplace = false,
     this.stepAlerts = false,
     this.pipelineJournal = false,
+    this.ownerPhoneApp = false,
   });
 
   /// The name the server stores: `manufacturing`, `cnc`.
@@ -103,6 +104,12 @@ class WorkspaceProfile {
   /// still opens the way it always did.
   final bool pipelineJournal;
 
+  /// On a phone, the owner (a super admin) gets his own app: Today,
+  /// Production, Alerts and This week as bottom tabs, a note on a node, and
+  /// no entries (owner, 2026-12-26; skill cnc-owner-manager §0.5). Everyone
+  /// else, and every wide screen, gets the usual shell.
+  final bool ownerPhoneApp;
+
   bool hides(String navKey) => hiddenNavKeys.contains(navKey);
 
   /// Sheet-metal and general manufacturing: every screen, as the app was
@@ -151,6 +158,7 @@ class WorkspaceProfile {
     marketplace: true,
     stepAlerts: true,
     pipelineJournal: true,
+    ownerPhoneApp: true,
     replicaTables: <String>{'work_orders'},
     hiddenNavKeys: <String>{
       'inventory',

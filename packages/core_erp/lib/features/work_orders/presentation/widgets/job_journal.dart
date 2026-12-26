@@ -50,9 +50,19 @@ class JobJournal extends StatefulWidget {
     this.compact = false,
     this.onReport,
     this.reporting,
+    this.readOnly = false,
+    this.onNote,
   });
 
   final WorkOrderRecord job;
+
+  /// Shown, never changed: no picks, no Mark done. The owner's phone
+  /// (skill cnc-owner-manager §0.5) makes no entries.
+  final bool readOnly;
+
+  /// A note is added on a stage its pieces reached; each such stage gets
+  /// "Add a note" under it. No button when null.
+  final ValueChanged<JournalNodeAt>? onNote;
 
   /// In the short row: a stage its pieces reached is clicked (or Enter on
   /// it), to report on it. Stages cannot be clicked when null.
@@ -385,6 +395,7 @@ class _JobJournalState extends State<JobJournal> {
               ),
             ],
           );
+    final readOnly = widget.readOnly;
     final actions = <Widget>[
       if (now.choices)
         for (final (i, option) in step.options.indexed)
@@ -392,10 +403,12 @@ class _JobJournalState extends State<JobJournal> {
             key: ValueKey<String>('job_journal_pick_${option.key}'),
             name: option.name,
             time: journalTime(option.notifyAfterS),
-            onTap: _busy || _job.isClosed ? null : () => _pick(step, i),
+            onTap: readOnly || _busy || _job.isClosed
+                ? null
+                : () => _pick(step, i),
           ),
       if (now.look == JournalLook.now || now.look == JournalLook.timeUp)
-        if (!now.choices)
+        if (!now.choices && !readOnly)
           Tooltip(
             message: now.finish == null ? (now.finishWhy ?? '') : '',
             child: FilledButton.icon(
@@ -409,9 +422,73 @@ class _JobJournalState extends State<JobJournal> {
             ),
           ),
     ];
+    final said = readOnly ? _saidOn(step, now) : null;
+    final onNote = widget.onNote;
+    final notes = _notesOn(step, now);
     return Column(
       children: [
         drawn,
+        if (said != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              said,
+              key: ValueKey<String>('job_journal_said_${step.key}'),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 14,
+                color: SoftErpTheme.textSecondary,
+              ),
+            ),
+          ),
+        if (notes > 0 || (onNote != null && now.at != null))
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (notes > 0)
+                  Container(
+                    key: ValueKey<String>('job_journal_notes_${step.key}'),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: SoftErpTheme.accentSoft,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      notes == 1 ? '1 note' : '$notes notes',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: SoftErpTheme.accentInk,
+                      ),
+                    ),
+                  ),
+                if (onNote != null && now.at != null)
+                  OutlinedButton.icon(
+                    key: ValueKey<String>('job_journal_note_${step.key}'),
+                    onPressed: () => onNote(
+                      JournalNodeAt(
+                        nodeKey: now.at!,
+                        stageName: step.name,
+                        option: now.picked?.name ?? '',
+                      ),
+                    ),
+                    icon: const Icon(Icons.sticky_note_2_outlined, size: 18),
+                    label: const Text(
+                      'Add a note',
+                      style: TextStyle(fontSize: 15),
+                    ),
+                  ),
+              ],
+            ),
+          ),
         if (actions.isNotEmpty) ...[
           if (now.choices)
             JournalBubbles(bubbles: actions)
@@ -435,6 +512,45 @@ class _JobJournalState extends State<JobJournal> {
           ),
       ],
     );
+  }
+
+  /// The keys [step] is told by in what happened: itself and its options.
+  Set<String> _keysOf(JournalStep step) => {
+    step.key,
+    for (final option in step.options) option.key,
+  };
+
+  /// Who last reported on [step] and when, with what they said of it:
+  /// "Done by Anil · 23 Dec, 10:20 am · 10 pcs · 52 kg". Null when no one
+  /// has.
+  String? _saidOn(JournalStep step, _NodeNow now) {
+    final keys = _keysOf(step);
+    for (final log in _log) {
+      if (log.eventType != 'node_reported') continue;
+      if (!keys.contains('${log.payload['nodeKey']}')) continue;
+      final at = _at('${log.payload['occurredAt'] ?? log.createdAt}');
+      final line = nodeReportLine(log.payload);
+      final by = log.actorName.isEmpty ? '' : ' by ${log.actorName}';
+      final head = line.split(' · ');
+      return [
+        '${head.first}$by',
+        if (at != null) '${_day(at)}, ${_clock(at)}',
+        ...head.skip(1),
+      ].join(' · ');
+    }
+    return null;
+  }
+
+  /// How many notes the owner left on [step].
+  int _notesOn(JournalStep step, _NodeNow now) {
+    final keys = _keysOf(step);
+    return _log
+        .where(
+          (log) =>
+              log.eventType == 'node_noted' &&
+              keys.contains('${log.payload['nodeKey']}'),
+        )
+        .length;
   }
 
   /// Every piece waiting at [step] goes the way of its option [i].
@@ -518,6 +634,12 @@ class _JobJournalState extends State<JobJournal> {
         payload['state'] == 'done'
             ? SoftErpTheme.successText
             : SoftErpTheme.accent,
+      ),
+      'node_noted' => (
+        titles['${payload['nodeKey']}'] ?? log.note,
+        'Note$by: ${payload['text'] ?? ''}',
+        Icons.sticky_note_2_outlined,
+        SoftErpTheme.accent,
       ),
       'move_taken_back' => (
         titles['${payload['to']}'] ?? log.note,

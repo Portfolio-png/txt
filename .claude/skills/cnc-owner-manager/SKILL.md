@@ -1,6 +1,6 @@
 ---
 name: cnc-owner-manager
-description: Who does what in the CNC (Linesight job shop) workspace, and which way data flows. Use whenever building or changing anything CNC-only that touches orders on their pipeline, node reports, the manager's phone app, the owner's desktop Production screen, phone alerts, or pieces and kg recorded on a node. Not for the manufacturing workspace.
+description: Who does what in the CNC (Linesight job shop) workspace, and which way data flows. Use whenever building or changing anything CNC-only that touches orders on their pipeline, node reports, the manager's phone app, the owner's phone app, the PC (data entry and Production screen), phone alerts, or pieces and kg recorded on a node. Not for the manufacturing workspace.
 ---
 
 # CNC: the owner on the desktop, the manager on the phone
@@ -17,8 +17,27 @@ here; never branch on the mode in a screen, use profile flags (doc 19).
 | Phone alerts to the owner (S4) | Built with a phone key; never run on a real phone. |
 | Manager's phone app (Figma screens 8–11) | **Designed, not built.** No app, no role, no report endpoint yet. |
 | Pieces and kg on a node | **Not built.** Only scrap weight exists (`work_order_scrap.weight_mg`). |
+| Owner's phone app (Figma Mumbai screens 13–22, three scenario sections) | **Built 2026-12-26, option A bottom tabs** (`features/owner_phone/`, `OwnerPhoneShell`): Today, Production, one order read only with one Add a note, Alerts, This week. Shown only when `ownerPhoneApp` (CNC), super admin and a phone-sized screen. Notes: `work_order_node_notes`, `POST /api/work-orders/:id/notes`; week: `GET /api/work-orders/week`. Notes go online, not through the outbox. **Never run on a real phone.** |
 
 Read this table before claiming any of the rules below is enforced.
+
+## 0.5 New direction (owner, 2026-12-26): three places, not two
+
+This **supersedes §1 where they differ**.
+
+- **The PC is the data-entry checkpoint.** Orders, pipelines and every other
+  entry are made there, and only there. Whoever sits at it (the owner or office
+  staff) enters; the PC is not "the owner's screen" any more.
+- **The manager runs production from his phone** and reports on the nodes
+  (unchanged).
+- **The owner has his own phone app** and need not use the PC at all. It reads
+  what is in production, gets the alerts (only the owner gets them), adds a
+  **note** on a node of an order, and sees a few plain numbers for the week.
+  It never enters orders or pipelines, and never pieces or kg (those come only
+  from the manager's report). A note shows on the manager's phone and in the
+  PC's What happened.
+- Owner phone screens start as copies of the manager's (same cards, same
+  colours). Designs: Figma Mumbai page, sections "Owner phone app · Scenario 1–3".
 
 ## 1. Two people, one level apart
 
