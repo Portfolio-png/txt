@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/soft_erp_theme.dart';
 import '../work_orders/domain/work_order_models.dart';
+import '../work_orders/presentation/widgets/pipeline_across.dart';
 import 'owner_order_now.dart';
 
 /// The pieces the owner's phone screens are built from (owner, 2026-12-26;
@@ -115,7 +116,44 @@ Color ownerInkOf(OwnerOrderLook look) => switch (look) {
   OwnerOrderLook.now => SoftErpTheme.accent,
 };
 
-/// One part of an order: its number and name, how it stands, "3 of 5".
+/// The nodes of [job] as the owner's circles: done up to where it is, then
+/// that node (now, time up or a pick), then the rest still to come.
+List<PipelineAcrossNode> ownerCirclesOf(
+  WorkOrderRecord job,
+  OwnerOrderNow now,
+) {
+  final nodes = ownerNodesOf(job);
+  // A pick is counted by the nodes before it; a stage by its own place.
+  final here = now.look == OwnerOrderLook.done
+      ? nodes.length
+      : now.at == 0 && now.look == OwnerOrderLook.waiting
+      ? -1
+      : now.stageKey.isEmpty
+      ? now.at
+      : now.at - 1;
+  final lookHere = switch (now.look) {
+    OwnerOrderLook.timeUp => PipelineDotLook.timeUp,
+    OwnerOrderLook.pick => PipelineDotLook.pick,
+    _ => PipelineDotLook.now,
+  };
+  return [
+    for (final (i, node) in nodes.indexed)
+      PipelineAcrossNode(
+        key: node.first.nodeKey,
+        name: node.first.groupName.isEmpty
+            ? node.first.name
+            : node.first.groupName,
+        look: i < here
+            ? PipelineDotLook.done
+            : i == here
+            ? lookHere
+            : PipelineDotLook.waiting,
+      ),
+  ];
+}
+
+/// One part of an order: its number and name, "3 of 7", its nodes across in
+/// circles with the green line filled to where it is, and how it stands.
 class OwnerOrderCard extends StatelessWidget {
   const OwnerOrderCard({
     super.key,
@@ -132,6 +170,7 @@ class OwnerOrderCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final ink = ownerInkOf(now.look);
     final order = job.orderNo.isNotEmpty ? job.orderNo : job.woNo;
+    final circles = ownerCirclesOf(job, now);
     return OwnerCard(
       key: ValueKey<String>('owner_order_${job.id}'),
       onTap: onTap,
@@ -159,8 +198,23 @@ class OwnerOrderCard extends StatelessWidget {
                   ),
                 ),
               ),
+              if (now.of > 0)
+                Text(
+                  '${now.at} of ${now.of}',
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: SoftErpTheme.textSecondary,
+                  ),
+                ),
             ],
           ),
+          if (circles.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            PipelineAcross(
+              key: ValueKey<String>('owner_order_circles_${job.id}'),
+              nodes: circles,
+            ),
+          ],
           const SizedBox(height: 10),
           Row(
             children: [
@@ -177,14 +231,6 @@ class OwnerOrderCard extends StatelessWidget {
                   style: TextStyle(fontSize: 15, color: ink),
                 ),
               ),
-              if (now.of > 0)
-                Text(
-                  '${now.at} of ${now.of}',
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: SoftErpTheme.textSecondary,
-                  ),
-                ),
             ],
           ),
         ],

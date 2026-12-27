@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:core_erp/core/workspace/workspace_profile.dart';
+import 'package:core_erp/features/manager_phone/manager_phone_shell.dart';
 import 'package:core_erp/features/owner_phone/owner_order_now.dart';
 import 'package:core_erp/features/owner_phone/owner_phone_shell.dart';
 import 'package:core_erp/features/process_routes/data/process_route_service.dart';
@@ -10,6 +11,7 @@ import 'package:core_erp/features/work_orders/data/pipeline_alerts.dart';
 import 'package:core_erp/features/work_orders/data/work_order_repository.dart';
 import 'package:core_erp/features/work_orders/domain/work_order_models.dart';
 import 'package:core_erp/features/work_orders/presentation/providers/work_orders_provider.dart';
+import 'package:core_erp/features/work_orders/presentation/widgets/pipeline_across.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -294,7 +296,7 @@ OwnerWeek _week() => OwnerWeek(
   ],
 );
 
-Future<_Repo> _pump(WidgetTester tester) async {
+Future<_Repo> _pump(WidgetTester tester, {bool manager = false}) async {
   tester.view.physicalSize = const Size(390, 844);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -324,11 +326,26 @@ Future<_Repo> _pump(WidgetTester tester) async {
           create: (_) => WorkOrdersProvider(repository: repo),
         ),
         ChangeNotifierProvider<PipelineAlertsProvider>(
-          create: (_) =>
-              PipelineAlertsProvider(service: _Alerts([_late()], _week())),
+          // Only the owner gets alerts.
+          create: (_) => PipelineAlertsProvider(
+            service: _Alerts(manager ? const [] : [_late()], _week()),
+          ),
         ),
       ],
-      child: const MaterialApp(home: OwnerPhoneShell(userName: 'Owner')),
+      child: MaterialApp(
+        home: manager
+            ? ManagerPhoneShell(
+                userName: 'Anil',
+                upload:
+                    ({
+                      required bytes,
+                      required fileName,
+                      required contentType,
+                    }) async => 'photo-key',
+                fetch: (_) async => null,
+              )
+            : const OwnerPhoneShell(userName: 'Owner'),
+      ),
     ),
   );
   await tester.pumpAndSettle();
@@ -435,5 +452,109 @@ void main() {
     expect(sent.nodeKey, 'k8');
     expect(sent.text, 'Watch the chuck.');
     expect(find.text('Note added to Turning.'), findsOneWidget);
+  });
+
+  test('anyone but the owner on a CNC phone gets the manager app', () {
+    const phone = Size(390, 844);
+    const desk = Size(1440, 900);
+    expect(ManagerPhoneShell.wanted(ownerPhoneApp: true, superAdmin: false, size: phone), isTrue);
+    expect(ManagerPhoneShell.wanted(ownerPhoneApp: true, superAdmin: true, size: phone), isFalse);
+    expect(ManagerPhoneShell.wanted(ownerPhoneApp: true, superAdmin: false, size: desk), isFalse);
+    expect(ManagerPhoneShell.wanted(ownerPhoneApp: false, superAdmin: false, size: phone), isFalse);
+  });
+
+  List<PipelineDotLook> looksOf(WidgetTester tester, String key) => [
+    for (final node in tester.widget<PipelineAcross>(_key(key)).nodes) node.look,
+  ];
+
+  testWidgets('each order card has its nodes across in circles', (tester) async {
+    await _pump(tester);
+    await tester.tap(_key('owner_tab_1'));
+    await tester.pumpAndSettle();
+    expect(looksOf(tester, 'owner_order_circles_42'), [
+      PipelineDotLook.done,
+      PipelineDotLook.done,
+      PipelineDotLook.now,
+    ]);
+    // Waiting at the Material pick past its time.
+    expect(looksOf(tester, 'owner_order_circles_44'), [
+      PipelineDotLook.timeUp,
+      PipelineDotLook.waiting,
+      PipelineDotLook.waiting,
+    ]);
+    expect(find.text('Pre-processing'), findsWidgets);
+  });
+
+  testWidgets('one order: circles across, a node tapped shows its card', (tester) async {
+    await _pump(tester);
+    await tester.tap(_key('owner_tab_1'));
+    await tester.pumpAndSettle();
+    await tester.tap(_key('owner_order_42'));
+    await tester.pumpAndSettle();
+    expect(_key('job_across_42'), findsOneWidget);
+    expect(find.text('Turning now'), findsOneWidget);
+    expect(find.text('3 of 3'), findsWidgets);
+    expect(_key('job_across_node_k6'), findsOneWidget);
+    expect(find.text('Turning · on Traub'), findsOneWidget);
+
+    await tester.tap(_key('pipeline_across_k1'));
+    await tester.pumpAndSettle();
+    expect(_key('job_across_node_k1'), findsOneWidget);
+    expect(find.text('Material · on Client procured'), findsOneWidget);
+    // The note still goes on where the pieces are.
+    expect(find.text('Add a note on Turning'), findsOneWidget);
+  });
+
+  testWidgets('manager: no time up; the Update panel beside the node now; Done moves the pieces on', (tester) async {
+    final repo = await _pump(tester, manager: true);
+    expect(_key('manager_phone_shell'), findsOneWidget);
+    expect(_key('owner_chip_timeUp'), findsNothing);
+    await tester.tap(_key('owner_order_42'));
+    await tester.pumpAndSettle();
+    expect(_key('manager_order_screen_SO-1042'), findsOneWidget);
+    expect(_key('job_rail_42'), findsOneWidget);
+    expect(_key('job_rail_node_k6'), findsOneWidget);
+    expect(_key('manager_report_42_k8'), findsOneWidget);
+    expect(find.text('Update'), findsOneWidget);
+
+    await tester.ensureVisible(_key('node_report_state_done'));
+    await tester.tap(_key('node_report_state_done'));
+    await tester.pump();
+    await tester.enterText(_key('node_report_pieces'), '10');
+    await tester.pump();
+    await tester.ensureVisible(_key('node_report_send'));
+    await tester.tap(_key('node_report_send'));
+    await tester.pumpAndSettle();
+    final report = repo.lotActions.whereType<ReportNode>().single;
+    expect(report.nodeKey, 'k8');
+    expect(report.state, NodeReportState.done);
+    expect(report.pieces, 10);
+    expect(report.source, NodeReportSource.phone);
+    final on = repo.lotActions.whereType<FinishPieces>().single;
+    expect((on.nodeKey, on.pieces), ('k8', 10));
+    expect(repo.lotActions.indexOf(report), lessThan(repo.lotActions.indexOf(on)));
+
+    // A done node can be picked to report on again, once the
+    // "Report sent" toast at the top has gone.
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(_key('job_rail_node_k5'));
+    await tester.pumpAndSettle();
+    await tester.tap(_key('job_rail_node_k5'));
+    await tester.pumpAndSettle();
+    expect(_key('manager_report_42_k5'), findsOneWidget);
+  });
+
+  testWidgets('manager: at a pick, the panel asks which way', (tester) async {
+    final repo = await _pump(tester, manager: true);
+    await tester.tap(_key('owner_order_44'));
+    await tester.pumpAndSettle();
+    expect(_key('job_rail_pick_k1'), findsOneWidget);
+    expect(find.text('Pick one: Material'), findsOneWidget);
+    await tester.tap(_key('job_journal_pick_k3'));
+    await tester.pumpAndSettle();
+    final picked = repo.lotActions.whereType<DividePieces>().single;
+    expect(picked.nodeKey, 'k1');
+    expect(picked.ways, [0, 4]);
   });
 }

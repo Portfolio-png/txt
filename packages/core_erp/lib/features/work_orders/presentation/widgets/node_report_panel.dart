@@ -46,9 +46,24 @@ class NodeReportPanel extends StatefulWidget {
     required this.upload,
     this.pickFiles,
     this.fetch,
+    this.narrow = false,
+    this.source = NodeReportSource.desktop,
+    this.onSent,
   });
 
+  /// After a report is stored: how the stage was said to stand and how many
+  /// pieces. The manager's phone moves pieces said done on to the next node.
+  final Future<void> Function(NodeReportState state, int pieces)? onSent;
+
   final int jobId;
+
+  /// The manager's phone (owner's sketch, 2026-12-27; Figma Mumbai 23): the
+  /// panel beside the node that is now, about 250 wide. Titled "Update",
+  /// pieces above weight, no close button and no frame of its own.
+  final bool narrow;
+
+  /// Where the report is sent from: the phone for the manager's app.
+  final NodeReportSource source;
 
   /// The stage the pieces are at: the option taken, for a stage with
   /// options.
@@ -139,8 +154,7 @@ class _NodeReportPanelState extends State<NodeReportPanel> {
   /// (skill cnc-owner-manager §0.5), newest first.
   List<WorkOrderLog> get _reports => [
     for (final log in _log)
-      if ((log.eventType == 'node_reported' ||
-              log.eventType == 'node_noted') &&
+      if ((log.eventType == 'node_reported' || log.eventType == 'node_noted') &&
           log.payload['nodeKey'] == widget.nodeKey)
         log,
   ];
@@ -237,6 +251,7 @@ class _NodeReportPanelState extends State<NodeReportPanel> {
         photoKey: photoKey,
         pass: pass,
         requestKey: _requestKey,
+        source: widget.source,
       ),
     );
     if (!mounted) return;
@@ -249,6 +264,7 @@ class _NodeReportPanelState extends State<NodeReportPanel> {
       );
       return;
     }
+    final said = _state;
     setState(() {
       _sending = false;
       _photo = null;
@@ -258,6 +274,9 @@ class _NodeReportPanelState extends State<NodeReportPanel> {
       _newRequest();
     });
     showAppToast(context, 'Report sent', kind: AppToastKind.success);
+    final sent = widget.onSent;
+    if (sent != null) await sent(said, pieces);
+    if (!mounted) return;
     await _loadLog();
   }
 
@@ -322,13 +341,16 @@ class _NodeReportPanelState extends State<NodeReportPanel> {
         },
       },
       child: FocusScope(
-        autofocus: true,
+        // On the phone the keyboard waits for a tap.
+        autofocus: !widget.narrow,
         child: Column(
           key: ValueKey<String>('node_report_${widget.nodeKey}'),
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 18, 10, 6),
+              padding: widget.narrow
+                  ? const EdgeInsets.fromLTRB(14, 14, 14, 4)
+                  : const EdgeInsets.fromLTRB(20, 18, 10, 6),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -337,7 +359,9 @@ class _NodeReportPanelState extends State<NodeReportPanel> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Report on ${widget.stageName}',
+                          widget.narrow
+                              ? 'Update'
+                              : 'Report on ${widget.stageName}',
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -348,11 +372,17 @@ class _NodeReportPanelState extends State<NodeReportPanel> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          [
-                            widget.option,
-                            widget.subtitle,
-                          ].where((one) => one.isNotEmpty).join(' · '),
-                          maxLines: 1,
+                          widget.narrow
+                              ? [
+                                  widget.stageName,
+                                  if (widget.option.isNotEmpty)
+                                    'on ${widget.option}',
+                                ].join(' · ')
+                              : [
+                                  widget.option,
+                                  widget.subtitle,
+                                ].where((one) => one.isNotEmpty).join(' · '),
+                          maxLines: widget.narrow ? 2 : 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 14,
@@ -362,18 +392,21 @@ class _NodeReportPanelState extends State<NodeReportPanel> {
                       ],
                     ),
                   ),
-                  IconButton(
-                    key: const ValueKey<String>('node_report_close'),
-                    tooltip: 'Close (Esc)',
-                    onPressed: widget.onClose,
-                    icon: const Icon(Icons.close_rounded),
-                  ),
+                  if (!widget.narrow)
+                    IconButton(
+                      key: const ValueKey<String>('node_report_close'),
+                      tooltip: 'Close (Esc)',
+                      onPressed: widget.onClose,
+                      icon: const Icon(Icons.close_rounded),
+                    ),
                 ],
               ),
             ),
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 10, 20, 16),
+                padding: widget.narrow
+                    ? const EdgeInsets.fromLTRB(14, 8, 14, 12)
+                    : const EdgeInsets.fromLTRB(20, 10, 20, 16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -384,11 +417,13 @@ class _NodeReportPanelState extends State<NodeReportPanel> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+              padding: widget.narrow
+                  ? const EdgeInsets.fromLTRB(14, 0, 14, 14)
+                  : const EdgeInsets.fromLTRB(20, 0, 20, 20),
               child: Tooltip(
                 message: canReport ? 'Ctrl+Enter' : why,
                 child: SizedBox(
-                  height: 52,
+                  height: widget.narrow ? 48 : 52,
                   child: FilledButton(
                     key: const ValueKey<String>('node_report_send'),
                     style: FilledButton.styleFrom(
@@ -433,12 +468,15 @@ class _NodeReportPanelState extends State<NodeReportPanel> {
       ),
     );
     final pieces = int.tryParse(_pieces.text.trim()) ?? 0;
+    final narrow = widget.narrow;
     final form = Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: SoftErpTheme.border),
-      ),
+      padding: narrow ? EdgeInsets.zero : const EdgeInsets.all(18),
+      decoration: narrow
+          ? null
+          : BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: SoftErpTheme.border),
+            ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -451,7 +489,9 @@ class _NodeReportPanelState extends State<NodeReportPanel> {
                 ButtonSegment<NodeReportState>(
                   value: state,
                   label: Text(
-                    state.label,
+                    widget.narrow && state == NodeReportState.working
+                        ? 'Working'
+                        : state.label,
                     key: ValueKey<String>('node_report_state_${state.wire}'),
                     style: const TextStyle(fontSize: 15),
                   ),
@@ -463,11 +503,15 @@ class _NodeReportPanelState extends State<NodeReportPanel> {
                 : null,
           ),
           const SizedBox(height: 18),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          Flex(
+            direction: narrow ? Axis.vertical : Axis.horizontal,
+            crossAxisAlignment: narrow
+                ? CrossAxisAlignment.stretch
+                : CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: Column(
+              _cell(
+                narrow,
+                Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text('Pieces', style: _label),
@@ -476,7 +520,7 @@ class _NodeReportPanelState extends State<NodeReportPanel> {
                       key: const ValueKey<String>('node_report_pieces'),
                       controller: _pieces,
                       enabled: canReport,
-                      autofocus: canReport,
+                      autofocus: canReport && !widget.narrow,
                       textAlign: TextAlign.center,
                       keyboardType: TextInputType.number,
                       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
@@ -509,9 +553,10 @@ class _NodeReportPanelState extends State<NodeReportPanel> {
                   ],
                 ),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
+              SizedBox(width: narrow ? 0 : 12, height: narrow ? 14 : 0),
+              _cell(
+                narrow,
+                Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text('Weight', style: _label),
@@ -583,16 +628,18 @@ class _NodeReportPanelState extends State<NodeReportPanel> {
           const SizedBox(height: 14),
           Text('Photo', style: _label),
           const SizedBox(height: 8),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: _photoTile(canReport),
-          ),
+          Align(alignment: Alignment.centerLeft, child: _photoTile(canReport)),
         ],
       ),
     );
     if (canReport) return form;
     return Tooltip(message: why, child: form);
   }
+
+  /// One of pieces and weight: side by side on the desktop, one above the
+  /// other on the phone.
+  static Widget _cell(bool narrow, Widget child) =>
+      narrow ? child : Expanded(child: child);
 
   Widget _photoTile(bool canReport) {
     final photo = _photo;

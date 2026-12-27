@@ -335,12 +335,17 @@ class OwnerProductionTab extends StatefulWidget {
     required this.onFilter,
     required this.onOpen,
     required this.onRefresh,
+    this.showTimeUp = true,
   });
 
   final OwnerFilter filter;
   final ValueChanged<OwnerFilter> onFilter;
   final ValueChanged<String> onOpen;
   final Future<void> Function() onRefresh;
+
+  /// The Time up chip and sort. Off on the manager's phone, which gets no
+  /// alerts (only the owner does), so it would always say none.
+  final bool showTimeUp;
 
   @override
   State<OwnerProductionTab> createState() => _OwnerProductionTabState();
@@ -392,13 +397,14 @@ class _OwnerProductionTabState extends State<OwnerProductionTab> {
               onSelected: (sort) => setState(() => _sort = sort),
               itemBuilder: (_) => [
                 for (final sort in OwnerSort.values)
-                  PopupMenuItem<OwnerSort>(
-                    value: sort,
-                    child: Text(
-                      sort.label,
-                      style: const TextStyle(fontSize: 15),
+                  if (widget.showTimeUp || sort != OwnerSort.timeUpFirst)
+                    PopupMenuItem<OwnerSort>(
+                      value: sort,
+                      child: Text(
+                        sort.label,
+                        style: const TextStyle(fontSize: 15),
+                      ),
                     ),
-                  ),
               ],
               child: _Pill(
                 label: 'Sort: ${_sort.label}',
@@ -408,19 +414,21 @@ class _OwnerProductionTabState extends State<OwnerProductionTab> {
                 trailing: Icons.expand_more_rounded,
               ),
             ),
-            const SizedBox(width: 8),
-            _Pill(
-              key: const ValueKey<String>('owner_chip_timeUp'),
-              label: 'Time up $lateCount',
-              bg: SoftErpTheme.dangerBg,
-              ink: SoftErpTheme.dangerText,
-              on: filter == OwnerFilter.timeUp,
-              onTap: () => widget.onFilter(
-                filter == OwnerFilter.timeUp
-                    ? OwnerFilter.all
-                    : OwnerFilter.timeUp,
+            if (widget.showTimeUp) ...[
+              const SizedBox(width: 8),
+              _Pill(
+                key: const ValueKey<String>('owner_chip_timeUp'),
+                label: 'Time up $lateCount',
+                bg: SoftErpTheme.dangerBg,
+                ink: SoftErpTheme.dangerText,
+                on: filter == OwnerFilter.timeUp,
+                onTap: () => widget.onFilter(
+                  filter == OwnerFilter.timeUp
+                      ? OwnerFilter.all
+                      : OwnerFilter.timeUp,
+                ),
               ),
-            ),
+            ],
             const SizedBox(width: 8),
             _Pill(
               key: const ValueKey<String>('owner_chip_now'),

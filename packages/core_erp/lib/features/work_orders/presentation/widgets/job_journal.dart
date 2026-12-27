@@ -10,6 +10,7 @@ import '../../domain/work_order_models.dart';
 import '../providers/work_orders_provider.dart';
 import 'job_pipeline.dart';
 import 'node_report_panel.dart';
+import 'pipeline_across.dart';
 import 'pipeline_journal.dart';
 
 /// One order on its pipeline, as version 1 follows it (doc 22, "Version 1";
@@ -43,6 +44,30 @@ class JournalNodeAt {
   final String option;
 }
 
+/// How an order's line is laid out on a phone (owner's sketch, 2026-12-27;
+/// Figma Mumbai 23–26).
+enum JournalLayout {
+  /// The drawn line of node cards, top to bottom (the desktop).
+  line,
+
+  /// The manager's phone: the nodes down the left as dots with their names,
+  /// the green line filled to the node that is now, and a panel beside them
+  /// that points at the node picked ([JobJournal.railPanel]).
+  rail,
+
+  /// The owner's phone: the nodes across in circles, a card for the node
+  /// picked (the one that is now, at first) and what happened under it.
+  across,
+}
+
+/// What the manager's panel shows for the node [at]. [moveOn] sends that
+/// many of its pieces on to the next node; null when they cannot go now.
+typedef JournalRailPanel =
+    Widget Function(
+      JournalNodeAt at,
+      Future<void> Function(int pieces)? moveOn,
+    );
+
 class JobJournal extends StatefulWidget {
   const JobJournal({
     super.key,
@@ -52,9 +77,17 @@ class JobJournal extends StatefulWidget {
     this.reporting,
     this.readOnly = false,
     this.onNote,
+    this.layout = JournalLayout.line,
+    this.railPanel,
   });
 
   final WorkOrderRecord job;
+
+  final JournalLayout layout;
+
+  /// In [JournalLayout.rail]: the panel beside a node its pieces reached
+  /// (the manager's report). The node's card is shown when null.
+  final JournalRailPanel? railPanel;
 
   /// Shown, never changed: no picks, no Mark done. The owner's phone
   /// (skill cnc-owner-manager §0.5) makes no entries.
@@ -125,6 +158,9 @@ class _JobJournalState extends State<JobJournal> {
   bool _loading = true;
   List<WorkOrderLog> _log = const <WorkOrderLog>[];
   bool _busy = false;
+
+  /// The node picked on the rail or across; the one that is now when null.
+  String? _chosen;
 
   WorkOrderRecord get _job => widget.job;
 
@@ -923,6 +959,552 @@ class _JobJournalState extends State<JobJournal> {
     );
   }
 
+  // -- the phone: dots down the side, or circles across ----------------------
+
+  static PipelineDotLook _dotOf(_NodeNow now) {
+    if (now.look == JournalLook.timeUp) return PipelineDotLook.timeUp;
+    if (now.choices) return PipelineDotLook.pick;
+    return switch (now.look) {
+      JournalLook.done => PipelineDotLook.done,
+      JournalLook.now => PipelineDotLook.now,
+      _ => PipelineDotLook.waiting,
+    };
+  }
+
+  /// The node that is now (or to pick at); -1 when none is.
+  static int _nowIndex(List<_NodeNow> nows) {
+    for (final (i, now) in nows.indexed) {
+      if (now.look == JournalLook.now || now.look == JournalLook.timeUp) {
+        return i;
+      }
+    }
+    return -1;
+  }
+
+  /// The node picked, or the one that is now; -1 when none.
+  int _chosenIndex(List<JournalStep> steps, List<_NodeNow> nows) {
+    final chosen = _chosen;
+    if (chosen != null) {
+      final i = steps.indexWhere((step) => step.key == chosen);
+      if (i >= 0) return i;
+    }
+    return _nowIndex(nows);
+  }
+
+  /// A node can be picked once its pieces reached it, or it waits for a
+  /// pick.
+  static bool _canChoose(_NodeNow now) => now.at != null || now.choices;
+
+  /// What a node is, said under its name: "Now · Traub · till 4:30 pm".
+  String _statusOf(JournalStep step, _NodeNow now, {bool option = true}) {
+    if (now.choices) return 'Pick one';
+    if (now.look == JournalLook.waiting) {
+      if (step.hasOptions) {
+        return step.options.map((option) => option.name).join(' / ');
+      }
+      return now.sub;
+    }
+    return [
+      now.sub,
+      if (option && now.picked != null) now.picked!.name,
+      if (now.look == JournalLook.now && now.bubbleTime.isNotEmpty)
+        now.bubbleTime,
+    ].join(' · ');
+  }
+
+  /// Sends [pieces] of what is at [step] on to the next node.
+  Future<void> Function(int pieces)? _moveOnOf(
+    JournalStep step,
+    _NodeNow now,
+  ) {
+    if (_job.isClosed) return null;
+    final lots = _job.lots;
+    final at = now.at;
+    if (lots != null) {
+      if (at == null || lots.freeAt(at) <= 0) return null;
+      return (pieces) async {
+        final free = _job.lots?.freeAt(at) ?? 0;
+        final going = pieces < free ? pieces : free;
+        if (going <= 0) return;
+        await _act(
+          (jobs) => jobs.moveLots(
+            _job.id,
+            FinishPieces(nodeKey: at, pieces: going),
+          ),
+        );
+      };
+    }
+    final stage = _job.stages
+        .where((one) => one.nodeKey == step.key && one.isCurrent)
+        .firstOrNull;
+    if (stage == null) return null;
+    return (_) => _act((jobs) => jobs.moveToStage(_job.id, stage.seq + 1));
+  }
+
+  static const double _railRow = 76;
+
+  /// The manager's Update panel shows its photo button above Send report.
+  static const double _railPanelHeight = 740;
+  static const double _railWidth = 158;
+
+  /// What a node is, said short beside its dot: "Done · Client procured",
+  /// "Now · Traub", "2 days".
+  String _railStatusOf(JournalStep step, _NodeNow now) {
+    final picked = now.picked?.name;
+    return switch (now.look) {
+      _ when now.choices => 'Pick one',
+      JournalLook.done => picked == null ? 'Done' : 'Done · $picked',
+      JournalLook.now => picked == null ? 'Now' : 'Now · $picked',
+      JournalLook.timeUp => picked == null ? 'Time up' : 'Time up · $picked',
+      _ => _statusOf(step, now),
+    };
+  }
+
+  Widget _railNode(
+    int i,
+    JournalStep step,
+    _NodeNow now,
+    List<PipelineDotLook> looks,
+    int reached,
+    bool chosen,
+  ) {
+    final look = looks[i];
+    Color lineOf(bool green) =>
+        green ? SoftErpTheme.successText : SoftErpTheme.border;
+    final strong =
+        chosen ||
+        look == PipelineDotLook.now ||
+        look == PipelineDotLook.timeUp ||
+        look == PipelineDotLook.pick;
+    final drawn = SizedBox(
+      height: _railRow,
+      child: Row(
+        children: [
+          SizedBox(
+            width: 26,
+            child: Column(
+              children: [
+                Expanded(
+                  child: i == 0
+                      ? const SizedBox.shrink()
+                      : Container(width: 3, color: lineOf(i <= reached)),
+                ),
+                PipelineDot(look: look, size: 22),
+                Expanded(
+                  child: i == looks.length - 1
+                      ? const SizedBox.shrink()
+                      : Container(width: 3, color: lineOf(i + 1 <= reached)),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  // A name breaks between words, never at its hyphen.
+                  step.name.replaceAll('-', '\u2011'),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 15,
+                    height: 1.2,
+                    fontWeight: strong ? FontWeight.w700 : FontWeight.w500,
+                    color: look == PipelineDotLook.waiting
+                        ? SoftErpTheme.textSecondary
+                        : SoftErpTheme.textPrimary,
+                  ),
+                ),
+                Text(
+                  _railStatusOf(step, now),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 13, color: pipelineInkOf(look)),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+    return KeyedSubtree(
+      key: ValueKey<String>('job_rail_node_${step.key}'),
+      child: _canChoose(now)
+          ? InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: () => setState(() => _chosen = step.key),
+              child: drawn,
+            )
+          : drawn,
+    );
+  }
+
+  /// "Pick one: Material" with a big button for each of its options.
+  Widget _pickPanel(JournalStep step) {
+    return Column(
+      key: ValueKey<String>('job_rail_pick_${step.key}'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          'Pick one: ${step.name}',
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            color: SoftErpTheme.textPrimary,
+          ),
+        ),
+        const SizedBox(height: 14),
+        for (final (i, option) in step.options.indexed) ...[
+          if (i > 0) const SizedBox(height: 10),
+          OutlinedButton(
+            key: ValueKey<String>('job_journal_pick_${option.key}'),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(52),
+            ),
+            onPressed: _busy || _job.isClosed || widget.readOnly
+                ? null
+                : () => _pick(step, i),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    option.name,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  if (journalTime(option.notifyAfterS).isNotEmpty)
+                    Text(
+                      journalTime(option.notifyAfterS),
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: SoftErpTheme.textSecondary,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  /// A short word in the panel: "Every node is done".
+  Widget _panelWord(String text, {IconData? icon}) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      if (icon != null) ...[
+        Icon(icon, size: 32, color: SoftErpTheme.successText),
+        const SizedBox(height: 8),
+      ],
+      Text(
+        text,
+        textAlign: TextAlign.center,
+        style: TextStyle(fontSize: 16, color: SoftErpTheme.textSecondary),
+      ),
+    ],
+  );
+
+  Widget _rail(List<JournalStep> steps, List<_NodeNow> nows, bool allDone) {
+    final looks = [for (final now in nows) _dotOf(now)];
+    final reached = pipelineReached(looks);
+    final chosen = _chosenIndex(steps, nows);
+    final railHeight = steps.length * _railRow;
+    final rail = Column(
+      children: [
+        for (final (i, step) in steps.indexed)
+          _railNode(i, step, nows[i], looks, reached, i == chosen),
+      ],
+    );
+
+    Widget panel;
+    var tall = false;
+    if (chosen < 0) {
+      panel = allDone
+          ? _panelWord('Every node is done', icon: Icons.check_circle_rounded)
+          : _panelWord('Nothing has started yet');
+    } else {
+      final step = steps[chosen];
+      final now = nows[chosen];
+      final at = now.at;
+      final build = widget.railPanel;
+      if (now.choices) {
+        panel = _pickPanel(step);
+      } else if (at != null && build != null) {
+        tall = true;
+        panel = build(
+          JournalNodeAt(
+            nodeKey: at,
+            stageName: step.name,
+            option: now.picked?.name ?? '',
+          ),
+          _moveOnOf(step, now),
+        );
+      } else {
+        panel = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [_nodeSay(step, now)],
+        );
+      }
+    }
+
+    // The panel's tail points at the dot of the node picked.
+    final tailTop = chosen < 0
+        ? 24.0
+        : chosen * _railRow + _railRow / 2 - _RailTail.height / 2;
+    final boxed = Container(
+      key: ValueKey<String>('job_rail_panel_${_job.id}'),
+      constraints: BoxConstraints(minHeight: railHeight),
+      padding: EdgeInsets.all(tall ? 0 : 16),
+      alignment: tall ? null : Alignment.center,
+      decoration: BoxDecoration(
+        color: SoftErpTheme.cardSurface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: SoftErpTheme.border),
+      ),
+      child: tall
+          ? SizedBox(
+              height: railHeight < _railPanelHeight
+                  ? _railPanelHeight
+                  : railHeight,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: panel,
+              ),
+            )
+          : panel,
+    );
+    return Column(
+      key: ValueKey<String>('job_rail_${_job.id}'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(width: _railWidth, child: rail),
+            Expanded(
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(left: _RailTail.width - 1),
+                    child: boxed,
+                  ),
+                  Positioned(
+                    left: 0,
+                    top: tailTop,
+                    child: const _RailTail(),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        _happenedCard(steps),
+      ],
+    );
+  }
+
+  Widget _happenedCard(List<JournalStep> steps) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: SoftErpTheme.cardSurface,
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: SoftErpTheme.border),
+    ),
+    child: _happened(steps),
+  );
+
+  /// A node as the owner reads it: its name and option, how it stands, who
+  /// last reported on it and its notes.
+  Widget _nodeSay(JournalStep step, _NodeNow now) {
+    final look = _dotOf(now);
+    final said = _saidOn(step, now);
+    final notes = _notesOn(step, now);
+    final word = switch (look) {
+      PipelineDotLook.done => 'Done',
+      PipelineDotLook.now => 'Now',
+      PipelineDotLook.timeUp => 'Time up',
+      PipelineDotLook.pick => 'Pick one',
+      PipelineDotLook.waiting => 'Still to come',
+    };
+    final status = _statusOf(step, now, option: false);
+    final line = status.startsWith(word) || look == PipelineDotLook.pick
+        ? status
+        : [word, status].where((one) => one.isNotEmpty).join(' · ');
+    return Column(
+      key: ValueKey<String>('job_node_say_${step.key}'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          now.picked == null
+              ? step.name
+              : '${step.name} · on ${now.picked!.name}',
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            color: SoftErpTheme.textPrimary,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Row(
+          children: [
+            PipelineDot(look: look, size: 14),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                line,
+                style: TextStyle(fontSize: 15, color: pipelineInkOf(look)),
+              ),
+            ),
+          ],
+        ),
+        if (look == PipelineDotLook.pick ||
+            (look == PipelineDotLook.waiting && step.hasOptions)) ...[
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final option in step.options)
+                JournalBubble(
+                  name: option.name,
+                  time: journalTime(option.notifyAfterS),
+                ),
+            ],
+          ),
+        ],
+        if (said != null) ...[
+          const SizedBox(height: 10),
+          Text(
+            said,
+            key: ValueKey<String>('job_journal_said_${step.key}'),
+            style: TextStyle(fontSize: 14, color: SoftErpTheme.textSecondary),
+          ),
+        ],
+        if (notes > 0) ...[
+          const SizedBox(height: 10),
+          Container(
+            key: ValueKey<String>('job_journal_notes_${step.key}'),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: SoftErpTheme.accentSoft,
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Text(
+              notes == 1 ? '1 note' : '$notes notes',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: SoftErpTheme.accentInk,
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _across(List<JournalStep> steps, List<_NodeNow> nows, bool allDone) {
+    final looks = [for (final now in nows) _dotOf(now)];
+    final nowAt = _nowIndex(nows);
+    final chosen = _chosenIndex(steps, nows);
+    final shown = chosen >= 0 ? chosen : (allDone ? steps.length - 1 : 0);
+    final head = allDone
+        ? 'Every node is done'
+        : nowAt < 0
+        ? 'Not started'
+        : nows[nowAt].choices
+        ? 'Pick one: ${steps[nowAt].name}'
+        : looks[nowAt] == PipelineDotLook.timeUp
+        ? '${steps[nowAt].name} time up'
+        : '${steps[nowAt].name} now';
+    final card = BoxDecoration(
+      color: SoftErpTheme.cardSurface,
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: SoftErpTheme.border),
+    );
+    return Column(
+      key: ValueKey<String>('job_across_${_job.id}'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          decoration: card,
+          padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      head,
+                      key: ValueKey<String>('job_journal_now_${_job.id}'),
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: allDone
+                            ? SoftErpTheme.successText
+                            : nowAt < 0
+                            ? SoftErpTheme.textSecondary
+                            : pipelineInkOf(looks[nowAt]),
+                      ),
+                    ),
+                  ),
+                  Text(
+                    allDone
+                        ? '${steps.length} of ${steps.length}'
+                        : nowAt < 0
+                        ? '0 of ${steps.length}'
+                        : '${nowAt + 1} of ${steps.length}',
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: SoftErpTheme.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              PipelineAcross(
+                dot: 26,
+                nodes: [
+                  for (final (i, step) in steps.indexed)
+                    PipelineAcrossNode(
+                      key: step.key,
+                      name: step.name,
+                      look: looks[i],
+                    ),
+                ],
+                selected: shown,
+                onTap: (i) => setState(() => _chosen = steps[i].key),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        Container(
+          key: ValueKey<String>('job_across_node_${steps[shown].key}'),
+          decoration: card,
+          padding: const EdgeInsets.all(16),
+          child: _nodeSay(steps[shown], nows[shown]),
+        ),
+        const SizedBox(height: 12),
+        _happenedCard(steps),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_loading) {
@@ -949,6 +1531,12 @@ class _JobJournalState extends State<JobJournal> {
     final allDone =
         nows.isNotEmpty && nows.every((now) => now.look == JournalLook.done);
     if (widget.compact) return _compact(steps, nows, allDone);
+    if (widget.layout == JournalLayout.rail) {
+      return _rail(steps, nows, allDone);
+    }
+    if (widget.layout == JournalLayout.across) {
+      return _across(steps, nows, allDone);
+    }
     final came = _at(_job.createdAt);
     final green = SoftErpTheme.successText;
     final line = Padding(
@@ -1064,4 +1652,53 @@ class _JobJournalState extends State<JobJournal> {
       ],
     );
   }
+}
+
+/// The point of the manager's panel, at the node it is about.
+class _RailTail extends StatelessWidget {
+  const _RailTail();
+
+  static const double width = 12;
+  static const double height = 22;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    size: const Size(width, height),
+    painter: _RailTailPainter(
+      fill: SoftErpTheme.cardSurface,
+      edge: SoftErpTheme.border,
+    ),
+  );
+}
+
+class _RailTailPainter extends CustomPainter {
+  const _RailTailPainter({required this.fill, required this.edge});
+
+  final Color fill;
+  final Color edge;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final point = Path()
+      ..moveTo(size.width, 0)
+      ..lineTo(0, size.height / 2)
+      ..lineTo(size.width, size.height)
+      ..close();
+    canvas.drawPath(point, Paint()..color = fill);
+    final sides = Path()
+      ..moveTo(size.width, 0)
+      ..lineTo(0, size.height / 2)
+      ..lineTo(size.width, size.height);
+    canvas.drawPath(
+      sides,
+      Paint()
+        ..color = edge
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_RailTailPainter old) =>
+      old.fill != fill || old.edge != edge;
 }

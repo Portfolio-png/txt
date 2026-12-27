@@ -15,7 +15,7 @@ here; never branch on the mode in a screen, use profile flags (doc 19).
 |---|---|
 | Owner's desktop: pipelines, Production, orders on their line | Built (docs 21, 22). The node panel (Figma screens 6, 7, 12) is **designed, not built**. |
 | Phone alerts to the owner (S4) | Built with a phone key; never run on a real phone. |
-| Manager's phone app (Figma screens 8–11) | **Designed, not built.** No app, no role, no report endpoint yet. |
+| Manager's phone app (Figma screens 8–11, 23–24) | **Built 2026-12-27** (`features/manager_phone/`, `ManagerPhoneShell`): shown when `ownerPhoneApp` (CNC), **not** super admin and a phone-sized screen; no new role (reports still need `orders.update`). Orders by client without Time up (alerts stay owner-only); one order = a rail per part (`JobJournal(layout: rail)`) with the Update panel beside the node picked; a Done report also moves its pieces on. The owner's cards and one order show `PipelineAcross` circles (screens 25–26). **Never run on a real phone.** |
 | Pieces and kg on a node | **Not built.** Only scrap weight exists (`work_order_scrap.weight_mg`). |
 | Owner's phone app (Figma Mumbai screens 13–22, three scenario sections) | **Built 2026-12-26, option A bottom tabs** (`features/owner_phone/`, `OwnerPhoneShell`): Today, Production, one order read only with one Add a note, Alerts, This week. Shown only when `ownerPhoneApp` (CNC), super admin and a phone-sized screen. Notes: `work_order_node_notes`, `POST /api/work-orders/:id/notes`; week: `GET /api/work-orders/week`. Notes go online, not through the outbox. **Never run on a real phone.** |
 

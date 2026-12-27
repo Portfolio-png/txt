@@ -10,8 +10,10 @@ import '../work_orders/presentation/providers/work_orders_provider.dart';
 import '../work_orders/presentation/widgets/job_journal.dart';
 import 'owner_order_now.dart';
 
-/// One order on the owner's phone (owner, 2026-12-26; Figma Mumbai 15–17):
-/// each part on its line of nodes, who reported each and what, the notes,
+/// One order on the owner's phone (owner, 2026-12-26; Figma Mumbai 15–17,
+/// circles across from 2026-12-27, Figma 26): each part's nodes across in
+/// circles, the node picked (the one now, at first) with who reported it
+/// and what, the notes,
 /// and one "Add a note" for the node its pieces are at now. Nothing else is
 /// changed from here.
 class OwnerOrderScreen extends StatelessWidget {
@@ -115,6 +117,7 @@ class OwnerOrderScreen extends StatelessWidget {
                     key: ValueKey<String>('owner_order_journal_${job.id}'),
                     job: job,
                     readOnly: true,
+                    layout: JournalLayout.across,
                   ),
                   if (parts.length > 1) ...[
                     const SizedBox(height: 10),
