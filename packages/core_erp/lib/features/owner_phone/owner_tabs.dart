@@ -60,17 +60,26 @@ class OwnerTodayTab extends StatelessWidget {
     final late = open
         .where((one) => one.$2.look == OwnerOrderLook.timeUp)
         .toList();
-    final atMaterial = open.where((one) => one.$2.atMaterial).length;
-    final doneToday = all
-        .where(
-          (one) =>
-              one.$2.look == OwnerOrderLook.done && _today(one.$1.updatedAt),
-        )
-        .length;
+    // Pieces done today at any step, from the lots each order keeps.
+    var piecesToday = 0;
+    DateTime? lastToday;
+    final ordersToday = <String>{};
+    for (final (job, _) in all) {
+      for (final lot in job.lots?.finished ?? const <LotFinished>[]) {
+        if (!_today(lot.occurredAt)) continue;
+        piecesToday += lot.pieces;
+        ordersToday.add(_orderOf(job));
+        final at = DateTime.tryParse(lot.occurredAt)?.toLocal();
+        if (at != null && (lastToday == null || at.isAfter(lastToday))) {
+          lastToday = at;
+        }
+      }
+    }
     final day = MaterialLocalizations.of(
       context,
     ).formatMediumDate(DateTime.now());
     final said = week?.latest ?? const <OwnerFloorSaid>[];
+    final orders = ordersToday.toList()..sort();
     return RefreshIndicator(
       onRefresh: onRefresh,
       child: ListView(
@@ -83,77 +92,76 @@ class OwnerTodayTab extends StatelessWidget {
                 '$day · ${open.length} order${open.length == 1 ? '' : 's'} '
                 'in production',
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Column(
-              children: [
-                Row(
-                  children: [
-                    _Tile(
-                      label: 'In production',
-                      value: open.length,
-                      bg: SoftErpTheme.accentSoft,
-                      ink: SoftErpTheme.accent,
-                      onTap: () => onShow(OwnerFilter.all),
-                    ),
-                    const SizedBox(width: 12),
-                    _Tile(
-                      label: 'Time up',
-                      value: late.length,
-                      bg: SoftErpTheme.dangerBg,
-                      ink: SoftErpTheme.dangerText,
-                      onTap: () => onShow(OwnerFilter.timeUp),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    _Tile(
-                      label: 'At material',
-                      value: atMaterial,
-                      bg: SoftErpTheme.warningBg,
-                      ink: SoftErpTheme.warningText,
-                      onTap: () => onShow(OwnerFilter.atMaterial),
-                    ),
-                    const SizedBox(width: 12),
-                    _Tile(
-                      label: 'Done today',
-                      value: doneToday,
-                      bg: SoftErpTheme.successBg,
-                      ink: SoftErpTheme.successText,
-                      onTap: () => onShow(OwnerFilter.doneToday),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          OwnerSectionTitle(title: 'Needs you', end: '${late.length}'),
+          // The one thing first (owner, 2026-12-29, Figma R1): what needs
+          // him, or that nothing does.
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: late.isEmpty
-                ? OwnerCard(
-                    child: Text(
-                      'Nothing is past its time',
-                      style: TextStyle(
-                        fontSize: 15,
-                        color: SoftErpTheme.textSecondary,
-                      ),
+                ? _AllOnTime(open: open.length)
+                : _NeedsYou(
+                    job: late.first.$1,
+                    now: late.first.$2,
+                    more: late.length - 1,
+                    onOpen: () => onOpen(_orderOf(late.first.$1)),
+                    onAll: () => onShow(OwnerFilter.timeUp),
+                  ),
+          ),
+          const SizedBox(height: 16),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: OwnerCard(
+              key: const ValueKey<String>('owner_today_pieces'),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Pieces done today, at any step',
+                    style: TextStyle(
+                      fontSize: 15,
+                      color: SoftErpTheme.textSecondary,
                     ),
-                  )
-                : Column(
+                  ),
+                  const SizedBox(height: 2),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
                     children: [
-                      for (final (job, now) in late) ...[
-                        OwnerOrderCard(
-                          job: job,
-                          now: now,
-                          onTap: () => onOpen(_orderOf(job)),
+                      Text(
+                        ownerCount(piecesToday),
+                        style: TextStyle(
+                          fontSize: 38,
+                          fontWeight: FontWeight.w700,
+                          color: SoftErpTheme.textPrimary,
                         ),
-                        const SizedBox(height: 10),
-                      ],
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        'pcs',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w500,
+                          color: SoftErpTheme.textSecondary,
+                        ),
+                      ),
                     ],
                   ),
+                  Text(
+                    orders.isEmpty
+                        ? 'Nothing reported yet today'
+                        : [
+                            'On ${orders.take(3).join(', ')}'
+                                '${orders.length > 3 ? ' and ${orders.length - 3} more' : ''}',
+                            if (lastToday != null)
+                              'last ${ownerWhen(context, lastToday)}',
+                          ].join(' · '),
+                    style: TextStyle(
+                      fontSize: 15,
+                      color: SoftErpTheme.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
           const OwnerSectionTitle(title: 'From the floor'),
           Padding(
@@ -191,50 +199,150 @@ class OwnerTodayTab extends StatelessWidget {
   }
 }
 
-class _Tile extends StatelessWidget {
-  const _Tile({
-    required this.label,
-    required this.value,
-    required this.bg,
-    required this.ink,
-    required this.onTap,
+/// The top of Today when something is past its time: the first such order,
+/// big, with one button to open it.
+class _NeedsYou extends StatelessWidget {
+  const _NeedsYou({
+    required this.job,
+    required this.now,
+    required this.more,
+    required this.onOpen,
+    required this.onAll,
   });
 
-  final String label;
-  final int value;
-  final Color bg;
-  final Color ink;
-  final VoidCallback onTap;
+  final WorkOrderRecord job;
+  final OwnerOrderNow now;
+  final int more;
+  final VoidCallback onOpen;
+  final VoidCallback onAll;
 
   @override
   Widget build(BuildContext context) {
-    return Expanded(
-      child: Material(
-        color: bg,
-        borderRadius: BorderRadius.circular(16),
-        child: InkWell(
-          key: ValueKey<String>('owner_tile_$label'),
-          borderRadius: BorderRadius.circular(16),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(label, style: TextStyle(fontSize: 14, color: ink)),
-                const SizedBox(height: 4),
-                Text(
-                  '$value',
+    final order = _orderOf(job);
+    final pieces = ownerPiecesOf(job);
+    return OwnerCard(
+      key: const ValueKey<String>('owner_needs_you'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 10,
+                height: 10,
+                decoration: BoxDecoration(
+                  color: SoftErpTheme.dangerText,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  more > 0 ? 'Needs you · ${more + 1} orders' : 'Needs you',
                   style: TextStyle(
-                    fontSize: 30,
+                    fontSize: 15,
                     fontWeight: FontWeight.w600,
-                    color: ink,
+                    color: SoftErpTheme.dangerText,
                   ),
                 ),
-              ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            [order, job.itemName].where((one) => one.isNotEmpty).join(' · '),
+            style: TextStyle(
+              fontSize: 25,
+              fontWeight: FontWeight.w700,
+              color: SoftErpTheme.textPrimary,
             ),
           ),
-        ),
+          const SizedBox(height: 4),
+          Text(
+            now.line,
+            style: TextStyle(fontSize: 16, color: SoftErpTheme.textPrimary),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            [
+              if (job.clientName.isNotEmpty) job.clientName,
+              '${ownerCount(pieces.count)} of ${ownerCount(pieces.of)} pcs'
+                  '${pieces.word.isEmpty ? '' : ' ${pieces.word}'}',
+            ].join(' · '),
+            style: TextStyle(fontSize: 15, color: SoftErpTheme.textSecondary),
+          ),
+          const SizedBox(height: 14),
+          SizedBox(
+            width: double.infinity,
+            height: 50,
+            child: FilledButton(
+              key: const ValueKey<String>('owner_needs_you_open'),
+              onPressed: onOpen,
+              style: FilledButton.styleFrom(
+                backgroundColor: SoftErpTheme.accent,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+              child: Text(
+                'Open $order',
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+          if (more > 0)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Center(
+                child: TextButton(
+                  key: const ValueKey<String>('owner_needs_you_all'),
+                  onPressed: onAll,
+                  child: Text(
+                    'See all ${more + 1} late',
+                    style: const TextStyle(fontSize: 15),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The top of Today when nothing is past its time.
+class _AllOnTime extends StatelessWidget {
+  const _AllOnTime({required this.open});
+
+  final int open;
+
+  @override
+  Widget build(BuildContext context) {
+    return OwnerCard(
+      key: const ValueKey<String>('owner_all_on_time'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'All on time',
+            style: TextStyle(
+              fontSize: 25,
+              fontWeight: FontWeight.w700,
+              color: SoftErpTheme.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            open == 0
+                ? 'Nothing in production'
+                : 'Nothing past its time on $open '
+                      'order${open == 1 ? '' : 's'}',
+            style: TextStyle(fontSize: 15, color: SoftErpTheme.textSecondary),
+          ),
+        ],
       ),
     );
   }
@@ -252,7 +360,6 @@ class _FloorRow extends StatelessWidget {
     final at = DateTime.tryParse(log.createdAt)?.toLocal();
     final isNote = log.eventType == 'node_noted';
     final stage = log.note.split(':').first;
-    final done = log.payload['state'] == 'done';
     final line = isNote
         ? '$stage: note · ${log.payload['text'] ?? ''}'
         : '$stage · ${nodeReportLine(log.payload)}';
@@ -296,12 +403,8 @@ class _FloorRow extends StatelessWidget {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 14,
-                      color: isNote
-                          ? SoftErpTheme.accent
-                          : done
-                          ? SoftErpTheme.successText
-                          : SoftErpTheme.accent,
+                      fontSize: 15,
+                      color: SoftErpTheme.textPrimary,
                     ),
                   ),
                 ],
@@ -320,7 +423,7 @@ class _FloorRow extends StatelessWidget {
 
 enum OwnerSort {
   client('Client'),
-  timeUpFirst('Time up first'),
+  timeUpFirst('Late first'),
   orderNo('Order number'),
   newest('Newest first');
 
@@ -352,7 +455,11 @@ class OwnerProductionTab extends StatefulWidget {
 }
 
 class _OwnerProductionTabState extends State<OwnerProductionTab> {
-  OwnerSort _sort = OwnerSort.client;
+  // The owner looks for what is late; the manager works client by client
+  // (owner, 2026-12-29, Figma R2).
+  late OwnerSort _sort = widget.showTimeUp
+      ? OwnerSort.timeUpFirst
+      : OwnerSort.client;
 
   bool _shows(WorkOrderRecord job, OwnerOrderNow now) {
     final filter = widget.filter;
@@ -376,9 +483,6 @@ class _OwnerProductionTabState extends State<OwnerProductionTab> {
     final alerts = context.watch<PipelineAlertsProvider>().alerts;
     final all = _standing(jobs.workOrders, alerts);
     final open = all.where((one) => one.$2.isOpen).toList();
-    final lateCount = open
-        .where((one) => one.$2.look == OwnerOrderLook.timeUp)
-        .length;
     final nowCount = open
         .where((one) => one.$2.look == OwnerOrderLook.now)
         .length;
@@ -407,47 +511,34 @@ class _OwnerProductionTabState extends State<OwnerProductionTab> {
                     ),
               ],
               child: _Pill(
-                label: 'Sort: ${_sort.label}',
-                icon: Icons.sort_rounded,
+                label: widget.showTimeUp ? _sort.label : 'Sort: ${_sort.label}',
+                icon: widget.showTimeUp ? null : Icons.sort_rounded,
                 bg: SoftErpTheme.cardSurface,
                 ink: SoftErpTheme.textPrimary,
                 trailing: Icons.expand_more_rounded,
               ),
             ),
-            if (widget.showTimeUp) ...[
+            // One sort only on the owner's phone; the manager keeps Now.
+            if (!widget.showTimeUp) ...[
               const SizedBox(width: 8),
               _Pill(
-                key: const ValueKey<String>('owner_chip_timeUp'),
-                label: 'Time up $lateCount',
-                bg: SoftErpTheme.dangerBg,
-                ink: SoftErpTheme.dangerText,
-                on: filter == OwnerFilter.timeUp,
+                key: const ValueKey<String>('owner_chip_now'),
+                label: 'Now $nowCount',
+                bg: SoftErpTheme.accentSoft,
+                ink: SoftErpTheme.accentInk,
+                on: filter == OwnerFilter.now,
                 onTap: () => widget.onFilter(
-                  filter == OwnerFilter.timeUp
-                      ? OwnerFilter.all
-                      : OwnerFilter.timeUp,
+                  filter == OwnerFilter.now ? OwnerFilter.all : OwnerFilter.now,
                 ),
               ),
             ],
-            const SizedBox(width: 8),
-            _Pill(
-              key: const ValueKey<String>('owner_chip_now'),
-              label: 'Now $nowCount',
-              bg: SoftErpTheme.accentSoft,
-              ink: SoftErpTheme.accentInk,
-              on: filter == OwnerFilter.now,
-              onTap: () => widget.onFilter(
-                filter == OwnerFilter.now ? OwnerFilter.all : OwnerFilter.now,
-              ),
-            ),
           ],
         ),
       ),
       // A tile or a bar picked this filter: on its own line, so it is never
       // scrolled out of sight.
       if (filter != OwnerFilter.all &&
-          filter != OwnerFilter.timeUp &&
-          filter != OwnerFilter.now)
+          (widget.showTimeUp || filter != OwnerFilter.now))
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
           child: Align(

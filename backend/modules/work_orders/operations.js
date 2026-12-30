@@ -44,7 +44,8 @@ const workOrderStepShape = F.obj({
       entered: F.int,
       places: F.list(F.obj({ nodeKey: F.text, pass: F.int, pieces: F.int, onMachines: F.int })),
       scrapped: F.list(F.obj({ nodeKey: F.text, pass: F.int, pieces: F.int })),
-      visits: F.list(F.obj({ nodeKey: F.text, pass: F.int, came: F.int, left: F.int, scrapped: F.int })),
+      visits: F.list(F.obj({ nodeKey: F.text, pass: F.int, came: F.int, left: F.int, scrapped: F.int, waiting: F.int })),
+      finished: F.list(F.obj({ nodeKey: F.text, pass: F.int, pieces: F.int, occurredAt: F.text, by: F.text })),
       moves: F.list(F.obj({
         id: F.int,
         kind: F.text,
@@ -463,11 +464,12 @@ function workOrdersOperations({ get, all, run, desk }) {
 
     'work_orders.lots.report': {
       permission: 'orders.update',
-      summary: 'A report on a stage of a job divided on the floor: still working or done, pieces, weight in milligrams, a note and a photo. Done moves those pieces on.',
+      summary: 'A report on a stage of a job divided on the floor: still working or done, pieces, weight in milligrams, a note and photos (photoKeys, in order; photoKey alone still works). Done moves those pieces on.',
       input: {
         fields: {
           id: F.id, nodeKey: F.key, pass: F.int, state: F.text, pieces: F.int, weightMg: F.int,
-          note: F.text, photoKey: F.text, source: F.text, requestKey: F.text, occurredAt: F.text,
+          note: F.text, photoKey: F.text, photoKeys: F.list(F.text), source: F.text, requestKey: F.text,
+          occurredAt: F.text,
         },
       },
       output: F.obj({ workOrder: workOrderStepShape }),
@@ -512,6 +514,18 @@ function workOrdersOperations({ get, all, run, desk }) {
         })),
       }),
       run: () => refusing(async () => ({ ok: true, ...(await service.weekSummary()) })),
+    },
+
+    'work_orders.lots.take': {
+      permission: 'orders.update',
+      summary: 'The manager takes pieces waiting before a stage of a job divided on the floor; what he does not take keeps waiting.',
+      input: { fields: { id: F.id, nodeKey: F.key, pass: F.int, pieces: F.int, requestKey: F.text, occurredAt: F.text } },
+      output: F.obj({ workOrder: workOrderStepShape }),
+      run: (input, ctx) =>
+        refusing(async () => ({
+          ok: true,
+          workOrder: await service.takePieces(input.id, input, { actorUserId: ctx?.actor?.user?.id }),
+        })),
     },
 
     'work_orders.lots.scrap': {

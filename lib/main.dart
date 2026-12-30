@@ -140,6 +140,7 @@ import 'app/manager_phone_host.dart';
 import 'app/owner_phone_host.dart';
 import 'package:core_erp/features/owner_phone/owner_phone_shell.dart';
 import 'package:core_erp/features/manager_phone/manager_phone_shell.dart';
+import 'package:core_erp/features/phone_sign_in/phone_sign_in_screen.dart';
 import 'core/services/mac_updates.dart';
 import 'core/services/diagnostics_log.dart';
 import 'package:core_erp/core/services/app_performance.dart';
@@ -1684,29 +1685,53 @@ class _AuthGateState extends State<_AuthGate> {
     } else if (!authenticated) {
       _lastRefreshToken = null;
     }
-    if (!authenticated) return const LoginScreen();
+    if (!authenticated) {
+      // A CNC phone or tablet signs in as Owner or Manager (Figma Mumbai
+      // 32–33); the workspace is the one this app last signed in to.
+      return ListenableBuilder(
+        listenable: WorkspaceStore.instance,
+        builder: (context, _) {
+          final handheld = !kIsWeb &&
+              (defaultTargetPlatform == TargetPlatform.android ||
+                  defaultTargetPlatform == TargetPlatform.iOS);
+          final phone = WorkspaceStore.instance.profile.ownerPhoneApp &&
+              (handheld || OwnerPhoneShell.isPhone(MediaQuery.sizeOf(context)));
+          // The phone apps are light, as drawn (owner, 2026-12-30).
+          return phone
+              ? const PaperLightOnly(child: PhoneSignInScreen())
+              : const LoginScreen();
+        },
+      );
+    }
     // The owner's own phone app (skill cnc-owner-manager §0.5): a super
-    // admin on a phone-sized screen, where the workspace says so. Anyone
-    // else on a phone there gets the manager's app (§5). A wide screen, and
-    // every manufacturing server, gets the usual shell.
+    // admin on a phone, tablet or phone-sized window, where the workspace
+    // says so. Anyone else there gets the manager's app (§5). A wide
+    // window, and every manufacturing server, gets the usual shell.
     return ListenableBuilder(
       listenable: WorkspaceStore.instance,
       builder: (context, _) {
         final phoneApps = WorkspaceStore.instance.profile.ownerPhoneApp;
         final size = MediaQuery.sizeOf(context);
+        // An Android or iOS phone or tablet never makes entries (the PC
+        // does), so it gets the phone apps whatever its size.
+        final handheld = !kIsWeb &&
+            (defaultTargetPlatform == TargetPlatform.android ||
+                defaultTargetPlatform == TargetPlatform.iOS);
         if (OwnerPhoneShell.wanted(
           ownerPhoneApp: phoneApps,
           superAdmin: auth.isSuperAdmin,
           size: size,
+          handheld: handheld,
         )) {
-          return const OwnerPhoneHost();
+          return const PaperLightOnly(child: OwnerPhoneHost());
         }
         if (ManagerPhoneShell.wanted(
           ownerPhoneApp: phoneApps,
           superAdmin: auth.isSuperAdmin,
           size: size,
+          handheld: handheld,
         )) {
-          return const ManagerPhoneHost();
+          return const PaperLightOnly(child: ManagerPhoneHost());
         }
         return const AppShell();
       },

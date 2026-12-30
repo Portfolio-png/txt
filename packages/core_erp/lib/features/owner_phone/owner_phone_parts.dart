@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/soft_erp_theme.dart';
 import '../work_orders/domain/work_order_models.dart';
-import '../work_orders/presentation/widgets/pipeline_across.dart';
+import '../work_orders/presentation/widgets/job_journal.dart';
 import 'owner_order_now.dart';
 
 /// The pieces the owner's phone screens are built from (owner, 2026-12-26;
@@ -108,52 +108,10 @@ class OwnerSectionTitle extends StatelessWidget {
   }
 }
 
-/// The colour an order's line is said in.
-Color ownerInkOf(OwnerOrderLook look) => switch (look) {
-  OwnerOrderLook.timeUp => SoftErpTheme.dangerText,
-  OwnerOrderLook.done => SoftErpTheme.successText,
-  OwnerOrderLook.pick || OwnerOrderLook.waiting => SoftErpTheme.textSecondary,
-  OwnerOrderLook.now => SoftErpTheme.accent,
-};
-
-/// The nodes of [job] as the owner's circles: done up to where it is, then
-/// that node (now, time up or a pick), then the rest still to come.
-List<PipelineAcrossNode> ownerCirclesOf(
-  WorkOrderRecord job,
-  OwnerOrderNow now,
-) {
-  final nodes = ownerNodesOf(job);
-  // A pick is counted by the nodes before it; a stage by its own place.
-  final here = now.look == OwnerOrderLook.done
-      ? nodes.length
-      : now.at == 0 && now.look == OwnerOrderLook.waiting
-      ? -1
-      : now.stageKey.isEmpty
-      ? now.at
-      : now.at - 1;
-  final lookHere = switch (now.look) {
-    OwnerOrderLook.timeUp => PipelineDotLook.timeUp,
-    OwnerOrderLook.pick => PipelineDotLook.pick,
-    _ => PipelineDotLook.now,
-  };
-  return [
-    for (final (i, node) in nodes.indexed)
-      PipelineAcrossNode(
-        key: node.first.nodeKey,
-        name: node.first.groupName.isEmpty
-            ? node.first.name
-            : node.first.groupName,
-        look: i < here
-            ? PipelineDotLook.done
-            : i == here
-            ? lookHere
-            : PipelineDotLook.waiting,
-      ),
-  ];
-}
-
-/// One part of an order: its number and name, "3 of 7", its nodes across in
-/// circles with the green line filled to where it is, and how it stands.
+/// One part of an order (owner, 2026-12-29, Figma Mumbai "Owner phone ·
+/// focus redesign" R2): its number, part and client, the pieces as the big
+/// number on the right, its conveyor small and left to right, and one line on
+/// how it stands. Red only when its time is up.
 class OwnerOrderCard extends StatelessWidget {
   const OwnerOrderCard({
     super.key,
@@ -168,9 +126,10 @@ class OwnerOrderCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ink = ownerInkOf(now.look);
+    final late = now.look == OwnerOrderLook.timeUp;
     final order = job.orderNo.isNotEmpty ? job.orderNo : job.woNo;
-    final circles = ownerCirclesOf(job, now);
+    final pieces = ownerPiecesOf(job);
+    final side = pieces.word;
     return OwnerCard(
       key: ValueKey<String>('owner_order_${job.id}'),
       onTap: onTap,
@@ -178,61 +137,130 @@ class OwnerOrderCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                order,
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: SoftErpTheme.textPrimary,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: order,
+                            style: TextStyle(
+                              fontSize: 19,
+                              fontWeight: FontWeight.w700,
+                              color: SoftErpTheme.textPrimary,
+                            ),
+                          ),
+                          if (job.itemName.isNotEmpty)
+                            TextSpan(
+                              text: '  ${job.itemName}',
+                              style: TextStyle(
+                                fontSize: 16,
+                                color: SoftErpTheme.textSecondary,
+                              ),
+                            ),
+                        ],
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    if (job.clientName.isNotEmpty)
+                      Text(
+                        job.clientName,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: SoftErpTheme.textSecondary,
+                        ),
+                      ),
+                  ],
                 ),
               ),
               const SizedBox(width: 12),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    ownerCount(pieces.count),
+                    key: ValueKey<String>('owner_order_pieces_${job.id}'),
+                    style: TextStyle(
+                      fontSize: 26,
+                      height: 1.1,
+                      fontWeight: FontWeight.w700,
+                      color: SoftErpTheme.textPrimary,
+                    ),
+                  ),
+                  Text(
+                    'of ${ownerCount(pieces.of)} pcs',
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: SoftErpTheme.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          // The order's conveyor, small and left to right (Figma Mumbai,
+          // "Mini · on the phone's order card"), on both phones.
+          const SizedBox(height: 12),
+          JobJournal(
+            key: ValueKey<String>('owner_order_belt_${job.id}'),
+            job: job,
+            readOnly: true,
+            layout: JournalLayout.mini,
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              if (late) ...[
+                Container(
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(
+                    color: SoftErpTheme.dangerText,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: 8),
+              ],
               Expanded(
                 child: Text(
-                  job.itemName,
+                  now.line,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 15,
-                    color: SoftErpTheme.textSecondary,
+                    fontWeight: FontWeight.w600,
+                    color: late
+                        ? SoftErpTheme.dangerText
+                        : SoftErpTheme.textPrimary,
                   ),
                 ),
               ),
-              if (now.of > 0)
+              if (side.isNotEmpty) ...[
+                const SizedBox(width: 8),
                 Text(
-                  '${now.at} of ${now.of}',
+                  side,
                   style: TextStyle(
                     fontSize: 14,
                     color: SoftErpTheme.textSecondary,
                   ),
                 ),
+              ],
             ],
           ),
-          if (circles.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            PipelineAcross(
-              key: ValueKey<String>('owner_order_circles_${job.id}'),
-              nodes: circles,
+          // Scrap at any step (owner, 2026-12-30), on its own line.
+          if (job.scrapQty > 0) ...[
+            const SizedBox(height: 4),
+            Text(
+              '${ownerCount(job.scrapQty)} scrapped',
+              key: ValueKey<String>('owner_order_scrapped_${job.id}'),
+              style: TextStyle(fontSize: 14, color: SoftErpTheme.textSecondary),
             ),
           ],
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Container(
-                width: 8,
-                height: 8,
-                decoration: BoxDecoration(color: ink, shape: BoxShape.circle),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  now.line,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 15, color: ink),
-                ),
-              ),
-            ],
-          ),
         ],
       ),
     );

@@ -194,13 +194,24 @@ class LotPlace {
 /// rework pass as steps of its own, after its pieces have moved on too.
 @immutable
 class LotVisit {
-  const LotVisit({required this.nodeKey, this.pass = 0, this.came = 0, this.left = 0, this.scrapped = 0});
+  const LotVisit({
+    required this.nodeKey,
+    this.pass = 0,
+    this.came = 0,
+    this.left = 0,
+    this.scrapped = 0,
+    this.waiting = 0,
+  });
 
   final String nodeKey;
   final int pass;
   final int came;
   final int left;
   final int scrapped;
+
+  /// Pieces done at the stage before that wait here until the manager
+  /// takes them (owner, 2026-12-28).
+  final int waiting;
 
   /// Pieces that left done, not scrapped.
   int get done => (left - scrapped).clamp(0, left);
@@ -211,6 +222,7 @@ class LotVisit {
     'came': came,
     'left': left,
     'scrapped': scrapped,
+    'waiting': waiting,
   };
 
   factory LotVisit.fromJson(Map<String, dynamic> json) => LotVisit(
@@ -219,6 +231,42 @@ class LotVisit {
     came: _int(json['came']) ?? 0,
     left: _int(json['left']) ?? 0,
     scrapped: _int(json['scrapped']) ?? 0,
+    waiting: _int(json['waiting']) ?? 0,
+  );
+}
+
+/// A lot done at a stage, with when and who: a stage's days are made of
+/// them (owner, 2026-12-28: "10 pieces were done on this date").
+@immutable
+class LotFinished {
+  const LotFinished({
+    required this.nodeKey,
+    this.pass = 0,
+    required this.pieces,
+    this.occurredAt = '',
+    this.by = '',
+  });
+
+  final String nodeKey;
+  final int pass;
+  final int pieces;
+  final String occurredAt;
+  final String by;
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'nodeKey': nodeKey,
+    'pass': pass,
+    'pieces': pieces,
+    'occurredAt': occurredAt,
+    'by': by,
+  };
+
+  factory LotFinished.fromJson(Map<String, dynamic> json) => LotFinished(
+    nodeKey: '${json['nodeKey'] ?? ''}',
+    pass: _int(json['pass']) ?? 0,
+    pieces: _int(json['pieces']) ?? 0,
+    occurredAt: '${json['occurredAt'] ?? ''}',
+    by: '${json['by'] ?? ''}',
   );
 }
 
@@ -308,9 +356,16 @@ class JobLots {
     this.scrapped = const <LotPlace>[],
     this.moves = const <LotMove>[],
     this.visits = const <LotVisit>[],
+    this.finished = const <LotFinished>[],
   });
 
   final int entered;
+
+  /// Every lot done at a stage, oldest first.
+  final List<LotFinished> finished;
+
+  /// Pieces waiting before [nodeKey] to be taken.
+  int waitingAt(String nodeKey, [int pass = 0]) => visitAt(nodeKey, pass)?.waiting ?? 0;
 
   /// The nodes holding pieces, the End among them.
   final List<LotPlace> places;
@@ -373,6 +428,7 @@ class JobLots {
     'scrapped': scrapped.map((one) => one.toJson()).toList(growable: false),
     'moves': moves.map((one) => one.toJson()).toList(growable: false),
     'visits': visits.map((one) => one.toJson()).toList(growable: false),
+    'finished': finished.map((one) => one.toJson()).toList(growable: false),
   };
 
   static JobLots? fromJson(Object? raw) {
@@ -388,6 +444,7 @@ class JobLots {
       scrapped: listOf('scrapped', LotPlace.fromJson),
       moves: listOf('moves', LotMove.fromJson),
       visits: listOf('visits', LotVisit.fromJson),
+      finished: listOf('finished', LotFinished.fromJson),
     );
   }
 }
@@ -417,6 +474,16 @@ class ScrapPieces extends LotAction {
   final int pieces;
   final int? machineId;
   final int pass;
+}
+
+/// [pieces] of those waiting before stage [nodeKey] are taken there (owner,
+/// 2026-12-28); the rest keep waiting.
+class TakePieces extends LotAction {
+  const TakePieces({required this.nodeKey, required this.pieces, this.pass = 0, this.requestKey = ''});
+  final String nodeKey;
+  final int pieces;
+  final int pass;
+  final String requestKey;
 }
 
 /// Every piece waiting at split or floor decision [nodeKey] goes down its
@@ -453,7 +520,7 @@ class ReportNode extends LotAction {
     required this.requestKey,
     this.weightMg,
     this.note = '',
-    this.photoKey = '',
+    this.photoKeys = const <String>[],
     this.pass = 0,
     this.source = NodeReportSource.desktop,
   });
@@ -464,7 +531,12 @@ class ReportNode extends LotAction {
   /// Whole milligrams; null when it was not weighed.
   final int? weightMg;
   final String note;
-  final String photoKey;
+
+  /// The stored photos, in the order they were taken (owner, 2026-12-28).
+  final List<String> photoKeys;
+
+  /// The first photo: what a server that keeps one photo reads.
+  String get photoKey => photoKeys.isEmpty ? '' : photoKeys.first;
   final int pass;
   final NodeReportSource source;
 

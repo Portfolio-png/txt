@@ -1247,6 +1247,15 @@
   },
   "error": "Authentication required."
  },
+ "anonymous POST /api/work-orders/:id/lots/take": {
+  "status": 401,
+  "type": "application/json",
+  "shape": {
+   "error": "string",
+   "success": "boolean"
+  },
+  "error": "Authentication required."
+ },
  "anonymous POST /api/work-orders/:id/notes": {
   "status": 401,
   "type": "application/json",
@@ -3021,6 +3030,19 @@
   "error": "nodeKey is required"
  },
  "owner POST /api/work-orders/:id/lots/scrap": {
+  "status": 400,
+  "type": "application/json",
+  "shape": {
+   "code": "string",
+   "error": "string",
+   "problems": [
+    "{…}"
+   ],
+   "success": "boolean"
+  },
+  "error": "nodeKey is required"
+ },
+ "owner POST /api/work-orders/:id/lots/take": {
   "status": 400,
   "type": "application/json",
   "shape": {

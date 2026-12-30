@@ -163,10 +163,10 @@ test('pieces that fail go back to Inspect on their next pass, at most twice', as
     assert.deepEqual([job.completedQty, job.scrapQty, job.status], [48, 2, 'done']);
     // Each pass of each stage, as the order's run shows it.
     const visit = (key, pass) => job.lots.visits.find((one) => one.nodeKey === key && one.pass === pass);
-    assert.deepEqual(visit('s3', 0), { nodeKey: 's3', pass: 0, came: 50, left: 50, scrapped: 0 });
-    assert.deepEqual(visit('s3', 1), { nodeKey: 's3', pass: 1, came: 10, left: 10, scrapped: 0 });
-    assert.deepEqual(visit('r', 2), { nodeKey: 'r', pass: 2, came: 2, left: 2, scrapped: 2 });
-    assert.deepEqual(visit('s5', 0), { nodeKey: 's5', pass: 0, came: 48, left: 48, scrapped: 0 });
+    assert.deepEqual(visit('s3', 0), { nodeKey: 's3', pass: 0, came: 50, left: 50, scrapped: 0, waiting: 0 });
+    assert.deepEqual(visit('s3', 1), { nodeKey: 's3', pass: 1, came: 10, left: 10, scrapped: 0, waiting: 0 });
+    assert.deepEqual(visit('r', 2), { nodeKey: 'r', pass: 2, came: 2, left: 2, scrapped: 2, waiting: 0 });
+    assert.deepEqual(visit('s5', 0), { nodeKey: 's5', pass: 0, came: 48, left: 48, scrapped: 0, waiting: 0 });
 
     // The floor numbers count every pass at its stage.
     res = await ctx.call('GET', `/api/work-orders/pipeline-tracking?versionId=${versionId}`);

@@ -44,11 +44,14 @@ class OwnerPhoneShell extends StatefulWidget {
 
   /// Whether this app is shown in place of the usual shell: the workspace
   /// has it, a super admin is signed in, and the screen is a phone's.
+  /// [handheld] is an Android or iOS device, phone or tablet: entries are
+  /// made on the PC, so a tablet gets this app too whatever its size.
   static bool wanted({
     required bool ownerPhoneApp,
     required bool superAdmin,
     required Size size,
-  }) => ownerPhoneApp && superAdmin && isPhone(size);
+    bool handheld = false,
+  }) => ownerPhoneApp && superAdmin && (handheld || isPhone(size));
 
   @override
   State<OwnerPhoneShell> createState() => _OwnerPhoneShellState();

@@ -1,13 +1,18 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/theme/soft_erp_theme.dart';
+import '../../../../core/utils/quantity_shorthand.dart';
 import '../../../../core/widgets/app_toast.dart';
+import '../../../units/domain/mass.dart';
 import '../../../process_routes/data/process_route_service.dart';
 import '../../../process_routes/domain/journal_pipeline.dart';
 import '../../../process_routes/domain/pipeline_graph.dart';
 import '../../domain/work_order_models.dart';
 import '../providers/work_orders_provider.dart';
+import 'conveyor_belt.dart';
 import 'job_pipeline.dart';
 import 'node_report_panel.dart';
 import 'pipeline_across.dart';
@@ -29,7 +34,15 @@ class JournalNodeAt {
     required this.stageName,
     this.option = '',
     this.idle = '',
+    this.next = '',
+    this.previous = '',
   });
+
+  /// The step its done pieces go on to, "Milling"; empty when not known.
+  final String next;
+
+  /// The step its pieces come from, "Turning"; empty for the first.
+  final String previous;
 
   /// Why nothing can be reported on it yet ("No pieces here yet"); empty
   /// when its pieces are there or have been.
@@ -50,23 +63,24 @@ enum JournalLayout {
   /// The drawn line of node cards, top to bottom (the desktop).
   line,
 
-  /// The manager's phone: the nodes down the left as dots with their names,
-  /// the green line filled to the node that is now, and a panel beside them
-  /// that points at the node picked ([JobJournal.railPanel]).
+  /// The manager's phone: the nodes down the left as stations of a conveyor
+  /// seen from above (owner, 2026-12-28), with their names, and a panel
+  /// beside them that points at the node picked ([JobJournal.railPanel]).
   rail,
 
   /// The owner's phone: the nodes across in circles, a card for the node
   /// picked (the one that is now, at first) and what happened under it.
   across,
+
+  /// An order's card on either phone (Figma Mumbai, "Mini · on the phone's
+  /// order card"): the conveyor small and left to right, a crate before a
+  /// step pieces wait at, an empty spot where it ends. Nothing to tap.
+  mini,
 }
 
-/// What the manager's panel shows for the node [at]. [moveOn] sends that
-/// many of its pieces on to the next node; null when they cannot go now.
-typedef JournalRailPanel =
-    Widget Function(
-      JournalNodeAt at,
-      Future<void> Function(int pieces)? moveOn,
-    );
+/// What the manager's panel shows for the node [at]. A report said Done
+/// moves its pieces on by itself: the server does it with the report.
+typedef JournalRailPanel = Widget Function(JournalNodeAt at);
 
 class JobJournal extends StatefulWidget {
   const JobJournal({
@@ -79,7 +93,12 @@ class JobJournal extends StatefulWidget {
     this.onNote,
     this.layout = JournalLayout.line,
     this.railPanel,
+    this.railPanelHeight = 740,
   });
+
+  /// How tall the panel beside the rail is at least: the manager's report
+  /// form needs 740; the owner's read of a step less.
+  final double railPanelHeight;
 
   final WorkOrderRecord job;
 
@@ -153,6 +172,10 @@ class _NodeNow {
   final String? finishWhy;
 }
 
+/// The graphs read, per service (a test's service has its own).
+final Expando<Map<String, Future<PipelineGraph?>>> _graphs =
+    Expando<Map<String, Future<PipelineGraph?>>>('pipeline graphs');
+
 class _JobJournalState extends State<JobJournal> {
   List<JournalStep>? _steps;
   bool _loading = true;
@@ -168,7 +191,7 @@ class _JobJournalState extends State<JobJournal> {
   void initState() {
     super.initState();
     _loadGraph();
-    _loadLog();
+    if (widget.layout != JournalLayout.mini) _loadLog();
   }
 
   @override
@@ -179,7 +202,9 @@ class _JobJournalState extends State<JobJournal> {
         old.job.pipelineId != _job.pipelineId) {
       _loadGraph();
     }
-    if (!identical(old.job, _job)) _loadLog();
+    if (!identical(old.job, _job) && widget.layout != JournalLayout.mini) {
+      _loadLog();
+    }
   }
 
   Future<void> _loadGraph() async {
@@ -193,15 +218,16 @@ class _JobJournalState extends State<JobJournal> {
       return;
     }
     setState(() => _loading = true);
-    PipelineGraph? graph;
-    try {
-      graph = await context.read<ProcessRouteService>().pipelineGraph(
-        id,
-        version: '$version',
-      );
-    } catch (_) {
-      graph = null;
-    }
+    // A published version never changes: each is read once per service,
+    // so a list of order cards does not ask for the same one again.
+    final service = context.read<ProcessRouteService>();
+    final cache = _graphs[service] ??= <String, Future<PipelineGraph?>>{};
+    final key = '$id@$version';
+    final asked = cache[key] ??= service
+        .pipelineGraph(id, version: '$version')
+        .then<PipelineGraph?>((graph) => graph, onError: (_) => null);
+    final graph = await asked;
+    if (graph == null) cache.remove(key);
     if (!mounted) return;
     setState(() {
       _steps = graph == null ? null : JournalPipeline.read(graph);
@@ -286,7 +312,21 @@ class _JobJournalState extends State<JobJournal> {
     return (JournalLook.now, 'Now');
   }
 
-  _NodeNow _onLots(JobLots lots, JournalStep step) {
+  /// Pieces that have gone through [key] on every pass, done.
+  int _passed(JobLots lots, String key) => lots.visits
+      .where((visit) => visit.nodeKey == key)
+      .fold(0, (sum, visit) => sum + visit.done);
+
+  /// A step some pieces have gone through while more are still to come.
+  _NodeNow _partly(JobLots lots, String key, {JournalOption? picked}) =>
+      _NodeNow(
+        look: JournalLook.waiting,
+        sub: '${_passed(lots, key)} done · more to come',
+        picked: picked,
+        at: key,
+      );
+
+  _NodeNow _onLots(JobLots lots, JournalStep step, {bool moreToCome = false}) {
     final closed = _job.isClosed;
     VoidCallback? finishOf(String key) {
       final free = lots.freeAt(key);
@@ -312,6 +352,7 @@ class _JobJournalState extends State<JobJournal> {
         );
       }
       if (_visited(lots, step.key)) {
+        if (moreToCome) return _partly(lots, step.key);
         final left = _leftAt(lots, step.key);
         return _NodeNow(
           look: JournalLook.done,
@@ -356,6 +397,7 @@ class _JobJournalState extends State<JobJournal> {
         at: picked.key,
       );
     }
+    if (moreToCome) return _partly(lots, picked.key, picked: picked);
     final left = _leftAt(lots, picked.key);
     return _NodeNow(
       look: JournalLook.done,
@@ -551,6 +593,27 @@ class _JobJournalState extends State<JobJournal> {
   }
 
   /// The keys [step] is told by in what happened: itself and its options.
+  /// The scrap at [step] (owner, 2026-12-30: there is scrap at every
+  /// stage): "3 scrap · 1.2 kg", or null when none.
+  String? _scrapAt(JournalStep step) {
+    final keys = _keysOf(step);
+    final pieces = (_job.lots?.scrapped ?? const <LotPlace>[])
+        .where((one) => keys.contains(one.nodeKey))
+        .fold(0, (sum, one) => sum + one.pieces);
+    final stageIds = {
+      for (final one in _job.stages)
+        if (keys.contains(one.nodeKey)) one.stageId,
+    };
+    final mg = ScrapEntry.totalMg(
+      _job.scrap.where((one) => stageIds.contains(one.stageId)),
+    );
+    if (pieces <= 0 && mg <= 0) return null;
+    return [
+      if (pieces > 0) '${formatIndianNumber(pieces)} scrap' else 'scrap',
+      if (mg > 0) kilogramsText(mg),
+    ].join(pieces > 0 ? ' · ' : ' ');
+  }
+
   Set<String> _keysOf(JournalStep step) => {
     step.key,
     for (final option in step.options) option.key,
@@ -683,8 +746,37 @@ class _JobJournalState extends State<JobJournal> {
         Icons.undo_rounded,
         SoftErpTheme.warningText,
       ),
+      // Scrap at every step (owner, 2026-12-30): the pieces thrown out, and
+      // the kg weighed, each said where it happened.
+      'pieces_scrapped' => (
+        titles['${payload['from']}'] ?? log.note,
+        '${formatIndianNumber((payload['pieces'] as num?)?.toInt() ?? 0)} '
+            'scrapped$by',
+        Icons.delete_outline_rounded,
+        SoftErpTheme.textSecondary,
+      ),
+      'scrap_logged' || 'scrap_cancelled' => (
+        titles[_nodeOfStage(payload['stageId'])] ??
+            (log.note.isEmpty ? 'Scrap' : log.note),
+        '${kilogramsText((payload['weightMg'] as num?)?.toInt() ?? 0)} scrap'
+            '${log.eventType == 'scrap_cancelled' ? ' taken back' : ''}$by',
+        log.eventType == 'scrap_cancelled'
+            ? Icons.undo_rounded
+            : Icons.delete_outline_rounded,
+        SoftErpTheme.textSecondary,
+      ),
       _ => null,
     };
+  }
+
+  /// The node a stage id stands for on this order's pipeline, or null.
+  String? _nodeOfStage(Object? stageId) {
+    final id = stageId is num ? stageId.toInt() : int.tryParse('$stageId');
+    if (id == null) return null;
+    for (final stage in _job.stages) {
+      if (stage.stageId == id) return stage.nodeKey;
+    }
+    return null;
   }
 
   Widget _happened(List<JournalStep> steps) {
@@ -1012,40 +1104,67 @@ class _JobJournalState extends State<JobJournal> {
     ].join(' · ');
   }
 
-  /// Sends [pieces] of what is at [step] on to the next node.
-  Future<void> Function(int pieces)? _moveOnOf(
-    JournalStep step,
-    _NodeNow now,
-  ) {
-    if (_job.isClosed) return null;
-    final lots = _job.lots;
-    final at = now.at;
-    if (lots != null) {
-      if (at == null || lots.freeAt(at) <= 0) return null;
-      return (pieces) async {
-        final free = _job.lots?.freeAt(at) ?? 0;
-        final going = pieces < free ? pieces : free;
-        if (going <= 0) return;
-        await _act(
-          (jobs) => jobs.moveLots(
-            _job.id,
-            FinishPieces(nodeKey: at, pieces: going),
-          ),
-        );
-      };
-    }
-    final stage = _job.stages
-        .where((one) => one.nodeKey == step.key && one.isCurrent)
-        .firstOrNull;
-    if (stage == null) return null;
-    return (_) => _act((jobs) => jobs.moveToStage(_job.id, stage.seq + 1));
-  }
-
   static const double _railRow = 76;
 
   /// The manager's Update panel shows its photo button above Send report.
-  static const double _railPanelHeight = 740;
-  static const double _railWidth = 158;
+  static const double _railWidth = 172;
+
+  /// The conveyor's width down the rail.
+  static const double _railBelt = 40;
+
+  /// A crate on the belt before a step: pieces done at the step before,
+  /// waiting to be taken (owner, 2026-12-28).
+  static const double _railCrateRow = 52;
+
+  /// Pieces waiting before [steps]\[i] to be taken; none before the first.
+  int _waitingBefore(List<JournalStep> steps, List<_NodeNow> nows, int i) {
+    final lots = _job.lots;
+    if (lots == null || i == 0) return 0;
+    return lots.waitingAt(nows[i].at ?? steps[i].key);
+  }
+
+  /// Of the pieces at [step], those taken there: not waiting before it.
+  int _takenAt(JournalStep step, _NodeNow now) {
+    final lots = _job.lots;
+    if (lots == null) return 0;
+    final key = now.at ?? step.key;
+    return math.max(0, lots.piecesAt(key) - lots.waitingAt(key));
+  }
+
+  Widget _railCrate(JournalStep step, int waiting) {
+    final drawn = SizedBox(
+      height: _railCrateRow,
+      child: Row(
+        children: [
+          ConveyorStation(
+            key: ValueKey<String>('job_rail_crate_${step.key}'),
+            look: PipelineDotLook.waiting,
+            crate: true,
+            width: _railBelt,
+            height: _railCrateRow,
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              '${formatIndianNumber(waiting)} waiting',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: SoftErpTheme.warningText,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: () => setState(() => _chosen = step.key),
+      child: drawn,
+    );
+  }
 
   /// What a node is, said short beside its dot: "Done · Client procured",
   /// "Now · Traub", "2 days".
@@ -1065,38 +1184,32 @@ class _JobJournalState extends State<JobJournal> {
     JournalStep step,
     _NodeNow now,
     List<PipelineDotLook> looks,
-    int reached,
     bool chosen,
   ) {
     final look = looks[i];
-    Color lineOf(bool green) =>
-        green ? SoftErpTheme.successText : SoftErpTheme.border;
-    final strong =
-        chosen ||
+    final boxed =
         look == PipelineDotLook.now ||
         look == PipelineDotLook.timeUp ||
         look == PipelineDotLook.pick;
+    final strong = chosen || boxed;
+    final done = boxed ? _doneAt(step, now) : 0;
+    final taken = boxed && !now.choices ? _takenAt(step, now) : 0;
     final drawn = SizedBox(
       height: _railRow,
       child: Row(
         children: [
-          SizedBox(
-            width: 26,
-            child: Column(
-              children: [
-                Expanded(
-                  child: i == 0
-                      ? const SizedBox.shrink()
-                      : Container(width: 3, color: lineOf(i <= reached)),
-                ),
-                PipelineDot(look: look, size: 22),
-                Expanded(
-                  child: i == looks.length - 1
-                      ? const SizedBox.shrink()
-                      : Container(width: 3, color: lineOf(i + 1 <= reached)),
-                ),
-              ],
-            ),
+          // The line is a conveyor seen from above (owner, 2026-12-28): a
+          // receipt on each node done, the order as an open box on the one
+          // that is now, its white squares the pieces done there.
+          ConveyorStation(
+            key: ValueKey<String>('job_rail_station_${step.key}'),
+            look: look,
+            done: done,
+            total: _job.targetQty,
+            width: _railBelt,
+            height: _railRow,
+            roundTop: i == 0,
+            roundBottom: i == looks.length - 1,
           ),
           const SizedBox(width: 6),
           Expanded(
@@ -1119,7 +1232,14 @@ class _JobJournalState extends State<JobJournal> {
                   ),
                 ),
                 Text(
-                  _railStatusOf(step, now),
+                  [
+                    _railStatusOf(step, now),
+                    if (boxed && done > 0)
+                      '${formatIndianNumber(done)} done'
+                    else if (taken > 0 && _job.lots != null)
+                      '${formatIndianNumber(taken)} taken',
+                    ?_scrapAt(step),
+                  ].join(' · '),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: 13, color: pipelineInkOf(look)),
@@ -1214,17 +1334,89 @@ class _JobJournalState extends State<JobJournal> {
     ],
   );
 
+  /// The conveyor small and left to right, for an order's card: each step a
+  /// station, a crate before one pieces wait at, then an empty end spot.
+  Widget _mini(List<JournalStep> steps, List<_NodeNow> nows) {
+    final looks = [for (final now in nows) _dotOf(now)];
+    final cells = <Widget Function(double size, bool first, bool last)>[];
+    for (final (i, step) in steps.indexed) {
+      final waiting = _waitingBefore(steps, nows, i);
+      if (waiting > 0) {
+        cells.add(
+          (size, first, last) => ConveyorStation(
+            key: ValueKey<String>('job_mini_crate_${_job.id}_${step.key}'),
+            look: PipelineDotLook.waiting,
+            crate: true,
+            across: true,
+            width: size,
+            height: size,
+            roundTop: first,
+            roundBottom: last,
+          ),
+        );
+      }
+      final look = looks[i];
+      final boxed =
+          look == PipelineDotLook.now ||
+          look == PipelineDotLook.timeUp ||
+          look == PipelineDotLook.pick;
+      final done = boxed ? _doneAt(step, nows[i]) : 0;
+      cells.add(
+        (size, first, last) => ConveyorStation(
+          key: ValueKey<String>('job_mini_${_job.id}_${step.key}'),
+          look: look,
+          done: done,
+          total: _job.targetQty,
+          across: true,
+          width: size,
+          height: size,
+          roundTop: first,
+          roundBottom: last,
+        ),
+      );
+    }
+    return LayoutBuilder(
+      key: ValueKey<String>('job_mini_${_job.id}'),
+      builder: (context, box) {
+        const gap = 8.0;
+        final size = math.min(
+          48.0,
+          (box.maxWidth - gap) / (cells.length + 1),
+        );
+        return SizedBox(
+          height: size,
+          child: Row(
+            children: [
+              for (final (i, cell) in cells.indexed)
+                cell(size, i == 0, i == cells.length - 1),
+              const SizedBox(width: gap),
+              ConveyorEndSpot(size: size),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   Widget _rail(List<JournalStep> steps, List<_NodeNow> nows, bool allDone) {
     final looks = [for (final now in nows) _dotOf(now)];
-    final reached = pipelineReached(looks);
     final chosen = _chosenIndex(steps, nows);
-    final railHeight = steps.length * _railRow;
-    final rail = Column(
-      children: [
-        for (final (i, step) in steps.indexed)
-          _railNode(i, step, nows[i], looks, reached, i == chosen),
-      ],
-    );
+    // Each node's row, a crate row before a node pieces wait at.
+    final rows = <Widget>[];
+    final tops = <double>[];
+    var y = 0.0;
+    for (final (i, step) in steps.indexed) {
+      final waiting = _waitingBefore(steps, nows, i);
+      if (waiting > 0) {
+        rows.add(_railCrate(step, waiting));
+        y += _railCrateRow;
+      }
+      tops.add(y);
+      rows.add(_railNode(i, step, nows[i], looks, i == chosen));
+      y += _railRow;
+    }
+    final railHeight = y;
+    final rail = Column(children: rows);
 
     Widget panel;
     var tall = false;
@@ -1246,8 +1438,9 @@ class _JobJournalState extends State<JobJournal> {
             nodeKey: at,
             stageName: step.name,
             option: now.picked?.name ?? '',
+            next: chosen + 1 < steps.length ? steps[chosen + 1].name : '',
+            previous: chosen > 0 ? steps[chosen - 1].name : '',
           ),
-          _moveOnOf(step, now),
         );
       } else {
         panel = Column(
@@ -1261,7 +1454,7 @@ class _JobJournalState extends State<JobJournal> {
     // The panel's tail points at the dot of the node picked.
     final tailTop = chosen < 0
         ? 24.0
-        : chosen * _railRow + _railRow / 2 - _RailTail.height / 2;
+        : tops[chosen] + _railRow / 2 - _RailTail.height / 2;
     final boxed = Container(
       key: ValueKey<String>('job_rail_panel_${_job.id}'),
       constraints: BoxConstraints(minHeight: railHeight),
@@ -1274,8 +1467,8 @@ class _JobJournalState extends State<JobJournal> {
       ),
       child: tall
           ? SizedBox(
-              height: railHeight < _railPanelHeight
-                  ? _railPanelHeight
+              height: railHeight < widget.railPanelHeight
+                  ? widget.railPanelHeight
                   : railHeight,
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(16),
@@ -1314,6 +1507,39 @@ class _JobJournalState extends State<JobJournal> {
         _happenedCard(steps),
       ],
     );
+  }
+
+  /// Pieces done at [step]: those that left it done, or what the last
+  /// report on it said while it was still working, whichever is more. All of
+  /// the part once it is done, on a part that goes one stage at a time. A
+  /// stage with options is worked at the option taken: pieces leaving the
+  /// stage itself only went the way picked, they are not done.
+  int _doneAt(JournalStep step, _NodeNow now) {
+    final keys = _keysOf(step);
+    final worked = step.hasOptions
+        ? {for (final option in step.options) option.key}
+        : {step.key};
+    final lots = _job.lots;
+    var left = 0;
+    if (lots != null) {
+      for (final visit in lots.visits) {
+        if (visit.pass == 0 && worked.contains(visit.nodeKey)) {
+          left += visit.done;
+        }
+      }
+    } else if (now.look == JournalLook.done) {
+      left = _job.targetQty;
+    }
+    var said = 0;
+    for (final log in _log) {
+      if (log.eventType != 'node_reported') continue;
+      if (!keys.contains('${log.payload['nodeKey']}')) continue;
+      if (log.payload['state'] == 'working') {
+        said = (log.payload['pieces'] as num?)?.toInt() ?? 0;
+      }
+      break;
+    }
+    return math.min(math.max(left, said), math.max(_job.targetQty, 0));
   }
 
   Widget _happenedCard(List<JournalStep> steps) => DecoratedBox(
@@ -1507,6 +1733,10 @@ class _JobJournalState extends State<JobJournal> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.layout == JournalLayout.mini &&
+        (_loading || _steps == null || _job.stages.isEmpty)) {
+      return const SizedBox(height: 44);
+    }
     if (_loading) {
       return const SizedBox(
         height: 80,
@@ -1517,10 +1747,22 @@ class _JobJournalState extends State<JobJournal> {
     if (steps == null || _job.stages.isEmpty) return JobPipelineView(job: _job);
     final lots = _job.lots;
     final going = _job.stages;
-    final nows = [
-      for (final step in steps)
-        lots != null ? _onLots(lots, step) : _onStages(step, going),
-    ];
+    // A step is done only once every piece of the order has left it (owner,
+    // 2026-12-29): while pieces still wait at a step before it, more are to
+    // come, however many have gone through.
+    final nows = <_NodeNow>[];
+    var before = 0;
+    for (final step in steps) {
+      if (lots == null) {
+        nows.add(_onStages(step, going));
+        continue;
+      }
+      nows.add(_onLots(lots, step, moreToCome: before > 0));
+      before += lots.piecesAll(step.key);
+      for (final option in step.options) {
+        before += lots.piecesAll(option.key);
+      }
+    }
     final current = [
       for (final (i, now) in nows.indexed)
         if (now.look == JournalLook.now || now.look == JournalLook.timeUp)
@@ -1537,6 +1779,7 @@ class _JobJournalState extends State<JobJournal> {
     if (widget.layout == JournalLayout.across) {
       return _across(steps, nows, allDone);
     }
+    if (widget.layout == JournalLayout.mini) return _mini(steps, nows);
     final came = _at(_job.createdAt);
     final green = SoftErpTheme.successText;
     final line = Padding(

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'soft_erp_theme.dart';
@@ -100,7 +101,28 @@ class PaperThemeMode extends ChangeNotifier with WidgetsBindingObserver {
     super.dispose();
   }
 
-  Brightness _resolve() => switch (_mode) {
+  bool _lightOnly = false;
+
+  /// The phone apps are drawn light only (owner, 2026-12-30: their designs
+  /// are light, and a tablet set to dark must not turn them dark). Kept
+  /// apart from [mode], which is neither changed nor saved. Called while a
+  /// widget is built, so the palette changes at once and the app is told
+  /// after the frame.
+  bool get lightOnly => _lightOnly;
+  void holdLight(bool value) {
+    if (value == _lightOnly) return;
+    _lightOnly = value;
+    final next = _resolve();
+    if (next == _brightness) return;
+    _brightness = next;
+    SoftErpTheme.usePalette(_paletteFor(next));
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      notifyListeners();
+      _redrawEverything();
+    });
+  }
+
+  Brightness _resolve() => _lightOnly ? Brightness.light : switch (_mode) {
     ThemeMode.dark => Brightness.dark,
     ThemeMode.light => Brightness.light,
     ThemeMode.system => _platformBrightness(),
@@ -152,4 +174,35 @@ class PaperThemeMode extends ChangeNotifier with WidgetsBindingObserver {
       binding.addPostFrameCallback((_) => markAll());
     }
   }
+}
+
+/// Draws [child] light whatever the mode (the phone apps, owner 2026-12-30),
+/// and gives the mode back when it goes.
+class PaperLightOnly extends StatefulWidget {
+  const PaperLightOnly({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<PaperLightOnly> createState() => _PaperLightOnlyState();
+}
+
+class _PaperLightOnlyState extends State<PaperLightOnly> {
+  PaperThemeMode? _mode;
+
+  @override
+  void initState() {
+    super.initState();
+    _mode = Provider.of<PaperThemeMode?>(context, listen: false);
+    _mode?.holdLight(true);
+  }
+
+  @override
+  void dispose() {
+    _mode?.holdLight(false);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

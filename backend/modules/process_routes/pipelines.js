@@ -12,6 +12,7 @@
 
 const { withSavepoint } = require('../../kernel/db-kit');
 const graphs = require('./graphs');
+const { readWorkspace } = require('../settings/workspace');
 
 /// What an order goes through when nobody chose (the stages are the owner's,
 /// 2026-12-14). What comes out of the last one is the end product: that is the
@@ -223,7 +224,20 @@ module.exports = function createPipelines({
   /// can take it), 'graph' (it splits or decides on the floor: orders go
   /// through it once the floor keeps pieces at each node, doc 21 P4), or
   /// 'none' (nothing published yet).
+  /// On a CNC workspace every order's pieces are kept step by step (owner,
+  /// 2026-12-28), unless PAPER_STAGE_AT_A_TIME=1 keeps a straight pipeline
+  /// one stage at a time. A database with no workspace settings is not CNC.
+  async function piecesGoOnInLots() {
+    if (process.env.PAPER_STAGE_AT_A_TIME === '1') return false;
+    try {
+      return (await readWorkspace({ get })).mode === 'cnc';
+    } catch (_) {
+      return false;
+    }
+  }
+
   async function read(where = '', params = []) {
+    const piecesFlow = await piecesGoOnInLots();
     const rows = await all(
       `SELECT p.id, p.name, p.is_default,
               (SELECT v.id FROM stage_pipeline_versions v
@@ -256,8 +270,10 @@ module.exports = function createPipelines({
         // only branches are decided when the order is taken. One drawn so
         // carries its nodes and lines, as its stages cannot say it.
         forOrders: graph ? graphs.takesOrders(graph) : false,
-        // Whether an order's pieces are divided on the floor (doc 21 P4).
-        lots: graph ? graphs.hasLots(graph) : false,
+        // Whether an order's pieces are divided on the floor (doc 21 P4). On a
+        // CNC workspace always (owner, 2026-12-28): 20 of 120 done at Turning
+        // go on to Milling while the rest are still turned.
+        lots: graph ? graphs.hasLots(graph) || piecesFlow : false,
         ...(shape === 'graph' ? { nodes: graph.nodes.map(({ repeatable: _, ...node }) => node), lines: graph.lines } : {}),
       };
     });
@@ -817,6 +833,7 @@ module.exports = function createPipelines({
     list,
     forOrder,
     versionGraph,
+    piecesGoOnInLots,
     save,
     retire,
     makeDefault,

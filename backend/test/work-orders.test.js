@@ -13,6 +13,8 @@ async function boot({ workspaceMode = 'cnc' } = {}) {
   const uploadDir = path.join(dir, 'uploads');
   process.env.DB_PATH = dbPath;
   process.env.WORKSPACE_MODE = workspaceMode;
+  // Straight pipelines go one stage at a time here, as this file tests.
+  process.env.PAPER_STAGE_AT_A_TIME = '1';
   process.env.PAPER_UPLOAD_DIR = uploadDir;
   process.env.PAPER_S3_BUCKET_NAME = '';
   process.env.S3_BUCKET = '';

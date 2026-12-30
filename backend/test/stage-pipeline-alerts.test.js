@@ -368,6 +368,8 @@ async function boot() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'paper-stage-alerts-'));
   process.env.DB_PATH = path.join(dir, 'paper.db');
   process.env.WORKSPACE_MODE = 'cnc';
+  // Straight pipelines go one stage at a time here, as this file tests.
+  process.env.PAPER_STAGE_AT_A_TIME = '1';
   process.env.PAPER_UPLOAD_DIR = path.join(dir, 'uploads');
   process.env.PAPER_S3_BUCKET_NAME = '';
   process.env.S3_BUCKET = '';

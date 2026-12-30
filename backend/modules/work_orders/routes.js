@@ -252,7 +252,22 @@ function registerWorkOrdersRoutes({
       weightMg: req.body?.weightMg,
       note: req.body?.note,
       photoKey: req.body?.photoKey,
+      photoKeys: req.body?.photoKeys,
       source: req.body?.source,
+      requestKey: req.body?.requestKey,
+      occurredAt: req.body?.occurredAt,
+    })),
+  );
+
+  // Pieces waiting before a stage, taken (owner, 2026-12-28).
+  app.post(
+    '/api/work-orders/:id/lots/take',
+    requirePermission('orders.update'),
+    send('work_orders.lots.take', (req) => ({
+      id: req.params.id,
+      nodeKey: req.body?.nodeKey,
+      pass: req.body?.pass,
+      pieces: req.body?.pieces,
       requestKey: req.body?.requestKey,
       occurredAt: req.body?.occurredAt,
     })),

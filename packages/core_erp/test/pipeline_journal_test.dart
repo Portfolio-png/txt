@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:core_erp/features/process_routes/data/process_route_service.dart';
 import 'package:core_erp/features/process_routes/domain/journal_pipeline.dart';
@@ -6,6 +7,7 @@ import 'package:core_erp/features/process_routes/domain/pipeline_graph.dart';
 import 'package:core_erp/features/work_orders/data/work_order_repository.dart';
 import 'package:core_erp/features/work_orders/domain/work_order_models.dart';
 import 'package:core_erp/features/work_orders/presentation/providers/work_orders_provider.dart';
+import 'package:core_erp/features/work_orders/presentation/widgets/cnc_order_part_panel.dart';
 import 'package:core_erp/features/work_orders/presentation/widgets/job_journal.dart';
 import 'package:core_erp/features/work_orders/presentation/widgets/node_report_panel.dart';
 import 'package:core_erp/features/work_orders/presentation/widgets/order_side_panel.dart';
@@ -178,6 +180,14 @@ JobLots _onTraub() => JobLots(
   ],
 );
 
+/// What Add photo gives in a test, in place of the camera or the picker.
+Future<List<PickedOrderFile>> Function(String title)? _takePhotos;
+
+/// A real one-pixel PNG, so a photo shows without a decoding error.
+final Uint8List _png = base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+);
+
 Future<_Repo> _show(
   WidgetTester tester,
   WorkOrderRecord job, {
@@ -254,6 +264,7 @@ Future<_Repo> _show(
                                       required fileName,
                                       required contentType,
                                     }) async => 'photos/$fileName',
+                                    takePhotos: _takePhotos,
                                   ),
                                 ),
                               ),
@@ -665,12 +676,14 @@ void main() {
     expect(find.textContaining('Ramesh · phone'), findsOneWidget);
     expect(find.text('Chuck jaws changed.'), findsOneWidget);
 
-    // Pieces start at what is there; done, weighed, noted, sent.
+    // Kept as lots: Done now starts at none; the ten done, weighed, noted,
+    // sent. Pieces done say Done; there is no Working/Done switch.
     expect(
       tester.widget<TextField>(_key('node_report_pieces')).controller!.text,
-      '10',
+      '0',
     );
-    await tester.tap(_key('node_report_state_done'));
+    expect(_key('node_report_state_done'), findsNothing);
+    await tester.enterText(_key('node_report_pieces'), '10');
     await tester.enterText(_key('node_report_weight'), '48.5');
     await tester.enterText(_key('node_report_note'), 'Manager on leave.');
     await tester.tap(_key('node_report_send'));
@@ -691,6 +704,47 @@ void main() {
     expect(tester.getRect(_key('test_order_window')), alone);
   });
 
+  testWidgets('Add photo takes several photos; × takes one off; the report '
+      'sends them all, in order', (tester) async {
+    String? askedFor;
+    _takePhotos = (title) async {
+      askedFor = title;
+      return [
+        PickedOrderFile(name: 'a.png', bytes: _png),
+        PickedOrderFile(name: 'b.png', bytes: _png),
+        PickedOrderFile(name: 'c.png', bytes: _png),
+      ];
+    };
+    addTearDown(() => _takePhotos = null);
+    final repo = await _show(
+      tester,
+      _order(_onTraub()),
+      size: const Size(1900, 1000),
+      beside: true,
+    );
+    await tester.tap(_key('job_line_open_k6'));
+    await tester.pumpAndSettle();
+    await tester.tap(_key('node_report_photo'));
+    await tester.pumpAndSettle();
+    expect(askedFor, 'SO-1042 · Bracket · Turning');
+    for (var i = 0; i < 3; i++) {
+      expect(_key('node_report_photo_$i'), findsOneWidget);
+    }
+    expect(find.text('Photos'), findsOneWidget);
+    await tester.tap(_key('node_report_photo_off_1'));
+    await tester.pumpAndSettle();
+    expect(_key('node_report_photo_2'), findsNothing);
+
+    await tester.enterText(_key('node_report_pieces'), '10');
+    await tester.tap(_key('node_report_send'));
+    await tester.pumpAndSettle();
+    final sent = repo.lotActions.single as ReportNode;
+    expect(sent.photoKeys, ['photos/a.png', 'photos/c.png']);
+    expect(sent.photoKey, 'photos/a.png');
+    // Sent: the row is empty again for the next report.
+    expect(_key('node_report_photo_0'), findsNothing);
+  });
+
   testWidgets('a report is checked before it is sent, and a stage whose '
       'pieces moved on can be read but not reported on', (tester) async {
     final repo = await _show(
@@ -701,7 +755,6 @@ void main() {
     );
     await tester.tap(_key('job_line_open_k6'));
     await tester.pumpAndSettle();
-    await tester.tap(_key('node_report_state_done'));
     await tester.enterText(_key('node_report_pieces'), '11');
     await tester.enterText(_key('node_report_weight'), 'abc');
     await tester.tap(_key('node_report_send'));
@@ -710,15 +763,11 @@ void main() {
     expect(find.text('Kilograms, above 0'), findsOneWidget);
     expect(repo.lotActions, isEmpty);
 
-    // Pre-processing is done: its report opens, nothing can be sent.
+    // Pre-processing is done: its report opens to be read, with no send.
     await tester.tap(_key('job_line_open_k5'));
     await tester.pumpAndSettle();
     expect(find.text('Report on Pre-processing'), findsOneWidget);
-    expect(
-      tester.widget<FilledButton>(_key('node_report_send')).onPressed,
-      isNull,
-    );
-    expect(find.byTooltip('Its pieces have moved on'), findsWidgets);
+    expect(_key('node_report_send'), findsNothing);
     // The Done at the end of the row is not a stage: it opens nothing.
     expect(_key('job_line_open_end'), findsNothing);
   });

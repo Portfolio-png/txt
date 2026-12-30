@@ -312,6 +312,19 @@ async function createSchema({ run, all }) {
   `);
   await run(`CREATE INDEX IF NOT EXISTS idx_work_order_node_reports_wo ON work_order_node_reports (work_order_id, node_key)`);
 
+  // A report's photos, in the order they were taken (owner, 2026-12-28:
+  // camera first, as many as the report needs). photo_key on the report is
+  // the first of them. Rows are only added.
+  await run(`
+    CREATE TABLE IF NOT EXISTS work_order_node_report_photos (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      report_id INTEGER NOT NULL REFERENCES work_order_node_reports(id) ON DELETE CASCADE,
+      seq INTEGER NOT NULL,
+      photo_key TEXT NOT NULL,
+      UNIQUE (report_id, seq)
+    )
+  `);
+
   // The owner's notes on a stage (owner, 2026-12-26; notes.js): text only,
   // never pieces or weight. Rows are only added.
   await run(`
@@ -328,6 +341,25 @@ async function createSchema({ run, all }) {
     )
   `);
   await run(`CREATE INDEX IF NOT EXISTS idx_work_order_node_notes_wo ON work_order_node_notes (work_order_id, node_key)`);
+
+  // Pieces the manager took at a stage of a job kept as lots (owner,
+  // 2026-12-28): pieces done at the stage before wait before it until taken;
+  // what is not taken keeps waiting. Done there takes what it needs. Rows
+  // are only added.
+  await run(`
+    CREATE TABLE IF NOT EXISTS work_order_takes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      work_order_id INTEGER NOT NULL REFERENCES work_orders(id) ON DELETE CASCADE,
+      node_key TEXT NOT NULL,
+      pass INTEGER NOT NULL DEFAULT 0 CHECK (pass >= 0),
+      pieces INTEGER NOT NULL CHECK (pieces > 0),
+      request_key TEXT UNIQUE,
+      created_by INTEGER,
+      occurred_at TEXT NOT NULL,
+      recorded_at TEXT NOT NULL
+    )
+  `);
+  await run(`CREATE INDEX IF NOT EXISTS idx_work_order_takes_wo ON work_order_takes (work_order_id, node_key)`);
 
   // The customer's files on an order, and the sections they are kept in (see
   // files.js). A section is only ever retired, so a file always has its name.

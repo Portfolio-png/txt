@@ -71,7 +71,7 @@ const MODULES = {
     pathSegments: ['work-orders'],
     recordSource: { table: 'work_orders', idCol: 'id', label: "COALESCE(NULLIF(TRIM(wo_no), ''), 'Work Order ' || id)" },
     trackTables: { work_orders: 'Work Order' },
-    tables: ['work_orders', 'work_order_logs', 'work_order_machines', 'work_order_stages', 'work_order_scrap', 'work_order_node_reports', 'work_order_node_notes', 'work_order_moves', 'work_benches', 'order_file_sections', 'order_files', 'pipeline_alerts', 'pipeline_alert_devices'],
+    tables: ['work_orders', 'work_order_logs', 'work_order_machines', 'work_order_stages', 'work_order_scrap', 'work_order_node_reports', 'work_order_node_report_photos', 'work_order_node_notes', 'work_order_takes', 'work_order_moves', 'work_benches', 'order_file_sections', 'order_files', 'pipeline_alerts', 'pipeline_alert_devices'],
     evacuated: true,
   },
   inventory: {

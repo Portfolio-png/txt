@@ -9,10 +9,12 @@ import '../work_orders/presentation/widgets/cnc_order_part_panel.dart';
 import '../work_orders/presentation/widgets/job_journal.dart';
 import '../work_orders/presentation/widgets/node_report_panel.dart';
 
-/// One order on the manager's phone (owner's sketch, 2026-12-27; Figma
-/// Mumbai 23–24): for each part, its nodes down the left with the green line
-/// filled to the node that is now, and the Update panel beside it, pointing
-/// at that node. A report said Done moves its pieces on to the next node.
+/// One order on the manager's phone (owner's sketch, 2026-12-27; conveyor
+/// 2026-12-28): for each part, its nodes down the left as stations of a
+/// conveyor seen from above (a green receipt on each one done, the order as
+/// an open box on the one that is now), and the Update panel beside them,
+/// pointing at the node picked. A report said Done moves its pieces on to
+/// the next node: the server does that with the report itself.
 class ManagerOrderScreen extends StatelessWidget {
   const ManagerOrderScreen({
     super.key,
@@ -42,17 +44,15 @@ class ManagerOrderScreen extends StatelessWidget {
         (String key) =>
             context.read<QuotesProvider>().fetchCadBytes(objectKey: key);
 
-    Widget panelOf(
-      WorkOrderRecord job,
-      JournalNodeAt at,
-      Future<void> Function(int pieces)? moveOn,
-    ) => NodeReportPanel(
+    Widget panelOf(WorkOrderRecord job, JournalNodeAt at) => NodeReportPanel(
       key: ValueKey<String>('manager_report_${job.id}_${at.nodeKey}'),
       jobId: job.id,
       nodeKey: at.nodeKey,
       stageName: at.stageName,
       option: at.option,
       idle: at.idle,
+      next: at.next,
+      previous: at.previous,
       subtitle: [
         orderNo,
         job.itemName,
@@ -63,11 +63,6 @@ class ManagerOrderScreen extends StatelessWidget {
       fetch: (key) => read(key),
       narrow: true,
       source: NodeReportSource.phone,
-      onSent: (state, pieces) async {
-        if (state == NodeReportState.done && moveOn != null) {
-          await moveOn(pieces);
-        }
-      },
     );
 
     return Scaffold(
@@ -126,7 +121,7 @@ class ManagerOrderScreen extends StatelessWidget {
                     key: ValueKey<String>('manager_order_journal_${job.id}'),
                     job: job,
                     layout: JournalLayout.rail,
-                    railPanel: (at, moveOn) => panelOf(job, at, moveOn),
+                    railPanel: (at) => panelOf(job, at),
                   ),
                   const SizedBox(height: 24),
                 ],

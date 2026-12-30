@@ -179,3 +179,54 @@ OwnerOrderNow ownerNowOf(WorkOrderRecord job, List<PipelineAlert> alerts) {
     of: total,
   );
 }
+
+/// How far an order's pieces have got, in pieces (owner, 2026-12-29: pieces
+/// are the number that matters, Figma Mumbai "Owner phone · focus
+/// redesign"): those made (out at the End), else those through the furthest
+/// node any piece has left, with that node's name.
+@immutable
+class OwnerPieces {
+  const OwnerPieces({required this.count, required this.of, this.past = ''});
+
+  final int count;
+  final int of;
+
+  /// The node [count] pieces are through; '' when they are made, or none
+  /// has moved on yet.
+  final String past;
+
+  /// "made", "past Turning", or '' before any piece moved on.
+  String get word => past.isNotEmpty
+      ? 'past $past'
+      : count > 0
+      ? 'made'
+      : '';
+}
+
+OwnerPieces ownerPiecesOf(WorkOrderRecord job) {
+  final of = job.targetQty;
+  if (job.completedQty > 0) return OwnerPieces(count: job.completedQty, of: of);
+  final lots = job.lots;
+  if (lots == null) return OwnerPieces(count: 0, of: of);
+  for (final node in ownerNodesOf(job).reversed) {
+    final keys = {for (final stage in node) stage.nodeKey};
+    final done = lots.visits
+        .where((visit) => keys.contains(visit.nodeKey))
+        .fold(0, (sum, visit) => sum + visit.done);
+    if (done > 0) {
+      return OwnerPieces(count: done, of: of, past: _nodeName(node));
+    }
+  }
+  return OwnerPieces(count: 0, of: of);
+}
+
+/// "10,000": thousands kept apart, as the floor reads them.
+String ownerCount(int n) {
+  final s = '${n.abs()}';
+  final out = StringBuffer(n < 0 ? '-' : '');
+  for (var i = 0; i < s.length; i++) {
+    if (i > 0 && (s.length - i) % 3 == 0) out.write(',');
+    out.write(s[i]);
+  }
+  return out.toString();
+}

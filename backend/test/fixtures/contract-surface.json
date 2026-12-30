@@ -11585,6 +11585,24 @@
       "usedBy": []
     },
     {
+      "name": "process_routes.pipelines.piecesGoOn",
+      "module": "process_routes",
+      "permission": null,
+      "internal": true,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "Whether orders here keep their pieces step by step (every CNC order, owner 2026-12-28).",
+      "input": {},
+      "output": {
+        "lots": {
+          "type": "boolean"
+        }
+      },
+      "usedBy": [
+        "work_orders"
+      ]
+    },
+    {
       "name": "process_routes.pipelines.publish",
       "module": "process_routes",
       "permission": "items.update",
@@ -15122,6 +15140,32 @@
                       },
                       "scrapped": {
                         "type": "integer"
+                      },
+                      "waiting": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "finished": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      },
+                      "occurredAt": {
+                        "type": "string"
+                      },
+                      "by": {
+                        "type": "string"
                       }
                     }
                   }
@@ -15669,6 +15713,32 @@
                       },
                       "scrapped": {
                         "type": "integer"
+                      },
+                      "waiting": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "finished": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      },
+                      "occurredAt": {
+                        "type": "string"
+                      },
+                      "by": {
+                        "type": "string"
                       }
                     }
                   }
@@ -16102,6 +16172,32 @@
                       },
                       "scrapped": {
                         "type": "integer"
+                      },
+                      "waiting": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "finished": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      },
+                      "occurredAt": {
+                        "type": "string"
+                      },
+                      "by": {
+                        "type": "string"
                       }
                     }
                   }
@@ -16415,6 +16511,12 @@
                     }
                   },
                   "visits": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "finished": {
                     "type": "array",
                     "items": {
                       "type": "object"
@@ -16753,6 +16855,32 @@
                       },
                       "scrapped": {
                         "type": "integer"
+                      },
+                      "waiting": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "finished": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      },
+                      "occurredAt": {
+                        "type": "string"
+                      },
+                      "by": {
+                        "type": "string"
                       }
                     }
                   }
@@ -17391,6 +17519,32 @@
                       },
                       "scrapped": {
                         "type": "integer"
+                      },
+                      "waiting": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "finished": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      },
+                      "occurredAt": {
+                        "type": "string"
+                      },
+                      "by": {
+                        "type": "string"
                       }
                     }
                   }
@@ -17737,6 +17891,32 @@
                       },
                       "scrapped": {
                         "type": "integer"
+                      },
+                      "waiting": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "finished": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      },
+                      "occurredAt": {
+                        "type": "string"
+                      },
+                      "by": {
+                        "type": "string"
                       }
                     }
                   }
@@ -18030,6 +18210,12 @@
                       "type": "object"
                     }
                   },
+                  "finished": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
                   "moves": {
                     "type": "array",
                     "items": {
@@ -18299,6 +18485,12 @@
                     }
                   },
                   "visits": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "finished": {
                     "type": "array",
                     "items": {
                       "type": "object"
@@ -18624,6 +18816,32 @@
                       },
                       "scrapped": {
                         "type": "integer"
+                      },
+                      "waiting": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "finished": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      },
+                      "occurredAt": {
+                        "type": "string"
+                      },
+                      "by": {
+                        "type": "string"
                       }
                     }
                   }
@@ -18989,6 +19207,32 @@
                       },
                       "scrapped": {
                         "type": "integer"
+                      },
+                      "waiting": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "finished": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      },
+                      "occurredAt": {
+                        "type": "string"
+                      },
+                      "by": {
+                        "type": "string"
                       }
                     }
                   }
@@ -19176,7 +19420,7 @@
       "internal": false,
       "mode": "enforce",
       "joinsCallerTransaction": false,
-      "summary": "A report on a stage of a job divided on the floor: still working or done, pieces, weight in milligrams, a note and a photo. Done moves those pieces on.",
+      "summary": "A report on a stage of a job divided on the floor: still working or done, pieces, weight in milligrams, a note and photos (photoKeys, in order; photoKey alone still works). Done moves those pieces on.",
       "input": {
         "id": {
           "type": "integer",
@@ -19205,6 +19449,12 @@
         },
         "photoKey": {
           "type": "string"
+        },
+        "photoKeys": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         },
         "source": {
           "type": "string"
@@ -19369,6 +19619,32 @@
                       },
                       "scrapped": {
                         "type": "integer"
+                      },
+                      "waiting": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "finished": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      },
+                      "occurredAt": {
+                        "type": "string"
+                      },
+                      "by": {
+                        "type": "string"
                       }
                     }
                   }
@@ -19734,6 +20010,423 @@
                       },
                       "scrapped": {
                         "type": "integer"
+                      },
+                      "waiting": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "finished": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      },
+                      "occurredAt": {
+                        "type": "string"
+                      },
+                      "by": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "moves": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "id": {
+                        "type": "integer"
+                      },
+                      "kind": {
+                        "type": "string"
+                      },
+                      "from": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "to": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "fromPass": {
+                        "type": "integer"
+                      },
+                      "toPass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      },
+                      "standing": {
+                        "type": "integer"
+                      },
+                      "machineId": {
+                        "type": "integer",
+                        "nullable": true
+                      },
+                      "actionId": {
+                        "type": "integer"
+                      },
+                      "cancelsId": {
+                        "type": "integer",
+                        "nullable": true
+                      },
+                      "occurredAt": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "stages": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "seq": {
+                    "type": "integer"
+                  },
+                  "stageId": {
+                    "type": "integer"
+                  },
+                  "code": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "startedAt": {
+                    "type": "string"
+                  },
+                  "completedAt": {
+                    "type": "string"
+                  },
+                  "machineId": {
+                    "type": "integer"
+                  },
+                  "machineName": {
+                    "type": "string"
+                  },
+                  "benchId": {
+                    "type": "integer"
+                  },
+                  "benchName": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "scrap": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "id": {
+                    "type": "integer"
+                  },
+                  "stageId": {
+                    "type": "integer"
+                  },
+                  "stageName": {
+                    "type": "string"
+                  },
+                  "machineId": {
+                    "type": "integer"
+                  },
+                  "machineName": {
+                    "type": "string"
+                  },
+                  "weightMg": {
+                    "type": "integer"
+                  },
+                  "occurredAt": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "stepSeq": {
+              "type": "integer"
+            },
+            "stageName": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string"
+            },
+            "targetQty": {
+              "type": "integer"
+            },
+            "completedQty": {
+              "type": "integer"
+            },
+            "scrapQty": {
+              "type": "integer"
+            },
+            "dispatchedQty": {
+              "type": "integer"
+            },
+            "priority": {
+              "type": "integer"
+            },
+            "challanId": {
+              "type": "integer"
+            },
+            "challanNo": {
+              "type": "string"
+            },
+            "notes": {
+              "type": "string"
+            },
+            "programFileKey": {
+              "type": "string"
+            },
+            "programFileName": {
+              "type": "string"
+            },
+            "poNumber": {
+              "type": "string"
+            },
+            "poDate": {
+              "type": "string"
+            },
+            "createdAt": {
+              "type": "string"
+            },
+            "updatedAt": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "usedBy": []
+    },
+    {
+      "name": "work_orders.lots.take",
+      "module": "work_orders",
+      "permission": "orders.update",
+      "internal": false,
+      "mode": "enforce",
+      "joinsCallerTransaction": false,
+      "summary": "The manager takes pieces waiting before a stage of a job divided on the floor; what he does not take keeps waiting.",
+      "input": {
+        "id": {
+          "type": "integer",
+          "required": true,
+          "gt": 0
+        },
+        "nodeKey": {
+          "type": "string",
+          "required": true,
+          "nonEmpty": true
+        },
+        "pass": {
+          "type": "integer"
+        },
+        "pieces": {
+          "type": "integer"
+        },
+        "requestKey": {
+          "type": "string"
+        },
+        "occurredAt": {
+          "type": "string"
+        }
+      },
+      "output": {
+        "workOrder": {
+          "type": "object",
+          "fields": {
+            "id": {
+              "type": "integer"
+            },
+            "woNo": {
+              "type": "string"
+            },
+            "orderItemId": {
+              "type": "integer"
+            },
+            "orderNo": {
+              "type": "string"
+            },
+            "quoteId": {
+              "type": "integer"
+            },
+            "quoteLineId": {
+              "type": "integer"
+            },
+            "itemId": {
+              "type": "integer"
+            },
+            "itemName": {
+              "type": "string"
+            },
+            "cadFileKey": {
+              "type": "string"
+            },
+            "cadFileName": {
+              "type": "string"
+            },
+            "clientId": {
+              "type": "integer"
+            },
+            "clientName": {
+              "type": "string"
+            },
+            "machineId": {
+              "type": "integer"
+            },
+            "machineName": {
+              "type": "string"
+            },
+            "machines": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "machineId": {
+                    "type": "integer"
+                  },
+                  "machineName": {
+                    "type": "string"
+                  },
+                  "quantity": {
+                    "type": "integer"
+                  },
+                  "completedQty": {
+                    "type": "integer"
+                  },
+                  "scrapQty": {
+                    "type": "integer"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "startedAt": {
+                    "type": "string"
+                  },
+                  "completedAt": {
+                    "type": "string"
+                  },
+                  "nodeKey": {
+                    "type": "string"
+                  },
+                  "pass": {
+                    "type": "integer"
+                  }
+                }
+              }
+            },
+            "pipelineId": {
+              "type": "integer"
+            },
+            "pipelineName": {
+              "type": "string"
+            },
+            "lots": {
+              "type": "object",
+              "nullable": true,
+              "fields": {
+                "entered": {
+                  "type": "integer"
+                },
+                "places": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      },
+                      "onMachines": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "scrapped": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "visits": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "came": {
+                        "type": "integer"
+                      },
+                      "left": {
+                        "type": "integer"
+                      },
+                      "scrapped": {
+                        "type": "integer"
+                      },
+                      "waiting": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "finished": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      },
+                      "occurredAt": {
+                        "type": "string"
+                      },
+                      "by": {
+                        "type": "string"
                       }
                     }
                   }
@@ -20087,6 +20780,32 @@
                       },
                       "scrapped": {
                         "type": "integer"
+                      },
+                      "waiting": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "finished": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      },
+                      "occurredAt": {
+                        "type": "string"
+                      },
+                      "by": {
+                        "type": "string"
                       }
                     }
                   }
@@ -20438,6 +21157,32 @@
                       },
                       "scrapped": {
                         "type": "integer"
+                      },
+                      "waiting": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "finished": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      },
+                      "occurredAt": {
+                        "type": "string"
+                      },
+                      "by": {
+                        "type": "string"
                       }
                     }
                   }
@@ -20803,6 +21548,32 @@
                       },
                       "scrapped": {
                         "type": "integer"
+                      },
+                      "waiting": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "finished": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      },
+                      "occurredAt": {
+                        "type": "string"
+                      },
+                      "by": {
+                        "type": "string"
                       }
                     }
                   }
@@ -21311,6 +22082,32 @@
                       },
                       "scrapped": {
                         "type": "integer"
+                      },
+                      "waiting": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "finished": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      },
+                      "occurredAt": {
+                        "type": "string"
+                      },
+                      "by": {
+                        "type": "string"
                       }
                     }
                   }
@@ -21662,6 +22459,32 @@
                       },
                       "scrapped": {
                         "type": "integer"
+                      },
+                      "waiting": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "finished": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      },
+                      "occurredAt": {
+                        "type": "string"
+                      },
+                      "by": {
+                        "type": "string"
                       }
                     }
                   }
@@ -22033,6 +22856,32 @@
                       },
                       "scrapped": {
                         "type": "integer"
+                      },
+                      "waiting": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "finished": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      },
+                      "occurredAt": {
+                        "type": "string"
+                      },
+                      "by": {
+                        "type": "string"
                       }
                     }
                   }
@@ -22384,6 +23233,32 @@
                       },
                       "scrapped": {
                         "type": "integer"
+                      },
+                      "waiting": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "finished": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      },
+                      "occurredAt": {
+                        "type": "string"
+                      },
+                      "by": {
+                        "type": "string"
                       }
                     }
                   }
@@ -22738,6 +23613,32 @@
                       },
                       "scrapped": {
                         "type": "integer"
+                      },
+                      "waiting": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "finished": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      },
+                      "occurredAt": {
+                        "type": "string"
+                      },
+                      "by": {
+                        "type": "string"
                       }
                     }
                   }
@@ -23091,6 +23992,32 @@
                       },
                       "scrapped": {
                         "type": "integer"
+                      },
+                      "waiting": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "finished": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      },
+                      "occurredAt": {
+                        "type": "string"
+                      },
+                      "by": {
+                        "type": "string"
                       }
                     }
                   }
@@ -23442,6 +24369,32 @@
                       },
                       "scrapped": {
                         "type": "integer"
+                      },
+                      "waiting": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "finished": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "nodeKey": {
+                        "type": "string"
+                      },
+                      "pass": {
+                        "type": "integer"
+                      },
+                      "pieces": {
+                        "type": "integer"
+                      },
+                      "occurredAt": {
+                        "type": "string"
+                      },
+                      "by": {
+                        "type": "string"
                       }
                     }
                   }
@@ -23992,6 +24945,7 @@
       "orders.get",
       "orders.save",
       "process_routes.pipelines.forOrder",
+      "process_routes.pipelines.piecesGoOn",
       "process_routes.pipelines.versionGraph",
       "process_routes.routes.list"
     ]

@@ -3,7 +3,7 @@
 // ---------------------------------------------------------------------------
 // Reports on a stage of a job (owner, 2026-12-23; skill cnc-owner-manager):
 // how the stage stands (still working, or done), its pieces and its weight,
-// a note and a photo. The manager sends them from the phone; the owner may
+// a note and photos. The manager sends them from the phone; the owner may
 // send the same from the desktop when the manager is away. Both are kept
 // alike, with who sent them and from where.
 //
@@ -16,6 +16,20 @@
 const REPORT_STATES = Object.freeze(['working', 'done']);
 const REPORT_SOURCES = Object.freeze(['desktop', 'phone']);
 const NOTE_MAX = 2000;
+const PHOTOS_MAX = 20;
+const KEY_MAX = 500;
+
+/// The photos a report names, in order: photoKeys when given, else the one
+/// photoKey older phones send. Blank and repeated keys are dropped.
+function photoKeysOf(input) {
+  const said = Array.isArray(input.photoKeys) ? input.photoKeys : [input.photoKey];
+  const keys = [];
+  for (const one of said) {
+    const key = String(one ?? '').trim().slice(0, KEY_MAX);
+    if (key && !keys.includes(key)) keys.push(key);
+  }
+  return keys;
+}
 
 function rowToReportDto(row) {
   return {
@@ -27,6 +41,7 @@ function rowToReportDto(row) {
     weightMg: row.weight_mg != null ? Number(row.weight_mg) : null,
     note: row.note || '',
     photoKey: row.photo_key || '',
+    photoKeys: Array.isArray(row.photo_keys) ? row.photo_keys : (row.photo_key ? [row.photo_key] : []),
     source: row.source,
     occurredAt: row.occurred_at,
   };
@@ -64,10 +79,15 @@ function createNodeReports({ get, all, run, refusal }) {
     if (!REPORT_SOURCES.includes(source)) {
       throw refusal(400, 'report_source_invalid', 'A report comes from the phone or the desktop.');
     }
+    const photoKeys = photoKeysOf(input);
+    if (photoKeys.length > PHOTOS_MAX) {
+      throw refusal(400, 'too_many_photos', `A report keeps at most ${PHOTOS_MAX} photos.`);
+    }
     const requestKey = input.requestKey ? String(input.requestKey).trim().slice(0, 100) : null;
     return {
       state, pieces, weightMg, note, source, requestKey,
-      photoKey: String(input.photoKey || '').trim().slice(0, 500),
+      photoKey: photoKeys[0] || '',
+      photoKeys,
     };
   }
 
@@ -90,10 +110,17 @@ function createNodeReports({ get, all, run, refusal }) {
         said.requestKey, actorUserId, occurred, stamp,
       ],
     );
-    return { id: Number(written.lastID ?? written.lastInsertRowid), occurredAt: occurred };
+    const id = Number(written.lastID ?? written.lastInsertRowid);
+    for (let seq = 0; seq < said.photoKeys.length; seq += 1) {
+      await run(
+        'INSERT INTO work_order_node_report_photos (report_id, seq, photo_key) VALUES (?, ?, ?)',
+        [id, seq, said.photoKeys[seq]],
+      );
+    }
+    return { id, occurredAt: occurred };
   }
 
   return { reportsOf, read, add };
 }
 
-module.exports = { createNodeReports, rowToReportDto, REPORT_STATES, REPORT_SOURCES };
+module.exports = { createNodeReports, rowToReportDto, photoKeysOf, REPORT_STATES, REPORT_SOURCES, PHOTOS_MAX };

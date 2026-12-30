@@ -521,6 +521,7 @@ class _CncOrderPartsViewState extends State<CncOrderPartsView> {
           [
             piecesLabel(p.targetQty),
             if (p.woNo.isNotEmpty) p.woNo,
+            if (p.scrapQty > 0) '${formatIndianNumber(p.scrapQty)} scrapped',
           ].join(' · '),
           style: _soft,
         ),
@@ -707,13 +708,16 @@ class _CncOrderPartsViewState extends State<CncOrderPartsView> {
           '${formatIndianNumber(part.completedQty)} of '
               '${formatIndianNumber(part.targetQty)} made',
         ),
-        if (inAll > 0)
+        if (inAll > 0 || part.scrapQty > 0)
           _fact(
             'Scrap',
-            count == 1
-                ? kilogramsText(inAll)
-                : '${kilogramsText(part.scrapMg)} · '
-                      '${kilogramsText(inAll)} in the whole order',
+            [
+              if (part.scrapQty > 0)
+                '${formatIndianNumber(part.scrapQty)} pcs',
+              if (part.scrapMg > 0) kilogramsText(part.scrapMg),
+              if (count > 1 && inAll > 0)
+                '${kilogramsText(inAll)} in the whole order',
+            ].join(' · '),
           ),
         _fact('Job', '${part.woNo} · ${part.status.label}'),
         if (part.cadFileName.isNotEmpty) _fact('3D file', part.cadFileName),

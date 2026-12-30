@@ -612,4 +612,21 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets('scrap at any step shows on the part\'s row and in its facts: '
+      'pieces and kg', (tester) async {
+    ConfigService.instance.applyWorkspace(WorkspaceProfile.cnc);
+    addTearDown(() => ConfigService.instance.applyWorkspace(null));
+    await pump(tester, [
+      _part(1, line: 71, cad: 'housing.stl').copyWith(
+        scrapQty: 3,
+        scrap: const [
+          ScrapEntry(id: 1, weightMg: 1400000, stageId: 3, stageName: 'Turning'),
+        ],
+      ),
+    ]);
+    expect(tester.takeException(), isNull);
+    expect(find.textContaining('WO-2026-001 · 3 scrapped'), findsOneWidget);
+    expect(find.text('3 pcs · 1.4 kg'), findsOneWidget);
+  });
 }

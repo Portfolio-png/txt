@@ -2753,6 +2753,12 @@ function moduleOpForRequest(req) {
   // a per-record update grant covers it. As a create it let someone with only
   // clients.create rewrite any existing client's contact details.
   if (op === 'create' && /^\/clients\/[^/]+\/contacts\/?$/.test(path)) op = 'update';
+  // A report, note, divide or scrap on a work order that exists changes THAT
+  // order, so it is an update, not a new order. As a create it refused the
+  // CNC manager (orders.update, no orders.create) every report from the
+  // phone. Each of these routes still asks its own right too (save-as-item
+  // items.create, dispatch challans.create).
+  if (op === 'create' && /^\/work-orders\/\d+\/[^/]+/.test(path)) op = 'update';
   return { module, op, key: `${module}.${op}` };
 }
 
@@ -11516,6 +11522,8 @@ desk.register('work_orders', {
     // The stages an order goes through.
     'process_routes.pipelines.forOrder',
     'process_routes.pipelines.versionGraph',
+    // Whether old orders go on in parts too (every CNC order, 2026-12-29).
+    'process_routes.pipelines.piecesGoOn',
     'machines.get',
     'challans.create',
     // A phone's alerts key is good only while its person is an active super

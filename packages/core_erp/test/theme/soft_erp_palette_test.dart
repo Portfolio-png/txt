@@ -5,6 +5,7 @@ import 'package:core_erp/core/theme/soft_erp_theme.dart';
 import 'package:core_erp/sheet/sheet_style.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// WCAG relative luminance.
@@ -177,6 +178,34 @@ void main() {
   });
 
   group('PaperThemeMode', () {
+    testWidgets('the phone apps are light on a device set to dark, and give the mode back', (tester) async {
+      final mode = PaperThemeMode(
+        initial: ThemeMode.system,
+        platformBrightness: () => Brightness.dark,
+      );
+      expect(SoftErpTheme.isDark, isTrue);
+      final show = ValueNotifier<bool>(true);
+      await tester.pumpWidget(
+        ChangeNotifierProvider<PaperThemeMode>.value(
+          value: mode,
+          child: ValueListenableBuilder<bool>(
+            valueListenable: show,
+            builder: (_, on, __) => on
+                ? const PaperLightOnly(child: SizedBox())
+                : const SizedBox(),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(SoftErpTheme.isDark, isFalse);
+      expect(mode.isDark, isFalse);
+      expect(mode.mode, ThemeMode.system, reason: 'the mode itself is kept');
+      show.value = false;
+      await tester.pump();
+      await tester.pump();
+      expect(SoftErpTheme.isDark, isTrue);
+    });
+
     test('parses the build flag; anything unknown is light', () {
       expect(PaperThemeMode.parse('dark'), ThemeMode.dark);
       expect(PaperThemeMode.parse(' System '), ThemeMode.system);

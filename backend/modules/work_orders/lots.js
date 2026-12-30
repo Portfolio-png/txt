@@ -146,11 +146,43 @@ function onMachinesOf(held) {
   return open;
 }
 
+/// Pieces waiting before each place to be taken (owner, 2026-12-28): those
+/// done at the stage before came here and wait until the manager takes them.
+/// Pieces that came in at the Start or down a way divided on the floor are
+/// taken as they come; pieces that left (done or scrapped) were taken.
+function waitingBook(moves, takes = []) {
+  const { takenBack } = project(moves);
+  const book = new Map();
+  const of = (place) => {
+    if (!book.has(place)) book.set(place, { came: 0, cameTaken: 0, left: 0, taken: 0 });
+    return book.get(place);
+  };
+  for (const move of moves) {
+    if (move.cancels_id != null) continue;
+    const n = Number(move.quantity_pcs) - (takenBack.get(Number(move.id)) || 0);
+    if (n <= 0) continue;
+    if (move.to_key != null) {
+      const to = of(placeOf(move.to_key, move.to_pass));
+      to.came += n;
+      if (move.kind !== 'finished') to.cameTaken += n;
+    }
+    if (move.from_key != null) of(placeOf(move.from_key, move.from_pass)).left += n;
+  }
+  for (const take of takes) of(placeOf(take.node_key, take.pass)).taken += Number(take.pieces);
+  const waiting = (place) => {
+    const one = book.get(place);
+    if (!one) return 0;
+    return Math.max(0, one.came - Math.max(one.cameTaken + one.taken, one.left));
+  };
+  return { waiting };
+}
+
 /// What the floor shows of a job kept as lots: the nodes holding pieces
 /// (and how many of those machines hold), what was scrapped where, and the
 /// latest moves, each with how much of it is still standing.
-function lotsDto(moves, held) {
+function lotsDto(moves, held, takes = [], names = new Map()) {
   const { at, scrapped, entered, takenBack } = project(moves);
+  const { waiting } = waitingBook(moves, takes);
   const open = onMachinesOf(held);
   // Every place pieces came to, with how many came, left and were scrapped
   // there, as the moves stand: an order's run shows each rework pass as
@@ -171,8 +203,24 @@ function lotsDto(moves, held) {
       if (move.kind === 'scrapped') from.scrapped += n;
     }
   }
+  // Every lot done at a stage, with when and who, for its days (owner,
+  // 2026-12-28: "10 pieces were done on this date").
+  const finished = [];
+  for (const move of moves) {
+    if (move.kind !== 'finished' || move.cancels_id != null || move.from_key == null) continue;
+    const n = Number(move.quantity_pcs) - (takenBack.get(Number(move.id)) || 0);
+    if (n <= 0) continue;
+    finished.push({
+      nodeKey: move.from_key,
+      pass: Number(move.from_pass || 0),
+      pieces: n,
+      occurredAt: move.occurred_at,
+      by: move.actor_id != null ? names.get(Number(move.actor_id)) || '' : '',
+    });
+  }
   return {
-    visits: [...visits.values()],
+    visits: [...visits.values()].map((visit) => ({ ...visit, waiting: waiting(placeOf(visit.nodeKey, visit.pass)) })),
+    finished,
     entered,
     places: [...at]
       .filter(([, pieces]) => pieces > 0)
@@ -236,11 +284,12 @@ function createLots({ get, all, run, desk, appendLog, refusal, now, followMachin
   /// Everything a change is checked against, read fresh.
   async function stateOf(row) {
     const woId = Number(row.id);
-    const [graph, stages, moves, held] = await Promise.all([
+    const [graph, stages, moves, held, takes] = await Promise.all([
       graphOf(row.pipeline_version_id),
       stageRowsOf(woId),
       movesOf(woId),
       heldOf(woId),
+      all('SELECT * FROM work_order_takes WHERE work_order_id = ? ORDER BY id', [woId]),
     ]);
     const g = jobGraph(graph, stages);
     const projected = project(moves);
@@ -250,7 +299,8 @@ function createLots({ get, all, run, desk, appendLog, refusal, now, followMachin
     const hereAll = (key) =>
       [...projected.at].reduce((total, [place, n]) => total + (placeParts(place).nodeKey === key ? Math.max(0, n) : 0), 0);
     return {
-      woId, g, stages, moves, held, open, ...projected,
+      woId, g, stages, moves, held, open, takes, ...projected,
+      waiting: waitingBook(moves, takes).waiting,
       here,
       hereAll,
       free: (place) => Math.max(0, here(place) - (open.get(place) || 0)),
@@ -427,6 +477,74 @@ function createLots({ get, all, run, desk, appendLog, refusal, now, followMachin
     });
   }
 
+  /// An order taken one stage at a time before every CNC order kept its
+  /// pieces step by step (owner, 2026-12-29: pieces slide through the stages
+  /// in parts, 20 here and 20 there, while the rest of the order comes along).
+  /// All its pieces are put where it stands: each stage it finished left done,
+  /// the stage it is at holding them. It is kept as lots from then on; its
+  /// reports and log stay as they were. False when there is nothing to do.
+  async function convert(row, ctx = {}) {
+    const woId = Number(row.id);
+    return oneAtATime(woId, () =>
+      withSavepoint(run, 'lots_convert', async () => {
+        const fresh = await get('SELECT * FROM work_orders WHERE id = ?', [woId]);
+        if (!fresh || Number(fresh.pipeline_lots || 0) === 1 || !fresh.pipeline_version_id) return false;
+        const pieces = Number(fresh.target_qty || 0);
+        if (!Number.isInteger(pieces) || pieces <= 0) return false;
+        const state = await stateOf(fresh);
+        if (state.moves.length || !state.g.entry) return false;
+        const stamp = ctx.stamp || now();
+        const full = { actorUserId: ctx.actorUserId ?? null, stamp, versionId: fresh.pipeline_version_id };
+        const stageOf = new Map(state.stages.filter((one) => one.node_key).map((one) => [one.node_key, one]));
+        const reached = (key) => ['done', 'in_progress'].includes(stageOf.get(key)?.status);
+        await run('UPDATE work_orders SET pipeline_lots = 1, updated_at = ? WHERE id = ?', [stamp, woId]);
+        const first = state.stages.find((one) => one.started_at);
+        await addMove(state, { from: null, to: state.g.entry, pieces, kind: 'entered' },
+          { ...full, occurredAt: first?.started_at || fresh.created_at || stamp });
+        let at = state.g.entry;
+        let cameBy = 'entered';
+        for (let guard = 0; at && at !== state.g.endKey && guard <= state.g.byKey.size; guard += 1) {
+          const node = state.g.byKey.get(at);
+          let line = null;
+          let kind = 'finished';
+          let occurredAt = stamp;
+          if (isStage(node)) {
+            const stage = stageOf.get(at);
+            if (stage?.status !== 'done') break;
+            line = state.g.out.get(at)[0];
+            occurredAt = stage.completed_at || stamp;
+          } else if (isFloorDecision(node)) {
+            // The way the order went: the one whose stage it reached.
+            line = state.g.out.get(at).find((one) => reached(state.g.restingFrom(one.to)));
+            kind = KINDS_BY_NODE[node.kind];
+          }
+          const to = line && !line.back ? state.g.restingFrom(line.to) : null;
+          if (!to) break;
+          if (to !== state.g.endKey && !reached(to) && !isStage(node)) break;
+          await addMove(state, {
+            from: at, to, pieces, kind, way: kind === 'finished' ? null : line.to,
+          }, { ...full, occurredAt });
+          at = to;
+          cameBy = kind;
+        }
+        // They were being worked where they stand, not waiting to be taken.
+        if (cameBy === 'finished' && at !== state.g.endKey) {
+          await run(
+            `INSERT INTO work_order_takes (work_order_id, node_key, pass, pieces, request_key, created_by, occurred_at, recorded_at)
+             VALUES (?, ?, 0, ?, NULL, ?, ?, ?)`,
+            [woId, at, pieces, full.actorUserId, stageOf.get(at)?.started_at || stamp, stamp],
+          );
+        }
+        await log(state, 'pieces_go_on_in_parts',
+          `${plural(pieces)} now go on in parts, all at ${state.g.nameOf(at)}`,
+          { at, pieces }, full);
+        await follow(await get('SELECT * FROM work_orders WHERE id = ?', [woId]), full);
+        if (followMachines) await followMachines(woId, stamp);
+        return true;
+      }),
+    );
+  }
+
   /// Puts back the pieces that came in, when nothing else has happened to
   /// them: the job is given another pipeline before its floor began.
   async function unenter(row, ctx = {}) {
@@ -527,6 +645,32 @@ function createLots({ get, all, run, desk, appendLog, refusal, now, followMachin
         await finishIn(state, node, atPass, pieceCount(written.pieces, 'Pieces done'), null, full);
       }
       return written;
+    });
+  }
+
+  /// The manager takes [pieces] of those waiting before a stage (owner,
+  /// 2026-12-28): what he does not take keeps waiting. Sent twice with the
+  /// same [requestKey], it is taken once.
+  function take(row, { nodeKey, pass = 0, pieces, requestKey = null }, ctx = {}) {
+    return change(row, 'lots_take', ctx, async (state, full) => {
+      const node = restingStage(state, nodeKey, 'taken');
+      const atPass = passOf(pass);
+      const n = pieceCount(pieces, 'Pieces taken');
+      const key = requestKey ? String(requestKey).trim().slice(0, 100) : null;
+      if (key && (await get('SELECT id FROM work_order_takes WHERE request_key = ?', [key]))) return;
+      const at = `${node.name}${reworkSaid(atPass)}`;
+      const waiting = state.waiting(placeOf(node.key, atPass));
+      if (n > waiting) {
+        throw refusal(409, 'not_enough_waiting',
+          waiting ? `${plural(waiting)} of ${state.part} ${waiting === 1 ? 'waits' : 'wait'} before ${at}.`
+            : `No pieces of ${state.part} wait before ${at}.`);
+      }
+      await run(
+        `INSERT INTO work_order_takes (work_order_id, node_key, pass, pieces, request_key, created_by, occurred_at, recorded_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [state.woId, node.key, atPass, n, key, full.actorUserId ?? null, full.occurredAt || full.stamp, full.stamp],
+      );
+      await log(state, 'pieces_taken', `${plural(n)} taken at ${at}`, { nodeKey: node.key, pass: atPass, pieces: n }, full);
     });
   }
 
@@ -776,7 +920,7 @@ function createLots({ get, all, run, desk, appendLog, refusal, now, followMachin
     });
   }
 
-  return { enter, unenter, finish, report, scrap, divide, takeBack, handOut, progress, graphOf };
+  return { enter, unenter, convert, finish, report, take, scrap, divide, takeBack, handOut, progress, graphOf };
 }
 
 module.exports = { createLots, jobGraph, lotsDto, project, placeOf, placeParts };

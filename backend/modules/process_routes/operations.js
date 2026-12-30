@@ -319,6 +319,14 @@ module.exports = function processRouteOperations({ service }) {
       run: async (input) => ({ ok: true, graph: await service.pipelines.versionGraph(Number(input.versionId)) }),
     },
 
+    'process_routes.pipelines.piecesGoOn': {
+      internal: true,
+      summary: 'Whether orders here keep their pieces step by step (every CNC order, owner 2026-12-28).',
+      input: { fields: {} },
+      output: F.obj({ lots: F.flag }),
+      run: async () => ({ ok: true, lots: await service.pipelines.piecesGoOnInLots() }),
+    },
+
     'process_routes.routes.list': {
       permission: 'items.read',
       summary: 'Every version of a part’s route, active first.',
